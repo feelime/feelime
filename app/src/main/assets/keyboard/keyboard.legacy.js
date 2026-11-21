@@ -870,7 +870,6 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
     panel: { el: "panelLayer", openClass: null, close: "closePanel", returnField: "panelReturnLayer" },
     modeMenu: { el: "modeMenu", openClass: "open", close: "closeModeMenu" }
   };
-  const MERGEABLE_14 = /* @__PURE__ */ new Set(["pinyin", "double-pinyin", "direct"]);
   const PANEL_STEPS = /* @__PURE__ */ new Set(["clipboard", "favorites", "kaomoji", "edit", "control", "emoji", "custom", "symbols", "numpad", "voice"]);
   function isSymbolicText(text) {
     if (!text) return false;
@@ -1335,18 +1334,9 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
         ".": ","
       }
     },
-    // 14 键贴合布局（拼音/双拼/英文的 kbLayout pref）：26 字母
-    // 两两合并到 14 个宽键帽，'|' 分组（L、M 单键）。合并对内两颗
-    // 半区仍是标准 kb-key（data-key=单字母），长按弹层/分词/引擎
-    // 全链路零改动——减少误触的来源是键帽变宽、行内缝隙减半。键帽
-    // 显示两字母并排居中（韵母小字不显示，方案键位图在设置页有）。
-    dp14: {
-      rows: [
-        "qw|er|ty|ui|op",
-        { keys: "as|df|gh|jk|l", indent: true },
-        { keys: "zx|cv|bn|m", shift: true, backspace: true }
-      ]
-    },
+    // 分组键位（14 键等）不在这里内置：键行/分组/代表键由可加载的
+    // 键位策略（keyboard-addons/<id>/layout.json）随 hello 下发，
+    // 核心只提供渲染与发键机制。
     // French uses standard QWERTY (no AZERTY); accent candidates
     // follow the design section 6.2 fixture exactly.
     // French long-press set: a gains ä and o gains ö -
@@ -2204,6 +2194,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       this.keyLayer = "letters";
       this.editSelecting = false;
       this.kbLayout = "26";
+      this.kbAddon = null;
       this.caseMode = null;
       this.lettersLayout = null;
       this.emojiView = false;
@@ -2956,10 +2947,17 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
           this.renderSymbols();
         }
       }
-      this.renderLetters(config.layout === "qwerty" && MERGEABLE_14.has(this.mode) && this.kbLayout === "14" ? "dp14" : config.layout);
+      this.renderLetters(this.letterLayoutName());
       this.applyModeHeight();
       this.closeOtherViews();
       this.renderDegradeBadge();
+    }
+    /** 当前模式应渲染的字母层：可加载策略覆盖它声明的模式，
+     *  其余（音形/日文等）走模式自带布局。 */
+    letterLayoutName() {
+      const config = MODES[this.mode] || MODES.direct;
+      const grouped = this.kbAddon && Array.isArray(this.kbAddon.modes) && this.kbAddon.modes.includes(this.mode);
+      return grouped && config.layout === "qwerty" ? "addon" : config.layout;
     }
     renderLetters(layoutName) {
       this.cancelTouches();
@@ -2975,37 +2973,45 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       }
       this.t9SymBar = false;
       if (!this.composing) this.setToolbarYield(this.assocWords.length > 0);
-      const layout = LAYOUTS[layoutName] || LAYOUTS.qwerty;
+      const layout = layoutName === "addon" && this.kbAddon ? { rows: this.kbAddon.rows } : LAYOUTS[layoutName] || LAYOUTS.qwerty;
+      let groupUnits = 9;
+      let groupGaps = 4;
+      if (layoutName === "addon") {
+        const widths = (layout.rows || []).map((definition) => {
+          const config = typeof definition === "string" ? { keys: definition } : definition;
+          const groups = Array.isArray(config.keys) ? config.keys : String(config.keys).split("|");
+          return {
+            units: groups.reduce((n, g) => n + String(g).length, 0),
+            gaps: Math.max(0, groups.length - 1)
+          };
+        });
+        groupUnits = Math.max(1, ...widths.map((w) => w.units));
+        groupGaps = Math.max(0, ...widths.map((w) => w.gaps));
+      }
       this.lettersLayout = layoutName;
       const layer = document.getElementById("qwertyLayer");
       layer.replaceChildren();
       layout.rows.forEach((definition) => {
         const config = typeof definition === "string" ? { keys: definition } : definition;
         const row = this.row(config.indent);
-        if (config.shift && config.backspace) {
+        const grouped = Array.isArray(config.keys);
+        if (grouped) {
+          row.classList.add("kb-align-grouped");
+          row.style.setProperty("--kb-units", String(groupUnits));
+          row.style.setProperty("--kb-gaps", String(groupGaps));
+        } else if (config.shift && config.backspace) {
           const indentDef = layout.rows.find((r) => typeof r === "object" && r.indent && r.keys);
           const indentKeys = String(indentDef ? indentDef.keys : "");
-          const paired = indentKeys.includes("|") || String(config.keys).includes("|");
           const letters = indentKeys.replace(/\|/g, "").length;
-          if (paired) row.classList.add("kb-align-dp14");
-          else if (letters === 9) row.classList.add("kb-align-9");
+          if (letters === 9) row.classList.add("kb-align-9");
           else if (letters === 11) row.classList.add("kb-align-11");
         }
         if (config.shift) {
           const separator = (this.langKeysTable() || {})["'"];
           row.append(this.isChineseMode() && separator ? this.specialKey("sep", separator.t, () => this.runCustomCell(separator), "kb-wide-1_4 kb-mod sep") : this.isChineseMode() ? this.mode === "double-pinyin" && (dpScheme === "sogou" || dpScheme === "ziguang") ? this.specialKey("sep", "ing", () => this.call(() => Native.key(";", this.token)), "kb-wide-1_4 kb-mod sep") : this.specialKey("sep", t("\u5206\u8BCD"), () => this.call(() => Native.key("'", this.token)), "kb-wide-1_4 kb-mod sep") : this.specialKey("shift", ICONS.shift, () => this.toggleShift(), "kb-wide-1_4 kb-mod shift", "lock"));
         }
-        if (String(config.keys).includes("|")) {
-          String(config.keys).split("|").forEach((group) => {
-            if (group.length === 1) {
-              row.append(this.letterKey(group));
-              return;
-            }
-            const pair = document.createElement("div");
-            pair.className = "merge-pair";
-            [...group].forEach((key) => pair.append(this.letterKey(key)));
-            row.append(pair);
-          });
+        if (grouped) {
+          config.keys.forEach((group) => row.append(this.groupKey(String(group))));
         } else {
           [...config.keys].forEach((key) => row.append(this.letterKey(key)));
         }
@@ -4186,6 +4192,18 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       button.querySelector(".kb-alt").textContent = this.keyAltHint(key);
       button.addEventListener("click", () => this.sendKey(key));
       this.bindTouch(button);
+      return button;
+    }
+    /** 分组键（外挂策略）：整块一个触区，data-key 是代表码；键面
+     *  显示组内全部字母（如 QW）。单键韵母小字会误导（组内两键的
+     *  韵母不同），这里留空。 */
+    groupKey(group) {
+      const button = this.letterKey(group[0]);
+      button.classList.add("kb-group");
+      button.dataset.group = group;
+      button.style.setProperty("--kb-span", String(group.length));
+      const alt = button.querySelector(".kb-alt");
+      if (alt) alt.textContent = "";
       return button;
     }
     functionKey(label, action, classes = "", longPress = "") {
@@ -5635,7 +5653,8 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
         const key = button.dataset.key;
         const main = button.querySelector(".kb-main");
         if (!main) return;
-        main.textContent = chinese || upper ? key.toUpperCase() : key;
+        const glyph = button.dataset.group || key;
+        main.textContent = chinese || upper ? glyph.toUpperCase() : glyph;
       });
       const punct = document.querySelector('[data-key="."] .kb-alt');
       if (punct) punct.textContent = chinese ? "\u3002" : this.altCandidates(".")[0] || "";
@@ -6076,7 +6095,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
     rerenderLangKeys() {
       const qwerty = document.getElementById("qwertyLayer");
       if (qwerty && !qwerty.hidden) {
-        this.renderLetters((MODES[this.mode] || MODES.direct).layout);
+        this.renderLetters(this.letterLayoutName());
       }
     }
     /** 语言键盘定制段（当前输入法的布局）：读 localStorage 镜像，
@@ -7073,6 +7092,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       const upper = this.shift || this.caps;
       document.querySelectorAll("#qwertyLayer [data-key]").forEach((button) => {
         const key = button.dataset.key;
+        if (button.classList.contains("kb-group")) return;
         if (!FN_KEYS[key]) return;
         const main = button.querySelector(".kb-main");
         const alt = button.querySelector(".kb-alt");
@@ -10343,6 +10363,10 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
         return;
       }
       const raw = this.mode === "pinyin" ? (this.lastRawInput || "").trim().replace(/ +/g, "'") : (this.lastRawInput || "").replace(/ /g, "");
+      if (this.kbAddon && Array.isArray(this.kbAddon.modes) && this.kbAddon.modes.includes(this.mode)) {
+        column.hidden = true;
+        return;
+      }
       if (!this.variantAnchor) this.variantAnchor = raw;
       const anchor = this.variantAnchor;
       const variants = this.expandVariantsFor(anchor);
@@ -11547,7 +11571,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       if (localeChanged) {
         uiLocale = String((stores || {})["feelime_ui_locale"] || (localeRemoved ? "zh" : uiLocale));
         translateStaticUi();
-        this.renderLetters((MODES[this.mode] || MODES.direct).layout);
+        this.renderLetters(this.letterLayoutName());
         this.renderSymbolCats();
       }
       this.updateLabels();
@@ -11958,9 +11982,12 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       const nextKbLayout = payload.kbLayout === "14" ? "14" : "26";
       const kbLayoutChanged = nextKbLayout !== this.kbLayout;
       this.kbLayout = nextKbLayout;
+      const nextAddon = payload.kbAddon && payload.kbAddon.id && Array.isArray(payload.kbAddon.rows) ? payload.kbAddon : null;
+      const addonChanged = JSON.stringify(nextAddon) !== JSON.stringify(this.kbAddon);
+      this.kbAddon = nextAddon;
       this.updateHwModeTag();
       if (modeChanged) this.renderMode();
-      else if (kbLayoutChanged && MERGEABLE_14.has(this.mode)) {
+      else if (kbLayoutChanged || addonChanged) {
         this.renderMode();
       } else if (spaceHoldChanged || spaceTextChanged) {
         this.renderMode();
@@ -11970,7 +11997,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
         this.renderMode();
       }
       if (localeChanged) {
-        this.renderLetters((MODES[this.mode] || MODES.direct).layout);
+        this.renderLetters(this.letterLayoutName());
         this.renderSymbolCats();
         this.updateLabels();
         if (this.keyLayer === "numpad") this.renderNumpad();

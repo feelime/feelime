@@ -20,12 +20,32 @@ object EngineFactory {
         InputMode.DIRECT -> DirectTextEngine()
         // 模糊音开启时用预编译的 fuzzy 变体（按掩码物化 prism）；其资产缺失
         // （部署不完整/变体缺失）时回落正宫，保证全拼模式始终可用。
-        InputMode.PINYIN -> RimeTextEngine(
-            context,
-            com.feelime.ime.engine.EngineDataStore.fuzzySchemaId(context)
-                ?: FuzzyPinyin.STRICT_SCHEMA_ID,
-        )
-        InputMode.DOUBLE_PINYIN -> RimeTextEngine(context, DoublePinyinScheme.schemaId(context))
+        // 可加载键位策略（外挂）：14 键等分组键位有自己的派生 schema，
+        // 键面与会话必须同源切换（只换键面会出现「按代表码、引擎还认
+        // 旧 26 键」的假候选）。外挂不可用/不覆盖该模式时走原路径。
+        InputMode.PINYIN -> {
+            val addon = com.feelime.ime.engine.KeyboardAddonStore
+                .schemaId(context, InputMode.PINYIN, null)
+            if (addon != null) {
+                com.feelime.ime.engine.KeyboardAddonStore.active(context)
+                    ?.let { com.feelime.ime.engine.KeyboardAddonStore.ensureInstalled(context, it) }
+            }
+            RimeTextEngine(
+                context,
+                addon ?: com.feelime.ime.engine.EngineDataStore.fuzzySchemaId(context)
+                    ?: FuzzyPinyin.STRICT_SCHEMA_ID,
+            )
+        }
+        InputMode.DOUBLE_PINYIN -> {
+            val scheme = DoublePinyinScheme.resolve(context)
+            val addon = com.feelime.ime.engine.KeyboardAddonStore
+                .schemaId(context, InputMode.DOUBLE_PINYIN, scheme)
+            if (addon != null) {
+                com.feelime.ime.engine.KeyboardAddonStore.active(context)
+                    ?.let { com.feelime.ime.engine.KeyboardAddonStore.ensureInstalled(context, it) }
+            }
+            RimeTextEngine(context, addon ?: DoublePinyinScheme.schemaId(context))
+        }
         // T9 九宫格：数字键面（schema 侧 xlit 把音节表映射成数字串，
         // 见 scripts/generate-t9-schema.py）；资产缺失时由引擎数据
         // 就绪判定挡在模式菜单，不会走到这里。

@@ -218,6 +218,23 @@ feelime_flypy.schema.yaml 后设备报 `missing input schema`，登记后即好�
 冒出来，把文件挪回 `scripts/data/` 或删掉，别加登记——它们本来就不该
 部署。
 
+## 可加载键位策略（keyboard-addons/）
+
+`app/src/main/assets/keyboard-addons/<id>/` 是分组键位（14 键等）的外挂
+数据：`layout.json` + `manifest.json` + 每个方案的 schema/prism。核心只
+实现加载/渲染/发键/会话切换机制，换布局不改核心；设计见
+`docs/design/keyboard-addons.md`。
+
+- 生成器 `scripts/generate-grouped-schema.py` 必须用与随包 table 配套的
+  deployer 现场（`FEELIME_GROUPED_DEPLOYER/FEELIME_GROUPED_SHARED`），
+  自带 `table_paired`、映射全集与固定用例校验；
+- 产物 schema yaml 与 prism 运行时都落 `rime-user/build/`——librime 的
+  `select_schema` 只读 deployed config（staging → prebuilt），放 user 根
+  会得到「返回成功但按键全不消费」的空壳会话（host/AVD 已定罪）；
+- `checkEngineArtifacts` 复核 manifest 里每个产物的哈希、`tableSha256`
+  与随包 table 一致、清单外文件拒收。改生成器/分组后必须重跑生成器，
+  不要手改 assets。
+
 **词库导入/编译类功能的部署依赖**：`EngineDataStore.ensureAsync` 只挂在
 IME service 的 onCreate——装新 APK 后直接进设置页（service 未起）时部署
 从未跑过，任何依赖 `verifyGroup` 的入口（词库导入等）必须先调

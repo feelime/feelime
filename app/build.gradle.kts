@@ -134,6 +134,70 @@ val checkEngineArtifacts = tasks.register("checkEngineArtifacts") {
             }
         }
 
+        // 可加载键位策略（14 键等外挂）：layout/manifest 必须与产物一致，
+        // 且 manifest 登记的 table 哈希必须就是随包 table——prism 的音节
+        // 编号与 table 耦合，源漂移会静默错词。清单外的 .schema.yaml/
+        // .prism.bin 一律拒收，防止生成器换名后旧产物混进 APK。
+        val addonsDir = File(projectDir, "src/main/assets/keyboard-addons")
+        if (addonsDir.isDirectory) {
+            val shippedTable = File(projectDir, "src/main/assets/engine-data/rime/luna_pinyin.table.bin")
+            val shippedTableSha = sha256(shippedTable)
+            addonsDir.listFiles()?.filter { it.isDirectory }?.forEach { dir ->
+                val manifestFile = File(dir, "manifest.json")
+                val layoutFile = File(dir, "layout.json")
+                if (!manifestFile.isFile || !layoutFile.isFile) {
+                    failures += "keyboard-addon ${dir.name}: missing manifest.json/layout.json"
+                    return@forEach
+                }
+                val manifest = groovy.json.JsonSlurper().parse(manifestFile) as Map<*, *>
+                val layout = groovy.json.JsonSlurper().parse(layoutFile) as Map<*, *>
+                val id = manifest["id"] as? String
+                if (id != dir.name || layout["id"] != id) {
+                    failures += "keyboard-addon ${dir.name}: id mismatch in manifest/layout"
+                }
+                if (manifest["version"] != layout["version"]) {
+                    failures += "keyboard-addon ${dir.name}: version mismatch manifest/layout"
+                }
+                if (manifest["tableSha256"] != shippedTableSha) {
+                    failures += "keyboard-addon ${dir.name}: tableSha256 does not match shipped luna_pinyin.table.bin"
+                }
+                val entries = manifest["schemas"] as List<Map<*, *>>
+                val listed = mutableSetOf<String>()
+                for (entry in entries) {
+                    val schemaId = entry["id"] as String
+                    val schema = File(dir, "schemas/$schemaId.schema.yaml")
+                    val prism = File(dir, "schemas/$schemaId.prism.bin")
+                    listed += schema.name
+                    listed += prism.name
+                    for ((file, key) in listOf(schema to "schemaSha256", prism to "prismSha256")) {
+                        if (!file.isFile) {
+                            failures += "keyboard-addon ${dir.name}: missing ${file.name}"
+                            continue
+                        }
+                        if (sha256(file) != entry[key] as String) {
+                            failures += "keyboard-addon ${dir.name}: ${file.name} hash mismatch"
+                        }
+                    }
+                    if (prism.isFile &&
+                        prism.length() != (entry["prismBytes"] as Number).toLong()
+                    ) {
+                        failures += "keyboard-addon ${dir.name}: ${prism.name} size mismatch"
+                    }
+                }
+                val layoutSchemas = layout["schemas"] as Map<*, *>
+                for ((_, schemaId) in layoutSchemas) {
+                    if (entries.none { it["id"] == schemaId }) {
+                        failures += "keyboard-addon ${dir.name}: layout schema $schemaId not in manifest"
+                    }
+                }
+                File(dir, "schemas").listFiles()?.forEach { f ->
+                    if (f.name !in listed) {
+                        failures += "keyboard-addon ${dir.name}: unlisted schemas/${f.name}"
+                    }
+                }
+            }
+        }
+
         if (failures.isNotEmpty()) {
             throw GradleException("engine artifact audit failed:\n  " + failures.joinToString("\n  "))
         }

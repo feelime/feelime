@@ -5549,59 +5549,76 @@ test('dp scheme switch: sep key and variant tables follow the hello', {since: '3
     equal(sepLabel(), '分词', 'unknown scheme falls back to ziranma');
 });
 
-// ------------------------------------------------ #36 双拼 14 键布局
-// 讯飞式：26 字母合并到 14 宽键帽（半区仍是标准单字母键），仅双拼模式
-// 生效；键帽小字 = 当前方案的韵母/声母（DP_KEYMAP 随 schema 生成）。
-test('dp14 layout: merged pairs render, halves stay single-letter keys (issue #36)', {since: '3.72.0'}, () => {
+// ------------------------------------------------ 可加载分组键位（#36 外挂化）
+// 14 键等分组键位不再内置在核心：布局/分组/模式来自 hello.kbAddon，
+// 一个分组 = 一个物理键，发组首代表码，引擎端由派生 schema 的 xlit
+// 把代表码解释成组内多个码元（T9 同构）。
+const ADDON14 = {
+    id: 'kb14', version: '1.0.0',
+    modes: ['pinyin', 'double-pinyin', 'direct'],
+    rows: [
+        { keys: ['qw', 'er', 'ty', 'ui', 'op'] },
+        { keys: ['as', 'df', 'gh', 'jk', 'l'], indent: true },
+        { keys: ['zx', 'cv', 'bn', 'm'], shift: true, backspace: true },
+    ],
+};
+
+test('grouped key layout: one physical key per group, representative code (issue #36)', {since: '3.73.133'}, () => {
     const w = fresh({ mode: 'double-pinyin' });
-    equal(w.document.querySelectorAll('#qwertyLayer .merge-pair').length, 0,
-        'default (26) double pinyin has no merged pairs');
+    equal(w.document.querySelectorAll('#qwertyLayer .kb-group').length, 0,
+        'default (26) double pinyin has no grouped keys');
+    // 旧原生只推 kbLayout 不推 kbAddon：键面必须回落 26 键，不能画半截。
     w.hello({ mode: 'double-pinyin', kbLayout: '14' });
-    const pairs = [...w.document.querySelectorAll('#qwertyLayer .merge-pair')];
-    equal(pairs.length, 12, '12 merged pairs across three rows (5+4+3)');
-    equal(pairs.every(p => p.children.length === 2), true, 'each pair holds two half keys');
-    // L、M 是普通单键（14 = 12 对 + 2 单键）。
-    equal(w.document.querySelector('#qwertyLayer [data-key="l"]').closest('.merge-pair'), null,
-        'L stays a plain key');
-    equal(w.document.querySelector('#qwertyLayer [data-key="m"]').closest('.merge-pair'), null,
-        'M stays a plain key');
-    const letters = [...w.document.querySelectorAll('#qwertyLayer [data-key]')]
+    equal(w.document.querySelectorAll('#qwertyLayer .kb-group').length, 0,
+        'kbLayout alone (old native) falls back to 26 keys');
+    w.hello({ mode: 'double-pinyin', kbLayout: '14', kbAddon: ADDON14 });
+    const groups = [...w.document.querySelectorAll('#qwertyLayer .kb-group')];
+    equal(groups.filter(g => g.dataset.group.length === 2).length, 12,
+        '12 two-letter groups across three rows (5+4+3)');
+    equal(groups.length, 14, '14 physical keys in the letter area');
+    equal(groups.every(g => g.tagName === 'BUTTON'), true,
+        'each group is one physical key (no half-key children)');
+    // L、M 是普通单键（14 = 12 组 + 2 单键），仍走 groupKey 但组长 1。
+    equal(groups.filter(g => g.dataset.group.length === 1).length, 2,
+        'L and M stay single-letter groups');
+    const reps = [...w.document.querySelectorAll('#qwertyLayer [data-key]')]
         .map(b => b.dataset.key).filter(k => /^[a-z]$/.test(k)).sort().join('');
-    equal(letters, 'abcdefghijklmnopqrstuvwxyz', 'all 26 letters present');
-    // 韵母小字不显示（验收二轮：键面溢出；方案键位图在设置页）。
-    const alt = k => {
-        const key = w.document.querySelector(`#qwertyLayer [data-key="${k}"]`);
-        return key.querySelector('.kb-alt').textContent;
-    };
-    equal(alt('q'), '1', 'merged keys show the plain qwerty digit hint');
-    // 验收三轮：贴合键帽保留每颗半区键自己的居中字母（无 glyph 覆盖层）。
-    const main = k => w.document.querySelector(`#qwertyLayer [data-key="${k}"]`).querySelector('.kb-main').textContent;
-    equal(main('q'), 'Q', 'half key keeps its own (uppercase) letter');
-    equal(main('w'), 'W', 'half key keeps its own (uppercase) letter');
-    equal(w.document.querySelector('#qwertyLayer .merge-pair').dataset.glyph,
-        undefined, 'no merged-glyph overlay data');
-    // 半区点击 = 单字母键（key 通道进引擎组合，与 26 键完全一致）。
+    equal(reps, 'abcdegj lmoqtuz'.replace(/ /g, ''),
+        'only group representatives are emitted (14 keys)');
+    // 键面显示组内全部字母。
+    const main = k => w.document.querySelector(`#qwertyLayer [data-key="${k}"]`)
+        .querySelector('.kb-main').textContent;
+    equal(main('q'), 'QW', 'group face shows both letters');
+    const alt = k => w.document.querySelector(`#qwertyLayer [data-key="${k}"]`)
+        .querySelector('.kb-alt').textContent;
+    equal(alt('q'), '', 'group face has no misleading single-key final hint');
+    // 整块触区发代表码，组内第二个字母没有独立触区。
     w.native.reset();
     w.tap(w.document.querySelector('#qwertyLayer [data-key="q"]'));
-    equal(w.native.of('key').slice(-1)[0].args[0], 'q', 'half-key tap sends the single letter');
-    // 方案切换重渲染仍工作（键面不变但 renderMode 路径要通）。
-    w.hello({ mode: 'double-pinyin', kbLayout: '14', dpScheme: 'flypy' });
-    equal(w.document.querySelectorAll('#qwertyLayer .merge-pair').length, 12,
-        'scheme switch keeps the merged pairs');
-    // 全局化：全拼/英文同样吃 14 键（用户点名），音形维持 26 键。
-    w.hello({ mode: 'pinyin', kbLayout: '14' });
-    equal(w.document.querySelectorAll('#qwertyLayer .merge-pair').length, 12,
-        'full pinyin honours the 14-key preference');
-    w.hello({ mode: 'direct', kbLayout: '14' });
-    equal(w.document.querySelectorAll('#qwertyLayer .merge-pair').length, 12,
-        'English honours the 14-key preference');
-    w.hello({ mode: 'flypy', kbLayout: '14' });
-    equal(w.document.querySelectorAll('#qwertyLayer .merge-pair').length, 0,
+    equal(w.native.of('key').slice(-1)[0].args[0], 'q', 'group tap sends the representative');
+    equal(w.document.querySelector('#qwertyLayer [data-key="w"]'), null,
+        'W has no separate touch target');
+    // 方案切换重渲染仍工作。
+    w.hello({ mode: 'double-pinyin', kbLayout: '14', dpScheme: 'flypy', kbAddon: ADDON14 });
+    equal(w.document.querySelectorAll('#qwertyLayer .kb-group').length, 14,
+        'scheme switch keeps the grouped keys');
+    // 策略声明的模式：全拼/英文同样吃 14 键；音形不在 modes 里，维持 26。
+    w.hello({ mode: 'pinyin', kbLayout: '14', kbAddon: ADDON14 });
+    equal(w.document.querySelectorAll('#qwertyLayer .kb-group').length, 14,
+        'full pinyin honours the grouped policy');
+    w.hello({ mode: 'direct', kbLayout: '14', kbAddon: ADDON14 });
+    equal(w.document.querySelectorAll('#qwertyLayer .kb-group').length, 14,
+        'English honours the grouped policy');
+    w.hello({ mode: 'flypy', kbLayout: '14', kbAddon: ADDON14 });
+    equal(w.document.querySelectorAll('#qwertyLayer .kb-group').length, 0,
         'shape-code layout stays 26-key');
-    // 回到双拼恢复 14 键。
-    w.hello({ mode: 'double-pinyin', kbLayout: '14' });
-    equal(w.document.querySelectorAll('#qwertyLayer .merge-pair').length, 12,
-        'returning to double pinyin restores the merged pairs');
+    w.hello({ mode: 'double-pinyin', kbLayout: '14', kbAddon: ADDON14 });
+    equal(w.document.querySelectorAll('#qwertyLayer .kb-group').length, 14,
+        'returning to double pinyin restores the grouped keys');
+    // 外挂失效（自定义基底等）：native 推 null，键面回落 26。
+    w.hello({ mode: 'double-pinyin', kbLayout: '14', kbAddon: null });
+    equal(w.document.querySelectorAll('#qwertyLayer .kb-group').length, 0,
+        'unavailable addon falls back to 26 keys');
 });
 
 test('typing stats: tile opens the keyboard-layer panel with the bridge data (issue #41)', {since: '3.73.4'}, () => {

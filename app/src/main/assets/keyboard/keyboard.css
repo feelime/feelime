@@ -792,20 +792,13 @@ body.landscape { --kb-gap: 4px; }
  * 公式与 kb-align-9 行内 kb-mod/kb-letter 同款，两处改动须同步。 */
 .kb-key.kb-unit-9 { width: calc(var(--kb-indent) + (100% - 2 * var(--kb-indent) - 8 * var(--kb-gap)) / 9); flex: none; }
 .kb-key.kb-unit-9.kb-bottom-num { width: calc((100% - 2 * var(--kb-indent) - 8 * var(--kb-gap)) / 9); }
-/* 14 键贴合（kb-align-dp14）：第二行 5 键帽 4 缝共 9 半键。第三行
- * 半键/键帽显式定宽与第二行等宽（消漂移），差值由两侧功能键均分。 */
-.kb-align-dp14 > .kb-letter { width: calc((100% - 2 * var(--kb-indent) - 4 * var(--kb-gap)) / 9); flex: none; }
-.kb-align-dp14 > .merge-pair { width: calc(2 * (100% - 2 * var(--kb-indent) - 4 * var(--kb-gap)) / 9); flex: none; }
-/* #36 双拼 14 键（验收反馈三轮）：相邻两字母贴合为一颗宽键帽——
- * 触摸判定保持半区（半区宽 ≥ 原 26 键键宽，分界无歧义）；中间一道
- * 分割线区分两个半区，每颗半区键保留自己的居中字母与上滑小字
- * （韵母小字仍不显示：键面溢出，方案键位图在设置页有）。 */
-.merge-pair { flex: 2; min-width: 0; display: flex; }
-.merge-pair .kb-key { flex: 1; min-width: 0; border-radius: 0; }
-.merge-pair .kb-key:first-child { border-radius: var(--radius-key) 0 0 var(--radius-key); }
-.merge-pair .kb-key:last-child { border-radius: 0 var(--radius-key) var(--radius-key) 0; }
-/* 分割线：面板底色细缝，视觉上等同键间 gap 的窄化版。 */
-.merge-pair .kb-key + .kb-key { border-left: 2px solid var(--panel); }
+/* 分组键位（可加载策略，14 键等）：每行按最宽行的单位数换算键宽，
+ * 分组键宽 = 组内字母数 × 单位宽。第三行填不满的宽度由两侧功能键
+ * 吸收，字母列与第二行对齐（z 落在 s 正下方）。 */
+.kb-align-grouped > .kb-group {
+    width: calc(var(--kb-span) * (100% - 2 * var(--kb-indent) - var(--kb-gaps) * var(--kb-gap)) / var(--kb-units));
+    flex: none;
+}
 /* Key height is the tunable variable (default 44). */
 .kb-key, .sym-tab {
     flex: 1;

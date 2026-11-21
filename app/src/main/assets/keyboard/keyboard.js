@@ -536,10 +536,6 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
         modeMenu: { el: 'modeMenu',      openClass: 'open',  close: 'closeModeMenu' },
     };
 
-    // 14 键贴合开放的模式（全拼/双拼/英文；音形四码、日文假名角标等
-    // 专业键面维持 26 键）。
-    const MERGEABLE_14 = new Set(['pinyin', 'double-pinyin', 'direct']);
-
     /** [panel:x] DSL 的面板白名单（#50）：runPanelStep 是唯一分发点，
      *  长按空格的虚拟定制键同样经此打开面板。#65 增补：emoji=数字键盘
      *  的表情子视图（工具栏 Emoji 按钮同款入口）、custom=符号面板定制
@@ -859,18 +855,9 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                 z: '@', x: '_', c: '#', v: '&', b: '?', n: '!', m: '…', '.': ',',
             },
         },
-        // 14 键贴合布局（拼音/双拼/英文的 kbLayout pref）：26 字母
-        // 两两合并到 14 个宽键帽，'|' 分组（L、M 单键）。合并对内两颗
-        // 半区仍是标准 kb-key（data-key=单字母），长按弹层/分词/引擎
-        // 全链路零改动——减少误触的来源是键帽变宽、行内缝隙减半。键帽
-        // 显示两字母并排居中（韵母小字不显示，方案键位图在设置页有）。
-        dp14: {
-            rows: [
-                'qw|er|ty|ui|op',
-                { keys: 'as|df|gh|jk|l', indent: true },
-                { keys: 'zx|cv|bn|m', shift: true, backspace: true },
-            ],
-        },
+        // 分组键位（14 键等）不在这里内置：键行/分组/代表键由可加载的
+        // 键位策略（keyboard-addons/<id>/layout.json）随 hello 下发，
+        // 核心只提供渲染与发键机制。
         // French uses standard QWERTY (no AZERTY); accent candidates
         // follow the design section 6.2 fixture exactly.
         // French long-press set: a gains ä and o gains ö -
@@ -1716,6 +1703,9 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             this.editSelecting = false;
             // #36 双拼 14 键布局（hello 推送，"26"|"14"，仅双拼模式生效）。
             this.kbLayout = '26';
+            // 可加载键位策略（hello.kbAddon）：行/分组/模式由外挂数据
+            // 决定，核心不内置 14 键布局。
+            this.kbAddon = null;
             // 法语候选大小写循环（用户需求）：null=原样 'cap'=首字母大写
             // 'upper'=全大写；组合期生效，组合结束归零。
             this.caseMode = null;
@@ -2821,11 +2811,9 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                     this.renderSymbols();
                 }
             }
-            // 字母键盘布局（kbLayout pref，拼音/双拼/英文生效）：14 键
-            // 把相邻字母贴合为宽键帽；音形/日文等专业模式维持 26 键。
-            this.renderLetters(config.layout === 'qwerty'
-                && MERGEABLE_14.has(this.mode) && this.kbLayout === '14'
-                ? 'dp14' : config.layout);
+            // 分组键位（14 键等）来自可加载策略 hello.kbAddon；策略只接管
+            // 它声明的模式，音形/日文等专业键面维持原布局。
+            this.renderLetters(this.letterLayoutName());
             // 手写是唯一改键盘总高的模式：进出/旋转都把总高切回当前
             // 模式的值（进入=面板高度，离开=该方向已存高度）。
             this.applyModeHeight();
@@ -2833,6 +2821,15 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             // renderMode is invoked on every mode change INCLUDING the one a
             // degrade/recovery event carries; the badge must survive it.
             this.renderDegradeBadge();
+        }
+
+        /** 当前模式应渲染的字母层：可加载策略覆盖它声明的模式，
+         *  其余（音形/日文等）走模式自带布局。 */
+        letterLayoutName() {
+            const config = MODES[this.mode] || MODES.direct;
+            const grouped = this.kbAddon && Array.isArray(this.kbAddon.modes)
+                && this.kbAddon.modes.includes(this.mode);
+            return grouped && config.layout === 'qwerty' ? 'addon' : config.layout;
         }
 
         renderLetters(layoutName) {
@@ -2855,8 +2852,29 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             }
             this.t9SymBar = false;
             if (!this.composing) this.setToolbarYield(this.assocWords.length > 0);
-            const layout = LAYOUTS[layoutName] || LAYOUTS.qwerty;
-            // keyAltHint 需要知道当前键面（dp14 显示韵母小字而非符号）。
+            const layout = layoutName === 'addon' && this.kbAddon
+                ? { rows: this.kbAddon.rows }
+                : LAYOUTS[layoutName] || LAYOUTS.qwerty;
+            // 分组键位（外挂）行对齐：所有行按最宽一行换算单位宽，
+            // 第三行填不满的宽度由两侧功能键吸收（z 仍落在 s 正下方）。
+            let groupUnits = 9;
+            let groupGaps = 4;
+            if (layoutName === 'addon') {
+                const widths = (layout.rows || []).map(definition => {
+                    const config = typeof definition === 'string'
+                        ? { keys: definition } : definition;
+                    const groups = Array.isArray(config.keys)
+                        ? config.keys
+                        : String(config.keys).split('|');
+                    return {
+                        units: groups.reduce((n, g) => n + String(g).length, 0),
+                        gaps: Math.max(0, groups.length - 1),
+                    };
+                });
+                groupUnits = Math.max(1, ...widths.map(w => w.units));
+                groupGaps = Math.max(0, ...widths.map(w => w.gaps));
+            }
+            // keyAltHint 需要知道当前键面（分组键位不显示单键韵母小字）。
             this.lettersLayout = layoutName;
             // E: the folded landscape layout is REVERTED - user
             // report: the mixed bottom rows broke muscle memory and the
@@ -2868,20 +2886,22 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             layout.rows.forEach(definition => {
                 const config = typeof definition === 'string' ? { keys: definition } : definition;
                 const row = this.row(config.indent);
+                const grouped = Array.isArray(config.keys);
                 // #59 行对齐：shift+退格行（字母区第三行）的字母与第二行
                 // 同宽——CSS 按第二行几何出公式：qwerty 家族 9 字母 8 缝
-                //（kb-align-9）、俄语 11 字母 10 缝（kb-align-11）、14 键
-                // 贴合 9 半键 4 缝且第三行带 merge-pair（kb-align-dp14）。
-                // 差值由两侧功能键吸收（z 落在 s 正下方）。
-                if (config.shift && config.backspace) {
+                //（kb-align-9）、俄语 11 字母 10 缝（kb-align-11）、分组
+                // 键位按最宽行的单位数（kb-align-grouped，第三行由两侧
+                // 功能键吸收差值，z 落在 s 正下方）。
+                if (grouped) {
+                    row.classList.add('kb-align-grouped');
+                    row.style.setProperty('--kb-units', String(groupUnits));
+                    row.style.setProperty('--kb-gaps', String(groupGaps));
+                } else if (config.shift && config.backspace) {
                     const indentDef = layout.rows.find(r =>
                         typeof r === 'object' && r.indent && r.keys);
                     const indentKeys = String(indentDef ? indentDef.keys : '');
-                    const paired = indentKeys.includes('|') ||
-                        String(config.keys).includes('|');
                     const letters = indentKeys.replace(/\|/g, '').length;
-                    if (paired) row.classList.add('kb-align-dp14');
-                    else if (letters === 9) row.classList.add('kb-align-9');
+                    if (letters === 9) row.classList.add('kb-align-9');
                     else if (letters === 11) row.classList.add('kb-align-11');
                 }
                 if (config.shift) {
@@ -2904,25 +2924,11 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                             : this.specialKey('sep', t("分词"), () => this.call(() => Native.key("'", this.token)), 'kb-wide-1_4 kb-mod sep'))
                         : this.specialKey('shift', ICONS.shift, () => this.toggleShift(), 'kb-wide-1_4 kb-mod shift', 'lock'));
                 }
-                // '|' 分组（dp14）：含 '|' 的键串按组切，两字母组渲染为
-                // merge-pair 宽键帽内的两颗半区标准键。普通布局（qwerty
-                // 等）不含 '|'，走原逐键路径——两字母整行也不会被误判。
-                if (String(config.keys).includes('|')) {
-                    String(config.keys).split('|').forEach(group => {
-                        // 单字母组（L、M）：普通键，不进 pair。
-                        if (group.length === 1) {
-                            row.append(this.letterKey(group));
-                            return;
-                        }
-                        // 14 键贴合（验收反馈三轮）：两颗半区标准键贴成
-                        // 一颗宽键帽（中间分割线与每键字母/上滑小字由
-                        // CSS 保留）；触摸判定保持半区（半区宽 ≥ 原
-                        // 26 键键宽，且分界无歧义）。
-                        const pair = document.createElement('div');
-                        pair.className = 'merge-pair';
-                        [...group].forEach(key => pair.append(this.letterKey(key)));
-                        row.append(pair);
-                    });
+                // 分组键位（外挂策略）：一个分组就是一个物理键，发代表
+                // 码（组首字母），由派生 schema 的 xlit 投影解释组内其他
+                // 字母。普通 qwerty 行仍是逐字符键。
+                if (grouped) {
+                    config.keys.forEach(group => row.append(this.groupKey(String(group))));
                 } else {
                     [...config.keys].forEach(key => row.append(this.letterKey(key)));
                 }
@@ -4285,6 +4291,19 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             button.querySelector('.kb-alt').textContent = this.keyAltHint(key);
             button.addEventListener('click', () => this.sendKey(key));
             this.bindTouch(button);
+            return button;
+        }
+
+        /** 分组键（外挂策略）：整块一个触区，data-key 是代表码；键面
+         *  显示组内全部字母（如 QW）。单键韵母小字会误导（组内两键的
+         *  韵母不同），这里留空。 */
+        groupKey(group) {
+            const button = this.letterKey(group[0]);
+            button.classList.add('kb-group');
+            button.dataset.group = group;
+            button.style.setProperty('--kb-span', String(group.length));
+            const alt = button.querySelector('.kb-alt');
+            if (alt) alt.textContent = '';
             return button;
         }
 
@@ -6126,7 +6145,9 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                 // T9 键（.t9-group 固定字形）与挂 data-key 的 mic 没有主字
                 // span——键面固定，大小写切换不适用。
                 if (!main) return;
-                main.textContent = (chinese || upper) ? key.toUpperCase() : key;
+                // 分组键显示整组字母（QW）；单键仍是代表码的大小写形态。
+                const glyph = button.dataset.group || key;
+                main.textContent = (chinese || upper) ? glyph.toUpperCase() : glyph;
             });
             // The slot's main glyph is ，(what a tap commits
             // via the punctuator) and the alt previews the flick-up 。.
@@ -6642,7 +6663,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
         rerenderLangKeys() {
             const qwerty = document.getElementById('qwertyLayer');
             if (qwerty && !qwerty.hidden) {
-                this.renderLetters((MODES[this.mode] || MODES.direct).layout);
+                this.renderLetters(this.letterLayoutName());
             }
         }
 
@@ -7781,6 +7802,8 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             const upper = this.shift || this.caps;
             document.querySelectorAll('#qwertyLayer [data-key]').forEach(button => {
                 const key = button.dataset.key;
+                // 分组键的键面是整组字母（QW），不参与 F 键标签切换。
+                if (button.classList.contains('kb-group')) return;
                 if (!FN_KEYS[key]) return; // updateLabels owns every other state
                 const main = button.querySelector('.kb-main');
                 const alt = button.querySelector('.kb-alt');
@@ -11637,6 +11660,13 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             const raw = this.mode === 'pinyin'
                 ? (this.lastRawInput || '').trim().replace(/ +/g, "'")
                 : (this.lastRawInput || '').replace(/ /g, '');
+            // 分组键位（外挂）：解析变体表按 26 键字母推导，代表码不是
+            // 原键位，首版不提供变体（正式支持需按投影关系生成解析数据）。
+            if (this.kbAddon && Array.isArray(this.kbAddon.modes)
+                && this.kbAddon.modes.includes(this.mode)) {
+                column.hidden = true;
+                return;
+            }
             // Pin the list to the parse the area was opened with: switching
             // to xc'an moves the highlight but keeps x'an/xd'an/xi'an/...
             // listed (a list rebuilt from the new raw would shrink to its
@@ -13184,7 +13214,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                 // 备份缺席语言键 = 导出方用默认语言（zh），不能沿用本机旧值。
                 uiLocale = String((stores || {})['feelime_ui_locale'] || (localeRemoved ? 'zh' : uiLocale));
                 translateStaticUi();
-                this.renderLetters((MODES[this.mode] || MODES.direct).layout);
+                this.renderLetters(this.letterLayoutName());
                 this.renderSymbolCats();
             }
             this.updateLabels();
@@ -13742,7 +13772,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             dpScheme = nextScheme;
             this.qConfirm('dpScheme', dpScheme);
             // 字母键盘布局（kbLayout pref，"26"|"14"）：变化即重渲染当前
-            // 键面（renderMode 内部按 pref 换 dp14/qwerty 布局）。
+            // 键面（renderMode 内部按外挂策略/内置布局渲染）。
             // 长按空格动作（#50/#56）：空格 mic 小标与 data-lp 圆点只在
             // spaceKey() 构建时读——推送只改字段不重渲染的话，改掉后
             // 图标残留到下一次 renderMode、WebView 重启时构造器默认值
@@ -13766,12 +13796,19 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             const nextKbLayout = payload.kbLayout === '14' ? '14' : '26';
             const kbLayoutChanged = nextKbLayout !== this.kbLayout;
             this.kbLayout = nextKbLayout;
+            // 可加载键位策略：键行/分组/模式随 hello 下发；旧 APK 不带
+            // kbAddon → null，键面回落 26 键（与引擎选 schema 同口径）。
+            const nextAddon = payload.kbAddon && payload.kbAddon.id &&
+                Array.isArray(payload.kbAddon.rows)
+                ? payload.kbAddon : null;
+            const addonChanged = JSON.stringify(nextAddon) !== JSON.stringify(this.kbAddon);
+            this.kbAddon = nextAddon;
             // #87：hello 是 selectMode（工具栏面板/快捷对翻对/设置页）的
             // 统一回推路径——这里确定性刷新候选条形态的快捷切换键，
             // adoptQuickPair 之后的 quickPair 已是新对（cn-sub 目标准确）。
             this.updateHwModeTag();
             if (modeChanged) this.renderMode();
-            else if (kbLayoutChanged && MERGEABLE_14.has(this.mode)) {
+            else if (kbLayoutChanged || addonChanged) {
                 this.renderMode();
             } else if (spaceHoldChanged || spaceTextChanged) {
                 this.renderMode();
@@ -13782,12 +13819,12 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             // keeps a rebuild from re-toasting the failure it reports.
             this.applyEngineLifecycle({ ...payload, snapshot: true });
             if (schemeChanged && this.mode === 'double-pinyin') {
-                // renderMode（非 renderLetters）：dp14 的布局判断在
-                // renderMode，方案变化统一走它重渲染。
+                // 方案变化统一走 renderMode 重渲染（分组键位的 sep
+                // 键面与 schema 槽位都随方案切换）。
                 this.renderMode();
             }
             if (localeChanged) {
-                this.renderLetters((MODES[this.mode] || MODES.direct).layout);
+                this.renderLetters(this.letterLayoutName());
                 this.renderSymbolCats();
                 this.updateLabels();
                 // The nine-pad (and its emoji sub-view) prints t()-labels -

@@ -82,6 +82,9 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
      *  the height stale-read until this epoch check fires on show). */
     private var keyboardPrefsEpoch = 0
     private var appliedKeyboardPrefsEpoch = 0
+    /** 当前会话生效的键位策略（26/14）：外挂 schema 与键面必须同源切换，
+     *  偏好变化时重建引擎会话。 */
+    private var activeKbLayout: String = "26"
     private var assetStore: KeyboardAssetStore? = null
     private var state = VoiceState.IDLE
     private var acceptAsrResults = false
@@ -536,6 +539,20 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
                 (keyboardView?.parent as? View)?.requestLayout()
                 // #39 横屏透明度改窗口涂层，pref 变更即重涂。
                 applyChromeColor()
+                // 键位策略（14 键外挂）变更：键面随 hello 重绘，引擎必须
+                // 同步换成该布局的派生 schema——只换键面会出现「按代表码、
+                // 引擎还认 26 键」的假候选。
+                val layout = readKbLayout(this@FeelimeService)
+                if (layout != activeKbLayout) {
+                    activeKbLayout = layout
+                    if (coordinator.currentMode ==
+                        com.feelime.ime.engine.InputMode.PINYIN ||
+                        coordinator.currentMode ==
+                        com.feelime.ime.engine.InputMode.DOUBLE_PINYIN
+                    ) {
+                        coordinator.recreateEngineSession { }
+                    }
+                }
                 // #H 形态档位变更（design §7 六审 P1-6）：重推 hello 之外
                 // 必须重评估 input view 显示（follow↔candidates/full 的
                 // onEvaluateInputViewShown 结果反转，仅推 hello 不触发
@@ -795,6 +812,7 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
             // #39：横屏藏导航条（onWindowShown 会重放，这里只是尽早）。
             applyLandscapeNavBars()
         }
+        activeKbLayout = readKbLayout(this)
         Diagnostics.refresh(this)
         // 收起取证：refresh 的进程分节行只在进程首建时写一次，service
         // 同进程内销毁重建（IMS 回收输入法实例）也要留痕——与 destroy
@@ -2988,6 +3006,10 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
             .put("keyL", readKeyL(this))
             .put("toolbarLayout", readToolbarLayout(this))
             .put("kbLayout", readKbLayout(this))
+            // 可加载键位策略（14 键等）：键面数据随 hello 下发，核心不再
+            // 内置分组布局。外挂不可用（自定义基底等）时为 null → 键盘
+            // 回落 26 键，与引擎选 schema 的口径一致。
+            .put("kbAddon", com.feelime.ime.engine.KeyboardAddonStore.hello(this))
             .put("spaceHoldTap", readSpaceHoldTap(this))
             .put("voiceOnSpace", readVoiceOnSpace(this))
             .put("associationOn", readAssociation(this))
