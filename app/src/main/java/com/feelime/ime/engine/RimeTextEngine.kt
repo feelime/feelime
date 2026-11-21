@@ -31,6 +31,8 @@ class RimeTextEngine(
     private var displayCaret = -1
     private var rawLen = 0
 
+    override fun schemaId(): String = schemaId
+
     override fun startNative() {
         // librime setup is process-global and must run exactly once: a second
         // rimeInitialize() in the same process deadlocks. Sessions per schema
@@ -273,6 +275,16 @@ class RimeTextEngine(
             is EngineCommand.Reset -> synchronized(gate) {
                 NativeSmoke.rimeDestroySession(session)
                 session = NativeSmoke.rimeCreateSession(schemaId)
+                if (session == 0L) {
+                    // 与 Start 同口径：建句柄失败必须走 ERROR → degrade，
+                    // 否则 stateEvent 会对着死句柄发 READY，键面长期停在
+                    // 「外挂 schema 已就绪」而实际没有任何会话。
+                    com.feelime.ime.Diagnostics.log(
+                        "engine",
+                        "rime resetSessionFailed schema=$schemaId",
+                    )
+                    throw EngineFailure(EngineCode.ENGINE_INIT_FAILED)
+                }
                 viewPage = 0
                 emit(stateEvent())
             }

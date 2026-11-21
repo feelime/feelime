@@ -58,3 +58,6 @@ app/src/modelAssets
 feelime-keyboard*.zip
 !test-fixtures/*.zip
 .claude/
+
+# 分组键位生成器的草稿输出（--no-compile）
+addons/*/preview/

@@ -606,9 +606,19 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
     };
     const dynamicWeekNames = ['日', '一', '二', '三', '四', '五', '六'];
 
-    function dynamicCandidatesFor(raw, mode) {
+    function dynamicCandidatesFor(raw, mode, project) {
         if (mode !== 'pinyin' && mode !== 'double-pinyin') return [];
         let spec = DYNAMIC_INPUT_CODES[raw];
+        // 分组键位下引擎拿到的码已被投影（time → tume）：用同一投影
+        // 还原注册码，否则池头日期/时间候选永远不出现。
+        if (!spec && typeof project === 'function') {
+            for (const code of Object.keys(DYNAMIC_INPUT_CODES)) {
+                if (project(code) === raw) {
+                    spec = DYNAMIC_INPUT_CODES[code];
+                    break;
+                }
+            }
+        }
         if (!spec) return [];
         if (!spec.head && mode !== 'pinyin') return [];
         const now = new Date();
@@ -2827,9 +2837,33 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
          *  其余（音形/日文等）走模式自带布局。 */
         letterLayoutName() {
             const config = MODES[this.mode] || MODES.direct;
-            const grouped = this.kbAddon && Array.isArray(this.kbAddon.modes)
+            // direct（英文/密码/数字）永远 26 键：旧策略若把 direct 写进
+            // modes，也不能让英文直出落到分组键面（会缺独立 w 等键）。
+            const grouped = this.mode !== 'direct' && this.kbAddon &&
+                Array.isArray(this.kbAddon.modes)
                 && this.kbAddon.modes.includes(this.mode);
             return grouped && config.layout === 'qwerty' ? 'addon' : config.layout;
+        }
+
+        /** 把 26 键码投影成分组键码（常用语/动态词码与引擎同源）。
+         *  非分组模式原样返回。 */
+        groupCode(text) {
+            if (!text || !this.kbAddon || !Array.isArray(this.kbAddon.modes) ||
+                !this.kbAddon.modes.includes(this.mode)) return text;
+            if (!this._groupMap || this._groupMapFor !== this.kbAddon.id) {
+                const map = {};
+                (this.kbAddon.rows || []).forEach(row => {
+                    const groups = Array.isArray(row.keys)
+                        ? row.keys : String(row.keys || '').split('|');
+                    groups.forEach(group => {
+                        const rep = String(group)[0];
+                        for (const ch of String(group)) map[ch] = rep;
+                    });
+                });
+                this._groupMap = map;
+                this._groupMapFor = this.kbAddon.id;
+            }
+            return [...text].map(ch => this._groupMap[ch] || ch).join('');
         }
 
         renderLetters(layoutName) {
@@ -2855,24 +2889,25 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             const layout = layoutName === 'addon' && this.kbAddon
                 ? { rows: this.kbAddon.rows }
                 : LAYOUTS[layoutName] || LAYOUTS.qwerty;
-            // 分组键位（外挂）行对齐：所有行按最宽一行换算单位宽，
-            // 第三行填不满的宽度由两侧功能键吸收（z 仍落在 s 正下方）。
-            let groupUnits = 9;
-            let groupGaps = 4;
+            // 分组键位（外挂）行对齐：每行按自身可用宽度分配单位宽；
+            // shift 行沿用缩进行的单位宽，保证 z 落在 s 正下方（第三行
+            // 填不满的宽度由两侧功能键吸收）。
+            const groupRowMetrics = definition => {
+                const config = typeof definition === 'string'
+                    ? { keys: definition } : definition;
+                const groups = Array.isArray(config.keys)
+                    ? config.keys
+                    : String(config.keys).split('|');
+                return {
+                    units: Math.max(1, groups.reduce((n, g) => n + String(g).length, 0)),
+                    gaps: Math.max(0, groups.length - 1),
+                };
+            };
+            let groupAlignRef = null;
             if (layoutName === 'addon') {
-                const widths = (layout.rows || []).map(definition => {
-                    const config = typeof definition === 'string'
-                        ? { keys: definition } : definition;
-                    const groups = Array.isArray(config.keys)
-                        ? config.keys
-                        : String(config.keys).split('|');
-                    return {
-                        units: groups.reduce((n, g) => n + String(g).length, 0),
-                        gaps: Math.max(0, groups.length - 1),
-                    };
-                });
-                groupUnits = Math.max(1, ...widths.map(w => w.units));
-                groupGaps = Math.max(0, ...widths.map(w => w.gaps));
+                const indentRow = (layout.rows || []).find(r =>
+                    typeof r === 'object' && r.indent && Array.isArray(r.keys));
+                if (indentRow) groupAlignRef = groupRowMetrics(indentRow);
             }
             // keyAltHint 需要知道当前键面（分组键位不显示单键韵母小字）。
             this.lettersLayout = layoutName;
@@ -2890,12 +2925,17 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                 // #59 行对齐：shift+退格行（字母区第三行）的字母与第二行
                 // 同宽——CSS 按第二行几何出公式：qwerty 家族 9 字母 8 缝
                 //（kb-align-9）、俄语 11 字母 10 缝（kb-align-11）、分组
-                // 键位按最宽行的单位数（kb-align-grouped，第三行由两侧
-                // 功能键吸收差值，z 落在 s 正下方）。
+                // 键位每行按自身宽度分配单位宽（kb-align-grouped）；
+                // 缩进行与 shift 行扣掉两侧 indent，shift 行复用缩进行的
+                // 单位宽（z 落在 s 正下方，差值由功能键吸收）。
                 if (grouped) {
+                    const own = groupRowMetrics(config);
+                    const ref = (config.shift && config.backspace && groupAlignRef)
+                        ? groupAlignRef : own;
                     row.classList.add('kb-align-grouped');
-                    row.style.setProperty('--kb-units', String(groupUnits));
-                    row.style.setProperty('--kb-gaps', String(groupGaps));
+                    if (config.indent || config.shift) row.classList.add('kb-align-inset');
+                    row.style.setProperty('--kb-units', String(ref.units));
+                    row.style.setProperty('--kb-gaps', String(ref.gaps));
                 } else if (config.shift && config.backspace) {
                     const indentDef = layout.rows.find(r =>
                         typeof r === 'object' && r.indent && r.keys);
@@ -11389,13 +11429,13 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             // （xingqi → 星期日）撞词时去重，避免同文双格。设置开关关掉
             // 时整体不注入（date/time/week 与拼音码一起停）。
             const dyn = (raw && this.dynamicDateTimeOn !== false
-                ? dynamicCandidatesFor(raw, this.mode) : [])
+                ? dynamicCandidatesFor(raw, this.mode, text => this.groupCode(text)) : [])
                 .filter(item => !engineTexts.has(item.text));
             const exact = [];
             const prefix = [];
             if (raw) {
                 (this.favoriteItems || []).forEach(item => {
-                    const code = (item.code || '').toLowerCase();
+                    const code = this.groupCode((item.code || '').toLowerCase());
                     if (!code || !raw.startsWith(code)) return;
                     if (engineTexts.has(item.text)) return;
                     (raw === code ? exact : prefix).push({
@@ -13803,6 +13843,11 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                 ? payload.kbAddon : null;
             const addonChanged = JSON.stringify(nextAddon) !== JSON.stringify(this.kbAddon);
             this.kbAddon = nextAddon;
+            // 同 id 换 rows/版本时投影表必须失效（缓存键只看 id 不够）。
+            if (addonChanged) {
+                this._groupMap = null;
+                this._groupMapFor = null;
+            }
             // #87：hello 是 selectMode（工具栏面板/快捷对翻对/设置页）的
             // 统一回推路径——这里确定性刷新候选条形态的快捷切换键，
             // adoptQuickPair 之后的 quickPair 已是新对（cn-sub 目标准确）。

@@ -289,34 +289,7 @@ object CustomPhraseStore {
         }
         return try {
             val root = JSONObject(file.readText())
-            val items = ArrayList<Pair<String, String>>()
-            val array = root.optJSONArray("items") ?: JSONArray()
-            for (i in 0 until array.length()) {
-                val item = array.optJSONObject(i) ?: continue
-                val text = item.optString("text")
-                val code = item.optString("code")
-                if (text.isNotEmpty() && code.isNotEmpty()) items.add(text to code)
-            }
-            val imported = ArrayList<Pair<String, String>>()
-            val importedArray = root.optJSONArray("imported") ?: JSONArray()
-            for (i in 0 until importedArray.length()) {
-                val item = importedArray.optJSONObject(i) ?: continue
-                val text = item.optString("text")
-                val code = item.optString("code")
-                if (text.isNotEmpty() && code.isNotEmpty()) imported.add(text to code)
-            }
-            val user = ArrayList<Pair<String, String>>()
-            val userArray = root.optJSONArray("user") ?: JSONArray()
-            for (i in 0 until userArray.length()) {
-                val item = userArray.optJSONObject(i) ?: continue
-                val text = item.optString("text")
-                val code = item.optString("code")
-                if (text.isNotEmpty() && code.isNotEmpty()) user.add(text to code)
-            }
-            val state = State(root.optBoolean("enabled", true), items, imported, user,
-                root.optBoolean("englishEnabled", true),
-                readSymbolRanks(root), readRankAll(root),
-                root.optBoolean("symbolFreqSort", false))
+            val state = parseState(root)
             if (root.optInt("derive", 1) != DERIVE_VERSION) {
                 save(context, state.enabled, state.items, state.imported, state.user,
                     englishEnabled = state.englishEnabled,
@@ -331,6 +304,53 @@ object CustomPhraseStore {
                 )
             }
             state
+        } catch (_: Exception) {
+            State(true, DEFAULT_ITEMS)
+        }
+    }
+
+    private fun parseState(root: JSONObject): State {
+        val items = ArrayList<Pair<String, String>>()
+        val array = root.optJSONArray("items") ?: JSONArray()
+        for (i in 0 until array.length()) {
+            val item = array.optJSONObject(i) ?: continue
+            val text = item.optString("text")
+            val code = item.optString("code")
+            if (text.isNotEmpty() && code.isNotEmpty()) items.add(text to code)
+        }
+        val imported = ArrayList<Pair<String, String>>()
+        val importedArray = root.optJSONArray("imported") ?: JSONArray()
+        for (i in 0 until importedArray.length()) {
+            val item = importedArray.optJSONObject(i) ?: continue
+            val text = item.optString("text")
+            val code = item.optString("code")
+            if (text.isNotEmpty() && code.isNotEmpty()) imported.add(text to code)
+        }
+        val user = ArrayList<Pair<String, String>>()
+        val userArray = root.optJSONArray("user") ?: JSONArray()
+        for (i in 0 until userArray.length()) {
+            val item = userArray.optJSONObject(i) ?: continue
+            val text = item.optString("text")
+            val code = item.optString("code")
+            if (text.isNotEmpty() && code.isNotEmpty()) user.add(text to code)
+        }
+        return State(
+            root.optBoolean("enabled", true), items, imported, user,
+            root.optBoolean("englishEnabled", true),
+            readSymbolRanks(root), readRankAll(root),
+            root.optBoolean("symbolFreqSort", false),
+        )
+    }
+
+    /** 只读快照（hello / 状态推送用）：不种子、不迁移、不写任何文件。
+     *  hello 可能落在备份换目录的后台窗口里，带写副作用的 load 会与
+     *  rime-user 的两次 rename 抢目录。 */
+    @Synchronized
+    fun snapshot(context: Context): State {
+        val file = jsonFile(context)
+        if (!file.isFile) return State(true, DEFAULT_ITEMS)
+        return try {
+            parseState(JSONObject(file.readText()))
         } catch (_: Exception) {
             State(true, DEFAULT_ITEMS)
         }

@@ -5,11 +5,10 @@
     "zh": "14 键",
     "en": "14 keys"
   },
-  "version": "1.0.1",
+  "version": "1.0.2",
   "modes": [
     "pinyin",
-    "double-pinyin",
-    "direct"
+    "double-pinyin"
   ],
   "rows": [
     {

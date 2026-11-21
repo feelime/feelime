@@ -234,6 +234,12 @@ class TextInputCoordinator(
     private var pairedDelete: PairedDelete? = null
 
     val currentMode: InputMode get() = mode
+
+    /** 当前会话实际使用的 rime schema（非 rime/Direct 为 null）。键位
+     *  外挂的键面只认这一个来源，避免「hello 说外挂可用、会话却回落
+     *  26 键」的两套真相。 */
+    var sessionSchemaId: String? = null
+        private set
     /** #103 组合是否活跃（scrub 首批判定用）：private 字段非 volatile，
      *  读取线程与引擎线程的误差最多让首批锁定到另一目标——锁定后
      *  手势期内不再变，语义安全。 */
@@ -1617,6 +1623,7 @@ class TextInputCoordinator(
             beginClose(warmupEngine, warmupStamp, background)
         }
         mode = InputMode.DIRECT
+        sessionSchemaId = null
         engineSessionGeneration += 1
         stamp = EngineStamp(editorGeneration, engineSessionGeneration, mode)
         lastAppliedRevision = 0
@@ -1724,9 +1731,12 @@ class TextInputCoordinator(
             // TARGET mode's label with no event and no flag — the exact
             // invisible-degradation shape reported in the field. Route it
             // through the unified transition (mode-fallback §1).
+            sessionSchemaId = null
             degradeToDirect(next, DegradeReason.ENGINE_FACTORY_FAILED)
             return
         }
+        // 记录目标会话的 schema（warmup 期也以目标为准；Direct 为 null）。
+        sessionSchemaId = target.schemaId()
         engineMatchesMode = servesDirectly(next) || background == null
         if (servesDirectly(next) || background == null) {
             engine = target

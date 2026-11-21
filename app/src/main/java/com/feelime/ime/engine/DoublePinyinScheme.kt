@@ -22,8 +22,12 @@ object DoublePinyinScheme {
     )
 
     fun resolve(context: Context): String {
-        val stored = context.getSharedPreferences(PREF_FILE, Context.MODE_PRIVATE)
-            .getString(PREF_KEY, null) ?: return "ziranma"
+        // getString 对错类型（旧备份/被改坏的 pref）会抛 ClassCastException；
+        // 服务启动路径会读它，不能因为一个坏偏好整条输入法起不来。
+        val stored = runCatching {
+            context.getSharedPreferences(PREF_FILE, Context.MODE_PRIVATE)
+                .getString(PREF_KEY, null)
+        }.getOrNull() ?: return "ziranma"
         return if (stored in schemaIds) stored else "ziranma"
     }
 

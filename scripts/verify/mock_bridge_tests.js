@@ -5553,15 +5553,8 @@ test('dp scheme switch: sep key and variant tables follow the hello', {since: '3
 // 14 键等分组键位不再内置在核心：布局/分组/模式来自 hello.kbAddon，
 // 一个分组 = 一个物理键，发组首代表码，引擎端由派生 schema 的 xlit
 // 把代表码解释成组内多个码元（T9 同构）。
-const ADDON14 = {
-    id: 'kb14', version: '1.0.0',
-    modes: ['pinyin', 'double-pinyin', 'direct'],
-    rows: [
-        { keys: ['qw', 'er', 'ty', 'ui', 'op'] },
-        { keys: ['as', 'df', 'gh', 'jk', 'l'], indent: true },
-        { keys: ['zx', 'cv', 'bn', 'm'], shift: true, backspace: true },
-    ],
-};
+// 直接读取随包策略，避免手写 fixture 与真实 layout 漂移（codex review）。
+const ADDON14 = require('../../app/src/main/assets/keyboard-addons/kb14/layout.json');
 
 test('grouped key layout: one physical key per group, representative code (issue #36)', {since: '3.73.133'}, () => {
     const w = fresh({ mode: 'double-pinyin' });
@@ -5606,9 +5599,11 @@ test('grouped key layout: one physical key per group, representative code (issue
     w.hello({ mode: 'pinyin', kbLayout: '14', kbAddon: ADDON14 });
     equal(w.document.querySelectorAll('#qwertyLayer .kb-group').length, 14,
         'full pinyin honours the grouped policy');
+    // 英文直出没有引擎投影：代表码会吞掉组内第二个字母（f/h/i/k…
+    // 全都打不出来），策略不声明 direct，英文维持 26 键。
     w.hello({ mode: 'direct', kbLayout: '14', kbAddon: ADDON14 });
-    equal(w.document.querySelectorAll('#qwertyLayer .kb-group').length, 14,
-        'English honours the grouped policy');
+    equal(w.document.querySelectorAll('#qwertyLayer .kb-group').length, 0,
+        'English stays 26-key (no engine projection for direct)');
     w.hello({ mode: 'flypy', kbLayout: '14', kbAddon: ADDON14 });
     equal(w.document.querySelectorAll('#qwertyLayer .kb-group').length, 0,
         'shape-code layout stays 26-key');
@@ -5619,6 +5614,26 @@ test('grouped key layout: one physical key per group, representative code (issue
     w.hello({ mode: 'double-pinyin', kbLayout: '14', kbAddon: null });
     equal(w.document.querySelectorAll('#qwertyLayer .kb-group').length, 0,
         'unavailable addon falls back to 26 keys');
+});
+
+test('grouped layout: projected dynamic codes + direct stays 26 under old policy', {since: '3.73.134'}, () => {
+    const w = fresh({ mode: 'pinyin' });
+    w.hello({ mode: 'pinyin', kbLayout: '14', kbAddon: ADDON14 });
+    // 引擎拿到的是投影后的码（time → tume）：动态日期时间候选仍要命中。
+    w.engineState({ mode: 'pinyin', revision: 1, composing: 'tume', rawInput: 'tume',
+        candidates: [], hasNextPage: false });
+    const texts = [...w.$('candidates').querySelectorAll('.candidate')]
+        .map(b => b.textContent);
+    assert(texts.some(text => /^\d{2}:\d{2}$/.test(text)),
+        'projected time code still offers HH:mm');
+    // 旧策略可能把 direct 写进 modes：英文直出必须固定 26 键，否则组内
+    // 第二个字母（w 等）没有独立按键。
+    const legacy = { ...ADDON14, modes: ['pinyin', 'double-pinyin', 'direct'] };
+    w.hello({ mode: 'direct', kbLayout: '14', kbAddon: legacy });
+    equal(w.document.querySelectorAll('#qwertyLayer .kb-group').length, 0,
+        'direct ignores a policy that claims it');
+    assert(w.document.querySelector('#qwertyLayer [data-key="w"]'),
+        'independent w key exists in direct');
 });
 
 test('typing stats: tile opens the keyboard-layer panel with the bridge data (issue #41)', {since: '3.73.4'}, () => {

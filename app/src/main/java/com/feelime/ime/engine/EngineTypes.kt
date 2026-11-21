@@ -128,4 +128,9 @@ data class EngineEvent(
 
 fun interface TextEngine {
     fun dispatch(request: EngineRequest, emit: (EngineEvent) -> Unit): DispatchAck
+
+    /** 本会话实际使用的 rime schema id（非 rime 引擎为 null）。
+     *  键位外挂（14 键等）的键面必须跟着「真正建起来的会话」走：
+     *  安装失败/降级到 26 键时 hello 不能再单独宣布外挂可用。 */
+    fun schemaId(): String? = null
 }

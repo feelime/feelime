@@ -913,9 +913,17 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
     xingq: { kind: "week", head: false }
   };
   const dynamicWeekNames = ["\u65E5", "\u4E00", "\u4E8C", "\u4E09", "\u56DB", "\u4E94", "\u516D"];
-  function dynamicCandidatesFor(raw, mode) {
+  function dynamicCandidatesFor(raw, mode, project) {
     if (mode !== "pinyin" && mode !== "double-pinyin") return [];
     let spec = DYNAMIC_INPUT_CODES[raw];
+    if (!spec && typeof project === "function") {
+      for (const code of Object.keys(DYNAMIC_INPUT_CODES)) {
+        if (project(code) === raw) {
+          spec = DYNAMIC_INPUT_CODES[code];
+          break;
+        }
+      }
+    }
     if (!spec) return [];
     if (!spec.head && mode !== "pinyin") return [];
     const now = /* @__PURE__ */ new Date();
@@ -2956,8 +2964,26 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
      *  其余（音形/日文等）走模式自带布局。 */
     letterLayoutName() {
       const config = MODES[this.mode] || MODES.direct;
-      const grouped = this.kbAddon && Array.isArray(this.kbAddon.modes) && this.kbAddon.modes.includes(this.mode);
+      const grouped = this.mode !== "direct" && this.kbAddon && Array.isArray(this.kbAddon.modes) && this.kbAddon.modes.includes(this.mode);
       return grouped && config.layout === "qwerty" ? "addon" : config.layout;
+    }
+    /** 把 26 键码投影成分组键码（常用语/动态词码与引擎同源）。
+     *  非分组模式原样返回。 */
+    groupCode(text) {
+      if (!text || !this.kbAddon || !Array.isArray(this.kbAddon.modes) || !this.kbAddon.modes.includes(this.mode)) return text;
+      if (!this._groupMap || this._groupMapFor !== this.kbAddon.id) {
+        const map = {};
+        (this.kbAddon.rows || []).forEach((row) => {
+          const groups = Array.isArray(row.keys) ? row.keys : String(row.keys || "").split("|");
+          groups.forEach((group) => {
+            const rep = String(group)[0];
+            for (const ch of String(group)) map[ch] = rep;
+          });
+        });
+        this._groupMap = map;
+        this._groupMapFor = this.kbAddon.id;
+      }
+      return [...text].map((ch) => this._groupMap[ch] || ch).join("");
     }
     renderLetters(layoutName) {
       this.cancelTouches();
@@ -2974,19 +3000,18 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       this.t9SymBar = false;
       if (!this.composing) this.setToolbarYield(this.assocWords.length > 0);
       const layout = layoutName === "addon" && this.kbAddon ? { rows: this.kbAddon.rows } : LAYOUTS[layoutName] || LAYOUTS.qwerty;
-      let groupUnits = 9;
-      let groupGaps = 4;
+      const groupRowMetrics = /* @__PURE__ */ __name((definition) => {
+        const config = typeof definition === "string" ? { keys: definition } : definition;
+        const groups = Array.isArray(config.keys) ? config.keys : String(config.keys).split("|");
+        return {
+          units: Math.max(1, groups.reduce((n, g) => n + String(g).length, 0)),
+          gaps: Math.max(0, groups.length - 1)
+        };
+      }, "groupRowMetrics");
+      let groupAlignRef = null;
       if (layoutName === "addon") {
-        const widths = (layout.rows || []).map((definition) => {
-          const config = typeof definition === "string" ? { keys: definition } : definition;
-          const groups = Array.isArray(config.keys) ? config.keys : String(config.keys).split("|");
-          return {
-            units: groups.reduce((n, g) => n + String(g).length, 0),
-            gaps: Math.max(0, groups.length - 1)
-          };
-        });
-        groupUnits = Math.max(1, ...widths.map((w) => w.units));
-        groupGaps = Math.max(0, ...widths.map((w) => w.gaps));
+        const indentRow = (layout.rows || []).find((r) => typeof r === "object" && r.indent && Array.isArray(r.keys));
+        if (indentRow) groupAlignRef = groupRowMetrics(indentRow);
       }
       this.lettersLayout = layoutName;
       const layer = document.getElementById("qwertyLayer");
@@ -2996,9 +3021,12 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
         const row = this.row(config.indent);
         const grouped = Array.isArray(config.keys);
         if (grouped) {
+          const own = groupRowMetrics(config);
+          const ref = config.shift && config.backspace && groupAlignRef ? groupAlignRef : own;
           row.classList.add("kb-align-grouped");
-          row.style.setProperty("--kb-units", String(groupUnits));
-          row.style.setProperty("--kb-gaps", String(groupGaps));
+          if (config.indent || config.shift) row.classList.add("kb-align-inset");
+          row.style.setProperty("--kb-units", String(ref.units));
+          row.style.setProperty("--kb-gaps", String(ref.gaps));
         } else if (config.shift && config.backspace) {
           const indentDef = layout.rows.find((r) => typeof r === "object" && r.indent && r.keys);
           const indentKeys = String(indentDef ? indentDef.keys : "");
@@ -10157,12 +10185,12 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       }
       const raw = (this.lastRawInput || "").replace(/ /g, "").toLowerCase();
       const engineTexts = new Set(engine.map((candidate) => candidate.text));
-      const dyn = (raw && this.dynamicDateTimeOn !== false ? dynamicCandidatesFor(raw, this.mode) : []).filter((item) => !engineTexts.has(item.text));
+      const dyn = (raw && this.dynamicDateTimeOn !== false ? dynamicCandidatesFor(raw, this.mode, (text) => this.groupCode(text)) : []).filter((item) => !engineTexts.has(item.text));
       const exact = [];
       const prefix = [];
       if (raw) {
         (this.favoriteItems || []).forEach((item) => {
-          const code = (item.code || "").toLowerCase();
+          const code = this.groupCode((item.code || "").toLowerCase());
           if (!code || !raw.startsWith(code)) return;
           if (engineTexts.has(item.text)) return;
           (raw === code ? exact : prefix).push({
@@ -11985,6 +12013,10 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       const nextAddon = payload.kbAddon && payload.kbAddon.id && Array.isArray(payload.kbAddon.rows) ? payload.kbAddon : null;
       const addonChanged = JSON.stringify(nextAddon) !== JSON.stringify(this.kbAddon);
       this.kbAddon = nextAddon;
+      if (addonChanged) {
+        this._groupMap = null;
+        this._groupMapFor = null;
+      }
       this.updateHwModeTag();
       if (modeChanged) this.renderMode();
       else if (kbLayoutChanged || addonChanged) {

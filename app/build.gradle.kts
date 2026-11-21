@@ -139,9 +139,24 @@ val checkEngineArtifacts = tasks.register("checkEngineArtifacts") {
         // 编号与 table 耦合，源漂移会静默错词。清单外的 .schema.yaml/
         // .prism.bin 一律拒收，防止生成器换名后旧产物混进 APK。
         val addonsDir = File(projectDir, "src/main/assets/keyboard-addons")
+        // 随包 demo 必须在，否则「键盘布局=14」会静默回落 26。放在
+        // isDirectory 之外：整个目录缺失时同样要拦住。
+        if (!File(addonsDir, "kb14").isDirectory) {
+            failures += "keyboard-addons/kb14: demo add-on missing"
+        }
         if (addonsDir.isDirectory) {
+            // 目录直属杂文件（非外挂目录）也会被打包。
+            addonsDir.listFiles().orEmpty().filter { it.isFile }.forEach {
+                failures += "keyboard-addons/${it.name}: stray file at addon root"
+            }
             val shippedTable = File(projectDir, "src/main/assets/engine-data/rime/luna_pinyin.table.bin")
             val shippedTableSha = sha256(shippedTable)
+            val builtInSchemaIds = File(projectDir, "src/main/assets/engine-data/rime")
+                .listFiles().orEmpty()
+                .filter { it.name.endsWith(".schema.yaml") }
+                .map { it.name.removeSuffix(".schema.yaml") }
+                .toSet()
+            val addonSchemaIds = mutableSetOf<String>()
             addonsDir.listFiles()?.filter { it.isDirectory }?.forEach { dir ->
                 val manifestFile = File(dir, "manifest.json")
                 val layoutFile = File(dir, "layout.json")
@@ -155,16 +170,57 @@ val checkEngineArtifacts = tasks.register("checkEngineArtifacts") {
                 if (id != dir.name || layout["id"] != id) {
                     failures += "keyboard-addon ${dir.name}: id mismatch in manifest/layout"
                 }
-                if (manifest["version"] != layout["version"]) {
-                    failures += "keyboard-addon ${dir.name}: version mismatch manifest/layout"
+                val version = manifest["version"] as? String
+                if (version.isNullOrBlank() || version != layout["version"]) {
+                    failures += "keyboard-addon ${dir.name}: version missing or mismatched manifest/layout"
+                }
+                if ((manifest["formatVersion"] as? Number)?.toInt() != 1 ||
+                    (layout["formatVersion"] as? Number)?.toInt() != 1
+                ) {
+                    failures += "keyboard-addon ${dir.name}: unsupported formatVersion"
                 }
                 if (manifest["tableSha256"] != shippedTableSha) {
                     failures += "keyboard-addon ${dir.name}: tableSha256 does not match shipped luna_pinyin.table.bin"
                 }
                 val entries = manifest["schemas"] as List<Map<*, *>>
+                if (entries.isEmpty()) {
+                    failures += "keyboard-addon ${dir.name}: manifest declares no schemas"
+                }
+                val slots = entries.map { it["slot"] as String }
+                if (slots.size != slots.toSet().size) {
+                    failures += "keyboard-addon ${dir.name}: duplicate schema slot in manifest"
+                }
+                val layoutSchemas = layout["schemas"] as Map<*, *>
+                // 整份 slot→id 映射必须逐项相等：只比 slot 集合会放过
+                // 「自然码/小鹤的值互换」（两项都在、都不冲突）。
+                val manifestMap = entries.associate {
+                    (it["slot"] as String) to (it["id"] as String)
+                }
+                val layoutMap = layoutSchemas.entries.associate {
+                    it.key.toString() to it.value.toString()
+                }
+                if (layoutMap != manifestMap) {
+                    failures += "keyboard-addon ${dir.name}: layout slot→id $layoutMap " +
+                        "!= manifest $manifestMap"
+                }
+                val modes = (layout["modes"] as List<*>).map { it.toString() }.toSet()
+                if ("pinyin" in modes && "pinyin" !in slots) {
+                    failures += "keyboard-addon ${dir.name}: pinyin mode declared but no pinyin slot"
+                }
+                if ("double-pinyin" in modes) {
+                    for (scheme in listOf("ziranma", "flypy", "sogou", "ziguang")) {
+                        if (scheme !in slots) {
+                            failures += "keyboard-addon ${dir.name}: double-pinyin mode needs slot $scheme"
+                        }
+                    }
+                }
                 val listed = mutableSetOf<String>()
                 for (entry in entries) {
                     val schemaId = entry["id"] as String
+                    if (schemaId in builtInSchemaIds || !addonSchemaIds.add(schemaId)) {
+                        failures += "keyboard-addon ${dir.name}: schema id $schemaId collides " +
+                            "with a built-in schema or another add-on"
+                    }
                     val schema = File(dir, "schemas/$schemaId.schema.yaml")
                     val prism = File(dir, "schemas/$schemaId.prism.bin")
                     listed += schema.name
@@ -183,16 +239,62 @@ val checkEngineArtifacts = tasks.register("checkEngineArtifacts") {
                     ) {
                         failures += "keyboard-addon ${dir.name}: ${prism.name} size mismatch"
                     }
+                    // 零字节产物配上自洽的空哈希也能过上面几关。
+                    if (schema.isFile && schema.length() == 0L) {
+                        failures += "keyboard-addon ${dir.name}: empty ${schema.name}"
+                    }
+                    if (prism.isFile && prism.length() == 0L) {
+                        failures += "keyboard-addon ${dir.name}: empty ${prism.name}"
+                    }
+                    // schema 里的分组投影必须等于 layout rows 推出的映射：
+                    // 只换 rows 不重生成时，键面发的代表码与 prism 对不上。
+                    if (schema.isFile) {
+                        val mapping = mutableMapOf<Char, Char>()
+                        val rows = layout["rows"] as List<Map<*, *>>
+                        rows.forEach { row ->
+                            val groups = row["keys"] as? List<*>
+                            if (groups == null) {
+                                failures += "keyboard-addon ${dir.name}: rows[].keys " +
+                                    "must be an array of group strings"
+                            } else groups.forEach { group ->
+                                val letters = group.toString()
+                                if (letters.isNotEmpty()) {
+                                    val rep = letters.first()
+                                    letters.forEach { mapping[it] = rep }
+                                }
+                            }
+                        }
+                        val source = "abcdefghijklmnopqrstuvwxyz"
+                        val uncovered = source.filter { it !in mapping }
+                        if (uncovered.isNotEmpty()) {
+                            failures += "keyboard-addon ${dir.name}: layout rows miss " +
+                                "letters $uncovered"
+                        }
+                        val expected = source.map { mapping[it] ?: it }.joinToString(separator = "")
+                        // 取最后一条同源规则：生成器追加在 algebra 末尾，
+                        // 基底自己的同源小写映射不能冒充分组投影。
+                        val match = Regex("xlit/$source/([a-z]{26})/")
+                            .findAll(schema.readText()).lastOrNull()
+                        if (match == null) {
+                            failures += "keyboard-addon ${dir.name}: ${schema.name} missing grouped xlit"
+                        } else if (match.groupValues[1] != expected) {
+                            failures += "keyboard-addon ${dir.name}: ${schema.name} xlit " +
+                                "${match.groupValues[1]} != layout rows $expected"
+                        }
+                    }
                 }
-                val layoutSchemas = layout["schemas"] as Map<*, *>
-                for ((_, schemaId) in layoutSchemas) {
+                for (schemaId in layoutSchemas.values.map { it.toString() }) {
                     if (entries.none { it["id"] == schemaId }) {
                         failures += "keyboard-addon ${dir.name}: layout schema $schemaId not in manifest"
                     }
                 }
-                File(dir, "schemas").listFiles()?.forEach { f ->
-                    if (f.name !in listed) {
-                        failures += "keyboard-addon ${dir.name}: unlisted schemas/${f.name}"
+                // 递归核对整份外挂目录（不只 schemas/）：清单外文件一律拒收。
+                dir.walkTopDown().filter { it.isFile }.forEach { f ->
+                    val rel = f.relativeTo(dir).invariantSeparatorsPath
+                    val ok = rel == "layout.json" || rel == "manifest.json" ||
+                        (rel.startsWith("schemas/") && rel.removePrefix("schemas/") in listed)
+                    if (!ok) {
+                        failures += "keyboard-addon ${dir.name}: unlisted $rel"
                     }
                 }
             }

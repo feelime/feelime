@@ -226,8 +226,11 @@ private const val PREF_KB_LAYOUT_LEGACY = "dp_layout"
 
 fun readKbLayout(context: Context): String {
     val prefs = context.getSharedPreferences(KEYBOARD_PREFS_FILE, Context.MODE_PRIVATE)
-    val legacy = prefs.getString(PREF_KB_LAYOUT_LEGACY, null)
-    val value = prefs.getString(PREF_KB_LAYOUT, null) ?: legacy ?: "26"
+    // 错类型 pref（坏备份）会让 getString 抛异常；服务启动与每次广播都读，
+    // 一律按默认 26 键处理。
+    val value = runCatching {
+        prefs.getString(PREF_KB_LAYOUT, null) ?: prefs.getString(PREF_KB_LAYOUT_LEGACY, null)
+    }.getOrNull() ?: "26"
     return if (value == "14") "14" else "26"
 }
 
@@ -925,6 +928,9 @@ class SettingsBridge(
     }
 
     fun stateJson(): String {
+        // 只读快照：恢复流程会在后台换 rime-user 目录，这里的读取若走
+        // 带种子/迁移的 load()，可能把默认表写进刚换入的目录。
+        val phraseState = com.feelime.ime.engine.CustomPhraseStore.snapshot(context)
         val prefs = context.getSharedPreferences("keyboard_update", Context.MODE_PRIVATE)
         val sourcePreferenceSet = prefs.contains(KeyboardStore.STATE_SOURCE_URL)
         val savedSource = prefs.getString(KeyboardStore.STATE_SOURCE_URL, "") ?: ""
@@ -976,7 +982,7 @@ class SettingsBridge(
             .put("fuzzyPinyinMask", com.feelime.ime.engine.FuzzyPinyin.mask(context))
             .put("baseDict", com.feelime.ime.engine.BaseDictInstaller.statusJson(context))
             .put("customPhrases", JSONObject().apply {
-                val state = com.feelime.ime.engine.CustomPhraseStore.load(context)
+                val state = phraseState
                 put("enabled", state.enabled)
                 put("englishEnabled", state.englishEnabled)
                 put("items", JSONArray().apply {
@@ -994,7 +1000,7 @@ class SettingsBridge(
                 put("symbolFreqSort", state.symbolFreqSort)
             })
             .put("userWords", JSONArray().apply {
-                com.feelime.ime.engine.CustomPhraseStore.load(context).user.forEach { (text, code) ->
+                phraseState.user.forEach { (text, code) ->
                     put(JSONObject().put("text", text).put("code", code))
                 }
             })

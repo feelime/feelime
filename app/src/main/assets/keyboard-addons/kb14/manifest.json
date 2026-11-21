@@ -1,7 +1,7 @@
 {
   "formatVersion": 1,
   "id": "kb14",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "tableSha256": "23af1c11f696c5aea2ef72d211d0ecf7c1c16b4dfd0990c7291ee2d2f7fa6302",
   "schemas": [
     {

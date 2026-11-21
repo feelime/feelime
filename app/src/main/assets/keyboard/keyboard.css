@@ -796,8 +796,14 @@ body.landscape { --kb-gap: 4px; }
  * 分组键宽 = 组内字母数 × 单位宽。第三行填不满的宽度由两侧功能键
  * 吸收，字母列与第二行对齐（z 落在 s 正下方）。 */
 .kb-align-grouped > .kb-group {
-    width: calc(var(--kb-span) * (100% - 2 * var(--kb-indent) - var(--kb-gaps) * var(--kb-gap)) / var(--kb-units));
+    width: calc(var(--kb-span) * (100% - var(--kb-gaps) * var(--kb-gap)) / var(--kb-units));
     flex: none;
+}
+/* 缩进行自身有左右 padding（.kb-indent），内容盒已扣过两侧 indent，
+ * 不能再减一次；shift 行没有 padding，按 .kb-align-9 同款扣两侧 indent
+ * （左功能键宽=indent+1 格，z 落在 s 正下方）。 */
+.kb-align-grouped.kb-align-inset:not(.kb-indent) > .kb-group {
+    width: calc(var(--kb-span) * (100% - 2 * var(--kb-indent) - var(--kb-gaps) * var(--kb-gap)) / var(--kb-units));
 }
 /* Key height is the tunable variable (default 44). */
 .kb-key, .sym-tab {

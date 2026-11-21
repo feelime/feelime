@@ -452,6 +452,14 @@ class UserdataBackup(
             "feelime_keyboard" to setOf(
                 PREF_PAIRED_SYMBOLS_CN,
                 PREF_PAIRED_SYMBOLS_EN,
+                "kb_layout",
+                "dp_layout", // 旧键名（readKbLayout 的兼容读取）
+            ),
+            // 这两个键会被 getString 直接读取；通用分支允许任意 String/
+            // Boolean/Int，一旦收到错类型，服务每次启动都会 ClassCastException。
+            "feelime_engine" to setOf(
+                "dp_scheme",
+                "selected_input_mode",
             ),
         )
 
