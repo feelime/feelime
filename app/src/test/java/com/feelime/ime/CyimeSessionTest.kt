@@ -53,6 +53,8 @@ class CyimeSessionTest {
 
     /** FeelimeService's onPartial / onFinal / onTranscript, without the editor. */
     private class Screen {
+        /** Every callback the session made, before the consumer's own guards. */
+        var calls = 0
         var finalized = ""
         var partial = ""
         var text = ""
@@ -62,6 +64,7 @@ class CyimeSessionTest {
         val transcripts = mutableListOf<String>()
 
         fun onPartial(value: String) {
+            calls += 1
             if (partial == value && text == finalized + value) return
             text = finalized + value
             partial = value
@@ -69,6 +72,7 @@ class CyimeSessionTest {
         }
 
         fun onFinal(value: String) {
+            calls += 1
             if (value.isBlank()) return
             finals += value
             finalized += value
@@ -77,6 +81,7 @@ class CyimeSessionTest {
         }
 
         fun onTranscript(value: String) {
+            calls += 1
             if (value.isBlank()) return
             transcripts += value
             finalized = value
@@ -85,7 +90,11 @@ class CyimeSessionTest {
         }
     }
 
-    private class Run(val engine: FakeEngine, budgetMs: Long = WHOLE_SESSION_BUDGET_MS) {
+    private class Run(
+        val engine: FakeEngine,
+        budgetMs: Long = WHOLE_SESSION_BUDGET_MS,
+        nanoTime: () -> Long = System::nanoTime,
+    ) {
         val screen = Screen()
         val session = CyimeSession(
             engine,
@@ -94,6 +103,7 @@ class CyimeSessionTest {
             onTranscript = screen::onTranscript,
             abandoned = { engine.abandoned },
             wholeSessionBudgetMs = budgetMs,
+            nanoTime = nanoTime,
         )
 
         fun accept(vararg chunks: FloatArray) = chunks.forEach(session::accept)
@@ -108,6 +118,7 @@ class CyimeSessionTest {
         val finals get() = screen.finals
         val partials get() = screen.partials
         val transcripts get() = screen.transcripts
+        val calls get() = screen.calls
     }
 
     private fun pcm(samples: Int, value: Float = .1f) = FloatArray(samples) { value }
@@ -161,18 +172,19 @@ class CyimeSessionTest {
     @Test
     fun `over budget keeps the text finalized at the pauses and the stop preview`() {
         var blocks = 0
+        var clock = 0L
         val engine = object : FakeEngine(second = "段") {
             override fun refinePunctuated(samples: FloatArray): String {
                 if (samples.size >= 4 * 16000) {
                     blocks += 1
-                    Thread.sleep(200)
+                    clock += 200_000_000L // the re-read block takes 200 ms
                     return "太慢"
                 }
                 return super.refinePunctuated(samples)
             }
         }
         engine.detector = hearingDetector()
-        val run = Run(engine, budgetMs = 50)
+        val run = Run(engine, budgetMs = 50, nanoTime = { clock })
         run.accept(pcm(16000, .049f))
         run.accept(pcm(32000, .009f))
         run.accept(pcm(16000, .049f))
@@ -212,6 +224,7 @@ class CyimeSessionTest {
         val run = Run(FakeEngine(preview = "我想吃饭了吧吧吧", second = "我想吃饭了"))
         run.accept(pcm(16000))
         run.accept(pcm(32000, 0f))
+        assertEquals("我想吃饭了", run.text) // at the pause already, before the re-read
         assertEquals("我想吃饭了", run.finish())
     }
 
@@ -310,6 +323,8 @@ class CyimeSessionTest {
         // screen is the canceller's to clear, no late delivery replaces anything.
         assertEquals(listOf("迟到"), run.finals)
         assertEquals(listOf<String>(), run.transcripts)
+        // preview, final, preview - then the abandon, then nothing at all
+        assertEquals(3, run.calls)
     }
 
     @Test
@@ -320,6 +335,7 @@ class CyimeSessionTest {
         run.finish()
         assertEquals(listOf<String>(), run.finals)
         assertEquals(listOf<String>(), run.transcripts)
+        assertEquals(1, run.calls) // the region's preview only
     }
 
     @Test

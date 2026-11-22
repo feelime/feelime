@@ -122,6 +122,27 @@ class AsrModelSnapshotTest {
     }
 
     @Test
+    fun aCyimeSetThatFailedToLoadIsNotCachedUnderItsOwnSelection() {
+        // Files present, load failed, DEFAULT running: the next recording must
+        // retry the set (the user may have switched away and back, or
+        // re-downloaded it) instead of finding the DEFAULT chain "warm".
+        val selected = AsrModelSnapshot.capture(ModelBackend.AUTO, fullManifest(), AsrEngineKind.CYIME) { ModelSource.Assets }
+        assertEquals(AsrEngineKind.DEFAULT, selected.cachedSelection(AsrEngineKind.DEFAULT))
+        assertEquals(
+            AsrModelSnapshot.capture(ModelBackend.AUTO, fullManifest(), AsrEngineKind.DEFAULT) { ModelSource.Assets },
+            AsrModelSnapshot.capture(ModelBackend.AUTO, fullManifest(), selected.cachedSelection(AsrEngineKind.DEFAULT)) { ModelSource.Assets },
+        )
+        assertNotEquals(selected, AsrModelSnapshot.capture(ModelBackend.AUTO, fullManifest(), AsrEngineKind.DEFAULT) { ModelSource.Assets })
+        // Loaded as asked, or missing and already running the fallback: cached
+        // as selected, so the fallback starts at once until the set appears.
+        assertEquals(AsrEngineKind.CYIME, selected.cachedSelection(AsrEngineKind.CYIME))
+        val missing = AsrModelSnapshot.capture(ModelBackend.AUTO, fullManifest(), AsrEngineKind.CYIME) {
+            if (it == AsrEngineKind.CYIME_ROLE) null else ModelSource.Assets
+        }
+        assertEquals(AsrEngineKind.CYIME, missing.cachedSelection(AsrEngineKind.DEFAULT))
+    }
+
+    @Test
     fun engineWireValues() {
         assertEquals(AsrEngineKind.CYIME, AsrEngineKind.fromValue("cyime"))
         assertEquals(AsrEngineKind.DEFAULT, AsrEngineKind.fromValue("default"))

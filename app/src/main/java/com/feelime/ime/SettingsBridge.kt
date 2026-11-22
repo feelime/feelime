@@ -778,6 +778,14 @@ class SettingsBridge(
         }
     }
 
+    /** The engine records a CyIME load failure from the ASR worker while this
+     *  page may be open elsewhere (its own input test): re-push, so the engine
+     *  hint and the hotwords field say which engine really runs when the user
+     *  navigates back within the page. */
+    private val asrStateListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == AsrSettings.KEY_CYIME_LOAD_FAILURE && !closed) pushState()
+    }
+
     /** 词表被别的入口改写（备份恢复后的重派生广播）：设置页若开着，
      *  重推 state——页面的 phraseItems 是全量重发语义的镜像副本，不刷
      *  新的话下一次保存会把旧副本写回去（恢复竞态，review P1）。 */
@@ -790,6 +798,7 @@ class SettingsBridge(
 
     init {
         uiPreferences.registerOnSharedPreferenceChangeListener(uiLanguageListener)
+        asrPrefs().registerOnSharedPreferenceChangeListener(asrStateListener)
         androidx.core.content.ContextCompat.registerReceiver(
             context,
             customPhrasesListener,
@@ -849,6 +858,7 @@ class SettingsBridge(
         backgroundImages.close()
         closed = true
         uiPreferences.unregisterOnSharedPreferenceChangeListener(uiLanguageListener)
+        asrPrefs().unregisterOnSharedPreferenceChangeListener(asrStateListener)
         runCatching { context.unregisterReceiver(customPhrasesListener) }
         modelDownloadGate.cancelPending()
         invalidatePendingInstall()

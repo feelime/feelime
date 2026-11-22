@@ -252,8 +252,7 @@ class AsrEngine(
         loadedModels = null
     }
 
-    private fun selectedModels(): AsrModelSnapshot {
-        val engine = AsrEngineKind.fromValue(preferences.getString(AsrSettings.KEY_ENGINE, null))
+    private fun selectedModels(engine: AsrEngineKind = AsrEngineKind.fromValue(preferences.getString(AsrSettings.KEY_ENGINE, null))): AsrModelSnapshot {
         // Settings can change while a large downloaded file is verified.
         // Retry a changed backend instead of constructing a mixed chain.
         repeat(3) {
@@ -279,19 +278,31 @@ class AsrEngine(
         if (engine != selected.engine) {
             Log.w(TAG, "engine ${selected.engine.value} models missing; using ${engine.value}")
         }
-        var cyimeFailure: String? = null
+        // Set when this is the first load failure the user hears about.
+        var announceFailure = false
         val loaded = try {
             // The CyIME set is all or nothing: without its finalizer the chain
             // would be a different engine, so a set that fails to load falls
             // back to DEFAULT.
             if (engine == AsrEngineKind.CYIME) {
-                cyimeFailure = loadCyimeChain(selected)
+                val cyimeFailure = loadCyimeChain(selected)
                 if (cyimeFailure == null) {
                     AsrEngineKind.CYIME
                 } else {
                     releaseRecognizerChain()
                     Log.w(TAG, "engine cyime failed to load ($cyimeFailure); using default")
-                    loadDefaultChain(selected)
+                    // Recorded before DEFAULT loads: the settings page must
+                    // not call CyIME in effect even where DEFAULT cannot load.
+                    announceFailure = preferences.getString(AsrSettings.KEY_CYIME_LOAD_FAILURE, null).isNullOrEmpty()
+                    preferences.edit().putString(AsrSettings.KEY_CYIME_LOAD_FAILURE, cyimeFailure).apply()
+                    try {
+                        loadDefaultChain(selected)
+                    } catch (fallback: Throwable) {
+                        throw IllegalStateException(t(context,
+                            "CyIME 语音模型加载失败，默认语音模型也不可用",
+                            "The CyIME speech models failed to load; the default speech models are unavailable too",
+                        ), fallback)
+                    }
                     AsrEngineKind.DEFAULT
                 }
             } else {
@@ -302,25 +313,24 @@ class AsrEngine(
             releaseRecognizerChain()
             throw failure
         }
-        loadedModels = selected
+        // A set that failed to load is not cached under its own selection
+        // (AsrModelSnapshot.cachedSelection): the next recording retries it.
+        val cacheEngine = selected.cachedSelection(loaded)
+        loadedModels = if (cacheEngine == selected.engine) selected else selectedModels(cacheEngine)
         loadedEngine = loaded
         lastHardLoadAtMs = SystemClock.elapsedRealtime()
         Log.i(TAG, "Models ready in ${SystemClock.elapsedRealtime() - started} ms (engine=${loaded.value})")
-        if (cyimeFailure != null) {
-            // The settings page explains the fallback from this; the chain
-            // stays warm, so the next recording runs DEFAULT at once.
-            val firstFailure = preferences.getString(AsrSettings.KEY_CYIME_LOAD_FAILURE, null).isNullOrEmpty()
-            preferences.edit().putString(AsrSettings.KEY_CYIME_LOAD_FAILURE, cyimeFailure).apply()
-            // The user chose this set to compare it: say so now rather than
-            // let them compare the default engine by mistake.
-            if (firstFailure) {
-                throw IllegalStateException(t(context,
-                    "CyIME 语音模型加载失败，已改用默认引擎",
-                    "The CyIME speech models failed to load; the default engine is in use",
-                ))
-            }
-        } else if (loaded == AsrEngineKind.CYIME) {
+        if (loaded == AsrEngineKind.CYIME) {
             preferences.edit().remove(AsrSettings.KEY_CYIME_LOAD_FAILURE).apply()
+        }
+        // The user chose this set to compare it: say so now rather than let
+        // them compare the default engine by mistake. The settings page keeps
+        // explaining the fallback for the recordings after this one.
+        if (announceFailure) {
+            throw IllegalStateException(t(context,
+                "CyIME 语音模型加载失败，已改用默认引擎",
+                "The CyIME speech models failed to load; the default engine is in use",
+            ))
         }
         return true
     }

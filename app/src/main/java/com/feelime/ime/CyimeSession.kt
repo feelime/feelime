@@ -31,12 +31,12 @@ internal interface CyimeEngine {
  * sentence: pause marks are dropped while speaking, and when the input ends
  * the whole recording - VAD or not - is decoded once more in blocks cut at
  * real pauses. That result replaces everything through [onTranscript]; if it
- * is over budget, comes back mostly empty, fails or the recording is
- * abandoned, the text finalized at the pauses stays and the region open at
- * stop keeps its preview (CyIME does not decode it twice).
+ * is over budget, comes back empty or mostly empty, fails, or answers in
+ * another script, the text finalized at the pauses stays and the region open
+ * at stop keeps its preview (CyIME does not decode it twice).
  *
  * A second pass that throws at a pause ends the take after its preview has
- * been retracted: an unverified preview is never promoted, as in CyIME.
+ * been retracted: an unverified preview is never committed, as in CyIME.
  * Nothing is delivered once [abandoned] says so, including for a pass that
  * was still running.
  *
@@ -51,8 +51,12 @@ internal class CyimeSession(
     private val onTranscript: (String) -> Unit,
     /** True once the recording must not deliver anything anymore. */
     private val abandoned: () -> Boolean = { false },
-    /** End-of-input re-read budget; past it the text finalized at the pauses stays. */
+    /** End-of-input re-read budget; past it the text finalized at the pauses stays.
+     *  It decides whether the re-read's result is adopted: a decode that is
+     *  already running cannot be interrupted. */
     private val wholeSessionBudgetMs: Long = WHOLE_SESSION_BUDGET_MS,
+    /** Monotonic clock (ns); tests move it instead of sleeping. */
+    private val nanoTime: () -> Long = System::nanoTime,
     /** Diagnostic lines holding transcript text; the caller decides where they go. */
     private val trace: (String) -> Unit = {},
 ) {
@@ -189,8 +193,8 @@ internal class CyimeSession(
         val pcm = FloatArray(sessionSamples)
         var offset = 0
         sessionAudio.forEach { it.copyInto(pcm, offset); offset += it.size }
-        val budgetEnd = System.nanoTime() + wholeSessionBudgetMs * 1_000_000
-        fun expired() = abandoned() || System.nanoTime() > budgetEnd
+        val budgetEnd = nanoTime() + wholeSessionBudgetMs * 1_000_000
+        fun expired() = abandoned() || nanoTime() > budgetEnd
         val chunks = wholeSessionChunks(sessionSamples, sessionPauses)
         val merged = try {
             val whole = CyimeTranscript(keepMarks = true)

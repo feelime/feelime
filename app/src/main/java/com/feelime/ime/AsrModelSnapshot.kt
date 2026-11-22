@@ -46,6 +46,15 @@ internal data class AsrModelSnapshot(
         return engine
     }
 
+    /** The selection a chain built from this snapshot is cached as, where
+     *  [loaded] is the engine that really came up. A CyIME set that failed to
+     *  load is not cached under its own selection: the next recording retries
+     *  it, so switching away and back, or a re-download, needs no other
+     *  signal. A set that is merely not installed is cached as selected -
+     *  there is nothing to retry until the snapshot changes. */
+    fun cachedSelection(loaded: AsrEngineKind): AsrEngineKind =
+        if (loaded == effectiveEngine()) engine else loaded
+
     companion object {
         fun capture(
             backend: ModelBackend,
