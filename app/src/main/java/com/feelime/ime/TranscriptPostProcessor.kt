@@ -41,9 +41,11 @@ class TranscriptPostProcessor(
 
     /** [punctuated]: the text already carries its model's punctuation
      *  (X-ASR output); the punctuation model and its digit-spacing repair are
-     *  skipped, ITN and the sentence-ending policy still apply. */
-    fun final(text: String, punctuated: Boolean = false): String {
-        val normalized = partial(text)
+     *  skipped, ITN and the sentence-ending policy still apply.
+     *  [keepCase]: the model's own English casing stays (the cyime engine
+     *  keeps what CyIME commits) instead of the lowercase normalization. */
+    fun final(text: String, punctuated: Boolean = false, keepCase: Boolean = false): String {
+        val normalized = if (keepCase) text.trim() else partial(text)
         if (normalized.isBlank()) return ""
         // 数字 ITN（#78）在标点恢复之前：识别原文里数字段以词界/句尾收束，
         // 标点模型插逗号后句尾裸段规则（「一共十二」）会失配；模型对含

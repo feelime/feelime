@@ -1,18 +1,20 @@
 package com.feelime.ime
 
-/** Which full-sentence model corrects a recording. Both engines share the
- *  streaming Zipformer preview (hotwords, short utterances, latency are
- *  tuned there) and the punctuation model - XASR (issue #120) only skips
- *  it for text X-ASR produced itself, since that already carries punctuation.
- *  X-ASR measures clearly better on zh/en mixed sentences but is unreliable
- *  on short segments, where the engine keeps the streaming result instead. */
+/** Which recognizers a recording runs. DEFAULT is the shipped chain
+ *  (streaming Zipformer preview with hotwords → Paraformer full-sentence
+ *  correction → punctuation model). CYIME (issue #120) swaps the whole set
+ *  for CyIME's: silero-VAD segmentation, a streaming Paraformer preview and
+ *  the offline X-ASR transducer as the finalizer, which punctuates itself -
+ *  no hotwords, no punctuation model. Kept as a parallel engine so the two
+ *  can be compared on real speech. */
 enum class AsrEngineKind(val value: String) {
     DEFAULT("default"),
-    XASR("xasr");
-
-    fun finalRole(): String = if (this == XASR) "asr-final-xasr" else "asr-final"
+    CYIME("cyime");
 
     companion object {
+        const val CYIME_ROLE = "asr-cyime"
+        val ROLES = listOf("asr-streaming", "asr-final", "punctuation")
+
         fun fromValue(value: String?): AsrEngineKind = entries.firstOrNull { it.value == value } ?: DEFAULT
     }
 }
@@ -35,29 +37,26 @@ internal data class AsrModelSnapshot(
 
     fun sourceFor(role: String): ModelSource? = roles.firstOrNull { it.name == role }?.source
 
-    /** The engine this recording can actually run: a selected X-ASR whose
-     *  final model is not installed falls back to DEFAULT (voice must keep
-     *  working, and X-ASR without its model would also lose punctuation). */
+    /** The engine this recording can actually run: a selected CyIME set that
+     *  is not installed falls back to DEFAULT (voice must keep working). */
     fun effectiveEngine(): AsrEngineKind {
-        if (engine == AsrEngineKind.XASR && sourceFor(engine.finalRole()) == null) {
+        if (engine == AsrEngineKind.CYIME && sourceFor(AsrEngineKind.CYIME_ROLE) == null) {
             return AsrEngineKind.DEFAULT
         }
         return engine
     }
 
     companion object {
-        val ROLES = listOf("asr-streaming", "asr-final", "punctuation")
-        val XASR_ROLES = listOf("asr-final-xasr")
-
         fun capture(
             backend: ModelBackend,
             manifest: ModelManifest,
             engine: AsrEngineKind = AsrEngineKind.DEFAULT,
             sourceFor: (String) -> ModelSource?,
         ): AsrModelSnapshot {
-            // DEFAULT never touches the X-ASR roles: capturing them would
-            // invalidate the warm chain whenever they are installed/removed.
-            val names = if (engine == AsrEngineKind.XASR) ROLES + XASR_ROLES else ROLES
+            // DEFAULT never touches the CyIME role: capturing it would
+            // invalidate the warm chain whenever it is installed/removed.
+            // CYIME captures both sets because it may fall back to DEFAULT.
+            val names = if (engine == AsrEngineKind.CYIME) AsrEngineKind.ROLES + AsrEngineKind.CYIME_ROLE else AsrEngineKind.ROLES
             return AsrModelSnapshot(
                 backend,
                 engine,

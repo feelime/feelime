@@ -7,7 +7,7 @@ import org.junit.Test
 
 class AsrModelSnapshotTest {
     private fun manifest(version: String = "1", digest: String = "a".repeat(64)) = ModelManifest(
-        AsrModelSnapshot.ROLES.map { role ->
+        AsrEngineKind.ROLES.map { role ->
             ModelSpec(role, role, role, version,
                 listOf(ModelFileSpec("$role/model.onnx", digest, 100)), sources = emptyMap(), urls = emptyList())
         },
@@ -59,10 +59,10 @@ class AsrModelSnapshotTest {
         assertNotEquals(first, next)
     }
 
-    /** Both engines' roles present, DEFAULT-shaped manifest plus the X-ASR
-     *  final role (issue #120). */
+    /** Both engines' roles present: the DEFAULT roles plus the CyIME set
+     *  (issue #120). */
     private fun fullManifest() = ModelManifest(
-        (AsrModelSnapshot.ROLES + AsrModelSnapshot.XASR_ROLES).map { role ->
+        (AsrEngineKind.ROLES + AsrEngineKind.CYIME_ROLE).map { role ->
             ModelSpec(role, role, role, "1",
                 listOf(ModelFileSpec("$role/model.onnx", "a".repeat(64), 100)))
         },
@@ -72,38 +72,58 @@ class AsrModelSnapshotTest {
     fun engineSwitchInvalidatesEvenWithIdenticalSources() {
         val source = ModelSource.Directory("models")
         val default = AsrModelSnapshot.capture(ModelBackend.AUTO, fullManifest(), AsrEngineKind.DEFAULT) { source }
-        val xasr = AsrModelSnapshot.capture(ModelBackend.AUTO, fullManifest(), AsrEngineKind.XASR) { source }
-        assertNotEquals(default, xasr)
-        assertEquals(AsrEngineKind.XASR, xasr.effectiveEngine())
-        assertEquals("asr-final", AsrEngineKind.DEFAULT.finalRole())
-        assertEquals("asr-final-xasr", AsrEngineKind.XASR.finalRole())
+        val cyime = AsrModelSnapshot.capture(ModelBackend.AUTO, fullManifest(), AsrEngineKind.CYIME) { source }
+        assertNotEquals(default, cyime)
+        assertEquals(AsrEngineKind.CYIME, cyime.effectiveEngine())
     }
 
     @Test
-    fun defaultEngineIgnoresXasrRoleChanges() {
-        // Installing or removing X-ASR while DEFAULT is selected must not
-        // rebuild the warm chain.
+    fun defaultEngineIgnoresCyimeRoleChanges() {
+        // Installing or removing the CyIME set while DEFAULT is selected must
+        // not rebuild the warm chain.
         val before = AsrModelSnapshot.capture(ModelBackend.AUTO, fullManifest(), AsrEngineKind.DEFAULT) {
-            if (it == "asr-final-xasr") null else ModelSource.Assets
+            if (it == AsrEngineKind.CYIME_ROLE) null else ModelSource.Assets
         }
         val after = AsrModelSnapshot.capture(ModelBackend.AUTO, fullManifest(), AsrEngineKind.DEFAULT) { ModelSource.Assets }
         assertEquals(before, after)
+        assertNull(after.sourceFor(AsrEngineKind.CYIME_ROLE))
     }
 
     @Test
-    fun xasrWithoutItsFinalModelFallsBackToDefaultUntilInstalled() {
-        val missing = AsrModelSnapshot.capture(ModelBackend.AUTO, fullManifest(), AsrEngineKind.XASR) {
-            if (it == "asr-final-xasr") null else ModelSource.Assets
+    fun cyimeWithoutItsModelFallsBackToDefaultUntilInstalled() {
+        val missing = AsrModelSnapshot.capture(ModelBackend.AUTO, fullManifest(), AsrEngineKind.CYIME) {
+            if (it == AsrEngineKind.CYIME_ROLE) null else ModelSource.Assets
         }
         assertEquals(AsrEngineKind.DEFAULT, missing.effectiveEngine())
-        val installed = AsrModelSnapshot.capture(ModelBackend.AUTO, fullManifest(), AsrEngineKind.XASR) { ModelSource.Assets }
-        assertEquals(AsrEngineKind.XASR, installed.effectiveEngine())
+        val installed = AsrModelSnapshot.capture(ModelBackend.AUTO, fullManifest(), AsrEngineKind.CYIME) { ModelSource.Assets }
+        assertEquals(AsrEngineKind.CYIME, installed.effectiveEngine())
         assertNotEquals(missing, installed)
     }
 
     @Test
+    fun cyimeSnapshotKeepsTheDefaultRolesForItsFallback() {
+        // The fallback runs on the snapshot already taken at start(); the
+        // DEFAULT roles must be part of it, and their change reload the chain.
+        val cyime = AsrModelSnapshot.capture(ModelBackend.AUTO, fullManifest(), AsrEngineKind.CYIME) { ModelSource.Assets }
+        assertEquals(ModelSource.Assets, cyime.sourceFor("asr-streaming"))
+        assertEquals(ModelSource.Assets, cyime.sourceFor("asr-final"))
+        assertEquals(ModelSource.Assets, cyime.sourceFor("punctuation"))
+        assertEquals(ModelSource.Assets, cyime.sourceFor(AsrEngineKind.CYIME_ROLE))
+        val withoutFinal = AsrModelSnapshot.capture(ModelBackend.AUTO, fullManifest(), AsrEngineKind.CYIME) {
+            if (it == "asr-final") null else ModelSource.Assets
+        }
+        assertNotEquals(cyime, withoutFinal)
+        // Deleting the set between two recordings switches the effective engine.
+        assertEquals(AsrEngineKind.DEFAULT, withoutFinal.let {
+            AsrModelSnapshot.capture(ModelBackend.AUTO, fullManifest(), AsrEngineKind.CYIME) { role ->
+                if (role == AsrEngineKind.CYIME_ROLE) null else ModelSource.Assets
+            }
+        }.effectiveEngine())
+    }
+
+    @Test
     fun engineWireValues() {
-        assertEquals(AsrEngineKind.XASR, AsrEngineKind.fromValue("xasr"))
+        assertEquals(AsrEngineKind.CYIME, AsrEngineKind.fromValue("cyime"))
         assertEquals(AsrEngineKind.DEFAULT, AsrEngineKind.fromValue("default"))
         assertEquals(AsrEngineKind.DEFAULT, AsrEngineKind.fromValue("nonsense"))
         assertEquals(AsrEngineKind.DEFAULT, AsrEngineKind.fromValue(null))

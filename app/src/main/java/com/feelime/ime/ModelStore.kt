@@ -71,6 +71,9 @@ data class ModelSpec(
     /** Legacy mirror prefixes (dev-urls 注入目标）；no longer consulted for
      * source selection - kept so a developer manifest still parses. */
     val urls: List<String> = emptyList(),
+    /** False for a set assembled from several upstream models with no single
+     * official archive to import (issue #120): download only. */
+    val importable: Boolean = true,
 ) {
     val dir: String get() = files.first().path.substringBefore('/')
     val totalBytes: Long get() = files.sumOf { it.bytes }
@@ -211,6 +214,7 @@ class ModelManifest(val models: List<ModelSpec>) {
                         ?.toMap()
                         .orEmpty(),
                     urls = (map["urls"] as? List<*>)?.filterIsInstance<String>().orEmpty(),
+                    importable = map["importable"] != false,
                 )
             }.orEmpty()
             return ModelManifest(models)

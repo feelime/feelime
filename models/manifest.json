@@ -86,13 +86,36 @@
       "title": "中英标点恢复"
     },
     {
-      "id": "xasr-final-zh-en",
-      "role": "asr-final-xasr",
-      "version": "2026-06-03",
+      "id": "cyime-zh-en",
+      "role": "asr-cyime",
+      "version": "cyime-1.15.104",
+      "importable": false,
       "files": [
         {
-          "path": "xasr-final/encoder.int8.onnx",
-          "downloadPath": "encoder-epoch-99-avg-1.int8.onnx.gz",
+          "path": "cyime/paraformer-encoder.int8.onnx",
+          "downloadPath": "paraformer-encoder.int8.onnx.gz",
+          "gunzip": true,
+          "downloadSha256": "2d6655dbc431e505aae99ccb47ac582bb647aa85583f1e83ad44564de1253aaf",
+          "downloadBytes": 152077746,
+          "downloadParts": 2,
+          "sha256": "81a70226a8934e6ed92aa1d4fc486b428b5398e2f2619ed4897b7294cab90e9a",
+          "bytes": 165462184
+        },
+        {
+          "path": "cyime/paraformer-decoder.int8.onnx",
+          "downloadPath": "paraformer-decoder.int8.onnx",
+          "sha256": "f3cca9f77bb9d93c8fcbfb63ae617b6b1ee96818df3aa3b151c40658fe38594f",
+          "bytes": 71664561
+        },
+        {
+          "path": "cyime/paraformer-tokens.txt",
+          "downloadPath": "paraformer-tokens.txt",
+          "sha256": "59aba8873a2ed1e122c25fee421e25f283b63290efbde85c1f01a853d83cb6e6",
+          "bytes": 75756
+        },
+        {
+          "path": "cyime/xasr-encoder.int8.onnx",
+          "downloadPath": "xasr-encoder.int8.onnx.gz",
           "gunzip": true,
           "downloadSha256": "3d25521b161ac9181621ece455124d462e58332699d52d013e0ab670f05fdd12",
           "downloadBytes": 119818710,
@@ -101,30 +124,30 @@
           "bytes": 161015713
         },
         {
-          "path": "xasr-final/decoder.onnx",
-          "downloadPath": "decoder-epoch-99-avg-1.onnx",
+          "path": "cyime/xasr-decoder.onnx",
+          "downloadPath": "xasr-decoder.onnx",
           "sha256": "72f47405d3c1033bebccbef82f90071e7b4ba3e71b9c986f2b74244b25723aed",
           "bytes": 11309084
         },
         {
-          "path": "xasr-final/joiner.int8.onnx",
-          "downloadPath": "joiner-epoch-99-avg-1.int8.onnx",
+          "path": "cyime/xasr-joiner.int8.onnx",
+          "downloadPath": "xasr-joiner.int8.onnx",
           "sha256": "aedb7fa697b2ab43f20499826fff7c997eea7d67db77be97769aeeeb726e63b3",
           "bytes": 2581422
         },
         {
-          "path": "xasr-final/tokens.txt",
-          "downloadPath": "tokens.txt",
+          "path": "cyime/xasr-tokens.txt",
+          "downloadPath": "xasr-tokens.txt",
           "sha256": "b818a60878b9aae978cbb8ad594acbd403d76d1af2e31ef4197c84e2dbdba27c",
           "bytes": 58806
         }
       ],
       "sources": {
-        "gitee": "https://gitee.com/feelime/distribution/releases/download/asr-final-xasr-zh-en/",
-        "github": "https://github.com/feelime/distribution/releases/download/asr-final-xasr-zh-en/",
-        "ghproxy": "https://gh-proxy.com/https://github.com/feelime/distribution/releases/download/asr-final-xasr-zh-en/"
+        "gitee": "https://gitee.com/feelime/distribution/releases/download/asr-cyime-zh-en/",
+        "github": "https://github.com/feelime/distribution/releases/download/asr-cyime-zh-en/",
+        "ghproxy": "https://gh-proxy.com/https://github.com/feelime/distribution/releases/download/asr-cyime-zh-en/"
       },
-      "title": "X-ASR 整句识别（中英）"
+      "title": "CyIME 语音模型整套"
     }
   ]
 }

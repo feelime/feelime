@@ -3510,28 +3510,47 @@ test('ASR idle unloading defaults off and is controlled by native state', () => 
     assert(world.doc.querySelector('[data-i18n="voice.asr.idleUnloadHint"]').textContent.includes('5 idle minutes'), 'English hint');
 });
 
-test('ASR full-sentence engine selector saves through the bridge and explains the effective engine', () => {
+test('ASR engine selector saves through the bridge and explains the effective engine', () => {
     const world = new SettingsWorld();
-    const asrDefault = { ...BASE_STATE, asr: { stripPeriod: true, hotwords: '', engine: 'default', engineReady: true } };
+    const asrDefault = { ...BASE_STATE, asr: { stripPeriod: true, hotwords: '姚程', engine: 'default', engineReady: true } };
     world.push(asrDefault);
     const select = world.$('asrEngine');
     equal(select.value, 'default', 'default engine selected');
     assert(world.$('asrEngineHint').textContent.includes('Paraformer'), 'default hint names the chain');
-    select.value = 'xasr';
+    assert(!world.$('hotwords').disabled, 'hotwords editable under the default engine');
+    select.value = 'cyime';
     select.listeners.find(listener => listener.type === 'change').handler({ target: select });
-    equal(world.lastCall('setAsrEngine').args, ['xasr', world.token], 'bridge token and value');
-    // Model downloaded: the hint describes X-ASR; model missing: native still
-    // runs the default engine and the hint must say so.
-    world.push({ ...asrDefault, asr: { ...asrDefault.asr, engine: 'xasr' } });
-    assert(world.$('asrEngineHint').textContent.includes('X-ASR'), 'xasr hint');
+    equal(world.lastCall('setAsrEngine').args, ['cyime', world.token], 'bridge token and value');
+    // Set downloaded: the hint describes it; set missing: native still runs
+    // the default engine and the hint must say so.
+    world.push({ ...asrDefault, asr: { ...asrDefault.asr, engine: 'cyime' } });
+    assert(world.$('asrEngineHint').textContent.includes('X-ASR'), 'cyime hint');
     assert(!world.$('asrEngineHint').textContent.includes('未下载'), 'installed: no missing warning');
-    world.push({ ...asrDefault, asr: { ...asrDefault.asr, engine: 'xasr', engineReady: false } });
+    // Neither model of the set takes hotwords: the editor closes, the saved list stays.
+    assert(world.$('hotwords').disabled, 'hotwords editor closed under cyime');
+    equal(world.$('hotwords').value, '姚程', 'saved hotwords untouched');
+    world.push({ ...asrDefault, asr: { ...asrDefault.asr, engine: 'cyime', engineReady: false } });
     assert(world.$('asrEngineHint').textContent.includes('未下载'), 'missing: fallback warning');
+    assert(!world.$('hotwords').disabled, 'the fallback runs the default engine: hotwords apply again');
     // An unknown native value reads as default rather than a dead option.
     world.push({ ...asrDefault, asr: { ...asrDefault.asr, engine: 'nonsense' } });
     equal(world.$('asrEngine').value, 'default', 'unknown value reads as default');
-    world.push({ ...BASE_STATE, uiLanguage: 'en', uiLocale: 'en', asr: { stripPeriod: true, hotwords: '', engine: 'xasr', engineReady: false } });
+    world.push({ ...BASE_STATE, uiLanguage: 'en', uiLocale: 'en', asr: { stripPeriod: true, hotwords: '', engine: 'cyime', engineReady: false } });
     assert(world.$('asrEngineHint').textContent.includes('not downloaded'), 'English fallback hint');
+});
+
+test('a model without an official archive hides the import action', () => {
+    const world = new SettingsWorld();
+    world.push({ ...BASE_STATE, models: [
+        { id: 'cyime-zh-en', title: 'CyIME 语音模型整套（流式 Paraformer + X-ASR 整句）', sizeBytes: 412167526,
+            downloadBytes: 357586085, importable: false, state: 'missing' },
+        { id: 'm-stream', title: '流式语音识别（中英）', sizeBytes: 122577743, state: 'missing' },
+    ] });
+    const set = world.doc.querySelector('.model[data-id="cyime-zh-en"]');
+    equal(set.querySelector('[data-action="import"]').hidden, true, 'nothing to pick: import hidden');
+    equal(set.querySelector('[data-action="download"]').hidden, false, 'download stays');
+    // Older bridges do not send the flag: import stays available unless it is explicitly false.
+    equal(world.doc.querySelector('.model[data-id="m-stream"] [data-action="import"]').hidden, false, 'importable models keep it');
 });
 
 test('background resource URLs feed preview directly and errors are visible', () => {

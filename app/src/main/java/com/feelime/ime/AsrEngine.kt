@@ -13,10 +13,14 @@ import com.k2fsa.sherpa.onnx.EndpointConfig
 import com.k2fsa.sherpa.onnx.EndpointRule
 import com.k2fsa.sherpa.onnx.FeatureConfig
 import com.k2fsa.sherpa.onnx.OnlineModelConfig
+import com.k2fsa.sherpa.onnx.OnlineParaformerModelConfig
 import com.k2fsa.sherpa.onnx.OnlineRecognizer
 import com.k2fsa.sherpa.onnx.OnlineRecognizerConfig
 import com.k2fsa.sherpa.onnx.OnlineStream
 import com.k2fsa.sherpa.onnx.OnlineTransducerModelConfig
+import com.k2fsa.sherpa.onnx.SileroVadModelConfig
+import com.k2fsa.sherpa.onnx.Vad
+import com.k2fsa.sherpa.onnx.VadModelConfig
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.sqrt
@@ -61,6 +65,23 @@ internal fun streamingRecognizerConfig(source: ModelSource, hotwordVocab: String
     )
 }
 
+/** Streaming preview of the cyime engine (CyIME's Paraformer wiring): the
+ *  bilingual streaming Paraformer, one fresh stream per VAD region and no
+ *  sherpa endpointing - the segmenter decides where regions end. */
+internal fun cyimeStreamingConfig(source: ModelSource): OnlineRecognizerConfig = OnlineRecognizerConfig(
+    featConfig = FeatureConfig(sampleRate = SAMPLE_RATE_ASR, featureDim = 80),
+    modelConfig = OnlineModelConfig(
+        paraformer = OnlineParaformerModelConfig(
+            encoder = source.pathFor("cyime/paraformer-encoder.int8.onnx"),
+            decoder = source.pathFor("cyime/paraformer-decoder.int8.onnx"),
+        ),
+        tokens = source.pathFor("cyime/paraformer-tokens.txt"),
+        numThreads = 1,
+        provider = "cpu",
+    ),
+    enableEndpoint = false,
+)
+
 internal const val SAMPLE_RATE_ASR = 16_000
 
 /** Offline streaming recognizer using the bilingual zh/en Zipformer model. */
@@ -73,6 +94,9 @@ class AsrEngine(
         fun onListening()
         fun onPartial(text: String)
         fun onFinal(text: String)
+        /** The whole recording's text replaces every segment delivered so far
+         *  (the cyime engine's end-of-input re-read, issue #120). */
+        fun onTranscript(text: String) {}
         fun onLevel(level: Float)
         fun onStopped()
         fun onError(message: String)
@@ -126,11 +150,13 @@ class AsrEngine(
     @Volatile private var recorder: AudioRecord? = null
     @Volatile private var audioQueue: AsrAudioQueue? = null
     private var recognizer: OnlineRecognizer? = null
+    /** Silero VAD of the cyime chain (null for DEFAULT). */
+    private var vad: Vad? = null
     private var finalPassRecognizer: FinalPassRecognizer? = null
     private var postProcessor: TranscriptPostProcessor? = null
     private var loadedModels: AsrModelSnapshot? = null
-    /** Engine the loaded chain corrects with (the snapshot's effective
-     *  engine, which may be the fallback). */
+    /** Engine the loaded chain runs (the snapshot's effective engine,
+     *  which may be the fallback). */
     private var loadedEngine: AsrEngineKind = AsrEngineKind.DEFAULT
 
     /** 最近一次「真加载」（recognizer 缓存未命中、从盘重建链）完成的
@@ -156,7 +182,7 @@ class AsrEngine(
             idleUnload.becameActive()
             val failure = try {
                 if (!released.get() && ensureRecognizer() && !stopRequested.get() && !cancelRequested.get()) {
-                    recordLoop()
+                    if (loadedEngine == AsrEngineKind.CYIME) recordCyimeLoop() else recordLoop()
                 }
                 null
             } catch (error: Throwable) {
@@ -221,6 +247,8 @@ class AsrEngine(
         finalPassRecognizer = null
         runCatching { recognizer?.release() }.onFailure { Log.w(TAG, "Streaming release failed", it) }
         recognizer = null
+        runCatching { vad?.release() }.onFailure { Log.w(TAG, "VAD release failed", it) }
+        vad = null
         loadedModels = null
     }
 
@@ -251,6 +279,33 @@ class AsrEngine(
         if (engine != selected.engine) {
             Log.w(TAG, "engine ${selected.engine.value} models missing; using ${engine.value}")
         }
+        val loaded = try {
+            // The CyIME set is all or nothing: without its finalizer the chain
+            // would be a different engine, so a broken set falls back to DEFAULT.
+            if (engine == AsrEngineKind.CYIME && loadCyimeChain(selected)) {
+                AsrEngineKind.CYIME
+            } else {
+                if (engine == AsrEngineKind.CYIME) {
+                    releaseRecognizerChain()
+                    Log.w(TAG, "engine cyime failed to load; using default")
+                }
+                loadDefaultChain(selected)
+                AsrEngineKind.DEFAULT
+            }
+        } catch (failure: Throwable) {
+            releaseRecognizerChain()
+            throw failure
+        }
+        loadedModels = selected
+        loadedEngine = loaded
+        lastHardLoadAtMs = SystemClock.elapsedRealtime()
+        Log.i(TAG, "Models ready in ${SystemClock.elapsedRealtime() - started} ms (engine=${loaded.value})")
+        return true
+    }
+
+    /** The shipped chain: streaming Zipformer preview (hotwords) and the
+     *  Paraformer final pass. */
+    private fun loadDefaultChain(selected: AsrModelSnapshot) {
         val source = selected.sourceFor("asr-streaming")
         if (source == null) {
             error(t(context,
@@ -258,24 +313,45 @@ class AsrEngine(
                 "Speech model is not installed. Download it or change its source in Settings → Speech recognition.",
             ))
         }
-        try {
-            recognizer = OnlineRecognizer(
-                modelAssetManager(context, source),
-                streamingRecognizerConfig(source, AsrHotwords.vocabPath(context, source)),
-            )
-            finalPassRecognizer = runCatching {
-                FinalPassRecognizer(context, modelStore, selected.sourceFor(engine.finalRole()), engine)
-            }.onFailure { Log.w(TAG, "Final-pass model unavailable; using streaming result", it) }
-                .getOrNull()
-            postProcessor = TranscriptPostProcessor(context, modelStore, selected.sourceFor("punctuation"))
-            loadedModels = selected
-            loadedEngine = engine
-            lastHardLoadAtMs = SystemClock.elapsedRealtime()
-        } catch (failure: Throwable) {
-            releaseRecognizerChain()
-            throw failure
-        }
-        Log.i(TAG, "Streaming and final-pass models ready in ${SystemClock.elapsedRealtime() - started} ms (engine=${engine.value})")
+        recognizer = OnlineRecognizer(
+            modelAssetManager(context, source),
+            streamingRecognizerConfig(source, AsrHotwords.vocabPath(context, source)),
+        )
+        finalPassRecognizer = runCatching {
+            FinalPassRecognizer(context, modelStore, selected.sourceFor("asr-final"))
+        }.onFailure { Log.w(TAG, "Final-pass model unavailable; using streaming result", it) }
+            .getOrNull()
+        postProcessor = TranscriptPostProcessor(context, modelStore, selected.sourceFor("punctuation"))
+    }
+
+    /** The CyIME set (issue #120): streaming Paraformer preview, X-ASR
+     *  finalizer and the bundled silero VAD. False when the finalizer cannot
+     *  load - the caller then runs DEFAULT instead of a preview-only chain. */
+    private fun loadCyimeChain(selected: AsrModelSnapshot): Boolean {
+        val source = checkNotNull(selected.sourceFor(AsrEngineKind.CYIME_ROLE))
+        // sherpa exits the process on a missing asset: prove the VAD is there first.
+        val vadBundled = runCatching { context.assets.open(CYIME_VAD_ASSET).close() }.isSuccess
+        val finalizer = if (!vadBundled) null else runCatching {
+            FinalPassRecognizer(context, modelStore, source, AsrEngineKind.CYIME)
+        }.onFailure { Log.w(TAG, "X-ASR unavailable", it) }.getOrNull()
+        if (finalizer == null) return false
+        recognizer = OnlineRecognizer(modelAssetManager(context, source), cyimeStreamingConfig(source))
+        finalPassRecognizer = finalizer
+        // X-ASR punctuates itself: no punctuation model in this chain.
+        postProcessor = TranscriptPostProcessor(context, modelStore, null)
+        vad = Vad(
+            context.assets,
+            VadModelConfig(
+                sileroVadModelConfig = SileroVadModelConfig(
+                    model = CYIME_VAD_ASSET,
+                    threshold = .6f,
+                    minSilenceDuration = .064f,
+                    minSpeechDuration = .15f,
+                    windowSize = 512,
+                    maxSpeechDuration = 30f,
+                ),
+            ),
+        )
         return true
     }
 
@@ -293,30 +369,7 @@ class AsrEngine(
         // plain phrase list for final-pass preservation both come from the
         // same parse, so settings edits mid-recording cannot desync them.
 
-        val minBytes = AudioRecord.getMinBufferSize(
-            SAMPLE_RATE,
-            AudioFormat.CHANNEL_IN_MONO,
-            AudioFormat.ENCODING_PCM_16BIT,
-        )
-        check(minBytes > 0) { "设备不支持 16 kHz 单声道录音" }
-        val activeRecorder = AudioRecord.Builder()
-            // ColorOS applies a privacy/voice-processing path to
-            // VOICE_RECOGNITION when the recorder belongs to an IME. The
-            // level still moves, but the recognizer receives unusable PCM.
-            // MIC gives us the same raw 16 kHz samples as the working model
-            // self-test and standalone benchmark.
-            .setAudioSource(MediaRecorder.AudioSource.MIC)
-            .setAudioFormat(
-                AudioFormat.Builder()
-                    .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-                    .setSampleRate(SAMPLE_RATE)
-                    .setChannelMask(AudioFormat.CHANNEL_IN_MONO)
-                    .build(),
-            )
-            .setBufferSizeInBytes(maxOf(minBytes * 2, CHUNK_SAMPLES * 4))
-            .build()
-        check(activeRecorder.state == AudioRecord.STATE_INITIALIZED) { "录音初始化失败" }
-
+        val activeRecorder = newRecorder()
         recorder = activeRecorder
         // Raw phrases are encoded once by the configured native tokenizer.
         val stream = checkNotNull(recognizer).createStream(hotwords.streamText)
@@ -350,39 +403,7 @@ class AsrEngine(
             // Decode and final-pass work can exceed the recorder's small
             // hardware buffer. Keep reading independently, then drain every
             // captured block on Stop before producing the final transcript.
-            captureThread = Thread({
-                var failure: Throwable? = null
-                try {
-                    val buffer = ShortArray(CHUNK_SAMPLES)
-                    while (running.get()) {
-                        val count = activeRecorder.read(buffer, 0, buffer.size, AudioRecord.READ_BLOCKING)
-                        if (count <= 0) {
-                            if (!running.get()) break
-                            error(t(context, "麦克风读取失败，请重试", "Microphone read failed. Try again."))
-                        }
-                        val pcm = buffer.copyOf(count)
-                        var sumSquares = 0.0
-                        for (sample in pcm) {
-                            val value = sample / 32768.0
-                            sumSquares += value * value
-                        }
-                        listener.onLevel((sqrt(sumSquares / count).toFloat() * 7.5f).coerceIn(0f, 1f))
-                        if (!queue.offer(pcm)) {
-                            if (released.get()) break
-                            error(t(context,
-                                "设备识别速度不足，录音已停止，请分段重试",
-                                "Recognition cannot keep up. Recording stopped; try shorter segments.",
-                            ))
-                        }
-                    }
-                } catch (error: Throwable) {
-                    if (!released.get()) failure = error
-                } finally {
-                    running.set(false)
-                    runCatching { activeRecorder.stop() }
-                    queue.finish(failure)
-                }
-            }, "feelime-audio").also { it.start() }
+            captureThread = startCapture(activeRecorder, queue)
             listener.onListening()
 
             while (!released.get() && !cancelRequested.get()) {
@@ -422,9 +443,9 @@ class AsrEngine(
                     val endpointSamples = utterance.takeAndClear()
                     checkNotNull(recognizer).reset(stream)
                     val refined = refine(endpointSamples, rawPartial, hotwords.phrases)
-                    val finalText = checkNotNull(postProcessor).final(refined.text, refined.punctuated)
+                    val finalText = checkNotNull(postProcessor).final(refined)
                     Log.i(TAG, "endpoint")
-                    transcriptLog(finalText.length) { "endpoint stream=[$rawPartial] refined=[${refined.text}] final=[$finalText]" }
+                    transcriptLog(finalText.length) { "endpoint stream=[$rawPartial] refined=[$refined] final=[$finalText]" }
                     emitFinal(finalText)
                     rawPartial = ""
                     currentPartial = ""
@@ -440,9 +461,9 @@ class AsrEngine(
             val tail = checkNotNull(recognizer).getResult(stream).text.trim()
             val streamTail = tail.ifBlank { rawPartial }
             val refined = refine(utterance.takeAndClear(), streamTail, hotwords.phrases)
-            val finalText = checkNotNull(postProcessor).final(refined.text, refined.punctuated)
+            val finalText = checkNotNull(postProcessor).final(refined)
             Log.i(TAG, "stopped")
-            transcriptLog(finalText.length) { "stopped stream=[$streamTail] refined=[${refined.text}] final=[$finalText]" }
+            transcriptLog(finalText.length) { "stopped stream=[$streamTail] refined=[$refined] final=[$finalText]" }
             emitFinal(finalText)
             listener.onPartial("")
         } finally {
@@ -462,18 +483,12 @@ class AsrEngine(
         while (active.isReady(stream)) active.decode(stream)
     }
 
-    /** [punctuated]: the text is the final model's own output and already
-     *  punctuated (X-ASR); anything carried over from the streaming result
-     *  still goes through the punctuation model like DEFAULT does. */
-    private class Refined(val text: String, val punctuated: Boolean)
-
-    private fun refine(samples: FloatArray, streamingText: String, phrases: List<String> = emptyList()): Refined {
-        fun streaming() = Refined(streamingText, false)
+    private fun refine(samples: FloatArray, streamingText: String, phrases: List<String> = emptyList()): String {
         // Avoid repeatedly running the offline model on rule-1 endpoints while
         // the microphone is open in a quiet room.
-        if (streamingText.isBlank()) return Refined("", false)
-        if (samples.size < MIN_FINAL_PASS_SAMPLES) return streaming()
-        val finalPass = finalPassRecognizer ?: return streaming()
+        if (streamingText.isBlank()) return ""
+        if (samples.size < MIN_FINAL_PASS_SAMPLES) return streamingText
+        val finalPass = finalPassRecognizer ?: return streamingText
         val result = runCatching { finalPass.recognize(samples) }
             .onSuccess { result ->
                 val audioMs = samples.size * 1_000L / SAMPLE_RATE
@@ -482,9 +497,184 @@ class AsrEngine(
             }
             .onFailure { Log.w(TAG, "Final-pass recognition failed; using streaming result", it) }
             .getOrNull()
-            ?: return streaming()
-        val chosen = AsrHotwords.selectFinalText(streamingText, result.text, phrases)
-        return Refined(chosen, punctuated = loadedEngine == AsrEngineKind.XASR && chosen == result.text)
+            ?: return streamingText
+        return AsrHotwords.selectFinalText(streamingText, result.text, phrases)
+    }
+
+    /** One recording's 16 kHz mono recorder. ColorOS applies a privacy/voice
+     *  processing path to VOICE_RECOGNITION when the recorder belongs to an
+     *  IME: the level still moves, but the recognizer receives unusable PCM.
+     *  MIC gives the same raw 16 kHz samples as the working model self-test
+     *  and standalone benchmark. */
+    private fun newRecorder(): AudioRecord {
+        val minBytes = AudioRecord.getMinBufferSize(
+            SAMPLE_RATE,
+            AudioFormat.CHANNEL_IN_MONO,
+            AudioFormat.ENCODING_PCM_16BIT,
+        )
+        check(minBytes > 0) { "设备不支持 16 kHz 单声道录音" }
+        return AudioRecord.Builder()
+            .setAudioSource(MediaRecorder.AudioSource.MIC)
+            .setAudioFormat(
+                AudioFormat.Builder()
+                    .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                    .setSampleRate(SAMPLE_RATE)
+                    .setChannelMask(AudioFormat.CHANNEL_IN_MONO)
+                    .build(),
+            )
+            .setBufferSizeInBytes(maxOf(minBytes * 2, CHUNK_SAMPLES * 4))
+            .build()
+            .also { check(it.state == AudioRecord.STATE_INITIALIZED) { "录音初始化失败" } }
+    }
+
+    /** Reads 100 ms blocks into [queue] until [running] clears; reports the
+     *  input level to the listener and ends the queue with the first failure. */
+    private fun startCapture(activeRecorder: AudioRecord, queue: AsrAudioQueue): Thread =
+        Thread({
+            var failure: Throwable? = null
+            try {
+                val buffer = ShortArray(CHUNK_SAMPLES)
+                while (running.get()) {
+                    val count = activeRecorder.read(buffer, 0, buffer.size, AudioRecord.READ_BLOCKING)
+                    if (count <= 0) {
+                        if (!running.get()) break
+                        error(t(context, "麦克风读取失败，请重试", "Microphone read failed. Try again."))
+                    }
+                    val pcm = buffer.copyOf(count)
+                    var sumSquares = 0.0
+                    for (sample in pcm) {
+                        val value = sample / 32768.0
+                        sumSquares += value * value
+                    }
+                    listener.onLevel((sqrt(sumSquares / count).toFloat() * 7.5f).coerceIn(0f, 1f))
+                    if (!queue.offer(pcm)) {
+                        if (released.get()) break
+                        error(t(context,
+                            "设备识别速度不足，录音已停止，请分段重试",
+                            "Recognition cannot keep up. Recording stopped; try shorter segments.",
+                        ))
+                    }
+                }
+            } catch (error: Throwable) {
+                if (!released.get()) failure = error
+            } finally {
+                running.set(false)
+                runCatching { activeRecorder.stop() }
+                queue.finish(failure)
+            }
+        }, "feelime-audio").also { it.start() }
+
+    /** The cyime engine's recording (issue #120), CyIME's dictation session
+     *  with whole-sentence finalization. Everything runs on this worker: the
+     *  X-ASR pass at a pause and the re-read at stop are synchronous, so the
+     *  capture queue buffers the audio that arrives meanwhile. */
+    private fun recordCyimeLoop() {
+        check(
+            ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
+                PackageManager.PERMISSION_GRANTED,
+        ) { "请先在 Feelime 设置页授予麦克风权限" }
+        val activeRecognizer = checkNotNull(recognizer)
+        val finalizer = checkNotNull(finalPassRecognizer) { "X-ASR 模型未安装" }
+        val activePostProcessor = checkNotNull(postProcessor)
+        val detector = SileroSpeechDetector(checkNotNull(vad))
+        // One streaming stream per VAD region, recreated when the next region opens.
+        var stream: OnlineStream? = null
+        fun xasr(audio: FloatArray): String {
+            val result = finalizer.recognize(audio)
+            val audioMs = audio.size * 1_000L / SAMPLE_RATE
+            Log.i(TAG, "final-pass audioMs=$audioMs elapsedMs=${result.elapsedMs}")
+            transcriptLog(result.text.length) { "final-pass text=[${result.text}]" }
+            return cyimeCleanModelText(result.text, keepMarks = true)
+        }
+        fun final(text: String): String {
+            // The transcript separates pause segments with a space (CyIME's
+            // 「停顿处空一格」); it is layout for the consumer, not text to clean.
+            val lead = if (text.startsWith(' ')) " " else ""
+            val finalText = lead + activePostProcessor.final(text.trim(), punctuated = true, keepCase = true)
+            transcriptLog(finalText.length) { "final=[$finalText]" }
+            return finalText
+        }
+        val session = CyimeSession(
+            engine = object : CyimeEngine {
+                override fun detector(): SpeechDetector = detector
+
+                override fun accept(samples: FloatArray): String {
+                    val active = stream ?: activeRecognizer.createStream().also { stream = it }
+                    active.acceptWaveform(samples, SAMPLE_RATE)
+                    decodeReady(active)
+                    return activeRecognizer.getResult(active).text
+                }
+
+                override fun finishStream(): String {
+                    val active = stream ?: return ""
+                    stream = null
+                    return try {
+                        active.setOption("is_final", "1")
+                        active.inputFinished()
+                        decodeReady(active)
+                        activeRecognizer.getResult(active).text
+                    } finally {
+                        active.release()
+                    }
+                }
+
+                override fun refinePunctuated(samples: FloatArray): String = xasr(samples)
+            },
+            onFinal = { text -> listener.onFinal(final(text)) },
+            onPartial = { text ->
+                transcriptLog(text.length) { "partial=[$text]" }
+                listener.onPartial(text)
+            },
+            onTranscript = { text -> listener.onTranscript(final(text)) },
+            abandoned = { released.get() || cancelRequested.get() },
+            trace = { line -> transcriptLog(line.length) { line } },
+        )
+
+        val activeRecorder = newRecorder()
+        recorder = activeRecorder
+        val queue = AsrAudioQueue(MAX_PENDING_CHUNKS)
+        audioQueue = queue
+        var captureThread: Thread? = null
+        try {
+            activeRecorder.startRecording()
+            check(activeRecorder.recordingState == AudioRecord.RECORDSTATE_RECORDING) { "麦克风启动失败" }
+            running.set(true)
+            if (stopRequested.get() || cancelRequested.get()) {
+                running.set(false)
+                return
+            }
+            captureThread = startCapture(activeRecorder, queue)
+            listener.onListening()
+
+            var chunks = 0
+            var lastAudioLogMs = 0L
+            while (!released.get() && !cancelRequested.get()) {
+                val pcm = queue.take() ?: break
+                session.accept(FloatArray(pcm.size) { pcm[it] / 32768.0f })
+                chunks += 1
+                val now = SystemClock.elapsedRealtime()
+                if (now - lastAudioLogMs >= 1_000L) {
+                    Log.d(TAG, "audio chunks=$chunks speaking=${session.isSpeaking}")
+                    lastAudioLogMs = now
+                }
+            }
+
+            if (released.get() || cancelRequested.get()) return
+            Log.i(TAG, "stopped")
+            session.finishInput()
+            listener.onPartial("")
+        } finally {
+            running.set(false)
+            queue.cancel()
+            runCatching { activeRecorder.stop() }
+            captureThread?.join()
+            audioQueue = null
+            stream?.release()
+            // A cancelled recording leaves the VAD mid-speech.
+            detector.reset()
+            releaseRecorder()
+            listener.onLevel(0f)
+        }
     }
 
     private fun releaseRecorder() {
@@ -505,5 +695,8 @@ class AsrEngine(
         const val MAX_PENDING_CHUNKS = 240
         const val MIN_FINAL_PASS_SAMPLES = SAMPLE_RATE / 4
         const val MAX_UTTERANCE_SAMPLES = SAMPLE_RATE * 24
+        /** Silero VAD bundled for the cyime engine in every package variant
+         *  (the engine's recognizers are download-only). */
+        const val CYIME_VAD_ASSET = "asr-vad/silero_vad.onnx"
     }
 }

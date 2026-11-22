@@ -1050,12 +1050,12 @@ class SettingsBridge(
                 .put("itn", asrPrefs().getBoolean(AsrSettings.KEY_ITN, false))
                 .put("idleUnload", asrPrefs().getBoolean(AsrSettings.KEY_IDLE_UNLOAD, false))
                 .put("hotwords", asrPrefs().getString(AsrSettings.KEY_HOTWORDS, "") ?: "")
-                // engine = saved choice; engineReady = the X-ASR final model
+                // engine = saved choice; engineReady = the CyIME set's model
                 // files are present (the same lookup AsrModelSnapshot
                 // .effectiveEngine() uses to decide the fallback). It says
                 // nothing about DEFAULT or about native load success.
                 .put("engine", AsrEngineKind.fromValue(asrPrefs().getString(AsrSettings.KEY_ENGINE, null)).value)
-                .put("engineReady", modelStore.sourceFor(AsrEngineKind.XASR.finalRole()) != null))
+                .put("engineReady", modelStore.sourceFor(AsrEngineKind.CYIME_ROLE) != null))
             .put("custom", JSONObject()
                 .put("enabled", customKeysStore.enabled())
                 .put("summary", customKeysStore.summary(context))
@@ -1104,6 +1104,7 @@ class SettingsBridge(
                 .put("title", modelTitle(model))
                 .put("sizeBytes", model.totalBytes)
                 .put("downloadBytes", model.totalDownloadBytes)
+                .put("importable", model.importable)
                 .put("errorCode", error?.code ?: "")
                 .put("errorDetail", error?.detail ?: "")
                 .put("state", when (state) {
@@ -1120,7 +1121,8 @@ class SettingsBridge(
     private fun modelTitle(model: ModelSpec): String = when (model.id) {
         "streaming-zipformer-bilingual-zh-en" -> t(context, "流式语音识别（中英）", "Streaming speech recognition (Chinese/English)")
         "paraformer-zh-small" -> t(context, "整句纠错识别", "Full-sentence correction")
-        "xasr-final-zh-en" -> t(context, "X-ASR 整句识别（中英）", "X-ASR full-sentence recognition (Chinese/English)")
+        "cyime-zh-en" -> t(context, "CyIME 语音模型整套（Paraformer 流式 + X-ASR 整句）",
+            "CyIME speech set (streaming Paraformer + X-ASR)")
         "offline-punct-zh-en",
         "online-punct-en" -> t(context, "中英标点恢复", "Chinese-English punctuation restoration") // Keep old downloaded manifests readable during migration.
         else -> model.title
@@ -2886,8 +2888,12 @@ class SettingsBridge(
 
     @JavascriptInterface
     fun openModelDocument(id: String, token: String) = guarded(token) {
-        if (modelStore.manifest().models.any { it.id == id }) host.openModelDocument(id)
-        else pushModelError(id, "MODEL_IMPORT_FAILED", "未知模型")
+        val model = modelStore.manifest().models.firstOrNull { it.id == id }
+        when {
+            model == null -> pushModelError(id, "MODEL_IMPORT_FAILED", "未知模型")
+            !model.importable -> pushModelError(id, "MODEL_IMPORT_FAILED", IMPORT_NOT_OFFERED)
+            else -> host.openModelDocument(id)
+        }
     }
 
     /** Select a local ZIP through Android's document provider. This path never
@@ -3353,6 +3359,10 @@ class SettingsBridge(
         val model = modelStore.manifest().models.firstOrNull { it.id == id }
         if (model == null) {
             pushModelError(id, "MODEL_IMPORT_FAILED", "未知模型")
+            return
+        }
+        if (!model.importable) {
+            pushModelError(id, "MODEL_IMPORT_FAILED", IMPORT_NOT_OFFERED)
             return
         }
         startModelImport(model, uri)
@@ -3931,6 +3941,8 @@ class SettingsBridge(
 
         /** 备份文件大小上限：userdb base64 后通常几百 KB，给到 64MB 防呆。 */
         const val MAX_BACKUP_BYTES = 64 * 1024 * 1024
+        /** 没有官方归档可选的模型（issue #120 的整套模型）只能下载。 */
+        const val IMPORT_NOT_OFFERED = "该模型只能下载安装"
     }
 }
 

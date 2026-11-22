@@ -97,7 +97,7 @@ class ModelManifestTest {
     fun downloadPartsDefaultToOneAndNeedWireBytes() {
         fun json(bytes: Int, fileBody: String) = """
             {"models":[{"id":"m","role":"r","files":[
-              {"path":"xasr-final/encoder.int8.onnx", "sha256": "${"a".repeat(64)}", "bytes": $bytes, $fileBody}
+              {"path":"cyime/encoder.int8.onnx", "sha256": "${"a".repeat(64)}", "bytes": $bytes, $fileBody}
             ],"sources":{"gitee":"https://example.test/"}}]}
         """.trimIndent()
         val wire = """ "downloadSha256": "${"c".repeat(64)}", "downloadBytes": 20 """
@@ -165,42 +165,87 @@ class ModelManifestTest {
         )
     }
 
-    /** X-ASR 整句模型（#120）只走下载、不进任何本地模型树，仓库清单里的
+    /** CyIME 整套模型（#120）只走下载、不进任何本地模型树，仓库清单里的
      * 指纹就是发布口径：内外两层都钉死，换模型文件必须先重发布频道
-     * （asr-final-xasr-zh-en，encoder .gz 对半分卷）再同步改这里。 */
+     * （asr-cyime-zh-en，两个 encoder 的 .gz 各对半分卷）再同步改这里。
+     * 模型文件的 sha256 与 CyIME 自己钉死的值一致（流式 Paraformer
+     *SpeechModelCatalog、X-ASR 离线导出），两边是同一份文件。 */
     @Test
-    fun repoManifestPinsXasrFinalChannel() {
+    fun repoManifestPinsCyimeChannel() {
         val repo = java.io.File("../models/manifest.json")
         if (!repo.isFile) return // 非 app/ 工作目录的运行环境跳过
         val manifest = ModelManifest.parse(repo.readText())
-        val xasr = manifest.byRole("asr-final-xasr") ?: throw AssertionError("missing asr-final-xasr")
-        assertEquals("xasr-final-zh-en", xasr.id)
-        assertEquals("xasr-final", xasr.dir)
-        assertTrue(xasr.verified)
-        val encoder = xasr.files.single { it.gunzip }
-        assertEquals("xasr-final/encoder.int8.onnx", encoder.path)
-        assertEquals("encoder-epoch-99-avg-1.int8.onnx.gz", encoder.downloadPath)
-        assertEquals(2, encoder.downloadParts)
-        assertEquals(119818710L, encoder.downloadBytes)
+        val cyime = manifest.byRole(AsrEngineKind.CYIME_ROLE) ?: throw AssertionError("missing asr-cyime")
+        assertEquals("cyime-zh-en", cyime.id)
+        assertEquals("cyime", cyime.dir)
+        assertTrue(cyime.verified)
+        // 由几个上游模型拼成，没有单一官方归档可选：只能下载。
+        assertFalse(cyime.importable)
+        // 落盘路径 = AsrEngine.cyimeStreamingConfig / FinalPassRecognizer.xasrConfig 读的路径。
+        assertEquals(
+            listOf(
+                "cyime/paraformer-encoder.int8.onnx", "cyime/paraformer-decoder.int8.onnx", "cyime/paraformer-tokens.txt",
+                "cyime/xasr-encoder.int8.onnx", "cyime/xasr-decoder.onnx", "cyime/xasr-joiner.int8.onnx", "cyime/xasr-tokens.txt",
+            ),
+            cyime.files.map { it.path },
+        )
+        // 频道里的文件名互不重复，且非压缩文件按同名平铺。
+        assertEquals(cyime.files.size, cyime.files.map { it.downloadPath }.distinct().size)
+        assertTrue(cyime.files.filterNot { it.gunzip }.all { it.downloadPath == it.path.substringAfter('/') })
+        val paraformer = cyime.files.single { it.path == "cyime/paraformer-encoder.int8.onnx" }
+        assertEquals("paraformer-encoder.int8.onnx.gz", paraformer.downloadPath)
+        assertEquals(2, paraformer.downloadParts)
+        assertEquals(152077746L, paraformer.downloadBytes)
+        assertEquals(
+            "2d6655dbc431e505aae99ccb47ac582bb647aa85583f1e83ad44564de1253aaf",
+            paraformer.downloadSha256,
+        )
+        assertEquals(165462184L, paraformer.bytes)
+        assertEquals(
+            "81a70226a8934e6ed92aa1d4fc486b428b5398e2f2619ed4897b7294cab90e9a",
+            paraformer.sha256,
+        )
+        val xasr = cyime.files.single { it.path == "cyime/xasr-encoder.int8.onnx" }
+        assertEquals("xasr-encoder.int8.onnx.gz", xasr.downloadPath)
+        assertEquals(2, xasr.downloadParts)
+        assertEquals(119818710L, xasr.downloadBytes)
         assertEquals(
             "3d25521b161ac9181621ece455124d462e58332699d52d013e0ab670f05fdd12",
-            encoder.downloadSha256,
+            xasr.downloadSha256,
         )
-        assertEquals(161015713L, encoder.bytes)
+        assertEquals(161015713L, xasr.bytes)
         assertEquals(
             "7f6aa62056efd8af9da13e0faa81cd3f284d2fb2e3b63de56fd2dfd3450910dc",
-            encoder.sha256,
+            xasr.sha256,
         )
-        assertEquals(174965025L, xasr.totalBytes)
-        assertEquals(133768022L, xasr.totalDownloadBytes)
+        // 分卷按 ceil(wire/2) 等分，两卷都压在 Gitee 单附件 100MB 以下。
+        for (encoder in listOf(paraformer, xasr)) {
+            assertTrue((encoder.downloadBytes + 1) / 2 < 100_000_000L)
+        }
+        assertEquals(412167526L, cyime.totalBytes)
+        assertEquals(357586085L, cyime.totalDownloadBytes)
         for (source in listOf("gitee", "github", "ghproxy")) {
-            val base = xasr.sources[source] ?: throw AssertionError("missing source $source")
+            val base = cyime.sources[source] ?: throw AssertionError("missing source $source")
             assertTrue(base.endsWith("/"))
         }
         assertEquals(
-            MODEL_DISTRIBUTION_ROOTS["gitee"]!! + "asr-final-xasr-zh-en/",
-            xasr.sources["gitee"],
+            MODEL_DISTRIBUTION_ROOTS["gitee"]!! + "asr-cyime-zh-en/",
+            cyime.sources["gitee"],
         )
+        // 仓库里没有其他模型占着旧的一期 role。
+        assertNull(manifest.byRole("asr-final-xasr"))
+    }
+
+    @Test
+    fun importableDefaultsToTrueAndOnlyAnExplicitFalseCloses() {
+        fun model(extra: String) = ModelManifest.parse("""
+            {"models":[{"id":"m","role":"r","files":[
+              {"path":"d/model.onnx","sha256":"${"a".repeat(64)}","bytes":10}
+            ]$extra}]}
+        """.trimIndent()).models.single()
+        assertTrue(model("").importable)
+        assertTrue(model(""", "importable": true""").importable)
+        assertFalse(model(""", "importable": false""").importable)
     }
 
     @Test
