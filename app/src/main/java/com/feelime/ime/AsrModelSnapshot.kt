@@ -2,20 +2,15 @@ package com.feelime.ime
 
 /** Which full-sentence model corrects a recording. Both engines share the
  *  streaming Zipformer preview (hotwords, short utterances, latency are
- *  tuned there). DEFAULT corrects with the bilingual Paraformer and then
- *  restores punctuation with a separate model. XASR (issue #120) corrects
- *  with the offline X-ASR transducer, which punctuates on its own - measured
- *  clearly better on zh/en mixed sentences, but silent on sub-second speech,
- *  where the engine keeps the streaming result instead. */
+ *  tuned there) and the punctuation model - XASR (issue #120) only skips
+ *  it for text X-ASR produced itself, since that already carries punctuation.
+ *  X-ASR measures clearly better on zh/en mixed sentences but is unreliable
+ *  on short segments, where the engine keeps the streaming result instead. */
 enum class AsrEngineKind(val value: String) {
     DEFAULT("default"),
     XASR("xasr");
 
     fun finalRole(): String = if (this == XASR) "asr-final-xasr" else "asr-final"
-
-    /** null = no punctuation model is consulted (the final model
-     *  punctuates itself). */
-    fun punctuationRole(): String? = if (this == XASR) null else "punctuation"
 
     companion object {
         fun fromValue(value: String?): AsrEngineKind = entries.firstOrNull { it.value == value } ?: DEFAULT

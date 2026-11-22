@@ -77,7 +77,6 @@ class AsrModelSnapshotTest {
         assertEquals(AsrEngineKind.XASR, xasr.effectiveEngine())
         assertEquals("asr-final", AsrEngineKind.DEFAULT.finalRole())
         assertEquals("asr-final-xasr", AsrEngineKind.XASR.finalRole())
-        assertNull(AsrEngineKind.XASR.punctuationRole())
     }
 
     @Test

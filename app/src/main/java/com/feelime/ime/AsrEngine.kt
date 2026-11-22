@@ -129,6 +129,9 @@ class AsrEngine(
     private var finalPassRecognizer: FinalPassRecognizer? = null
     private var postProcessor: TranscriptPostProcessor? = null
     private var loadedModels: AsrModelSnapshot? = null
+    /** Engine the loaded chain corrects with (the snapshot's effective
+     *  engine, which may be the fallback). */
+    private var loadedEngine: AsrEngineKind = AsrEngineKind.DEFAULT
 
     /** 最近一次「真加载」（recognizer 缓存未命中、从盘重建链）完成的
      *  时间戳（elapsedRealtime，0=尚未加载过）。语音就绪震动（公众号
@@ -264,8 +267,9 @@ class AsrEngine(
                 FinalPassRecognizer(context, modelStore, selected.sourceFor(engine.finalRole()), engine)
             }.onFailure { Log.w(TAG, "Final-pass model unavailable; using streaming result", it) }
                 .getOrNull()
-            postProcessor = TranscriptPostProcessor(context, modelStore, engine.punctuationRole()?.let(selected::sourceFor))
+            postProcessor = TranscriptPostProcessor(context, modelStore, selected.sourceFor("punctuation"))
             loadedModels = selected
+            loadedEngine = engine
             lastHardLoadAtMs = SystemClock.elapsedRealtime()
         } catch (failure: Throwable) {
             releaseRecognizerChain()
@@ -417,10 +421,10 @@ class AsrEngine(
                     if (cancelRequested.get()) return
                     val endpointSamples = utterance.takeAndClear()
                     checkNotNull(recognizer).reset(stream)
-                    val refinedRaw = refine(endpointSamples, rawPartial, hotwords.phrases)
-                    val finalText = checkNotNull(postProcessor).final(refinedRaw)
+                    val refined = refine(endpointSamples, rawPartial, hotwords.phrases)
+                    val finalText = checkNotNull(postProcessor).final(refined.text, refined.punctuated)
                     Log.i(TAG, "endpoint")
-                    transcriptLog(finalText.length) { "endpoint stream=[$rawPartial] refined=[$refinedRaw] final=[$finalText]" }
+                    transcriptLog(finalText.length) { "endpoint stream=[$rawPartial] refined=[${refined.text}] final=[$finalText]" }
                     emitFinal(finalText)
                     rawPartial = ""
                     currentPartial = ""
@@ -435,10 +439,10 @@ class AsrEngine(
             decodeReady(stream)
             val tail = checkNotNull(recognizer).getResult(stream).text.trim()
             val streamTail = tail.ifBlank { rawPartial }
-            val refinedRaw = refine(utterance.takeAndClear(), streamTail, hotwords.phrases)
-            val finalText = checkNotNull(postProcessor).final(refinedRaw)
+            val refined = refine(utterance.takeAndClear(), streamTail, hotwords.phrases)
+            val finalText = checkNotNull(postProcessor).final(refined.text, refined.punctuated)
             Log.i(TAG, "stopped")
-            transcriptLog(finalText.length) { "stopped stream=[$streamTail] refined=[$refinedRaw] final=[$finalText]" }
+            transcriptLog(finalText.length) { "stopped stream=[$streamTail] refined=[${refined.text}] final=[$finalText]" }
             emitFinal(finalText)
             listener.onPartial("")
         } finally {
@@ -458,13 +462,19 @@ class AsrEngine(
         while (active.isReady(stream)) active.decode(stream)
     }
 
-    private fun refine(samples: FloatArray, streamingText: String, phrases: List<String> = emptyList()): String {
+    /** [punctuated]: the text is the final model's own output and already
+     *  punctuated (X-ASR); anything carried over from the streaming result
+     *  still goes through the punctuation model like DEFAULT does. */
+    private class Refined(val text: String, val punctuated: Boolean)
+
+    private fun refine(samples: FloatArray, streamingText: String, phrases: List<String> = emptyList()): Refined {
+        fun streaming() = Refined(streamingText, false)
         // Avoid repeatedly running the offline model on rule-1 endpoints while
         // the microphone is open in a quiet room.
-        if (streamingText.isBlank()) return ""
-        if (samples.size < MIN_FINAL_PASS_SAMPLES) return streamingText
-        val finalPass = finalPassRecognizer ?: return streamingText
-        return runCatching { finalPass.recognize(samples) }
+        if (streamingText.isBlank()) return Refined("", false)
+        if (samples.size < MIN_FINAL_PASS_SAMPLES) return streaming()
+        val finalPass = finalPassRecognizer ?: return streaming()
+        val result = runCatching { finalPass.recognize(samples) }
             .onSuccess { result ->
                 val audioMs = samples.size * 1_000L / SAMPLE_RATE
                 Log.i(TAG, "final-pass audioMs=$audioMs elapsedMs=${result.elapsedMs}")
@@ -472,9 +482,9 @@ class AsrEngine(
             }
             .onFailure { Log.w(TAG, "Final-pass recognition failed; using streaming result", it) }
             .getOrNull()
-            ?.text
-            ?.let { AsrHotwords.selectFinalText(streamingText, it, phrases) }
-            ?: streamingText
+            ?: return streaming()
+        val chosen = AsrHotwords.selectFinalText(streamingText, result.text, phrases)
+        return Refined(chosen, punctuated = loadedEngine == AsrEngineKind.XASR && chosen == result.text)
     }
 
     private fun releaseRecorder() {

@@ -120,15 +120,32 @@ class ModelStoreDownloadTest {
 
     @Test
     fun `range not satisfiable restarts clean on the next mirror`() {
-        val file = dest()
-        file.writeBytes("stale-part".toByteArray())
+        // A stale partial of unknown origin: the first mirror is asked to
+        // resume from its length, answers 416, and the next mirror starts
+        // from byte zero.
+        File(tmp.root, "file.bin.part").writeBytes("stale-part".toByteArray())
         val factory = FakeFactory(mutableListOf(
             FakeResponse(416),
             FakeResponse(200, PAYLOAD),
         ))
         fetcher(factory).fetch(spec("https://a/", "https://b/"),
-            spec("https://a/", "https://b/").files[0], file, listener, 0)
-        assertEquals(sha256(file), sha256(PAYLOAD))
+            spec("https://a/", "https://b/").files[0], dest(), listener, 0)
+        assertEquals(listOf("https://a/dir/file.bin" to 10L, "https://b/dir/file.bin" to 0L), factory.opened)
+        assertEquals(sha256(dest()), sha256(PAYLOAD))
+    }
+
+    @Test
+    fun `complete but corrupt leftover is dropped before the first mirror`() {
+        // Same length as the wire file, wrong bytes. The first (and here
+        // only) mirror must still be asked from byte zero instead of the
+        // attempt being spent on a segment that is already "complete".
+        val corrupt = PAYLOAD.copyOf().also { it[5] = (it[5].toInt() xor 0x55).toByte() }
+        File(tmp.root, "file.bin.part").writeBytes(corrupt)
+        val factory = FakeFactory(mutableListOf(FakeResponse(200, PAYLOAD)))
+        fetcher(factory).fetch(spec("https://only/"),
+            spec("https://only/").files[0], dest(), listener, 0)
+        assertEquals(listOf("https://only/dir/file.bin" to 0L), factory.opened)
+        assertEquals(sha256(dest()), sha256(PAYLOAD))
     }
 
     @Test
@@ -424,6 +441,80 @@ class ModelStoreDownloadTest {
                 "https://good/encoder.int8.onnx.gz.part01" to 0L,
                 "https://good/encoder.int8.onnx.gz.part02" to 0L,
             ),
+            factory.opened,
+        )
+        assertEquals(sha256(PAYLOAD), sha256(dest()))
+    }
+
+    @Test
+    fun `split file stops the mirror at the first failed segment and keeps progress monotonic`() {
+        val gz = gzipBytes()
+        val each = (gz.size + 1) / 2
+        val file = splitFileSpec(gz)
+        val model = spec("https://a/", "https://b/").copy(files = listOf(file))
+        val factory = FakeFactory(mutableListOf(
+            // a: part01 dies after 2 bytes; part02 is NOT asked on this mirror.
+            FakeResponse(200, gz.copyOfRange(0, each), truncateTo = 2),
+            // b: part01 resumes from 2, then part02 from zero.
+            FakeResponse(206, gz.copyOfRange(0, each)),
+            FakeResponse(200, gz.copyOfRange(each, gz.size)),
+        ))
+        val progress = mutableListOf<Long>()
+        val recording = object : ModelStore.Listener {
+            override fun onProgress(modelId: String, doneBytes: Long, totalBytes: Long) { progress += doneBytes }
+            override fun onFinished(modelId: String, state: ModelStore.State, error: String?) = Unit
+        }
+        fetcher(factory).fetch(model, file, dest(), recording, 0)
+        assertEquals(
+            listOf(
+                "https://a/encoder.int8.onnx.gz.part01" to 0L,
+                "https://b/encoder.int8.onnx.gz.part01" to 2L,
+                "https://b/encoder.int8.onnx.gz.part02" to 0L,
+            ),
+            factory.opened,
+        )
+        assertEquals(progress.sorted(), progress)
+        assertEquals(gz.size.toLong(), progress.last())
+        assertEquals(sha256(PAYLOAD), sha256(dest()))
+    }
+
+    @Test
+    fun `overlong segment body is cut and never reports past the total`() {
+        val gz = gzipBytes()
+        val each = (gz.size + 1) / 2
+        val file = splitFileSpec(gz)
+        val model = spec("https://a/").copy(files = listOf(file))
+        val padded = gz.copyOfRange(each, gz.size) + ByteArray(4096) { 7 }
+        val factory = FakeFactory(mutableListOf(
+            FakeResponse(200, gz.copyOfRange(0, each)),
+            FakeResponse(200, padded),
+        ))
+        val progress = mutableListOf<Long>()
+        val recording = object : ModelStore.Listener {
+            override fun onProgress(modelId: String, doneBytes: Long, totalBytes: Long) { progress += doneBytes }
+            override fun onFinished(modelId: String, state: ModelStore.State, error: String?) = Unit
+        }
+        fetcher(factory).fetch(model, file, dest(), recording, 0)
+        assertTrue(progress.all { it <= gz.size })
+        assertEquals(gz.size.toLong(), progress.last())
+        assertEquals(sha256(PAYLOAD), sha256(dest()))
+    }
+
+    @Test
+    fun `complete but corrupt split leftover is reassembled from zero on the first mirror`() {
+        val gz = gzipBytes()
+        val each = (gz.size + 1) / 2
+        val file = splitFileSpec(gz)
+        val model = spec("https://only/").copy(files = listOf(file))
+        File(tmp.root, "file.bin.part1").writeBytes(gz.copyOfRange(0, each))
+        File(tmp.root, "file.bin.part2").writeBytes(gz.copyOfRange(each, gz.size).also { it[0] = (it[0].toInt() xor 0x7f).toByte() })
+        val factory = FakeFactory(mutableListOf(
+            FakeResponse(200, gz.copyOfRange(0, each)),
+            FakeResponse(200, gz.copyOfRange(each, gz.size)),
+        ))
+        fetcher(factory).fetch(model, file, dest(), listener, 0)
+        assertEquals(
+            listOf("https://only/encoder.int8.onnx.gz.part01" to 0L, "https://only/encoder.int8.onnx.gz.part02" to 0L),
             factory.opened,
         )
         assertEquals(sha256(PAYLOAD), sha256(dest()))

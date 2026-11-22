@@ -1203,6 +1203,17 @@ CANCEL+DOWN+UP 终结流）不授权清理新指、注入脚本在渲染侧执�
 - 流式：sherpa-onnx bilingual Zipformer（`modified_beam_search`）实时
   partial；每个停顿段由 bilingual Paraformer 整句纠错（final pass）；
   最后本地标点模型恢复标点 + 英文归一化（大小写/缩写如 `what's`）。
+- **整句识别引擎可选**（#120 一期，`AsrEngineKind`，默认 default）：xasr
+  只换整句纠错槽位——离线 X-ASR transducer（`greedy_search`，自带标点，
+  中英混合句实测明显更准），流式预览、热词、标点模型三者与 default 完全
+  一致。X-ASR 是分块模型，短片段上静默或出乱码（语音 + 1.2 s 断点尾静音
+  总长 < 2.4 s 实测 "Can you?"），所以 `FinalPassRecognizer.xasrInput()`
+  对 < 2.4 s 的段返回空，引擎沿用流式结果并照常补标点；只有采用了
+  X-ASR 文本才跳过标点模型（`final(text, punctuated = true)`）。模型未装
+  （`AsrModelSnapshot.effectiveEngine()`）回落 default，设置页提示当前
+  实际引擎。X-ASR 的 BPE 词表与热词编码器绑定的 tokens 不同，一期无热词。
+  模型只走下载（role `asr-final-xasr`，不进任何本地模型树），encoder 压缩后
+  仍超 Gitee 100 MB 附件上限，故 `downloadParts: 2` 分卷（见 §12.3）。
 - 同次语音分段拼接：前段以字母/数字结束、后段也以字母/数字开头时补
   空格（预览与最终提交一致，防止去句点后单词黏连）。
 - 不以句号收尾：默认剥掉句尾句号（只剥 `[.。]`，问号/叹号/省略号语义
@@ -1227,13 +1238,18 @@ CANCEL+DOWN+UP 终结流）不授权清理新指、注入脚本在渲染侧执�
 
 ### 12.3 模型管理
 
-- 打包：full 包内置全部模型；thin 包不含模型，首次使用前在设置页下载
-  或本地导入。运行时经 `ModelStore.sourceFor` 解析（assets 优先，其次
+- 打包：full 包内置默认模型；thin 包不含模型，首次使用前在设置页下载
+  或本地导入。只走下载的可选模型（X-ASR，role `asr-final-xasr`）不进任何
+  本地模型树——full 构建把整棵 `~/.config/feelime/models` 当 asset 源，放进去
+  就会被打包；其清单指纹为仓库静态值（pin 测试守住）。运行时经 `ModelStore.sourceFor` 解析（assets 优先，其次
   下载副本），**source 为空绝不进引擎构造器**（构造器会 `exit(-1)` 静默
   杀进程）。
 - 下载：多镜像按序尝试（连接失败/超时/4xx/5xx/中途断流记录后换下一
   镜像，416 清空 part 从头续）；断点续传；逐文件 sha256 + INSTALL.json
-  落款；进度整 percent 节流；失败原因持久化（刷新/重进仍可看），重新
+  落款。单附件超上限的文件（Gitee 100 MB）以 `downloadParts` 分卷发布
+  （`<downloadPath>.part01`…等分），每卷独立续传、按序下载遇错即停，全部
+  到齐后合并成 wire 文件再按整体 `downloadSha256` 校验、解压；完整但损坏的
+  本地残留（单文件或全部分卷）在动用镜像前先验先删，不白耗一次镜像；进度整 percent 节流；失败原因持久化（刷新/重进仍可看），重新
   下载/导入清除旧错误。
 - 流量同意：移动计费网络下载需显式同意（显示整包大小与安装占用）；请求
   绑定该网络（DNS/socket），换网/断网/未同意即断开并保留已下载部分；
@@ -1264,8 +1280,8 @@ CANCEL+DOWN+UP 终结流）不授权清理新指、注入脚本在渲染侧执�
 
 ### 12.5 语音设置与隐私
 
-- 设置（`feelime_asr`）：去掉句尾句号（默认开）、热词表；下一次语音会话
-  生效。
+- 设置（`feelime_asr`）：去掉句尾句号（默认开）、热词表、整句识别引擎
+  （default / xasr）；下一次语音会话生效。
 - 「空闲时释放语音模型」默认关，关闭时保持模型常驻。开启后，在录音
   结束空闲五分钟时，由 ASR worker 串行卸载流式、整句纠错和标点模型；
   保留 worker，下次录音重新按当前来源加载。录音、停止收尾与卸载不会

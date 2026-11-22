@@ -41,6 +41,16 @@ class ChineseNumberItnTest {
         // 构词形态照旧不转
         assertEquals("万里长城，", ChineseNumberItn.apply("万里长城，"))
         assertEquals("三思而后行。", ChineseNumberItn.apply("三思而后行。"))
+        // 开放面走分类器：上下文按子句截断，和「一共十二」句尾形态一致
+        // （codex 复现：分类器读到「，然后」前会判不转）
+        assertEquals("一共12。", ChineseNumberItn.apply("一共十二。"))
+        assertEquals("一共12，然后出发。", ChineseNumberItn.apply("一共十二，然后出发。"))
+        assertEquals("上次一共12，这次一共20。", ChineseNumberItn.apply("上次一共十二，这次一共二十。"))
+        // 与无标点的句尾形态结论一致（分类器只看子句内上下文）
+        assertEquals("一共20", ChineseNumberItn.apply("一共二十"))
+        // 反例照旧不转
+        assertEquals("别二百五，", ChineseNumberItn.apply("别二百五，"))
+        assertEquals("他有点二百五，", ChineseNumberItn.apply("他有点二百五，"))
     }
 
     @Test

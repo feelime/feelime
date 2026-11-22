@@ -1174,10 +1174,20 @@ internal class ModelFileFetcher(
             if (installVerifiedPart(fileSpec, wire, dest, model, listener, doneBytesBefore)) return
         }
         val segments = segments(fileSpec, dest, wire)
+        // A leftover that is complete but corrupt must not burn a mirror
+        // attempt (production resolves to a single URL): verify it up front
+        // and drop it, so the first mirror re-downloads from byte zero.
+        if (wireBytes > 0 && segments.all { it.local.length() == it.bytes }) {
+            if (segments.size > 1) assemble(segments, wire)
+            if (seal(fileSpec, wire, segments, dest, model, listener, doneBytesBefore) == null) return
+        }
         var lastError: IOException? = null
         for (base in model.urls) {
             if (!allowHttp && base.substringBefore(':').equals("http", ignoreCase = true)) continue
             var mirrorFailed = false
+            // Segments go in order and a failure stops this mirror: the
+            // later ones would only be fetched again after the next mirror
+            // has resumed the failed one, and progress stays monotonic.
             for (segment in segments) {
                 if (segment.local.length() == segment.bytes) continue
                 if (isCancelled()) throw ModelDownloadCancelled()
@@ -1186,6 +1196,7 @@ internal class ModelFileFetcher(
                 if (failure != null) {
                     lastError = failure
                     mirrorFailed = true
+                    break
                 }
             }
             // A short read (or a failed mirror) leaves the segments at whatever
@@ -1193,21 +1204,39 @@ internal class ModelFileFetcher(
             // true lengths.
             if (mirrorFailed) continue
             if (segments.size > 1) assemble(segments, wire)
-            if (wireBytes > 0 && wire.length() != wireBytes) {
-                lastError = IOException("下载不完整：${fileSpec.path} (${wire.length()}/$wireBytes)")
-            } else if (sha256(wire) != fileSpec.wireSha256) {
-                // A mirror can return a complete but corrupted object.
-                // Do not seal it or resume from its full length on the
-                // next mirror; restart that file from byte zero.
-                wire.delete()
-                segments.forEach { it.local.delete() }
-                lastError = IOException("下载内容校验失败：${fileSpec.path}")
-            } else {
-                if (installVerifiedPart(fileSpec, wire, dest, model, listener, doneBytesBefore)) return
-                lastError = IOException("重命名失败：${fileSpec.path}")
-            }
+            lastError = seal(fileSpec, wire, segments, dest, model, listener, doneBytesBefore) ?: return
         }
         throw lastError ?: IOException("没有可用的下载地址：${fileSpec.path}")
+    }
+
+    /** Verify the assembled wire digest and install. Null = installed;
+     *  otherwise the error to report (a bad wire and its segments are
+     *  already dropped so the next mirror restarts from byte zero). */
+    private fun seal(
+        fileSpec: ModelFileSpec,
+        wire: File,
+        segments: List<Segment>,
+        dest: File,
+        model: ModelSpec,
+        listener: ModelStore.Listener,
+        doneBytesBefore: Long,
+    ): IOException? {
+        val wireBytes = fileSpec.downloadBytes
+        if (wireBytes > 0 && wire.length() != wireBytes) {
+            return IOException("下载不完整：${fileSpec.path} (${wire.length()}/$wireBytes)")
+        }
+        if (sha256(wire) != fileSpec.wireSha256) {
+            // A mirror can return a complete but corrupted object. Do not
+            // seal it or resume from its full length on the next mirror.
+            wire.delete()
+            segments.forEach { it.local.delete() }
+            return IOException("下载内容校验失败：${fileSpec.path}")
+        }
+        return if (installVerifiedPart(fileSpec, wire, dest, model, listener, doneBytesBefore)) {
+            null
+        } else {
+            IOException("重命名失败：${fileSpec.path}")
+        }
     }
 
     private class Segment(val remoteName: String, val local: File, val bytes: Long, val bytesBefore: Long)
@@ -1251,10 +1280,10 @@ internal class ModelFileFetcher(
             val connection = connectionFactory.open(URI.create(base + segment.remoteName), offset)
             try {
                 when (connection.responseCode) {
-                    HTTP_PARTIAL -> writeStream(connection.body(), segment.local, append = true, resumeOffset = offset, model = model, fileSpec = fileSpec, listener = listener, doneBytesBefore = doneBytesBefore + segment.bytesBefore)
+                    HTTP_PARTIAL -> writeStream(connection.body(), segment.local, append = true, resumeOffset = offset, model = model, fileSpec = fileSpec, listener = listener, doneBytesBefore = doneBytesBefore + segment.bytesBefore, limit = doneBytesBefore + segment.bytesBefore + segment.bytes)
                     // A server that ignores Range answers 200 with the full
                     // body (gitee 附件端点实测如此)：从 0 覆盖写，不报错。
-                    HTTP_OK -> writeStream(connection.body(), segment.local, append = false, resumeOffset = 0, model = model, fileSpec = fileSpec, listener = listener, doneBytesBefore = doneBytesBefore + segment.bytesBefore)
+                    HTTP_OK -> writeStream(connection.body(), segment.local, append = false, resumeOffset = 0, model = model, fileSpec = fileSpec, listener = listener, doneBytesBefore = doneBytesBefore + segment.bytesBefore, limit = doneBytesBefore + segment.bytesBefore + segment.bytes)
                     // Server lost the segment (or never had it): restart clean on
                     // the next mirror.
                     HTTP_RANGE_NOT_SATISFIABLE -> {
@@ -1348,15 +1377,20 @@ internal class ModelFileFetcher(
         fileSpec: ModelFileSpec,
         listener: ModelStore.Listener,
         doneBytesBefore: Long,
+        /** Model-level byte counter this segment ends at: progress never
+         *  reports past it and an overlong body is cut there (the digest
+         *  check then rejects the content). */
+        limit: Long,
     ) {
         java.io.FileOutputStream(part, append).use { output ->
             input.use { stream ->
                 val buffer = ByteArray(64 * 1024)
+                val segmentBytes = limit - doneBytesBefore
                 var written = resumeOffset
-                while (true) {
+                while (written < segmentBytes) {
                     if (isCancelled()) throw ModelDownloadCancelled()
                     checkNetwork()
-                    val count = stream.read(buffer)
+                    val count = stream.read(buffer, 0, minOf(buffer.size.toLong(), segmentBytes - written).toInt())
                     if (count < 0) break
                     output.write(buffer, 0, count)
                     written += count

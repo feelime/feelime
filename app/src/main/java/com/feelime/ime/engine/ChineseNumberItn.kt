@@ -36,6 +36,18 @@ object ChineseNumberItn {
     /** 标点与空白：数字段的边界，等同原文结束（见 verdict）。 */
     private fun isClauseBoundary(c: Char) = c in "，。！？；：、,.!?;: \t\n"
 
+    private fun clauseStart(text: String, index: Int): Int {
+        var k = index - 1
+        while (k >= 0 && !isClauseBoundary(text[k])) k--
+        return k + 1
+    }
+
+    private fun clauseEnd(text: String, index: Int): Int {
+        var k = index
+        while (k < text.length && !isClauseBoundary(text[k])) k++
+        return k
+    }
+
     /** 触发转换的后缀单位白名单（误转反馈驱动加宽，不预先放宽）。 */
     private val SUFFIX_UNITS = setOf(
         '个', '只', '条', '张', '次', '分', '秒', '天', '年', '月', '日', '号', '点',
@@ -147,9 +159,14 @@ object ChineseNumberItn {
             }
             when (verdict(text, i, j, segment)) {
                 Verdict.CONVERT -> out.append(render(segment))
-                Verdict.OPEN ->
-                    if (classifier?.decide(text, i, j) == true) out.append(render(segment))
+                Verdict.OPEN -> {
+                    // 分类器按子句取上下文：标点两侧的 n-gram 不在训练分布里
+                    //（自带标点的模型输出，#120），与结构层「标点即句尾」同口径。
+                    val from = clauseStart(text, i)
+                    val to = clauseEnd(text, j)
+                    if (classifier?.decide(text.substring(from, to), i - from, j - from) == true) out.append(render(segment))
                     else out.append(segment)
+                }
                 Verdict.KEEP -> out.append(segment)
             }
             i = j

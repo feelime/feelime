@@ -571,7 +571,7 @@ const I18N = {
         "voice.mic.permission": "麦克风权限",
         "voice.mic.hint": "语音输入必需，全程本地处理",
         "voice.mic.action": "去授权",
-        "voice.models.note": "完整安装包已内置全部模型；精简安装包在此按需下载（断点续传，逐文件校验）。",
+        "voice.models.note": "完整安装包已内置默认模型；精简安装包在此按需下载（断点续传，逐文件校验）。X-ASR 不随安装包分发，在此下载后启用。",
         "voice.asr.title": "语音识别设置",
         "voice.asr.badge": "识别",
         "voice.asr.stripPeriod": "去掉句尾句号",
@@ -584,7 +584,7 @@ const I18N = {
         "voice.asr.engine.default": "默认（Paraformer + 标点模型）",
         "voice.asr.engine.xasr": "X-ASR（实验）",
         "voice.asr.engine.hintDefault": "流式识别出预览，整句用 Paraformer 纠错，再补标点。",
-        "voice.asr.engine.hintXasr": "整句改用 X-ASR 离线模型，自带标点，中英混合的句子更准；1 秒以内的短语音沿用流式结果。下次录音生效。",
+        "voice.asr.engine.hintXasr": "整句改用 X-ASR 离线模型，自带标点，中英混合的句子更准；较短的片段沿用流式结果。下次录音生效。",
         "voice.asr.engine.hintMissing": "X-ASR 模型未下载，当前仍用默认引擎。请在上方下载「X-ASR 整句识别」。",
         "voice.asr.hotwordsLabel": "热词（一行一个，可填中文或英文；识别优先考虑这些词）",
         "voice.asr.hotwordsWeightHint": "某个词总识别错？在词后面加「:数字」加大纠正力度，如 姚程:10。范围 1~20（最多一位小数），不填用默认力度；数字过大可能出现重复词或误识别其他词，调小即可。",
@@ -1461,7 +1461,7 @@ const I18N = {
         "voice.mic.permission": "Microphone permission",
         "voice.mic.hint": "Required for voice input; processing stays on this device",
         "voice.mic.action": "Allow",
-        "voice.models.note": "The full package includes all models. Smaller packages can download models here with resume and per-file verification.",
+        "voice.models.note": "The full package bundles the default models; smaller packages download them here (resume, per-file verification). X-ASR ships separately: download it here to enable it.",
         "voice.asr.title": "Voice recognition options",
         "voice.asr.badge": "Recognition",
         "voice.asr.stripPeriod": "Remove final periods",
@@ -1474,7 +1474,7 @@ const I18N = {
         "voice.asr.engine.default": "Default (Paraformer + punctuation model)",
         "voice.asr.engine.xasr": "X-ASR (experimental)",
         "voice.asr.engine.hintDefault": "Streaming preview, Paraformer full-sentence correction, then punctuation.",
-        "voice.asr.engine.hintXasr": "Full sentences go through the offline X-ASR model: punctuation built in, better on mixed Chinese/English. Utterances under about a second keep the streaming result. Takes effect on the next recording.",
+        "voice.asr.engine.hintXasr": "Full sentences go through the offline X-ASR model: punctuation built in, better on mixed Chinese/English. Shorter segments keep the streaming result. Takes effect on the next recording.",
         "voice.asr.engine.hintMissing": "The X-ASR model is not downloaded; the default engine is still in use. Download “X-ASR full-sentence recognition” above.",
         "voice.asr.hotwordsLabel": "Hotwords (one per line; Chinese or English; recognition gives these words priority)",
         "voice.asr.hotwordsWeightHint": "A word keeps being misrecognized? Append \":number\" for a stronger pull, e.g. 姚程:10. Range 1-20 (one decimal at most), omitted = default strength; too high may duplicate the word or misrecognize others - lower it then.",
@@ -3363,8 +3363,10 @@ function renderAsr(state) {
     if (document.activeElement !== $("asrEngine")) $("asrEngine").value = engine;
     // The native side falls back to the default engine while the X-ASR
     // model is missing; the hint says which engine is really in effect.
+    // engineReady is the "X-ASR files present" flag - only an explicit true
+    // counts as ready.
     $("asrEngineHint").textContent = t(engine === "xasr"
-        ? (asr.engineReady === false ? "voice.asr.engine.hintMissing" : "voice.asr.engine.hintXasr")
+        ? (asr.engineReady === true ? "voice.asr.engine.hintXasr" : "voice.asr.engine.hintMissing")
         : "voice.asr.engine.hintDefault");
     $("asrIdleUnload").checked = asr.idleUnload === true;
     const field = $("hotwords");

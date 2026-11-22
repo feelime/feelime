@@ -39,7 +39,10 @@ class TranscriptPostProcessor(
 
     fun partial(text: String): String = EnglishTextNormalizer.normalize(text)
 
-    fun final(text: String): String {
+    /** [punctuated]: the text already carries its model's punctuation
+     *  (X-ASR output); the punctuation model and its digit-spacing repair are
+     *  skipped, ITN and the sentence-ending policy still apply. */
+    fun final(text: String, punctuated: Boolean = false): String {
         val normalized = partial(text)
         if (normalized.isBlank()) return ""
         // 数字 ITN（#78）在标点恢复之前：识别原文里数字段以词界/句尾收束，
@@ -55,7 +58,7 @@ class TranscriptPostProcessor(
             }
             ChineseNumberItn.apply(normalized)
         } else normalized
-        val restored = EnglishTextNormalizer.normalizeDigitPunctSpacing(
+        val restored = if (punctuated) converted else EnglishTextNormalizer.normalizeDigitPunctSpacing(
             punctuation?.addPunctuation(converted)?.trim().orEmpty().ifBlank { converted },
             converted,
         )

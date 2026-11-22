@@ -1050,9 +1050,10 @@ class SettingsBridge(
                 .put("itn", asrPrefs().getBoolean(AsrSettings.KEY_ITN, false))
                 .put("idleUnload", asrPrefs().getBoolean(AsrSettings.KEY_IDLE_UNLOAD, false))
                 .put("hotwords", asrPrefs().getString(AsrSettings.KEY_HOTWORDS, "") ?: "")
-                // engine = saved choice; engineReady = the choice can run
-                // (X-ASR needs its downloaded final model), mirroring
-                // AsrModelSnapshot.effectiveEngine() for the settings hint.
+                // engine = saved choice; engineReady = the X-ASR final model
+                // files are present (the same lookup AsrModelSnapshot
+                // .effectiveEngine() uses to decide the fallback). It says
+                // nothing about DEFAULT or about native load success.
                 .put("engine", AsrEngineKind.fromValue(asrPrefs().getString(AsrSettings.KEY_ENGINE, null)).value)
                 .put("engineReady", modelStore.sourceFor(AsrEngineKind.XASR.finalRole()) != null))
             .put("custom", JSONObject()

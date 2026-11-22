@@ -69,8 +69,17 @@ def digest_matches(path, size, digest):
     return h.hexdigest() == digest
 
 for model in manifest["models"]:
+    # Download-only models (e.g. X-ASR, issue #120) never sit in the local
+    # tree; their static manifest digests ship as-is and nothing is served
+    # for them here. A directory that exists but is incomplete is an error.
+    model_dir = model["files"][0]["path"].split("/", 1)[0]
+    if not os.path.isdir(os.path.join(src, model_dir)):
+        print(" ", model["id"], "not in local tree; static digests kept, not served")
+        continue
     for entry in model["files"]:
         local = os.path.join(src, entry["path"])
+        if not os.path.isfile(local):
+            raise SystemExit(f"{model['id']}: missing {local} (model dir present but incomplete)")
         data = open(local, "rb").read()
         entry["bytes"] = len(data)
         entry["sha256"] = hashlib.sha256(data).hexdigest()
