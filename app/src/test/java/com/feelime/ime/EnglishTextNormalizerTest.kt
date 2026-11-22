@@ -55,4 +55,16 @@ class EnglishTextNormalizerTest {
         assertEquals("hello , world", EnglishTextNormalizer.normalizeDigitPunctSpacing("hello , world", "hello, world"))
         assertEquals("共 3 项", EnglishTextNormalizer.normalizeDigitPunctSpacing("共 3 项", "共 3 项"))
     }
+
+    @Test
+    fun stripTrailingPeriodOnlyRemovesThePeriodOfModelPunctuatedText() {
+        // cyime 的 X-ASR 输出自带标点：停顿片段自己的句号已按 CyIME 规则去掉，
+        // 这里只剥句尾句号，不猜问号。
+        assertEquals("你知道吗", EnglishTextNormalizer.stripTrailingPeriod("你知道吗。"))
+        assertEquals("你知道吗", EnglishTextNormalizer.stripTrailingPeriod("你知道吗"))
+        assertEquals("是吗？", EnglishTextNormalizer.stripTrailingPeriod("是吗？"))
+        assertEquals("ok", EnglishTextNormalizer.stripTrailingPeriod("ok ."))
+        assertEquals("", EnglishTextNormalizer.stripTrailingPeriod(""))
+        assertEquals("版本是1.14", EnglishTextNormalizer.stripTrailingPeriod("版本是1.14。"))
+    }
 }

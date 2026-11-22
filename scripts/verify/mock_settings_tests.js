@@ -3532,6 +3532,13 @@ test('ASR engine selector saves through the bridge and explains the effective en
     world.push({ ...asrDefault, asr: { ...asrDefault.asr, engine: 'cyime', engineReady: false } });
     assert(world.$('asrEngineHint').textContent.includes('未下载'), 'missing: fallback warning');
     assert(!world.$('hotwords').disabled, 'the fallback runs the default engine: hotwords apply again');
+    // Files present but the engine failed to load them: it also runs the default
+    // engine, and the page must say so instead of letting a silent A/B happen.
+    world.push({ ...asrDefault, asr: { ...asrDefault.asr, engine: 'cyime', engineLoadFailed: true } });
+    assert(world.$('asrEngineHint').textContent.includes('加载失败'), 'load failure explained');
+    assert(!world.$('hotwords').disabled, 'load failure falls back too: hotwords apply');
+    world.push({ ...BASE_STATE, uiLanguage: 'en', uiLocale: 'en', asr: { stripPeriod: true, hotwords: '', engine: 'cyime', engineReady: true, engineLoadFailed: true } });
+    assert(world.$('asrEngineHint').textContent.includes('failed to load'), 'English load-failure hint');
     // An unknown native value reads as default rather than a dead option.
     world.push({ ...asrDefault, asr: { ...asrDefault.asr, engine: 'nonsense' } });
     equal(world.$('asrEngine').value, 'default', 'unknown value reads as default');

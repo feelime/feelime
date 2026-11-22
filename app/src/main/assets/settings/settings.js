@@ -571,7 +571,7 @@ const I18N = {
         "voice.mic.permission": "麦克风权限",
         "voice.mic.hint": "语音输入必需，全程本地处理",
         "voice.mic.action": "去授权",
-        "voice.models.note": "完整安装包已内置默认模型；精简安装包在此按需下载（断点续传，逐文件校验）。CyIME 整套不随安装包分发，在此下载后可在上方切换。",
+        "voice.models.note": "完整安装包已内置默认模型；精简安装包在此按需下载（断点续传，逐文件校验）。CyIME 整套不随安装包分发，在此下载后可在下方切换。",
         "voice.asr.title": "语音识别设置",
         "voice.asr.badge": "识别",
         "voice.asr.stripPeriod": "去掉句尾句号",
@@ -586,6 +586,7 @@ const I18N = {
         "voice.asr.engine.hintDefault": "现役组合：流式识别边说边出字，停下后用 Paraformer 纠错整句，再补标点。热词生效。",
         "voice.asr.engine.hintCyime": "整套换成 CyIME 的组合：流式 Paraformer 出预览，停顿时 X-ASR 整句定稿，结束时把整段再识别一遍、补回标点。热词和标点模型不参与。下次录音生效。",
         "voice.asr.engine.hintMissing": "CyIME 模型整套尚未下载，当前仍用默认引擎。请在上方下载「CyIME 语音模型整套」。",
+        "voice.asr.engine.hintLoadFailed": "CyIME 模型整套加载失败，当前用默认引擎。可以删除后重新下载，或切回默认。",
         "voice.asr.hotwordsLabel": "热词（一行一个，可填中文或英文；识别优先考虑这些词）",
         "voice.asr.hotwordsWeightHint": "某个词总识别错？在词后面加「:数字」加大纠正力度，如 姚程:10。范围 1~20（最多一位小数），不填用默认力度；数字过大可能出现重复词或误识别其他词，调小即可。",
         "voice.asr.hotwordsPlaceholder": "例如：\n倪妮\n姚程:10 ← 总识别错时加权重\nGPU",
@@ -1461,7 +1462,7 @@ const I18N = {
         "voice.mic.permission": "Microphone permission",
         "voice.mic.hint": "Required for voice input; processing stays on this device",
         "voice.mic.action": "Allow",
-        "voice.models.note": "The full package bundles the default models; smaller packages download them here (resume, per-file verification). The CyIME set ships separately: download it here, then switch above.",
+        "voice.models.note": "The full package bundles the default models; smaller packages download them here (resume, per-file verification). The CyIME set ships separately: download it here, then switch below.",
         "voice.asr.title": "Voice recognition options",
         "voice.asr.badge": "Recognition",
         "voice.asr.stripPeriod": "Remove final periods",
@@ -1476,6 +1477,7 @@ const I18N = {
         "voice.asr.engine.hintDefault": "The current set: words appear while you speak, Paraformer corrects each full sentence after a pause, then punctuation is added. Hotwords apply.",
         "voice.asr.engine.hintCyime": "The whole set CyIME uses: streaming Paraformer preview, X-ASR writes each sentence at the pause, and when you stop the whole recording is decoded once more to restore the punctuation. No hotwords, no punctuation model. Takes effect on the next recording.",
         "voice.asr.engine.hintMissing": "The CyIME model set is not downloaded; the default engine is still in use. Download “CyIME speech model set” above.",
+        "voice.asr.engine.hintLoadFailed": "The CyIME model set failed to load; the default engine is in use. Delete and download it again, or switch back to default.",
         "voice.asr.hotwordsLabel": "Hotwords (one per line; Chinese or English; recognition gives these words priority)",
         "voice.asr.hotwordsWeightHint": "A word keeps being misrecognized? Append \":number\" for a stronger pull, e.g. 姚程:10. Range 1-20 (one decimal at most), omitted = default strength; too high may duplicate the word or misrecognize others - lower it then.",
         "voice.asr.hotwordsPlaceholder": "For example:\n倪妮\n姚程:10 ← stronger pull when misrecognized\nGPU",
@@ -3363,18 +3365,22 @@ function renderAsr(state) {
     const engine = asr.engine === "cyime" ? "cyime" : "default";
     if (document.activeElement !== $("asrEngine")) $("asrEngine").value = engine;
     // The native side falls back to the default engine while the CyIME
-    // model set is missing; the hint says which engine is really in effect.
-    // engineReady is the "CyIME set present" flag - only an explicit true
-    // counts as ready.
-    $("asrEngineHint").textContent = t(engine === "cyime"
-        ? (asr.engineReady === true ? "voice.asr.engine.hintCyime" : "voice.asr.engine.hintMissing")
-        : "voice.asr.engine.hintDefault");
+    // model set is missing, and also when its files are present but it failed
+    // to load; the hint says which engine is really in effect. engineReady is
+    // the "CyIME set present" flag - only an explicit true counts as ready.
+    const cyimeOff = engine === "cyime" && asr.engineReady !== true;
+    const cyimeFailed = engine === "cyime" && asr.engineReady === true && asr.engineLoadFailed === true;
+    $("asrEngineHint").textContent = t(engine !== "cyime" ? "voice.asr.engine.hintDefault"
+        : cyimeOff ? "voice.asr.engine.hintMissing"
+        : cyimeFailed ? "voice.asr.engine.hintLoadFailed"
+        : "voice.asr.engine.hintCyime");
     $("asrIdleUnload").checked = asr.idleUnload === true;
     const field = $("hotwords");
     // Neither model of the CyIME set takes hotwords: the saved list stays,
     // only the editor is closed while that set is really in effect (a
-    // missing set falls back to the default engine, where hotwords apply).
-    field.disabled = engine === "cyime" && asr.engineReady === true;
+    // missing or unloadable set falls back to the default engine, where
+    // hotwords apply).
+    field.disabled = engine === "cyime" && asr.engineReady === true && asr.engineLoadFailed !== true;
     if ((asr.hotwords || "") === field.value) asrHotwordsDirty = false;
     if (document.activeElement !== field && !asrHotwordsDirty) field.value = asr.hotwords || "";
     if (document.activeElement !== $("stripPeriod")) $("stripPeriod").checked = !!asr.stripPeriod;

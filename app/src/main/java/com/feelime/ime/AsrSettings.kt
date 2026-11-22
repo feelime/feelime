@@ -15,4 +15,7 @@ object AsrSettings {
     /** 识别引擎（[AsrEngineKind.value]）：default 或 cyime（issue #120，
      *  CyIME 那套的可选整套替换；模型未装时回落 default）。 */
     const val KEY_ENGINE = "engine"
+    /** 上一次加载 CyIME 整套失败的原因（缺省=没有失败）。文件齐全但加载
+     *  失败时引擎同样回落 default，设置页据此说明实际在跑的是哪一套。 */
+    const val KEY_CYIME_LOAD_FAILURE = "cyime_load_failure"
 }

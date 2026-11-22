@@ -676,7 +676,7 @@ const I18N = {
     "voice.mic.permission": "\u9EA6\u514B\u98CE\u6743\u9650",
     "voice.mic.hint": "\u8BED\u97F3\u8F93\u5165\u5FC5\u9700\uFF0C\u5168\u7A0B\u672C\u5730\u5904\u7406",
     "voice.mic.action": "\u53BB\u6388\u6743",
-    "voice.models.note": "\u5B8C\u6574\u5B89\u88C5\u5305\u5DF2\u5185\u7F6E\u9ED8\u8BA4\u6A21\u578B\uFF1B\u7CBE\u7B80\u5B89\u88C5\u5305\u5728\u6B64\u6309\u9700\u4E0B\u8F7D\uFF08\u65AD\u70B9\u7EED\u4F20\uFF0C\u9010\u6587\u4EF6\u6821\u9A8C\uFF09\u3002CyIME \u6574\u5957\u4E0D\u968F\u5B89\u88C5\u5305\u5206\u53D1\uFF0C\u5728\u6B64\u4E0B\u8F7D\u540E\u53EF\u5728\u4E0A\u65B9\u5207\u6362\u3002",
+    "voice.models.note": "\u5B8C\u6574\u5B89\u88C5\u5305\u5DF2\u5185\u7F6E\u9ED8\u8BA4\u6A21\u578B\uFF1B\u7CBE\u7B80\u5B89\u88C5\u5305\u5728\u6B64\u6309\u9700\u4E0B\u8F7D\uFF08\u65AD\u70B9\u7EED\u4F20\uFF0C\u9010\u6587\u4EF6\u6821\u9A8C\uFF09\u3002CyIME \u6574\u5957\u4E0D\u968F\u5B89\u88C5\u5305\u5206\u53D1\uFF0C\u5728\u6B64\u4E0B\u8F7D\u540E\u53EF\u5728\u4E0B\u65B9\u5207\u6362\u3002",
     "voice.asr.title": "\u8BED\u97F3\u8BC6\u522B\u8BBE\u7F6E",
     "voice.asr.badge": "\u8BC6\u522B",
     "voice.asr.stripPeriod": "\u53BB\u6389\u53E5\u5C3E\u53E5\u53F7",
@@ -691,6 +691,7 @@ const I18N = {
     "voice.asr.engine.hintDefault": "\u73B0\u5F79\u7EC4\u5408\uFF1A\u6D41\u5F0F\u8BC6\u522B\u8FB9\u8BF4\u8FB9\u51FA\u5B57\uFF0C\u505C\u4E0B\u540E\u7528 Paraformer \u7EA0\u9519\u6574\u53E5\uFF0C\u518D\u8865\u6807\u70B9\u3002\u70ED\u8BCD\u751F\u6548\u3002",
     "voice.asr.engine.hintCyime": "\u6574\u5957\u6362\u6210 CyIME \u7684\u7EC4\u5408\uFF1A\u6D41\u5F0F Paraformer \u51FA\u9884\u89C8\uFF0C\u505C\u987F\u65F6 X-ASR \u6574\u53E5\u5B9A\u7A3F\uFF0C\u7ED3\u675F\u65F6\u628A\u6574\u6BB5\u518D\u8BC6\u522B\u4E00\u904D\u3001\u8865\u56DE\u6807\u70B9\u3002\u70ED\u8BCD\u548C\u6807\u70B9\u6A21\u578B\u4E0D\u53C2\u4E0E\u3002\u4E0B\u6B21\u5F55\u97F3\u751F\u6548\u3002",
     "voice.asr.engine.hintMissing": "CyIME \u6A21\u578B\u6574\u5957\u5C1A\u672A\u4E0B\u8F7D\uFF0C\u5F53\u524D\u4ECD\u7528\u9ED8\u8BA4\u5F15\u64CE\u3002\u8BF7\u5728\u4E0A\u65B9\u4E0B\u8F7D\u300CCyIME \u8BED\u97F3\u6A21\u578B\u6574\u5957\u300D\u3002",
+    "voice.asr.engine.hintLoadFailed": "CyIME \u6A21\u578B\u6574\u5957\u52A0\u8F7D\u5931\u8D25\uFF0C\u5F53\u524D\u7528\u9ED8\u8BA4\u5F15\u64CE\u3002\u53EF\u4EE5\u5220\u9664\u540E\u91CD\u65B0\u4E0B\u8F7D\uFF0C\u6216\u5207\u56DE\u9ED8\u8BA4\u3002",
     "voice.asr.hotwordsLabel": "\u70ED\u8BCD\uFF08\u4E00\u884C\u4E00\u4E2A\uFF0C\u53EF\u586B\u4E2D\u6587\u6216\u82F1\u6587\uFF1B\u8BC6\u522B\u4F18\u5148\u8003\u8651\u8FD9\u4E9B\u8BCD\uFF09",
     "voice.asr.hotwordsWeightHint": "\u67D0\u4E2A\u8BCD\u603B\u8BC6\u522B\u9519\uFF1F\u5728\u8BCD\u540E\u9762\u52A0\u300C:\u6570\u5B57\u300D\u52A0\u5927\u7EA0\u6B63\u529B\u5EA6\uFF0C\u5982 \u59DA\u7A0B:10\u3002\u8303\u56F4 1~20\uFF08\u6700\u591A\u4E00\u4F4D\u5C0F\u6570\uFF09\uFF0C\u4E0D\u586B\u7528\u9ED8\u8BA4\u529B\u5EA6\uFF1B\u6570\u5B57\u8FC7\u5927\u53EF\u80FD\u51FA\u73B0\u91CD\u590D\u8BCD\u6216\u8BEF\u8BC6\u522B\u5176\u4ED6\u8BCD\uFF0C\u8C03\u5C0F\u5373\u53EF\u3002",
     "voice.asr.hotwordsPlaceholder": "\u4F8B\u5982\uFF1A\n\u502A\u59AE\n\u59DA\u7A0B:10 \u2190 \u603B\u8BC6\u522B\u9519\u65F6\u52A0\u6743\u91CD\nGPU",
@@ -1567,7 +1568,7 @@ const I18N = {
     "voice.mic.permission": "Microphone permission",
     "voice.mic.hint": "Required for voice input; processing stays on this device",
     "voice.mic.action": "Allow",
-    "voice.models.note": "The full package bundles the default models; smaller packages download them here (resume, per-file verification). The CyIME set ships separately: download it here, then switch above.",
+    "voice.models.note": "The full package bundles the default models; smaller packages download them here (resume, per-file verification). The CyIME set ships separately: download it here, then switch below.",
     "voice.asr.title": "Voice recognition options",
     "voice.asr.badge": "Recognition",
     "voice.asr.stripPeriod": "Remove final periods",
@@ -1582,6 +1583,7 @@ const I18N = {
     "voice.asr.engine.hintDefault": "The current set: words appear while you speak, Paraformer corrects each full sentence after a pause, then punctuation is added. Hotwords apply.",
     "voice.asr.engine.hintCyime": "The whole set CyIME uses: streaming Paraformer preview, X-ASR writes each sentence at the pause, and when you stop the whole recording is decoded once more to restore the punctuation. No hotwords, no punctuation model. Takes effect on the next recording.",
     "voice.asr.engine.hintMissing": "The CyIME model set is not downloaded; the default engine is still in use. Download \u201CCyIME speech model set\u201D above.",
+    "voice.asr.engine.hintLoadFailed": "The CyIME model set failed to load; the default engine is in use. Delete and download it again, or switch back to default.",
     "voice.asr.hotwordsLabel": "Hotwords (one per line; Chinese or English; recognition gives these words priority)",
     "voice.asr.hotwordsWeightHint": 'A word keeps being misrecognized? Append ":number" for a stronger pull, e.g. \u59DA\u7A0B:10. Range 1-20 (one decimal at most), omitted = default strength; too high may duplicate the word or misrecognize others - lower it then.',
     "voice.asr.hotwordsPlaceholder": "For example:\n\u502A\u59AE\n\u59DA\u7A0B:10 \u2190 stronger pull when misrecognized\nGPU",
@@ -3294,10 +3296,12 @@ function renderAsr(state) {
   const asr = state.asr || {};
   const engine = asr.engine === "cyime" ? "cyime" : "default";
   if (document.activeElement !== $("asrEngine")) $("asrEngine").value = engine;
-  $("asrEngineHint").textContent = t(engine === "cyime" ? asr.engineReady === true ? "voice.asr.engine.hintCyime" : "voice.asr.engine.hintMissing" : "voice.asr.engine.hintDefault");
+  const cyimeOff = engine === "cyime" && asr.engineReady !== true;
+  const cyimeFailed = engine === "cyime" && asr.engineReady === true && asr.engineLoadFailed === true;
+  $("asrEngineHint").textContent = t(engine !== "cyime" ? "voice.asr.engine.hintDefault" : cyimeOff ? "voice.asr.engine.hintMissing" : cyimeFailed ? "voice.asr.engine.hintLoadFailed" : "voice.asr.engine.hintCyime");
   $("asrIdleUnload").checked = asr.idleUnload === true;
   const field = $("hotwords");
-  field.disabled = engine === "cyime" && asr.engineReady === true;
+  field.disabled = engine === "cyime" && asr.engineReady === true && asr.engineLoadFailed !== true;
   if ((asr.hotwords || "") === field.value) asrHotwordsDirty = false;
   if (document.activeElement !== field && !asrHotwordsDirty) field.value = asr.hotwords || "";
   if (document.activeElement !== $("stripPeriod")) $("stripPeriod").checked = !!asr.stripPeriod;

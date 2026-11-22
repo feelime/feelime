@@ -25,17 +25,24 @@ internal interface CyimeEngine {
  * Silero VAD opens and closes speech regions. While a region is spoken its
  * audio goes to the streaming preview ([CyimeEngine.accept]); at the region's
  * end X-ASR writes the region's text, which [onFinal] appends. A second pass
- * that heard less than half of the preview keeps the preview (noise, not a
- * correction). Because the second pass only sees one pause segment, the mark
- * it always ends with says nothing about the sentence: pause marks are dropped
- * while speaking, and when the input ends the whole recording - VAD or not -
- * is decoded once more in blocks cut at real pauses. That result replaces
- * everything through [onTranscript]; if it is over budget, comes back mostly
- * empty or the recording is abandoned, the text finalized at the pauses stays
- * and the region open at stop is finalized like any other.
+ * that heard less than half of the preview, or answered in another script,
+ * leaves the preview (noise, not a correction). Because the second pass only
+ * sees one pause segment, the mark it always ends with says nothing about the
+ * sentence: pause marks are dropped while speaking, and when the input ends
+ * the whole recording - VAD or not - is decoded once more in blocks cut at
+ * real pauses. That result replaces everything through [onTranscript]; if it
+ * is over budget, comes back mostly empty, fails or the recording is
+ * abandoned, the text finalized at the pauses stays and the region open at
+ * stop keeps its preview (CyIME does not decode it twice).
+ *
+ * A second pass that throws at a pause ends the take after its preview has
+ * been retracted: an unverified preview is never promoted, as in CyIME.
+ * Nothing is delivered once [abandoned] says so, including for a pass that
+ * was still running.
  *
  * [onPartial] receives the preview of the region being spoken, which replaces
- * the previous one; it is void after every [onFinal].
+ * the previous one; it is void after every [onFinal] - which is also how a
+ * region whose final text is empty takes its preview back.
  */
 internal class CyimeSession(
     private val engine: CyimeEngine,
@@ -59,8 +66,8 @@ internal class CyimeSession(
     private var displayed = ""
     private var regionId = 0L
     private var regionOpen = false
-    /** The region open at stop: the re-read decodes the same audio, so it is
-     *  finalized only when that re-read yields nothing. */
+    /** The region open at stop: the re-read decodes the same audio, so it
+     *  only keeps its preview when that re-read yields nothing. */
     private var pendingStop: Region? = null
     // Whole recording for the end-of-input re-read, VAD or not.
     private val sessionAudio = ArrayList<FloatArray>()
@@ -108,7 +115,8 @@ internal class CyimeSession(
         if (whole != null) {
             onTranscript(whole)
         } else {
-            pendingStop?.let { finalizeRegion(it, SegmentBoundary.STOP) }
+            // The re-read decided nothing: the stop region keeps its preview.
+            pendingStop?.let { confirm(transcript.update(it.id, it.preview, SegmentBoundary.STOP)) }
         }
     }
 
@@ -125,13 +133,25 @@ internal class CyimeSession(
     }
 
     private fun confirm(full: String) {
+        if (abandoned()) return
         // Regions close in order and only the last one changes, so the text
         // behind the last [onFinal] can only grow: deliver the difference.
         check(full.startsWith(delivered)) { "transcript shrank" }
         val delta = full.substring(delivered.length)
-        if (delta.isNotBlank()) onFinal(delta)
+        if (delta.isNotBlank()) {
+            onFinal(delta)
+        } else if (displayed.isNotEmpty()) {
+            // The region ended up empty (noise the second pass did not
+            // confirm): nothing to append, but its preview has to go.
+            onPartial("")
+        }
         delivered = full
         // The consumer drops the preview at every final; the next one is new even if equal.
+        displayed = ""
+    }
+
+    private fun retractPreview() {
+        if (displayed.isNotEmpty() && !abandoned()) onPartial("")
         displayed = ""
     }
 
@@ -147,7 +167,14 @@ internal class CyimeSession(
     }
 
     private fun finalizeRegion(region: Region, boundary: SegmentBoundary) {
-        val second = engine.refinePunctuated(region.samples)
+        val refined = try {
+            engine.refinePunctuated(region.samples)
+        } catch (failure: Exception) {
+            retractPreview()
+            throw failure
+        }
+        // Chinese speech never comes back in kana or Hangul: such a second pass is dropped.
+        val second = keepChinese(region.preview, refined)
         // A second pass that heard less than half of the shown words is noise, not a correction.
         val kept = secondPassLostText(region.preview, second)
         trace("region=${region.id} boundary=$boundary preview=[${region.preview}] second=[$second] keptPreview=$kept")
@@ -155,7 +182,8 @@ internal class CyimeSession(
     }
 
     /** CyIME's wholeSessionText: the whole recording decoded in blocks cut at
-     *  real pauses. Null keeps the text finalized at the pauses. */
+     *  real pauses. Null keeps the text finalized at the pauses - also when a
+     *  block fails (CyIME catches too) or comes back in another script. */
     private fun wholeSessionText(): String? {
         if (sessionOverflow || sessionSamples == 0 || !heardSpeech) return null
         val pcm = FloatArray(sessionSamples)
@@ -163,15 +191,21 @@ internal class CyimeSession(
         sessionAudio.forEach { it.copyInto(pcm, offset); offset += it.size }
         val budgetEnd = System.nanoTime() + wholeSessionBudgetMs * 1_000_000
         fun expired() = abandoned() || System.nanoTime() > budgetEnd
-        val whole = CyimeTranscript(keepMarks = true)
-        var id = 0L
         val chunks = wholeSessionChunks(sessionSamples, sessionPauses)
-        for ((start, end) in chunks) {
+        val merged = try {
+            val whole = CyimeTranscript(keepMarks = true)
+            var id = 0L
+            for ((start, end) in chunks) {
+                if (expired()) return null
+                val part = engine.refinePunctuated(pcm.copyOfRange(start, end))
+                if (hasForeignScript(part)) return null
+                whole.update(++id, part, SegmentBoundary.PAUSE)
+            }
             if (expired()) return null
-            whole.update(++id, engine.refinePunctuated(pcm.copyOfRange(start, end)), SegmentBoundary.PAUSE)
+            whole.text()
+        } catch (failure: Exception) {
+            return null
         }
-        if (expired()) return null
-        val merged = whole.text()
         // Compared against everything on screen, the stop region's preview included.
         val lost = secondPassLostText(transcript.text(), merged)
         trace("reread blocks=${chunks.size} lost=$lost text=[$merged]")

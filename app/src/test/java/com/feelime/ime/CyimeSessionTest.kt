@@ -3,20 +3,22 @@ package com.feelime.ime
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Test
 import kotlin.math.abs
 
 /** One cyime recording end to end with fake recognizers. Ported from CyIME's
  *  session tests (SpeechSegmentationTest / WholeSessionRereadTest /
- *  NoisySecondPassTest) for the streaming-preview + X-ASR case; the consumer
- *  contract is feelime's: finals append, a partial replaces the preview of
- *  the region being spoken, a transcript replaces everything. */
+ *  NoisySecondPassTest) for the streaming-preview + X-ASR case. The consumer
+ *  is FeelimeService's voice session reduced to its text: finals append, a
+ *  partial replaces the preview and is void after every final, a transcript
+ *  replaces everything; what is on screen is finalized text + preview. */
 class CyimeSessionTest {
     private open class FakeEngine(var preview: String = "预览", var second: String = "最终结果") : CyimeEngine {
         var streamSamples = 0
         /** Samples per finishStream call: one entry per region. */
         val finalizedSizes = mutableListOf<Int>()
-        /** Every X-ASR input: each region at its end, then the re-read blocks. */
+        /** Every X-ASR input that ran: each region at its end, then the re-read blocks. */
         val refined = mutableListOf<FloatArray>()
         var detector: SpeechDetector = object : SpeechDetector {
             override fun speech(frame: FloatArray) = frame.any { it != 0f }
@@ -24,6 +26,8 @@ class CyimeSessionTest {
         }
         /** The recording is abandoned from inside the second pass of a block this long. */
         var abandonAbove = Int.MAX_VALUE
+        /** The second pass throws for inputs this long. */
+        var failAbove = Int.MAX_VALUE
         var abandoned = false
 
         override fun detector(): SpeechDetector = detector
@@ -42,32 +46,68 @@ class CyimeSessionTest {
         override fun refinePunctuated(samples: FloatArray): String {
             refined.add(samples)
             if (samples.size > abandonAbove) abandoned = true
+            if (samples.size > failAbove) throw IllegalStateException("decode failed")
             return second
         }
     }
 
-    private class Run(val engine: FakeEngine, budgetMs: Long = WHOLE_SESSION_BUDGET_MS) {
+    /** FeelimeService's onPartial / onFinal / onTranscript, without the editor. */
+    private class Screen {
+        var finalized = ""
+        var partial = ""
+        var text = ""
         val finals = mutableListOf<String>()
+        /** Previews the screen actually changed to. */
         val partials = mutableListOf<String>()
         val transcripts = mutableListOf<String>()
+
+        fun onPartial(value: String) {
+            if (partial == value && text == finalized + value) return
+            text = finalized + value
+            partial = value
+            partials += value
+        }
+
+        fun onFinal(value: String) {
+            if (value.isBlank()) return
+            finals += value
+            finalized += value
+            text = finalized
+            partial = ""
+        }
+
+        fun onTranscript(value: String) {
+            if (value.isBlank()) return
+            transcripts += value
+            finalized = value
+            text = value
+            partial = ""
+        }
+    }
+
+    private class Run(val engine: FakeEngine, budgetMs: Long = WHOLE_SESSION_BUDGET_MS) {
+        val screen = Screen()
         val session = CyimeSession(
             engine,
-            onFinal = { finals += it },
-            onPartial = { partials += it },
-            onTranscript = { transcripts += it },
+            onFinal = screen::onFinal,
+            onPartial = screen::onPartial,
+            onTranscript = screen::onTranscript,
             abandoned = { engine.abandoned },
             wholeSessionBudgetMs = budgetMs,
         )
 
         fun accept(vararg chunks: FloatArray) = chunks.forEach(session::accept)
 
+        /** Stops the recording; returns what is left on screen. */
         fun finish(): String {
             session.finishInput()
             return text
         }
 
-        /** What the consumer ends up with: the re-read's text, else the appended finals. */
-        val text: String get() = transcripts.lastOrNull() ?: finals.joinToString("")
+        val text: String get() = screen.text
+        val finals get() = screen.finals
+        val partials get() = screen.partials
+        val transcripts get() = screen.transcripts
     }
 
     private fun pcm(samples: Int, value: Float = .1f) = FloatArray(samples) { value }
@@ -119,10 +159,12 @@ class CyimeSessionTest {
     }
 
     @Test
-    fun `over budget keeps the text finalized at the pauses`() {
+    fun `over budget keeps the text finalized at the pauses and the stop preview`() {
+        var blocks = 0
         val engine = object : FakeEngine(second = "段") {
             override fun refinePunctuated(samples: FloatArray): String {
                 if (samples.size >= 4 * 16000) {
+                    blocks += 1
                     Thread.sleep(200)
                     return "太慢"
                 }
@@ -134,8 +176,14 @@ class CyimeSessionTest {
         run.accept(pcm(16000, .049f))
         run.accept(pcm(32000, .009f))
         run.accept(pcm(16000, .049f))
-        assertEquals("段 段", run.finish())
+        // The re-read ran once and was dropped; the stop region keeps its preview
+        // instead of being decoded a second time without a budget (CyIME).
+        assertEquals("段 预览", run.finish())
         assertTrue(run.transcripts.isEmpty())
+        assertEquals(1, blocks)
+        // Only the region that ended at the pause went to X-ASR (the first quiet
+        // frame still holds 208 loud samples, so the pause closes 512 samples later).
+        assertEquals(listOf(32768), run.engine.refined.map { it.size })
     }
 
     @Test
@@ -143,6 +191,7 @@ class CyimeSessionTest {
         val run = Run(FakeEngine(preview = "今天下午三点开会别迟到", second = "嗯。"))
         run.accept(pcm(48000)) // no pause at all, then the user stops
         assertEquals("今天下午三点开会别迟到", run.finish())
+        assertTrue(run.transcripts.isEmpty())
     }
 
     @Test
@@ -171,6 +220,9 @@ class CyimeSessionTest {
         val run = Run(FakeEngine(preview = "嗯啊", second = ""))
         run.accept(pcm(16000))
         run.accept(pcm(32000, 0f))
+        // Gone from the screen at the pause already, not only when the recording ends.
+        assertEquals("", run.text)
+        assertEquals(listOf("嗯啊", ""), run.partials)
         assertEquals("", run.finish())
         assertEquals(listOf<String>(), run.finals)
     }
@@ -180,8 +232,9 @@ class CyimeSessionTest {
         val run = Run(FakeEngine(preview = "今天下午三点开会", second = ""))
         run.accept(pcm(16000))
         run.accept(pcm(32000, 0f)) // a real pause ends the region
+        assertEquals("今天下午三点开会", run.text)
         assertEquals("今天下午三点开会", run.finish())
-        assertFalse("the preview never disappears on screen", run.finals.contains(""))
+        assertFalse("the preview never disappears on screen", run.partials.contains(""))
     }
 
     @Test
@@ -204,13 +257,68 @@ class CyimeSessionTest {
     }
 
     @Test
+    fun `a second pass in another script is dropped`() {
+        // Short phone-quality Mandarin can come back as kana (CyIME's lockedChinese guard).
+        val engine = object : FakeEngine(preview = "你好", second = "こんにちは") {
+            override fun refinePunctuated(samples: FloatArray): String =
+                if (samples.size > 3 * 16000) "こんにちは。" else super.refinePunctuated(samples)
+        }
+        val run = Run(engine)
+        run.accept(pcm(16000))
+        run.accept(pcm(32000, 0f)) // pause: the region keeps its preview
+        assertEquals("你好", run.text)
+        assertEquals("你好", run.finish()) // and the re-read in kana is not adopted either
+        assertTrue(run.transcripts.isEmpty())
+        assertFalse(run.partials.any { it.contains("こん") })
+    }
+
+    @Test
+    fun `a failing second pass at a pause ends the take with the preview retracted`() {
+        val run = Run(FakeEngine(preview = "没校验的预览", second = "定稿").apply { failAbove = 0 })
+        run.accept(pcm(16000))
+        try {
+            run.accept(pcm(32000, 0f)) // the pause's second pass fails
+            fail("the take must fail instead of leaving an unverified preview")
+        } catch (expected: IllegalStateException) {
+            assertEquals("decode failed", expected.message)
+        }
+        assertEquals(listOf("没校验的预览", ""), run.partials)
+        assertEquals(listOf<String>(), run.finals)
+        assertEquals("", run.text)
+    }
+
+    @Test
+    fun `a failing re-read keeps the text finalized at the pauses and the stop preview`() {
+        val run = Run(FakeEngine(second = "段").apply { failAbove = 3 * 16000 })
+        run.accept(pcm(16000))
+        run.accept(pcm(32000, 0f))
+        run.accept(pcm(16000))
+        assertEquals("段 预览", run.finish())
+        assertTrue(run.transcripts.isEmpty())
+        assertEquals(listOf("段", " 预览"), run.finals)
+    }
+
+    @Test
     fun `abandoning during the re-read leaves no late result`() {
         val engine = FakeEngine(second = "迟到").apply { abandonAbove = 3 * 16000 }
         val run = Run(engine)
         run.accept(pcm(16000))
         run.accept(pcm(24000, 0f))
         run.accept(pcm(16000))
-        assertEquals("迟到", run.finish()) // the region finalized before the abandon stays
+        run.finish()
+        // The region finalized before the abandon stays; the preview still on
+        // screen is the canceller's to clear, no late delivery replaces anything.
+        assertEquals(listOf("迟到"), run.finals)
+        assertEquals(listOf<String>(), run.transcripts)
+    }
+
+    @Test
+    fun `abandoning during a pause finalization delivers nothing late`() {
+        val run = Run(FakeEngine(second = "迟到").apply { abandonAbove = 0 })
+        run.accept(pcm(16000))
+        run.accept(pcm(32000, 0f)) // the pause's second pass is where the abandon happens
+        run.finish()
+        assertEquals(listOf<String>(), run.finals)
         assertEquals(listOf<String>(), run.transcripts)
     }
 

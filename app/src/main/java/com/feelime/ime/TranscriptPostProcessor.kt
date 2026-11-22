@@ -41,7 +41,9 @@ class TranscriptPostProcessor(
 
     /** [punctuated]: the text already carries its model's punctuation
      *  (X-ASR output); the punctuation model and its digit-spacing repair are
-     *  skipped, ITN and the sentence-ending policy still apply.
+     *  skipped, ITN and the sentence-ending policy still apply - except that
+     *  no question mark is guessed: a pause segment whose own marks were
+     *  dropped (「你知道吗」) must not gain one CyIME would not write.
      *  [keepCase]: the model's own English casing stays (the cyime engine
      *  keeps what CyIME commits) instead of the lowercase normalization. */
     fun final(text: String, punctuated: Boolean = false, keepCase: Boolean = false): String {
@@ -66,7 +68,10 @@ class TranscriptPostProcessor(
         )
         val stripPeriod = appContext.getSharedPreferences("feelime_asr", Context.MODE_PRIVATE)
             .getBoolean(AsrSettings.KEY_STRIP_FINAL_PERIOD, true)
-        return if (stripPeriod) EnglishTextNormalizer.ensureTerminalPunctuation(restored) else restored
+        if (!stripPeriod) return restored
+        // 模型自带标点的文本只剥句尾句号，不猜问号（见 EnglishTextNormalizer.stripTrailingPeriod）。
+        return if (punctuated) EnglishTextNormalizer.stripTrailingPeriod(restored)
+        else EnglishTextNormalizer.ensureTerminalPunctuation(restored)
     }
 
     fun release() {
@@ -138,6 +143,14 @@ object EnglishTextNormalizer {
             out = out.replace(Regex("$a\\s*${Regex.escape(p)}\\s*$b"), "$a$p$b")
         }
         return out
+    }
+
+    /** 模型自带标点的文本（cyime 的 X-ASR 输出）：只剥句尾句号。不猜问号——
+     *  停顿片段自己的标点已按 CyIME 的规则去掉（「你知道吗」），再补一个「？」
+     *  就是写了模型没写的标点。 */
+    fun stripTrailingPeriod(text: String): String {
+        val clean = text.trimEnd()
+        return if (clean.isNotEmpty() && clean.last() in ".。") clean.dropLast(1).trimEnd() else clean
     }
 
     fun ensureTerminalPunctuation(text: String): String {

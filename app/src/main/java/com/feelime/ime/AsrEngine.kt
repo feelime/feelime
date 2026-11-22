@@ -279,16 +279,22 @@ class AsrEngine(
         if (engine != selected.engine) {
             Log.w(TAG, "engine ${selected.engine.value} models missing; using ${engine.value}")
         }
+        var cyimeFailure: String? = null
         val loaded = try {
             // The CyIME set is all or nothing: without its finalizer the chain
-            // would be a different engine, so a broken set falls back to DEFAULT.
-            if (engine == AsrEngineKind.CYIME && loadCyimeChain(selected)) {
-                AsrEngineKind.CYIME
-            } else {
-                if (engine == AsrEngineKind.CYIME) {
+            // would be a different engine, so a set that fails to load falls
+            // back to DEFAULT.
+            if (engine == AsrEngineKind.CYIME) {
+                cyimeFailure = loadCyimeChain(selected)
+                if (cyimeFailure == null) {
+                    AsrEngineKind.CYIME
+                } else {
                     releaseRecognizerChain()
-                    Log.w(TAG, "engine cyime failed to load; using default")
+                    Log.w(TAG, "engine cyime failed to load ($cyimeFailure); using default")
+                    loadDefaultChain(selected)
+                    AsrEngineKind.DEFAULT
                 }
+            } else {
                 loadDefaultChain(selected)
                 AsrEngineKind.DEFAULT
             }
@@ -300,6 +306,22 @@ class AsrEngine(
         loadedEngine = loaded
         lastHardLoadAtMs = SystemClock.elapsedRealtime()
         Log.i(TAG, "Models ready in ${SystemClock.elapsedRealtime() - started} ms (engine=${loaded.value})")
+        if (cyimeFailure != null) {
+            // The settings page explains the fallback from this; the chain
+            // stays warm, so the next recording runs DEFAULT at once.
+            val firstFailure = preferences.getString(AsrSettings.KEY_CYIME_LOAD_FAILURE, null).isNullOrEmpty()
+            preferences.edit().putString(AsrSettings.KEY_CYIME_LOAD_FAILURE, cyimeFailure).apply()
+            // The user chose this set to compare it: say so now rather than
+            // let them compare the default engine by mistake.
+            if (firstFailure) {
+                throw IllegalStateException(t(context,
+                    "CyIME 语音模型加载失败，已改用默认引擎",
+                    "The CyIME speech models failed to load; the default engine is in use",
+                ))
+            }
+        } else if (loaded == AsrEngineKind.CYIME) {
+            preferences.edit().remove(AsrSettings.KEY_CYIME_LOAD_FAILURE).apply()
+        }
         return true
     }
 
@@ -325,34 +347,40 @@ class AsrEngine(
     }
 
     /** The CyIME set (issue #120): streaming Paraformer preview, X-ASR
-     *  finalizer and the bundled silero VAD. False when the finalizer cannot
-     *  load - the caller then runs DEFAULT instead of a preview-only chain. */
-    private fun loadCyimeChain(selected: AsrModelSnapshot): Boolean {
+     *  finalizer and the bundled silero VAD. Null when the chain is up, else
+     *  why it is not - the caller then runs DEFAULT. Every native handle is
+     *  stored in its member as soon as it exists, so a later step failing
+     *  still has releaseRecognizerChain() free the earlier ones. */
+    private fun loadCyimeChain(selected: AsrModelSnapshot): String? {
         val source = checkNotNull(selected.sourceFor(AsrEngineKind.CYIME_ROLE))
         // sherpa exits the process on a missing asset: prove the VAD is there first.
-        val vadBundled = runCatching { context.assets.open(CYIME_VAD_ASSET).close() }.isSuccess
-        val finalizer = if (!vadBundled) null else runCatching {
-            FinalPassRecognizer(context, modelStore, source, AsrEngineKind.CYIME)
-        }.onFailure { Log.w(TAG, "X-ASR unavailable", it) }.getOrNull()
-        if (finalizer == null) return false
-        recognizer = OnlineRecognizer(modelAssetManager(context, source), cyimeStreamingConfig(source))
-        finalPassRecognizer = finalizer
+        if (!runCatching { context.assets.open(CYIME_VAD_ASSET).close() }.isSuccess) return "VAD asset missing"
+        finalPassRecognizer = runCatching { FinalPassRecognizer(context, modelStore, source, AsrEngineKind.CYIME) }
+            .onFailure { Log.w(TAG, "X-ASR unavailable", it) }
+            .getOrNull() ?: return "X-ASR failed to load"
+        recognizer = runCatching {
+            OnlineRecognizer(modelAssetManager(context, source), cyimeStreamingConfig(source))
+        }.onFailure { Log.w(TAG, "streaming Paraformer unavailable", it) }
+            .getOrNull() ?: return "streaming Paraformer failed to load"
         // X-ASR punctuates itself: no punctuation model in this chain.
         postProcessor = TranscriptPostProcessor(context, modelStore, null)
-        vad = Vad(
-            context.assets,
-            VadModelConfig(
-                sileroVadModelConfig = SileroVadModelConfig(
-                    model = CYIME_VAD_ASSET,
-                    threshold = .6f,
-                    minSilenceDuration = .064f,
-                    minSpeechDuration = .15f,
-                    windowSize = 512,
-                    maxSpeechDuration = 30f,
+        vad = runCatching {
+            Vad(
+                context.assets,
+                VadModelConfig(
+                    sileroVadModelConfig = SileroVadModelConfig(
+                        model = CYIME_VAD_ASSET,
+                        threshold = .6f,
+                        minSilenceDuration = .064f,
+                        minSpeechDuration = .15f,
+                        windowSize = 512,
+                        maxSpeechDuration = 30f,
+                    ),
                 ),
-            ),
-        )
-        return true
+            )
+        }.onFailure { Log.w(TAG, "VAD unavailable", it) }
+            .getOrNull() ?: return "VAD failed to load"
+        return null
     }
 
     private fun recordLoop() {
@@ -594,6 +622,15 @@ class AsrEngine(
             transcriptLog(finalText.length) { "final=[$finalText]" }
             return finalText
         }
+        /** A failing X-ASR pass ends the take (CyIME does not promote an
+         *  unverified preview either); the user gets a sentence, not a stack top. */
+        fun failed(cause: Exception): Nothing = throw IllegalStateException(
+            t(context,
+                "CyIME 整句识别失败，请重试或切回默认引擎",
+                "CyIME sentence recognition failed. Try again or switch back to the default engine.",
+            ),
+            cause,
+        )
         val session = CyimeSession(
             engine = object : CyimeEngine {
                 override fun detector(): SpeechDetector = detector
@@ -650,7 +687,11 @@ class AsrEngine(
             var lastAudioLogMs = 0L
             while (!released.get() && !cancelRequested.get()) {
                 val pcm = queue.take() ?: break
-                session.accept(FloatArray(pcm.size) { pcm[it] / 32768.0f })
+                try {
+                    session.accept(FloatArray(pcm.size) { pcm[it] / 32768.0f })
+                } catch (failure: Exception) {
+                    throw failed(failure)
+                }
                 chunks += 1
                 val now = SystemClock.elapsedRealtime()
                 if (now - lastAudioLogMs >= 1_000L) {
@@ -661,7 +702,11 @@ class AsrEngine(
 
             if (released.get() || cancelRequested.get()) return
             Log.i(TAG, "stopped")
-            session.finishInput()
+            try {
+                session.finishInput()
+            } catch (failure: Exception) {
+                throw failed(failure)
+            }
             listener.onPartial("")
         } finally {
             running.set(false)

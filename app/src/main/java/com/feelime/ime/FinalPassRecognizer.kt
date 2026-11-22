@@ -68,8 +68,8 @@ class FinalPassRecognizer(
 
     /** The X-ASR int8 export aborts in its encoder below 1440 samples and at
      *  40.2 s or more (CyIME's scan): short regions are padded with silence
-     *  (CyIME's XASR_MIN_SAMPLES), long ones capped at the 30 s its own
-     *  segmenter never exceeds. */
+     *  (CyIME's XASR_MIN_SAMPLES); input is capped where the segmenter's 30 s
+     *  hard cut lands at the latest (one 32 ms frame later), far below the abort. */
     private fun xasrInput(samples: FloatArray): FloatArray = when {
         samples.size < MIN_XASR_SAMPLES -> samples.copyOf(MIN_XASR_SAMPLES)
         samples.size > MAX_XASR_SAMPLES -> samples.copyOf(MAX_XASR_SAMPLES)
@@ -84,7 +84,7 @@ class FinalPassRecognizer(
         const val TAG = "FeelimeFinalPass"
         const val SAMPLE_RATE = 16_000
         const val MIN_XASR_SAMPLES = 4_000
-        const val MAX_XASR_SAMPLES = SAMPLE_RATE * 30
+        const val MAX_XASR_SAMPLES = SAMPLE_RATE * 31
     }
 }
 

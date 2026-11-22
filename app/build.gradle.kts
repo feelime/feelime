@@ -274,6 +274,12 @@ val generateModelManifest = tasks.register("generateModelManifest") {
             // tree - that would package them into full APKs; the static
             // digests in the repo manifest are what ships for them.
             val bundledLocally = File(modelsDir ?: repoModelsDir, modelDir).isDirectory
+            // A download-only set (issue #120: assembled from several upstream
+            // models, nothing to import) must never sit in the local tree:
+            // full builds package that tree as-is.
+            check(model["importable"] != false || !bundledLocally) {
+                "download-only model ${model["id"]} must not be in the local model tree ($modelDir/)"
+            }
             for (file in model["files"] as List<MutableMap<Any?, Any?>>) {
                 val local = File(modelsDir ?: repoModelsDir, "${file["path"]}")
                 if (local.isFile) {

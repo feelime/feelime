@@ -145,6 +145,18 @@ internal fun cyimeCleanModelText(text: String, detectedLanguage: String = "", ke
     return cyimeCleanText(joined, keepMarks)
 }
 
+/** Text in a script Chinese speech never produces: kana, Hangul, Thai, Lao, Myanmar, Khmer, Indic, Arabic, Cyrillic, Hebrew. */
+private val FOREIGN_SCRIPT = Regex("[\u0400-\u04FF\u0590-\u06FF\u0900-\u0D7F\u0E00-\u0EFF\u1000-\u109F\u1780-\u17FF\u3040-\u30FF\u1100-\u11FF\u3130-\u318F\uAC00-\uD7AF]")
+internal fun hasForeignScript(text: String): Boolean = FOREIGN_SCRIPT.containsMatchIn(text)
+
+/**
+ * Hard guard for Chinese speech (CyIME's lockedChinese): the second pass can still answer in
+ * another script on short, phone-quality Mandarin. Such a result is dropped and the streaming
+ * text (or nothing) stays.
+ */
+internal fun keepChinese(preview: String, refined: String): String =
+    if (hasForeignScript(refined)) preview else refined
+
 /** 字数：字母、数字、汉字，不算标点和空格。 */
 private fun spokenUnits(text: String): Int = text.count { it.isLetterOrDigit() }
 

@@ -1052,10 +1052,13 @@ class SettingsBridge(
                 .put("hotwords", asrPrefs().getString(AsrSettings.KEY_HOTWORDS, "") ?: "")
                 // engine = saved choice; engineReady = the CyIME set's model
                 // files are present (the same lookup AsrModelSnapshot
-                // .effectiveEngine() uses to decide the fallback). It says
-                // nothing about DEFAULT or about native load success.
+                // .effectiveEngine() uses to decide the fallback);
+                // engineLoadFailed = they are present but the engine fell
+                // back to DEFAULT at load (AsrEngine records it). Together
+                // they say which engine the next recording really runs.
                 .put("engine", AsrEngineKind.fromValue(asrPrefs().getString(AsrSettings.KEY_ENGINE, null)).value)
-                .put("engineReady", modelStore.sourceFor(AsrEngineKind.CYIME_ROLE) != null))
+                .put("engineReady", modelStore.sourceFor(AsrEngineKind.CYIME_ROLE) != null)
+                .put("engineLoadFailed", asrPrefs().contains(AsrSettings.KEY_CYIME_LOAD_FAILURE)))
             .put("custom", JSONObject()
                 .put("enabled", customKeysStore.enabled())
                 .put("summary", customKeysStore.summary(context))
@@ -3393,7 +3396,11 @@ class SettingsBridge(
      * 模型未装时引擎侧自行回落（AsrModelSnapshot.effectiveEngine）。 */
     @JavascriptInterface
     fun setAsrEngine(value: String, token: String) = guarded(token) {
-        asrPrefs().edit().putString(AsrSettings.KEY_ENGINE, AsrEngineKind.fromValue(value).value).commit()
+        asrPrefs().edit()
+            .putString(AsrSettings.KEY_ENGINE, AsrEngineKind.fromValue(value).value)
+            // A fresh choice gets a fresh attempt; a later load failure records itself again.
+            .remove(AsrSettings.KEY_CYIME_LOAD_FAILURE)
+            .commit()
         pushState()
     }
 
