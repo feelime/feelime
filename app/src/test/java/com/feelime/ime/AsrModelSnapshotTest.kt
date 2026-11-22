@@ -150,7 +150,9 @@ class AsrModelSnapshotTest {
             if (it == "asr-final") finalModel else ModelSource.Assets
         }
         finalModel = ModelSource.Directory("models")
-        val later = AsrModelSnapshot.capture(ModelBackend.AUTO, fullManifest(), AsrEngineKind.DEFAULT) { finalModel }
+        val later = AsrModelSnapshot.capture(ModelBackend.AUTO, fullManifest(), AsrEngineKind.DEFAULT) {
+            if (it == "asr-final") finalModel else ModelSource.Assets
+        }
         assertNull(selected.cachedAs(AsrEngineKind.DEFAULT).sourceFor("asr-final"))
         assertNotEquals(later, selected.cachedAs(AsrEngineKind.DEFAULT))
         // It is exactly what DEFAULT selected would have captured back then.
