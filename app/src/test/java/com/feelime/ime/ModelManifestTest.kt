@@ -93,6 +93,28 @@ class ModelManifestTest {
         assertEquals(0, ModelManifest.parse(json).models.size)
     }
 
+    @Test
+    fun downloadPartsDefaultToOneAndNeedWireBytes() {
+        fun json(bytes: Int, fileBody: String) = """
+            {"models":[{"id":"m","role":"r","files":[
+              {"path":"xasr-final/encoder.int8.onnx", "sha256": "${"a".repeat(64)}", "bytes": $bytes, $fileBody}
+            ],"sources":{"gitee":"https://example.test/"}}]}
+        """.trimIndent()
+        val wire = """ "downloadSha256": "${"c".repeat(64)}", "downloadBytes": 20 """
+        fun single(bytes: Int = 10, body: String) =
+            ModelManifest.parse(json(bytes, body)).models.single().files.single()
+        assertEquals(1, single(body = "$wire, \"gunzip\": true").downloadParts)
+        val split = single(body = "$wire, \"gunzip\": true, \"downloadParts\": 2")
+        assertEquals(2, split.downloadParts)
+        assertEquals(20L, split.downloadBytes)
+        // 普通（非 gzip）分卷文件按自身字节数等分。
+        val plainSplit = single(body = " \"downloadPath\": \"encoder.onnx\", \"downloadParts\": 2 ")
+        assertEquals(2, plainSplit.downloadParts)
+        assertEquals(10L, plainSplit.downloadBytes)
+        // 连自身字节数都没有的分卷 = 坏档，整个条目不可用。
+        assertEquals(0, ModelManifest.parse(json(0, " \"downloadPath\": \"e\", \"downloadParts\": 2 ")).models.size)
+    }
+
     /** distribution 频道形状（gitee 默认源 + gunzip 外层静态指纹）：仓库
      * manifest 与 feelime/distribution 的发布产物必须一一对应——encoder 换
      * 版时本测试会失败，提醒先重发布频道再改清单。 */
@@ -140,6 +162,44 @@ class ModelManifestTest {
         assertEquals(
             "04bf65859482f2e9f4836fb872c5a881940a8f6f81bd0994542187617793e932",
             handwriting.files.single().sha256,
+        )
+    }
+
+    /** X-ASR 整句模型（#120）只走下载、不进任何本地模型树，仓库清单里的
+     * 指纹就是发布口径：内外两层都钉死，换模型文件必须先重发布频道
+     * （asr-final-xasr-zh-en，encoder .gz 对半分卷）再同步改这里。 */
+    @Test
+    fun repoManifestPinsXasrFinalChannel() {
+        val repo = java.io.File("../models/manifest.json")
+        if (!repo.isFile) return // 非 app/ 工作目录的运行环境跳过
+        val manifest = ModelManifest.parse(repo.readText())
+        val xasr = manifest.byRole("asr-final-xasr") ?: throw AssertionError("missing asr-final-xasr")
+        assertEquals("xasr-final-zh-en", xasr.id)
+        assertEquals("xasr-final", xasr.dir)
+        assertTrue(xasr.verified)
+        val encoder = xasr.files.single { it.gunzip }
+        assertEquals("xasr-final/encoder.int8.onnx", encoder.path)
+        assertEquals("encoder-epoch-99-avg-1.int8.onnx.gz", encoder.downloadPath)
+        assertEquals(2, encoder.downloadParts)
+        assertEquals(119818710L, encoder.downloadBytes)
+        assertEquals(
+            "3d25521b161ac9181621ece455124d462e58332699d52d013e0ab670f05fdd12",
+            encoder.downloadSha256,
+        )
+        assertEquals(161015713L, encoder.bytes)
+        assertEquals(
+            "7f6aa62056efd8af9da13e0faa81cd3f284d2fb2e3b63de56fd2dfd3450910dc",
+            encoder.sha256,
+        )
+        assertEquals(174965025L, xasr.totalBytes)
+        assertEquals(133768022L, xasr.totalDownloadBytes)
+        for (source in listOf("gitee", "github", "ghproxy")) {
+            val base = xasr.sources[source] ?: throw AssertionError("missing source $source")
+            assertTrue(base.endsWith("/"))
+        }
+        assertEquals(
+            MODEL_DISTRIBUTION_ROOTS["gitee"]!! + "asr-final-xasr-zh-en/",
+            xasr.sources["gitee"],
         )
     }
 

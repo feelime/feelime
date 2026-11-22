@@ -222,11 +222,12 @@ class AsrEngine(
     }
 
     private fun selectedModels(): AsrModelSnapshot {
+        val engine = AsrEngineKind.fromValue(preferences.getString(AsrSettings.KEY_ENGINE, null))
         // Settings can change while a large downloaded file is verified.
         // Retry a changed backend instead of constructing a mixed chain.
         repeat(3) {
             val backend = modelStore.modelBackend()
-            val snapshot = AsrModelSnapshot.capture(backend, modelStore.manifest(), modelStore::sourceFor)
+            val snapshot = AsrModelSnapshot.capture(backend, modelStore.manifest(), engine, modelStore::sourceFor)
             if (backend == modelStore.modelBackend()) return snapshot
         }
         error(t(context, "模型来源正在切换，请稍后再试", "The model source is changing. Try again shortly."))
@@ -243,6 +244,10 @@ class AsrEngine(
         listener.onLoading()
         releaseRecognizerChain()
         val started = SystemClock.elapsedRealtime()
+        val engine = selected.effectiveEngine()
+        if (engine != selected.engine) {
+            Log.w(TAG, "engine ${selected.engine.value} models missing; using ${engine.value}")
+        }
         val source = selected.sourceFor("asr-streaming")
         if (source == null) {
             error(t(context,
@@ -256,17 +261,17 @@ class AsrEngine(
                 streamingRecognizerConfig(source, AsrHotwords.vocabPath(context, source)),
             )
             finalPassRecognizer = runCatching {
-                FinalPassRecognizer(context, modelStore, selected.sourceFor("asr-final"))
-            }.onFailure { Log.w(TAG, "Final-pass Paraformer unavailable; using streaming result", it) }
+                FinalPassRecognizer(context, modelStore, selected.sourceFor(engine.finalRole()), engine)
+            }.onFailure { Log.w(TAG, "Final-pass model unavailable; using streaming result", it) }
                 .getOrNull()
-            postProcessor = TranscriptPostProcessor(context, modelStore, selected.sourceFor("punctuation"))
+            postProcessor = TranscriptPostProcessor(context, modelStore, engine.punctuationRole()?.let(selected::sourceFor))
             loadedModels = selected
             lastHardLoadAtMs = SystemClock.elapsedRealtime()
         } catch (failure: Throwable) {
             releaseRecognizerChain()
             throw failure
         }
-        Log.i(TAG, "Streaming and final-pass models ready in ${SystemClock.elapsedRealtime() - started} ms")
+        Log.i(TAG, "Streaming and final-pass models ready in ${SystemClock.elapsedRealtime() - started} ms (engine=${engine.value})")
         return true
     }
 

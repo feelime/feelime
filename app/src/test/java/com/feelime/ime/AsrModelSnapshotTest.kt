@@ -58,4 +58,55 @@ class AsrModelSnapshotTest {
         assertEquals(source, next.sourceFor("asr-streaming"))
         assertNotEquals(first, next)
     }
+
+    /** Both engines' roles present, DEFAULT-shaped manifest plus the X-ASR
+     *  final role (issue #120). */
+    private fun fullManifest() = ModelManifest(
+        (AsrModelSnapshot.ROLES + AsrModelSnapshot.XASR_ROLES).map { role ->
+            ModelSpec(role, role, role, "1",
+                listOf(ModelFileSpec("$role/model.onnx", "a".repeat(64), 100)))
+        },
+    )
+
+    @Test
+    fun engineSwitchInvalidatesEvenWithIdenticalSources() {
+        val source = ModelSource.Directory("models")
+        val default = AsrModelSnapshot.capture(ModelBackend.AUTO, fullManifest(), AsrEngineKind.DEFAULT) { source }
+        val xasr = AsrModelSnapshot.capture(ModelBackend.AUTO, fullManifest(), AsrEngineKind.XASR) { source }
+        assertNotEquals(default, xasr)
+        assertEquals(AsrEngineKind.XASR, xasr.effectiveEngine())
+        assertEquals("asr-final", AsrEngineKind.DEFAULT.finalRole())
+        assertEquals("asr-final-xasr", AsrEngineKind.XASR.finalRole())
+        assertNull(AsrEngineKind.XASR.punctuationRole())
+    }
+
+    @Test
+    fun defaultEngineIgnoresXasrRoleChanges() {
+        // Installing or removing X-ASR while DEFAULT is selected must not
+        // rebuild the warm chain.
+        val before = AsrModelSnapshot.capture(ModelBackend.AUTO, fullManifest(), AsrEngineKind.DEFAULT) {
+            if (it == "asr-final-xasr") null else ModelSource.Assets
+        }
+        val after = AsrModelSnapshot.capture(ModelBackend.AUTO, fullManifest(), AsrEngineKind.DEFAULT) { ModelSource.Assets }
+        assertEquals(before, after)
+    }
+
+    @Test
+    fun xasrWithoutItsFinalModelFallsBackToDefaultUntilInstalled() {
+        val missing = AsrModelSnapshot.capture(ModelBackend.AUTO, fullManifest(), AsrEngineKind.XASR) {
+            if (it == "asr-final-xasr") null else ModelSource.Assets
+        }
+        assertEquals(AsrEngineKind.DEFAULT, missing.effectiveEngine())
+        val installed = AsrModelSnapshot.capture(ModelBackend.AUTO, fullManifest(), AsrEngineKind.XASR) { ModelSource.Assets }
+        assertEquals(AsrEngineKind.XASR, installed.effectiveEngine())
+        assertNotEquals(missing, installed)
+    }
+
+    @Test
+    fun engineWireValues() {
+        assertEquals(AsrEngineKind.XASR, AsrEngineKind.fromValue("xasr"))
+        assertEquals(AsrEngineKind.DEFAULT, AsrEngineKind.fromValue("default"))
+        assertEquals(AsrEngineKind.DEFAULT, AsrEngineKind.fromValue("nonsense"))
+        assertEquals(AsrEngineKind.DEFAULT, AsrEngineKind.fromValue(null))
+    }
 }

@@ -33,6 +33,9 @@ object ChineseNumberItn {
 
     private fun isNumChar(c: Char) = c in DIGIT_MAP || c in UNITS
 
+    /** 标点与空白：数字段的边界，等同原文结束（见 verdict）。 */
+    private fun isClauseBoundary(c: Char) = c in "，。！？；：、,.!?;: \t\n"
+
     /** 触发转换的后缀单位白名单（误转反馈驱动加宽，不预先放宽）。 */
     private val SUFFIX_UNITS = setOf(
         '个', '只', '条', '张', '次', '分', '秒', '天', '年', '月', '日', '号', '点',
@@ -169,8 +172,10 @@ object ChineseNumberItn {
         val n = text.length
         val prev = if (start > 0) text[start - 1] else null
         val prev2 = if (start > 1) text[start - 2] else null
-        val next = if (end < n) text[end] else null
-        val next2 = if (end + 1 < n) text[end + 1] else null
+        // 标点即句尾：自带标点的模型（X-ASR）输出「一共十二，然后…」，
+        // 逗号后的字不是数字的后缀，按原文句尾规则裁决（#120）。
+        val next = if (end < n && !isClauseBoundary(text[end])) text[end] else null
+        val next2 = if (end + 1 < n && !isClauseBoundary(text[end + 1])) text[end + 1] else null
         // 相邻个位概数（两三/三四/三五）：真实语料实证是构词形态
         if (segment.length == 2 && segment[0] in "一二两三四五" &&
             segment[1] in "三四五六七八九") return Verdict.KEEP

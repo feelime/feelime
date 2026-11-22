@@ -580,6 +580,12 @@ const I18N = {
         "voice.asr.stripHint": "问号、叹号保留；关闭后保留模型输出",
         "voice.asr.numItn": "数字写成阿拉伯数字",
         "voice.asr.numItnHint": "数量、日期、金额、小数自动转换（三个 → 3个）；默认关闭",
+        "voice.asr.engine.label": "整句识别引擎",
+        "voice.asr.engine.default": "默认（Paraformer + 标点模型）",
+        "voice.asr.engine.xasr": "X-ASR（实验）",
+        "voice.asr.engine.hintDefault": "流式识别出预览，整句用 Paraformer 纠错，再补标点。",
+        "voice.asr.engine.hintXasr": "整句改用 X-ASR 离线模型，自带标点，中英混合的句子更准；1 秒以内的短语音沿用流式结果。下次录音生效。",
+        "voice.asr.engine.hintMissing": "X-ASR 模型未下载，当前仍用默认引擎。请在上方下载「X-ASR 整句识别」。",
         "voice.asr.hotwordsLabel": "热词（一行一个，可填中文或英文；识别优先考虑这些词）",
         "voice.asr.hotwordsWeightHint": "某个词总识别错？在词后面加「:数字」加大纠正力度，如 姚程:10。范围 1~20（最多一位小数），不填用默认力度；数字过大可能出现重复词或误识别其他词，调小即可。",
         "voice.asr.hotwordsPlaceholder": "例如：\n倪妮\n姚程:10 ← 总识别错时加权重\nGPU",
@@ -741,6 +747,7 @@ const I18N = {
         "model.importFormat": "仅支持与内置清单对应的官方模型 tar.bz2 或 zip 归档。",
         "model.title.streaming": "流式语音识别（中英）",
         "model.title.final": "整句纠错识别",
+        "model.title.xasr": "X-ASR 整句识别（中英）",
         "model.title.punctuation": "中英标点恢复",
         "model.consent.title": "确认下载流量",
         "model.consent.badge": "流量提示",
@@ -1463,6 +1470,12 @@ const I18N = {
         "voice.asr.stripHint": "Question and exclamation marks stay; turn off to keep model output unchanged",
         "voice.asr.numItn": "Write numbers as digits",
         "voice.asr.numItnHint": "Quantities, dates, amounts and decimals convert automatically (三个 → 3个); off by default",
+        "voice.asr.engine.label": "Full-sentence engine",
+        "voice.asr.engine.default": "Default (Paraformer + punctuation model)",
+        "voice.asr.engine.xasr": "X-ASR (experimental)",
+        "voice.asr.engine.hintDefault": "Streaming preview, Paraformer full-sentence correction, then punctuation.",
+        "voice.asr.engine.hintXasr": "Full sentences go through the offline X-ASR model: punctuation built in, better on mixed Chinese/English. Utterances under about a second keep the streaming result. Takes effect on the next recording.",
+        "voice.asr.engine.hintMissing": "The X-ASR model is not downloaded; the default engine is still in use. Download “X-ASR full-sentence recognition” above.",
         "voice.asr.hotwordsLabel": "Hotwords (one per line; Chinese or English; recognition gives these words priority)",
         "voice.asr.hotwordsWeightHint": "A word keeps being misrecognized? Append \":number\" for a stronger pull, e.g. 姚程:10. Range 1-20 (one decimal at most), omitted = default strength; too high may duplicate the word or misrecognize others - lower it then.",
         "voice.asr.hotwordsPlaceholder": "For example:\n倪妮\n姚程:10 ← stronger pull when misrecognized\nGPU",
@@ -1624,6 +1637,7 @@ const I18N = {
         "model.importFormat": "Only official tar.bz2 or zip archives matching the built-in model list are accepted.",
         "model.title.streaming": "Streaming speech recognition (Chinese/English)",
         "model.title.final": "Full-sentence correction",
+        "model.title.xasr": "X-ASR full-sentence recognition (Chinese/English)",
         "model.title.punctuation": "Chinese-English punctuation restoration",
         "model.consent.title": "Confirm download",
         "model.consent.badge": "Data notice",
@@ -2004,6 +2018,7 @@ function modelTitle(model) {
     const key = {
         "streaming-zipformer-bilingual-zh-en": "model.title.streaming",
         "paraformer-zh-small": "model.title.final",
+        "xasr-final-zh-en": "model.title.xasr",
         "offline-punct-zh-en": "model.title.punctuation",
         "online-punct-en": "model.title.punctuation", // Legacy model ID.
     }[String(model && model.id || "")];
@@ -3344,6 +3359,13 @@ let asrHotwordsDirty = false;
 
 function renderAsr(state) {
     const asr = state.asr || {};
+    const engine = asr.engine === "xasr" ? "xasr" : "default";
+    if (document.activeElement !== $("asrEngine")) $("asrEngine").value = engine;
+    // The native side falls back to the default engine while the X-ASR
+    // model is missing; the hint says which engine is really in effect.
+    $("asrEngineHint").textContent = t(engine === "xasr"
+        ? (asr.engineReady === false ? "voice.asr.engine.hintMissing" : "voice.asr.engine.hintXasr")
+        : "voice.asr.engine.hintDefault");
     $("asrIdleUnload").checked = asr.idleUnload === true;
     const field = $("hotwords");
     if ((asr.hotwords || "") === field.value) asrHotwordsDirty = false;
@@ -4642,6 +4664,7 @@ $("modelConsentConfirm").addEventListener("click", () => {
 });
 
 let asrHotwordsSubmitted = null;
+$("asrEngine").addEventListener("change", event => call("setAsrEngine", event.target.value));
 $("asrIdleUnload").addEventListener("change", event => call("setAsrIdleUnload", event.target.checked));
 $("hotwords").addEventListener("input", () => { asrHotwordsDirty = true; });
 // toggle 拨动即生效（与 #39-2 同案：此前只随「保存识别设置」提交，拨了

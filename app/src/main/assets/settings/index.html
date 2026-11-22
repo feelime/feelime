@@ -1122,6 +1122,16 @@
     <section class="card" id="sec-asr" aria-labelledby="asrTitle">
       <div class="section-heading"><h2 id="asrTitle" data-i18n="voice.asr.title">语音识别设置</h2><span class="eyebrow" data-i18n="voice.asr.badge">识别</span></div>
       <div class="rows">
+        <label class="row" for="asrEngine">
+          <span class="row-label"><span data-i18n="voice.asr.engine.label">整句识别引擎</span></span>
+          <select id="asrEngine" class="select">
+            <option value="default" data-i18n="voice.asr.engine.default">默认</option>
+            <option value="xasr" data-i18n="voice.asr.engine.xasr">X-ASR（实验）</option>
+          </select>
+        </label>
+      </div>
+      <p class="hint" id="asrEngineHint" aria-live="polite"></p>
+      <div class="rows">
         <label class="row switch-row" for="stripPeriod">
           <span class="row-label"><span data-i18n="voice.asr.stripPeriod">去掉句尾句号</span><small data-i18n="voice.asr.stripHint">问号、叹号保留；关闭后保留模型输出</small></span>
           <input type="checkbox" id="stripPeriod" class="toggle">

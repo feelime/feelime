@@ -84,6 +84,47 @@
         "ghproxy": "https://gh-proxy.com/https://github.com/feelime/distribution/releases/download/asr-punct-zh-en/"
       },
       "title": "中英标点恢复"
+    },
+    {
+      "id": "xasr-final-zh-en",
+      "role": "asr-final-xasr",
+      "version": "2026-06-03",
+      "files": [
+        {
+          "path": "xasr-final/encoder.int8.onnx",
+          "downloadPath": "encoder-epoch-99-avg-1.int8.onnx.gz",
+          "gunzip": true,
+          "downloadSha256": "3d25521b161ac9181621ece455124d462e58332699d52d013e0ab670f05fdd12",
+          "downloadBytes": 119818710,
+          "downloadParts": 2,
+          "sha256": "7f6aa62056efd8af9da13e0faa81cd3f284d2fb2e3b63de56fd2dfd3450910dc",
+          "bytes": 161015713
+        },
+        {
+          "path": "xasr-final/decoder.onnx",
+          "downloadPath": "decoder-epoch-99-avg-1.onnx",
+          "sha256": "72f47405d3c1033bebccbef82f90071e7b4ba3e71b9c986f2b74244b25723aed",
+          "bytes": 11309084
+        },
+        {
+          "path": "xasr-final/joiner.int8.onnx",
+          "downloadPath": "joiner-epoch-99-avg-1.int8.onnx",
+          "sha256": "aedb7fa697b2ab43f20499826fff7c997eea7d67db77be97769aeeeb726e63b3",
+          "bytes": 2581422
+        },
+        {
+          "path": "xasr-final/tokens.txt",
+          "downloadPath": "tokens.txt",
+          "sha256": "b818a60878b9aae978cbb8ad594acbd403d76d1af2e31ef4197c84e2dbdba27c",
+          "bytes": 58806
+        }
+      ],
+      "sources": {
+        "gitee": "https://gitee.com/feelime/distribution/releases/download/asr-final-xasr-zh-en/",
+        "github": "https://github.com/feelime/distribution/releases/download/asr-final-xasr-zh-en/",
+        "ghproxy": "https://gh-proxy.com/https://github.com/feelime/distribution/releases/download/asr-final-xasr-zh-en/"
+      },
+      "title": "X-ASR 整句识别（中英）"
     }
   ]
 }

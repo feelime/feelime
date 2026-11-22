@@ -12,4 +12,7 @@ object AsrSettings {
     const val KEY_HOTWORDS = "hotwords"
     /** 默认常驻；开启后录音结束空闲五分钟卸载，下次使用重新加载。 */
     const val KEY_IDLE_UNLOAD = "idle_unload"
+    /** 识别引擎（[AsrEngineKind.value]）：default 或 xasr（issue #120，
+     *  可选整套替换；模型未装时回落 default）。 */
+    const val KEY_ENGINE = "engine"
 }

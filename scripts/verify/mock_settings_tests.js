@@ -93,6 +93,7 @@ class MockSettingsNative {
     saveAsrSettings(...a) { this._rec('saveAsrSettings', a); }
     setAsrToggles(...a) { this._rec('setAsrToggles', a); }
     setAsrIdleUnload(...a) { this._rec('setAsrIdleUnload', a); }
+    setAsrEngine(...a) { this._rec('setAsrEngine', a); }
     importBgImage(...a) { this._rec('importBgImage', a); }
     saveCustom(...a) { this._rec('saveCustom', a); }
     checkUpdate(...a) { this._rec('checkUpdate', a); }
@@ -3507,6 +3508,30 @@ test('ASR idle unloading defaults off and is controlled by native state', () => 
     world.push({ ...BASE_STATE, uiLanguage: 'en', uiLocale: 'en', asr: { idleUnload: true } });
     assert(toggle.checked, 'native enabled');
     assert(world.doc.querySelector('[data-i18n="voice.asr.idleUnloadHint"]').textContent.includes('5 idle minutes'), 'English hint');
+});
+
+test('ASR full-sentence engine selector saves through the bridge and explains the effective engine', () => {
+    const world = new SettingsWorld();
+    const asrDefault = { ...BASE_STATE, asr: { stripPeriod: true, hotwords: '', engine: 'default', engineReady: true } };
+    world.push(asrDefault);
+    const select = world.$('asrEngine');
+    equal(select.value, 'default', 'default engine selected');
+    assert(world.$('asrEngineHint').textContent.includes('Paraformer'), 'default hint names the chain');
+    select.value = 'xasr';
+    select.listeners.find(listener => listener.type === 'change').handler({ target: select });
+    equal(world.lastCall('setAsrEngine').args, ['xasr', world.token], 'bridge token and value');
+    // Model downloaded: the hint describes X-ASR; model missing: native still
+    // runs the default engine and the hint must say so.
+    world.push({ ...asrDefault, asr: { ...asrDefault.asr, engine: 'xasr' } });
+    assert(world.$('asrEngineHint').textContent.includes('X-ASR'), 'xasr hint');
+    assert(!world.$('asrEngineHint').textContent.includes('未下载'), 'installed: no missing warning');
+    world.push({ ...asrDefault, asr: { ...asrDefault.asr, engine: 'xasr', engineReady: false } });
+    assert(world.$('asrEngineHint').textContent.includes('未下载'), 'missing: fallback warning');
+    // An unknown native value reads as default rather than a dead option.
+    world.push({ ...asrDefault, asr: { ...asrDefault.asr, engine: 'nonsense' } });
+    equal(world.$('asrEngine').value, 'default', 'unknown value reads as default');
+    world.push({ ...BASE_STATE, uiLanguage: 'en', uiLocale: 'en', asr: { stripPeriod: true, hotwords: '', engine: 'xasr', engineReady: false } });
+    assert(world.$('asrEngineHint').textContent.includes('not downloaded'), 'English fallback hint');
 });
 
 test('background resource URLs feed preview directly and errors are visible', () => {

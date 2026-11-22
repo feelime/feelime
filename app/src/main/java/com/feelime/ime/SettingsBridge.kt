@@ -1049,7 +1049,12 @@ class SettingsBridge(
                 .put("stripPeriod", asrPrefs().getBoolean(AsrSettings.KEY_STRIP_FINAL_PERIOD, true))
                 .put("itn", asrPrefs().getBoolean(AsrSettings.KEY_ITN, false))
                 .put("idleUnload", asrPrefs().getBoolean(AsrSettings.KEY_IDLE_UNLOAD, false))
-                .put("hotwords", asrPrefs().getString(AsrSettings.KEY_HOTWORDS, "") ?: ""))
+                .put("hotwords", asrPrefs().getString(AsrSettings.KEY_HOTWORDS, "") ?: "")
+                // engine = saved choice; engineReady = the choice can run
+                // (X-ASR needs its downloaded final model), mirroring
+                // AsrModelSnapshot.effectiveEngine() for the settings hint.
+                .put("engine", AsrEngineKind.fromValue(asrPrefs().getString(AsrSettings.KEY_ENGINE, null)).value)
+                .put("engineReady", modelStore.sourceFor(AsrEngineKind.XASR.finalRole()) != null))
             .put("custom", JSONObject()
                 .put("enabled", customKeysStore.enabled())
                 .put("summary", customKeysStore.summary(context))
@@ -1114,6 +1119,7 @@ class SettingsBridge(
     private fun modelTitle(model: ModelSpec): String = when (model.id) {
         "streaming-zipformer-bilingual-zh-en" -> t(context, "流式语音识别（中英）", "Streaming speech recognition (Chinese/English)")
         "paraformer-zh-small" -> t(context, "整句纠错识别", "Full-sentence correction")
+        "xasr-final-zh-en" -> t(context, "X-ASR 整句识别（中英）", "X-ASR full-sentence recognition (Chinese/English)")
         "offline-punct-zh-en",
         "online-punct-en" -> t(context, "中英标点恢复", "Chinese-English punctuation restoration") // Keep old downloaded manifests readable during migration.
         else -> model.title
@@ -3369,6 +3375,14 @@ class SettingsBridge(
     @JavascriptInterface
     fun setAsrIdleUnload(enabled: Boolean, token: String) = guarded(token) {
         asrPrefs().edit().putBoolean(AsrSettings.KEY_IDLE_UNLOAD, enabled).commit()
+        pushState()
+    }
+
+    /** 识别引擎选择（#120）：只认已知取值，未知值按 default 落盘；
+     * 模型未装时引擎侧自行回落（AsrModelSnapshot.effectiveEngine）。 */
+    @JavascriptInterface
+    fun setAsrEngine(value: String, token: String) = guarded(token) {
+        asrPrefs().edit().putString(AsrSettings.KEY_ENGINE, AsrEngineKind.fromValue(value).value).commit()
         pushState()
     }
 

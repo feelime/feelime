@@ -253,10 +253,10 @@ val generateModelManifest = tasks.register("generateModelManifest") {
         }
         var filled = 0
         for (model in manifest["models"] as List<MutableMap<Any?, Any?>>) {
+            val files = model["files"] as List<Map<*, *>>
+            val modelDir = (files.first()["path"] as String).substringBefore('/')
             if (devUrls != null) {
                 val existing = (model["urls"] as? List<*>)?.filterIsInstance<String>().orEmpty()
-                val files = model["files"] as List<Map<*, *>>
-                val modelDir = (files.first()["path"] as String).substringBefore('/')
                 // dev-models.sh serves the local, engine-shaped tree
                 // (asr-model/, final-model/, punctuation/). Keep the public
                 // mirrors at repository root names via downloadPath, while
@@ -270,6 +270,10 @@ val generateModelManifest = tasks.register("generateModelManifest") {
                 }
                 model["urls"] = devPrefixes + existing
             }
+            // Download-only models (X-ASR, issue #120) never sit in the local
+            // tree - that would package them into full APKs; the static
+            // digests in the repo manifest are what ships for them.
+            val bundledLocally = File(modelsDir ?: repoModelsDir, modelDir).isDirectory
             for (file in model["files"] as List<MutableMap<Any?, Any?>>) {
                 val local = File(modelsDir ?: repoModelsDir, "${file["path"]}")
                 if (local.isFile) {
@@ -284,7 +288,7 @@ val generateModelManifest = tasks.register("generateModelManifest") {
                 if (file["gunzip"] == true) {
                     val wireSha = file["downloadSha256"] as? String
                     val wireBytes = (file["downloadBytes"] as? Number)?.toLong()
-                    check(local.isFile) { "gunzip file ${file["path"]} missing from local model tree" }
+                    check(!bundledLocally || local.isFile) { "gunzip file ${file["path"]} missing from local model tree" }
                     check(!wireSha.isNullOrEmpty() && wireSha.length == 64 && wireBytes != null && wireBytes > 0) {
                         "gunzip file ${file["path"]} needs static downloadSha256/downloadBytes"
                     }

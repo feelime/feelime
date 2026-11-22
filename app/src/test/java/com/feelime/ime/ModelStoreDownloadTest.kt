@@ -331,6 +331,104 @@ class ModelStoreDownloadTest {
         assertFalse(File(tmp.root, "file.bin.part").exists())
     }
 
+    private fun gzipBytes(): ByteArray = ByteArrayOutputStream().use { buffer ->
+        java.util.zip.GZIPOutputStream(buffer).use { it.write(PAYLOAD) }
+        buffer.toByteArray()
+    }
+
+    /** 两段等分的分卷 gzip 文件（Gitee 100MB 附件上限口径）。 */
+    private fun splitFileSpec(gz: ByteArray) = ModelFileSpec(
+        path = "asr-model/encoder.int8.onnx",
+        sha256 = sha256(PAYLOAD),
+        bytes = PAYLOAD.size.toLong(),
+        downloadPath = "encoder.int8.onnx.gz",
+        gunzip = true,
+        downloadSha256 = sha256(gz),
+        downloadBytesOverride = gz.size.toLong(),
+        downloadParts = 2,
+    )
+
+    @Test
+    fun `split file fetches each segment on its own and assembles across mirrors`() {
+        val gz = gzipBytes()
+        val each = (gz.size + 1) / 2
+        val file = splitFileSpec(gz)
+        val model = spec("https://a/", "https://b/").copy(files = listOf(file))
+        val factory = FakeFactory(mutableListOf(
+            FakeResponse(200, gz.copyOfRange(0, each)),
+            FakeResponse(code = 0, boom = true), // a: part02 unreachable
+            // b: part01 is already complete and not reopened; part02 from here.
+            FakeResponse(200, gz.copyOfRange(each, gz.size)),
+        ))
+        val progress = mutableListOf<Long>()
+        val recording = object : ModelStore.Listener {
+            override fun onProgress(modelId: String, doneBytes: Long, totalBytes: Long) {
+                assertEquals(gz.size.toLong(), totalBytes)
+                progress += doneBytes
+            }
+            override fun onFinished(modelId: String, state: ModelStore.State, error: String?) = Unit
+        }
+        fetcher(factory).fetch(model, file, dest(), recording, 0)
+        assertEquals(
+            listOf(
+                "https://a/encoder.int8.onnx.gz.part01" to 0L,
+                "https://a/encoder.int8.onnx.gz.part02" to 0L,
+                "https://b/encoder.int8.onnx.gz.part02" to 0L,
+            ),
+            factory.opened,
+        )
+        assertEquals(sha256(PAYLOAD), sha256(dest()))
+        // Progress counts the second segment on top of the first, never
+        // restarting from zero when the mirror changes.
+        assertEquals(gz.size.toLong(), progress.last())
+        assertEquals(progress.sorted(), progress)
+        assertFalse(File(tmp.root, "file.bin.part").exists())
+        assertFalse(File(tmp.root, "file.bin.part1").exists())
+        assertFalse(File(tmp.root, "file.bin.part2").exists())
+    }
+
+    @Test
+    fun `split file resumes a truncated segment from its length on the next mirror`() {
+        val gz = gzipBytes()
+        val each = (gz.size + 1) / 2
+        val file = splitFileSpec(gz)
+        val model = spec("https://a/", "https://b/").copy(files = listOf(file))
+        val factory = FakeFactory(mutableListOf(
+            FakeResponse(200, gz.copyOfRange(0, each)),
+            FakeResponse(200, gz.copyOfRange(each, gz.size), truncateTo = 10),
+            FakeResponse(206, gz.copyOfRange(each, gz.size)),
+        ))
+        fetcher(factory).fetch(model, file, dest(), listener, 0)
+        assertEquals("https://b/encoder.int8.onnx.gz.part02" to 10L, factory.opened.last())
+        assertEquals(sha256(PAYLOAD), sha256(dest()))
+    }
+
+    @Test
+    fun `split file with a corrupt segment restarts every segment from zero`() {
+        val gz = gzipBytes()
+        val each = (gz.size + 1) / 2
+        val corrupt = gz.copyOfRange(each, gz.size).also { it[0] = (it[0].toInt() xor 0x7f).toByte() }
+        val file = splitFileSpec(gz)
+        val model = spec("https://bad/", "https://good/").copy(files = listOf(file))
+        val factory = FakeFactory(mutableListOf(
+            FakeResponse(200, gz.copyOfRange(0, each)),
+            FakeResponse(200, corrupt),
+            FakeResponse(200, gz.copyOfRange(0, each)),
+            FakeResponse(200, gz.copyOfRange(each, gz.size)),
+        ))
+        fetcher(factory).fetch(model, file, dest(), listener, 0)
+        assertEquals(
+            listOf(
+                "https://bad/encoder.int8.onnx.gz.part01" to 0L,
+                "https://bad/encoder.int8.onnx.gz.part02" to 0L,
+                "https://good/encoder.int8.onnx.gz.part01" to 0L,
+                "https://good/encoder.int8.onnx.gz.part02" to 0L,
+            ),
+            factory.opened,
+        )
+        assertEquals(sha256(PAYLOAD), sha256(dest()))
+    }
+
     private fun sha256(bytes: ByteArray): String =
         MessageDigest.getInstance("SHA-256").digest(bytes)
             .joinToString("") { "%02x".format(it) }

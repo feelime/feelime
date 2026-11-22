@@ -40,6 +40,10 @@ Compress 1.28.0（Apache-2.0），其运行时依赖 commons-codec 1.19.0、
 commons-io 2.20.0、commons-lang3 3.18.0（均为 Apache-2.0）。对应许可证、
 NOTICE、上游来源和产物 SHA-256 随源码保存于 third_party/model-archive.json
 与 third_party/licenses/。
+
+可选下载的 X-ASR 整句识别模型（X-ASR-zh-en，int8 导出，Apache-2.0）来自
+Gilgamesh-J/X-ASR，经 k2-fsa/sherpa-onnx 模型发布页打包，未修改；不随安装包
+分发，由用户在设置页按需下载，文件指纹记录在 models/manifest.json。
 Model download networking: OkHttp 4.12.0 and Okio JVM 3.6.0, Square, Inc.
 Licensed under Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0).
 Unmodified upstream: https://github.com/square/okhttp/tree/parent-4.12.0

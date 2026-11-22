@@ -48,6 +48,11 @@ data class ModelFileSpec(
     val downloadSha256: String? = null,
     /** Wire-side byte count; also the progress denominator. */
     val downloadBytesOverride: Long? = null,
+    /** Remote segments the wire file is published in (`<downloadPath>.part01`…),
+     * for mirrors with a per-attachment cap (Gitee 100MB) that gzip alone
+     * cannot undercut. Each segment resumes on its own; the concatenation is
+     * what [wireSha256] verifies. */
+    val downloadParts: Int = 1,
 ) {
     val wireSha256: String get() = downloadSha256 ?: sha256
     val downloadBytes: Long get() = downloadBytesOverride ?: bytes
@@ -170,10 +175,15 @@ class ModelManifest(val models: List<ModelSpec>) {
                     // gzip 存放必须带静态 wire 指纹（distribution 附件口径）；
                     // 缺失 = 清单坏档，按不可用处理而不是下载必炸。
                     if (gunzip && (wireSha == null || wireBytes == null)) return@mapNotNull null
+                    val parts = (fileMap["downloadParts"] as? Number)?.toInt()?.takeIf { it > 0 } ?: 1
+                    val rawBytes = (fileMap["bytes"] as? Number)?.toLong() ?: 0L
+                    // 分卷等分要有 wire 总长（gzip 看外层字节数，普通文件看自身
+                    // 字节数）；都没有 = 坏档。
+                    if (parts > 1 && (wireBytes ?: rawBytes) <= 0) return@mapNotNull null
                     ModelFileSpec(
                         path = path,
                         sha256 = sha256,
-                        bytes = (fileMap["bytes"] as? Number)?.toLong() ?: 0L,
+                        bytes = rawBytes,
                         downloadPath = (fileMap["downloadPath"] as? String)
                             ?.trim()
                             ?.takeIf { it.isNotEmpty() }
@@ -181,6 +191,7 @@ class ModelManifest(val models: List<ModelSpec>) {
                         gunzip = gunzip,
                         downloadSha256 = wireSha,
                         downloadBytesOverride = wireBytes,
+                        downloadParts = parts,
                     )
                 }
                 if (files.size != rawFiles.size || files.isEmpty()) return@mapNotNull null
@@ -1141,10 +1152,12 @@ internal class ModelFileFetcher(
     private val isCancelled: () -> Boolean,
     private val checkNetwork: () -> Unit = {},
 ) {
-    /** Resumable single-file fetch: append to <dest>.part via Range, verify
+    /** Resumable file fetch: append to <dest>.part via Range, verify
      * against the wire digest, then rename - or gunzip first when the file
-     * is gzip-backed (distribution 单附件上限压缩存放）。 Mirrors fall through
-     * on 4xx/5xx/IO. */
+     * is gzip-backed (distribution 单附件上限压缩存放）. A file published in
+     * [ModelFileSpec.downloadParts] segments (`<dest>.part01`…) resumes each
+     * segment on its own and is assembled before the digest check. Mirrors
+     * fall through on 4xx/5xx/IO. */
     fun fetch(
         model: ModelSpec,
         fileSpec: ModelFileSpec,
@@ -1152,74 +1165,145 @@ internal class ModelFileFetcher(
         listener: ModelStore.Listener,
         doneBytesBefore: Long,
     ) {
-        val part = File(dest.parentFile, "${dest.name}.part")
+        val wire = File(dest.parentFile, "${dest.name}.part")
         val wireBytes = fileSpec.downloadBytes
-        var offset = if (part.isFile) part.length() else 0L
-        if (wireBytes > 0 && offset > wireBytes) {
-            part.delete()
-            offset = 0
+        // 上轮取消可能发生在完整下载之后（比如解压阶段）：wire 已是完整
+        // 内容，直接校验落盘，不再发 Range 请求（对 Range 不友好的源会
+        // 416/200 整包重来）。
+        if (wireBytes > 0 && wire.isFile && wire.length() == wireBytes && sha256(wire) == fileSpec.wireSha256) {
+            if (installVerifiedPart(fileSpec, wire, dest, model, listener, doneBytesBefore)) return
         }
-        // 上轮取消可能发生在完整下载之后（比如解压阶段）：part 已是完整
-        // wire 内容，直接校验落盘，不再发 Range 请求（对 Range 不友好的
-        // 源会 416/200 整包重来）。
-        if (wireBytes > 0 && offset == wireBytes && sha256(part) == fileSpec.wireSha256) {
-            if (installVerifiedPart(fileSpec, part, dest, model, listener, doneBytesBefore)) return
-        }
+        val segments = segments(fileSpec, dest, wire)
         var lastError: IOException? = null
         for (base in model.urls) {
             if (!allowHttp && base.substringBefore(':').equals("http", ignoreCase = true)) continue
-            if (isCancelled()) throw ModelDownloadCancelled()
-            checkNetwork()
-            try {
-                val connection = connectionFactory.open(URI.create(base + fileSpec.downloadPath), offset)
-                try {
-                    when (connection.responseCode) {
-                        HTTP_PARTIAL -> writeStream(connection.body(), part, append = true, resumeOffset = offset, model = model, fileSpec = fileSpec, listener = listener, doneBytesBefore = doneBytesBefore)
-                        // A server that ignores Range answers 200 with the full
-                        // body (gitee 附件端点实测如此）：从 0 覆盖写，不报错。
-                        HTTP_OK -> writeStream(connection.body(), part, append = false, resumeOffset = 0, model = model, fileSpec = fileSpec, listener = listener, doneBytesBefore = doneBytesBefore)
-                        // Server lost the part (or never had it): restart clean on
-                        // the next mirror with an empty part.
-                        HTTP_RANGE_NOT_SATISFIABLE -> {
-                            part.delete()
-                            offset = 0
-                            throw IOException("range not satisfiable: ${fileSpec.path}")
-                        }
-                        else -> throw IOException("HTTP ${connection.responseCode} for ${fileSpec.path}")
-                    }
-                } finally {
-                    runCatching { connection.disconnect() }
+            var mirrorFailed = false
+            for (segment in segments) {
+                if (segment.local.length() == segment.bytes) continue
+                if (isCancelled()) throw ModelDownloadCancelled()
+                checkNetwork()
+                val failure = fetchSegment(base, segment, model, fileSpec, listener, doneBytesBefore)
+                if (failure != null) {
+                    lastError = failure
+                    mirrorFailed = true
                 }
-                if (wireBytes > 0 && part.length() != wireBytes) {
-                    lastError = IOException("下载不完整：${fileSpec.path} (${part.length()}/${wireBytes})")
-                } else if (sha256(part) != fileSpec.wireSha256) {
-                    // A mirror can return a complete but corrupted object.
-                    // Do not seal it or resume from its full length on the
-                    // next mirror; restart that file from byte zero.
-                    part.delete()
-                    offset = 0
-                    lastError = IOException("下载内容校验失败：${fileSpec.path}")
-                } else {
-                    if (installVerifiedPart(fileSpec, part, dest, model, listener, doneBytesBefore)) return
-                    lastError = IOException("重命名失败：${fileSpec.path}")
-                }
-            } catch (e: ModelDownloadCancelled) {
-                throw e
-            } catch (e: ModelDownloadNetworkChanged) {
-                throw e
-            } catch (e: IOException) {
-                // design §12.3「urls 多镜像依次尝试」：连接失败/超时/4xx/5xx/中途
-                // 断流都记录后换下一镜像，只回传最后一个错误。
-                lastError = e
             }
-            // A short read (or a failed mirror) leaves the part at whatever
-            // length survived - the next mirror attempt must resume from the
-            // part's true length.
-            offset = if (part.isFile) part.length() else 0L
+            // A short read (or a failed mirror) leaves the segments at whatever
+            // length survived - the next mirror attempt resumes from their
+            // true lengths.
+            if (mirrorFailed) continue
+            if (segments.size > 1) assemble(segments, wire)
+            if (wireBytes > 0 && wire.length() != wireBytes) {
+                lastError = IOException("下载不完整：${fileSpec.path} (${wire.length()}/$wireBytes)")
+            } else if (sha256(wire) != fileSpec.wireSha256) {
+                // A mirror can return a complete but corrupted object.
+                // Do not seal it or resume from its full length on the
+                // next mirror; restart that file from byte zero.
+                wire.delete()
+                segments.forEach { it.local.delete() }
+                lastError = IOException("下载内容校验失败：${fileSpec.path}")
+            } else {
+                if (installVerifiedPart(fileSpec, wire, dest, model, listener, doneBytesBefore)) return
+                lastError = IOException("重命名失败：${fileSpec.path}")
+            }
         }
         throw lastError ?: IOException("没有可用的下载地址：${fileSpec.path}")
     }
 
+    private class Segment(val remoteName: String, val local: File, val bytes: Long, val bytesBefore: Long)
+
+    /** Single file: one segment that IS the wire file. Split file: `parts`
+     * equal segments (the last one takes the remainder), each under its own
+     * local file so a resume never has to untangle a shared part. */
+    private fun segments(fileSpec: ModelFileSpec, dest: File, wire: File): List<Segment> {
+        val wireBytes = fileSpec.downloadBytes
+        val parts = fileSpec.downloadParts
+        if (parts <= 1) return listOf(Segment(fileSpec.downloadPath, wire, wireBytes, 0))
+        val each = (wireBytes + parts - 1) / parts
+        return (0 until parts).map { index ->
+            val start = index * each
+            Segment(
+                remoteName = String.format(java.util.Locale.ROOT, "%s.part%02d", fileSpec.downloadPath, index + 1),
+                local = File(dest.parentFile, "${dest.name}.part${index + 1}"),
+                bytes = minOf(each, wireBytes - start),
+                bytesBefore = start,
+            )
+        }
+    }
+
+    /** One mirror attempt for one segment: null when the segment is complete,
+     * the error to report otherwise (short reads included). Cancellation and
+     * network switches are not mirror failures and propagate. */
+    private fun fetchSegment(
+        base: String,
+        segment: Segment,
+        model: ModelSpec,
+        fileSpec: ModelFileSpec,
+        listener: ModelStore.Listener,
+        doneBytesBefore: Long,
+    ): IOException? {
+        var offset = if (segment.local.isFile) segment.local.length() else 0L
+        if (offset > segment.bytes) {
+            segment.local.delete()
+            offset = 0
+        }
+        try {
+            val connection = connectionFactory.open(URI.create(base + segment.remoteName), offset)
+            try {
+                when (connection.responseCode) {
+                    HTTP_PARTIAL -> writeStream(connection.body(), segment.local, append = true, resumeOffset = offset, model = model, fileSpec = fileSpec, listener = listener, doneBytesBefore = doneBytesBefore + segment.bytesBefore)
+                    // A server that ignores Range answers 200 with the full
+                    // body (gitee 附件端点实测如此)：从 0 覆盖写，不报错。
+                    HTTP_OK -> writeStream(connection.body(), segment.local, append = false, resumeOffset = 0, model = model, fileSpec = fileSpec, listener = listener, doneBytesBefore = doneBytesBefore + segment.bytesBefore)
+                    // Server lost the segment (or never had it): restart clean on
+                    // the next mirror.
+                    HTTP_RANGE_NOT_SATISFIABLE -> {
+                        segment.local.delete()
+                        throw IOException("range not satisfiable: ${fileSpec.path}")
+                    }
+                    else -> throw IOException("HTTP ${connection.responseCode} for ${fileSpec.path}")
+                }
+            } finally {
+                runCatching { connection.disconnect() }
+            }
+        } catch (e: ModelDownloadCancelled) {
+            throw e
+        } catch (e: ModelDownloadNetworkChanged) {
+            throw e
+        } catch (e: IOException) {
+            // design §12.3「urls 多镜像依次尝试」：连接失败/超时/4xx/5xx/中途
+            // 断流都记录后换下一镜像，只回传最后一个错误。
+            return e
+        }
+        return if (segment.local.length() != segment.bytes) {
+            IOException("下载不完整：${fileSpec.path} (${segment.local.length()}/${segment.bytes})")
+        } else {
+            null
+        }
+    }
+
+    /** Concatenate the complete segments into the wire file, then drop
+     * them; the wire digest check that follows covers every byte. */
+    private fun assemble(segments: List<Segment>, wire: File) {
+        wire.delete()
+        java.io.FileOutputStream(wire).use { output ->
+            val buffer = ByteArray(64 * 1024)
+            for (segment in segments) {
+                segment.local.inputStream().use { input ->
+                    while (true) {
+                        if (isCancelled()) {
+                            wire.delete()
+                            throw ModelDownloadCancelled()
+                        }
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        output.write(buffer, 0, count)
+                    }
+                }
+            }
+        }
+        segments.forEach { it.local.delete() }
+    }
     /** A wire-verified part is installed: plain files rename into place,
      * gzip-backed files stream through GZIPInputStream into the destination
      * (the caller re-checks the raw digest afterwards).  Returns false only

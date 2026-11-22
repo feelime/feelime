@@ -28,6 +28,21 @@ class ChineseNumberItnTest {
         }
     }
 
+    /** 自带标点的模型（X-ASR，#120）：标点后不是数字的后缀，数字段按
+     *  原文句尾规则裁决，和标点模型插入标点之前的行为一致。 */
+    @Test
+    fun punctuationActsAsSentenceEnd() {
+        // 句尾逐位编号（取件码零三六八）
+        assertEquals("取件码0368，请及时领取", ChineseNumberItn.apply("取件码零三六八，请及时领取"))
+        assertEquals("取件码0368。", ChineseNumberItn.apply("取件码零三六八。"))
+        assertEquals("车牌是1234。", ChineseNumberItn.apply("车牌是一二三四。"))
+        // 带后缀单位的规则不看标点
+        assertEquals("买了3个苹果，还有5个梨。", ChineseNumberItn.apply("买了三个苹果，还有五个梨。"))
+        // 构词形态照旧不转
+        assertEquals("万里长城，", ChineseNumberItn.apply("万里长城，"))
+        assertEquals("三思而后行。", ChineseNumberItn.apply("三思而后行。"))
+    }
+
     @Test
     fun quantitiesAndDatesConvert() {
         assertEquals("买了3个苹果", ChineseNumberItn.apply("买了三个苹果"))
