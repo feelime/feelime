@@ -127,19 +127,39 @@ class AsrModelSnapshotTest {
         // retry the set (the user may have switched away and back, or
         // re-downloaded it) instead of finding the DEFAULT chain "warm".
         val selected = AsrModelSnapshot.capture(ModelBackend.AUTO, fullManifest(), AsrEngineKind.CYIME) { ModelSource.Assets }
-        assertEquals(AsrEngineKind.DEFAULT, selected.cachedSelection(AsrEngineKind.DEFAULT))
-        assertEquals(
-            AsrModelSnapshot.capture(ModelBackend.AUTO, fullManifest(), AsrEngineKind.DEFAULT) { ModelSource.Assets },
-            AsrModelSnapshot.capture(ModelBackend.AUTO, fullManifest(), selected.cachedSelection(AsrEngineKind.DEFAULT)) { ModelSource.Assets },
-        )
-        assertNotEquals(selected, AsrModelSnapshot.capture(ModelBackend.AUTO, fullManifest(), AsrEngineKind.DEFAULT) { ModelSource.Assets })
+        val asDefault = AsrModelSnapshot.capture(ModelBackend.AUTO, fullManifest(), AsrEngineKind.DEFAULT) { ModelSource.Assets }
+        assertEquals(asDefault, selected.cachedAs(AsrEngineKind.DEFAULT))
+        assertNotEquals(selected, selected.cachedAs(AsrEngineKind.DEFAULT))
+        assertNull(selected.cachedAs(AsrEngineKind.DEFAULT).sourceFor(AsrEngineKind.CYIME_ROLE))
         // Loaded as asked, or missing and already running the fallback: cached
         // as selected, so the fallback starts at once until the set appears.
-        assertEquals(AsrEngineKind.CYIME, selected.cachedSelection(AsrEngineKind.CYIME))
+        assertEquals(selected, selected.cachedAs(AsrEngineKind.CYIME))
         val missing = AsrModelSnapshot.capture(ModelBackend.AUTO, fullManifest(), AsrEngineKind.CYIME) {
             if (it == AsrEngineKind.CYIME_ROLE) null else ModelSource.Assets
         }
-        assertEquals(AsrEngineKind.CYIME, missing.cachedSelection(AsrEngineKind.DEFAULT))
+        assertEquals(missing, missing.cachedAs(AsrEngineKind.DEFAULT))
+    }
+
+    @Test
+    fun theFallbackCacheDescribesTheSourcesTheChainWasLoadedFrom() {
+        // A default model installed while the fallback chain was loading is
+        // not in that chain: the cache must not claim it (that would keep the
+        // chain "warm" without the model once the user switches to DEFAULT).
+        var finalModel: ModelSource? = null
+        val selected = AsrModelSnapshot.capture(ModelBackend.AUTO, fullManifest(), AsrEngineKind.CYIME) {
+            if (it == "asr-final") finalModel else ModelSource.Assets
+        }
+        finalModel = ModelSource.Directory("models")
+        val later = AsrModelSnapshot.capture(ModelBackend.AUTO, fullManifest(), AsrEngineKind.DEFAULT) { finalModel }
+        assertNull(selected.cachedAs(AsrEngineKind.DEFAULT).sourceFor("asr-final"))
+        assertNotEquals(later, selected.cachedAs(AsrEngineKind.DEFAULT))
+        // It is exactly what DEFAULT selected would have captured back then.
+        assertEquals(
+            AsrModelSnapshot.capture(ModelBackend.AUTO, fullManifest(), AsrEngineKind.DEFAULT) {
+                if (it == "asr-final") null else ModelSource.Assets
+            },
+            selected.cachedAs(AsrEngineKind.DEFAULT),
+        )
     }
 
     @Test

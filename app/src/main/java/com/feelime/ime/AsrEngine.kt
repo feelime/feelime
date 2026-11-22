@@ -252,7 +252,8 @@ class AsrEngine(
         loadedModels = null
     }
 
-    private fun selectedModels(engine: AsrEngineKind = AsrEngineKind.fromValue(preferences.getString(AsrSettings.KEY_ENGINE, null))): AsrModelSnapshot {
+    private fun selectedModels(): AsrModelSnapshot {
+        val engine = AsrEngineKind.fromValue(preferences.getString(AsrSettings.KEY_ENGINE, null))
         // Settings can change while a large downloaded file is verified.
         // Retry a changed backend instead of constructing a mixed chain.
         repeat(3) {
@@ -314,9 +315,8 @@ class AsrEngine(
             throw failure
         }
         // A set that failed to load is not cached under its own selection
-        // (AsrModelSnapshot.cachedSelection): the next recording retries it.
-        val cacheEngine = selected.cachedSelection(loaded)
-        loadedModels = if (cacheEngine == selected.engine) selected else selectedModels(cacheEngine)
+        // (AsrModelSnapshot.cachedAs): the next recording retries it.
+        loadedModels = selected.cachedAs(loaded)
         loadedEngine = loaded
         lastHardLoadAtMs = SystemClock.elapsedRealtime()
         Log.i(TAG, "Models ready in ${SystemClock.elapsedRealtime() - started} ms (engine=${loaded.value})")

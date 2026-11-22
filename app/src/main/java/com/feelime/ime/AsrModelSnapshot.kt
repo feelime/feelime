@@ -46,14 +46,19 @@ internal data class AsrModelSnapshot(
         return engine
     }
 
-    /** The selection a chain built from this snapshot is cached as, where
-     *  [loaded] is the engine that really came up. A CyIME set that failed to
-     *  load is not cached under its own selection: the next recording retries
-     *  it, so switching away and back, or a re-download, needs no other
-     *  signal. A set that is merely not installed is cached as selected -
-     *  there is nothing to retry until the snapshot changes. */
-    fun cachedSelection(loaded: AsrEngineKind): AsrEngineKind =
-        if (loaded == effectiveEngine()) engine else loaded
+    /** The snapshot a chain built from this one is cached as, where [loaded]
+     *  is the engine that really came up. A CyIME set that failed to load is
+     *  not cached under its own selection: the next recording retries it, so
+     *  switching away and back, or a re-download, needs no other signal. A set
+     *  that is merely not installed is cached as selected - there is nothing
+     *  to retry until the snapshot changes.
+     *
+     *  The DEFAULT view is cut from this snapshot, not captured again: the
+     *  fallback chain was loaded from the sources seen here, and a fresh
+     *  capture might already list a model installed while the chain loaded. */
+    fun cachedAs(loaded: AsrEngineKind): AsrModelSnapshot =
+        if (loaded == effectiveEngine()) this
+        else AsrModelSnapshot(backend, AsrEngineKind.DEFAULT, roles.filter { it.name in AsrEngineKind.ROLES })
 
     companion object {
         fun capture(
