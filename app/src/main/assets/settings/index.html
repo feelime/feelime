@@ -1078,6 +1078,17 @@
         </label>
       </div>
       <div class="rows">
+        <label class="row" for="asrEngine">
+          <span class="row-label"><span data-i18n="voice.asr.engine.label">语音识别引擎</span></span>
+          <select id="asrEngine" class="select">
+            <option value="default" data-i18n="voice.asr.engine.default">默认方案</option>
+            <option value="cyime" data-i18n="voice.asr.engine.cyime">新方案</option>
+          </select>
+        </label>
+      </div>
+      <p class="hint" id="asrEngineHint" aria-live="polite"></p>
+      <p class="hint" id="asrLastEngine" aria-live="polite"></p>
+      <div class="rows">
         <label class="row" for="modelBackend">
           <span class="row-label"><span data-i18n="voice.backend.label">模型来源</span></span>
           <select id="modelBackend" class="select">
@@ -1122,16 +1133,6 @@
     <section class="card" id="sec-asr" aria-labelledby="asrTitle">
       <div class="section-heading"><h2 id="asrTitle" data-i18n="voice.asr.title">语音识别设置</h2><span class="eyebrow" data-i18n="voice.asr.badge">识别</span></div>
       <div class="rows">
-        <label class="row" for="asrEngine">
-          <span class="row-label"><span data-i18n="voice.asr.engine.label">语音识别引擎</span></span>
-          <select id="asrEngine" class="select">
-            <option value="default" data-i18n="voice.asr.engine.default">默认</option>
-            <option value="cyime" data-i18n="voice.asr.engine.cyime">CyIME 同款（实验）</option>
-          </select>
-        </label>
-      </div>
-      <p class="hint" id="asrEngineHint" aria-live="polite"></p>
-      <div class="rows">
         <label class="row switch-row" for="stripPeriod">
           <span class="row-label"><span data-i18n="voice.asr.stripPeriod">去掉句尾句号</span><small data-i18n="voice.asr.stripHint">问号、叹号保留；关闭后保留模型输出</small></span>
           <input type="checkbox" id="stripPeriod" class="toggle">
@@ -1145,9 +1146,11 @@
           <input type="checkbox" id="asrIdleUnload" class="toggle">
         </label>
       </div>
-      <label class="field-label" for="hotwords" data-i18n="voice.asr.hotwordsLabel">热词（一行一个，可填中文或英文；识别优先考虑这些词）</label>
-      <small class="hint block" data-i18n="voice.asr.hotwordsWeightHint">某个词总识别错？在词后面加「:数字」加大纠正力度，如 姚程:10。范围 1~20（最多一位小数），不填用默认力度；数字过大可能出现重复词或误识别其他词，调小即可。</small>
-      <textarea id="hotwords" rows="4" data-i18n-placeholder="voice.asr.hotwordsPlaceholder" placeholder="例如：&#10;倪妮&#10;姚程:10 ← 总识别错时加权重&#10;GPU"></textarea>
+      <details id="hotwordsBox" open>
+        <summary id="hotwordsSummary" data-i18n="voice.asr.hotwordsLabel">热词（一行一个，可填中文或英文；识别优先考虑这些词）</summary>
+        <small class="hint block" data-i18n="voice.asr.hotwordsWeightHint">某个词总识别错？在词后面加「:数字」加大纠正力度，如 姚程:10。范围 1~20（最多一位小数），不填用默认力度；数字过大可能出现重复词或误识别其他词，调小即可。</small>
+        <textarea id="hotwords" rows="4" data-i18n-placeholder="voice.asr.hotwordsPlaceholder" placeholder="例如：&#10;倪妮&#10;姚程:10 ← 总识别错时加权重&#10;GPU"></textarea>
+      </details>
       <div class="actions">
         <button class="btn primary" id="btnSaveAsr" type="button" data-i18n="action.saveAsr">保存识别设置</button>
         <span class="save-note" id="asrNote" role="status" aria-live="polite"></span>

@@ -173,6 +173,16 @@ class AsrEngine(
     @Synchronized fun isWarm(): Boolean =
         recognizer != null && loadedModels == selectedModels()
 
+    /** 记下这次录音真正跑的引擎（可能是回落后的 DEFAULT）：切换引擎时链
+     *  已在内存就不会重新加载，用户在键盘上看不出差别，设置页读这两项
+     *  显示「上次录音用的是哪一套」。只在录音真的开始时写。 */
+    private fun noteRecordingEngine() {
+        preferences.edit()
+            .putString(AsrSettings.KEY_LAST_ENGINE, loadedEngine.value)
+            .putLong(AsrSettings.KEY_LAST_ENGINE_AT, System.currentTimeMillis())
+            .apply()
+    }
+
     @Synchronized fun start() {
         if (released.get()) return
         if (running.get() || !starting.compareAndSet(false, true)) return
@@ -300,8 +310,8 @@ class AsrEngine(
                         loadDefaultChain(selected)
                     } catch (fallback: Throwable) {
                         throw IllegalStateException(t(context,
-                            "CyIME 语音模型加载失败，默认语音模型也不可用",
-                            "The CyIME speech models failed to load; the default speech models are unavailable too",
+                            "新方案的语音模型加载失败，默认方案的语音模型也不可用",
+                            "The new plan's speech models failed to load; the default plan's speech models are unavailable too",
                         ), fallback)
                     }
                     AsrEngineKind.DEFAULT
@@ -328,8 +338,8 @@ class AsrEngine(
         // explaining the fallback for the recordings after this one.
         if (announceFailure) {
             throw IllegalStateException(t(context,
-                "CyIME 语音模型加载失败，已改用默认引擎",
-                "The CyIME speech models failed to load; the default engine is in use",
+                "新方案的语音模型加载失败，已改用默认方案",
+                "The new plan's speech models failed to load; the default plan is in use",
             ))
         }
         return true
@@ -442,6 +452,7 @@ class AsrEngine(
             // hardware buffer. Keep reading independently, then drain every
             // captured block on Stop before producing the final transcript.
             captureThread = startCapture(activeRecorder, queue)
+            noteRecordingEngine()
             listener.onListening()
 
             while (!released.get() && !cancelRequested.get()) {
@@ -636,8 +647,8 @@ class AsrEngine(
          *  unverified preview either); the user gets a sentence, not a stack top. */
         fun failed(cause: Exception): Nothing = throw IllegalStateException(
             t(context,
-                "CyIME 整句识别失败，请重试或切回默认引擎",
-                "CyIME sentence recognition failed. Try again or switch back to the default engine.",
+                "新方案整句识别失败，请重试或切回默认方案",
+                "The new plan's sentence recognition failed. Try again or switch back to the default plan.",
             ),
             cause,
         )
@@ -691,6 +702,7 @@ class AsrEngine(
                 return
             }
             captureThread = startCapture(activeRecorder, queue)
+            noteRecordingEngine()
             listener.onListening()
 
             var chunks = 0

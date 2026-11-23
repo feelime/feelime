@@ -778,12 +778,15 @@ class SettingsBridge(
         }
     }
 
-    /** The engine records a CyIME load failure from the ASR worker while this
-     *  page may be open elsewhere (its own input test): re-push, so the engine
-     *  hint and the hotwords field say which engine really runs when the user
-     *  navigates back within the page. */
+    /** The engine records a CyIME load failure, or which engine the last
+     *  recording really ran, from the ASR worker while this page may be open
+     *  elsewhere (its own input test): re-push, so the engine hint, the
+     *  "last recording used" line and the hotwords field say which engine is
+     *  in effect when the user navigates back within the page. */
     private val asrStateListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-        if (key == AsrSettings.KEY_CYIME_LOAD_FAILURE && !closed) pushState()
+        if (key == AsrSettings.KEY_CYIME_LOAD_FAILURE || key == AsrSettings.KEY_LAST_ENGINE) {
+            if (!closed) pushState()
+        }
     }
 
     /** 词表被别的入口改写（备份恢复后的重派生广播）：设置页若开着，
@@ -1068,7 +1071,15 @@ class SettingsBridge(
                 // they say which engine the next recording really runs.
                 .put("engine", AsrEngineKind.fromValue(asrPrefs().getString(AsrSettings.KEY_ENGINE, null)).value)
                 .put("engineReady", modelStore.sourceFor(AsrEngineKind.CYIME_ROLE) != null)
-                .put("engineLoadFailed", asrPrefs().contains(AsrSettings.KEY_CYIME_LOAD_FAILURE)))
+                .put("engineLoadFailed", asrPrefs().contains(AsrSettings.KEY_CYIME_LOAD_FAILURE))
+                // lastEngine / lastEngineAt = the engine the last recording
+                // really ran and when it started listening (AsrEngine notes
+                // them together; lastEngineAt 0 = no recording yet). A switch
+                // between recordings reloads nothing when the chain is
+                // already in memory, so this is the page's only way to say
+                // which one a recording used.
+                .put("lastEngine", AsrEngineKind.fromValue(asrPrefs().getString(AsrSettings.KEY_LAST_ENGINE, null)).value)
+                .put("lastEngineAt", asrPrefs().getLong(AsrSettings.KEY_LAST_ENGINE_AT, 0L)))
             .put("custom", JSONObject()
                 .put("enabled", customKeysStore.enabled())
                 .put("summary", customKeysStore.summary(context))
@@ -1134,8 +1145,8 @@ class SettingsBridge(
     private fun modelTitle(model: ModelSpec): String = when (model.id) {
         "streaming-zipformer-bilingual-zh-en" -> t(context, "流式语音识别（中英）", "Streaming speech recognition (Chinese/English)")
         "paraformer-zh-small" -> t(context, "整句纠错识别", "Full-sentence correction")
-        "cyime-zh-en" -> t(context, "CyIME 语音模型整套（Paraformer 流式 + X-ASR 整句）",
-            "CyIME speech set (streaming Paraformer + X-ASR)")
+        "cyime-zh-en" -> t(context, "新方案语音模型（流式 Paraformer + X-ASR 整句）",
+            "New plan speech models (streaming Paraformer + X-ASR)")
         "offline-punct-zh-en",
         "online-punct-en" -> t(context, "中英标点恢复", "Chinese-English punctuation restoration") // Keep old downloaded manifests readable during migration.
         else -> model.title

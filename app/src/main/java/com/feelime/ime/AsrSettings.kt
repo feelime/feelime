@@ -18,4 +18,9 @@ object AsrSettings {
     /** 上一次加载 CyIME 整套失败的原因（缺省=没有失败）。文件齐全但加载
      *  失败时引擎同样回落 default，设置页据此说明实际在跑的是哪一套。 */
     const val KEY_CYIME_LOAD_FAILURE = "cyime_load_failure"
+    /** 上一次录音真正跑的引擎（[AsrEngineKind.value]）与它开始聆听的时刻
+     *  （epoch 毫秒），缺省=还没录过音。引擎已在内存时切换不触发加载、
+     *  没有任何可见信号，设置页靠这两项回答「刚才用的是哪一套」。 */
+    const val KEY_LAST_ENGINE = "last_engine"
+    const val KEY_LAST_ENGINE_AT = "last_engine_at"
 }

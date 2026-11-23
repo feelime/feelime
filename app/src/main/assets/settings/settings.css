@@ -472,6 +472,15 @@ textarea { resize: vertical; min-height: 96px; font-family: var(--mono); font-si
     line-height: 1.45;
 }
 
+/* 热词折叠块：标题沿用 field-label 的观感，只多一个展开箭头。 */
+#hotwordsBox > summary {
+    margin-top: 12px;
+    padding: 2px 0;
+    color: var(--card-sub);
+    font-size: 12px;
+    line-height: 1.45;
+}
+
 .toggle {
     /* #90 旧 WebView：无前缀 appearance 是 84+，被忽略时原生 checkbox
      * 方框勾号会叠画在 ::after 圆滑块上——webkit 前缀任意版本都在。 */

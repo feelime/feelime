@@ -3512,33 +3512,69 @@ test('ASR idle unloading defaults off and is controlled by native state', () => 
 
 test('ASR engine selector saves through the bridge and explains the effective engine', () => {
     const world = new SettingsWorld();
+    // The choice sits where the user looks for it: in the voice/models card,
+    // above "model source" (the user asked for it there, 2026-11-23).
+    const html = fs.readFileSync(HTML_PATH, 'utf8');
+    const at = id => html.indexOf(`id="${id}"`);
+    assert(at('sec-voice') < at('asrEngine') && at('asrEngine') < at('modelBackend'), 'engine select sits above model source in the voice card');
+    assert(at('sec-asr') > at('asrEngine'), 'engine select is not in the recognition-options card any more');
     const asrDefault = { ...BASE_STATE, asr: { stripPeriod: true, hotwords: '姚程', engine: 'default', engineReady: true } };
     world.push(asrDefault);
     const select = world.$('asrEngine');
     equal(select.value, 'default', 'default engine selected');
+    assert(world.$('asrEngineHint').textContent.startsWith('默认方案：'), 'default hint reads "默认方案：{描述}"');
     assert(world.$('asrEngineHint').textContent.includes('Paraformer'), 'default hint names the chain');
     assert(!world.$('hotwords').disabled, 'hotwords editable under the default engine');
+    equal(world.$('hotwordsBox').open, true, 'hotwords block open under the default engine');
+    equal(world.$('hotwordsSummary').textContent, '热词（一行一个，可填中文或英文；识别优先考虑这些词）', 'plain hotwords title');
+    // The engine is named by what native really ran on the last recording:
+    // a switch to a chain already in memory reloads nothing, so "no reload"
+    // must not read as "no switch".
+    assert(world.$('asrLastEngine').textContent.includes('还没有录过音'), 'no recording yet is said');
+    assert(world.$('asrLastEngine').textContent.includes('不会重新加载'), 'a warm switch reloading nothing is explained');
+    world.push({ ...asrDefault, asr: { ...asrDefault.asr, lastEngine: 'cyime', lastEngineAt: Date.now() } });
+    assert(world.$('asrLastEngine').textContent.includes('上次录音用的是：新方案'), 'last recording line names the engine');
+    world.push({ ...asrDefault, asr: { ...asrDefault.asr, lastEngine: 'default', lastEngineAt: 0 } });
+    assert(world.$('asrLastEngine').textContent.includes('还没有录过音'), 'an engine without a timestamp is no recording');
     select.value = 'cyime';
     select.listeners.find(listener => listener.type === 'change').handler({ target: select });
     equal(world.lastCall('setAsrEngine').args, ['cyime', world.token], 'bridge token and value');
     // Set downloaded: the hint describes it; set missing: native still runs
     // the default engine and the hint must say so.
     world.push({ ...asrDefault, asr: { ...asrDefault.asr, engine: 'cyime' } });
+    assert(world.$('asrEngineHint').textContent.startsWith('新方案：'), 'cyime hint reads "新方案：{描述}"');
+    assert(world.$('asrEngineHint').textContent.includes('CyIME'), 'the new plan says it follows CyIME');
     assert(world.$('asrEngineHint').textContent.includes('X-ASR'), 'cyime hint');
     assert(!world.$('asrEngineHint').textContent.includes('未下载'), 'installed: no missing warning');
-    // Neither model of the set takes hotwords: the editor closes, the saved list stays.
+    // Neither model of the set takes hotwords: the block folds away, its
+    // title says why, and the saved list stays.
     assert(world.$('hotwords').disabled, 'hotwords editor closed under cyime');
+    equal(world.$('hotwordsBox').open, false, 'hotwords block folded under cyime');
+    assert(world.$('hotwordsSummary').textContent.includes('新方案不支持热词'), 'folded title says the new plan has no hotwords');
     equal(world.$('hotwords').value, '姚程', 'saved hotwords untouched');
+    // A manual unfold sticks while the engine state does not change.
+    world.$('hotwordsBox').open = true;
+    world.push({ ...asrDefault, asr: { ...asrDefault.asr, engine: 'cyime', lastEngine: 'cyime', lastEngineAt: Date.now() } });
+    equal(world.$('hotwordsBox').open, true, 'manual unfold kept across state pushes');
+    assert(world.$('hotwords').disabled, 'unfolded or not: the new plan still has no hotwords');
     world.push({ ...asrDefault, asr: { ...asrDefault.asr, engine: 'cyime', engineReady: false } });
     assert(world.$('asrEngineHint').textContent.includes('未下载'), 'missing: fallback warning');
     assert(!world.$('hotwords').disabled, 'the fallback runs the default engine: hotwords apply again');
+    equal(world.$('hotwordsBox').open, true, 'the fallback unfolds the hotwords block again');
     // Files present but the engine failed to load them: it also runs the default
     // engine, and the page must say so instead of letting a silent A/B happen.
     world.push({ ...asrDefault, asr: { ...asrDefault.asr, engine: 'cyime', engineLoadFailed: true } });
     assert(world.$('asrEngineHint').textContent.includes('加载失败'), 'load failure explained');
     assert(!world.$('hotwords').disabled, 'load failure falls back too: hotwords apply');
+    equal(world.$('hotwordsBox').open, true, 'load failure falls back too: hotwords block open');
     world.push({ ...BASE_STATE, uiLanguage: 'en', uiLocale: 'en', asr: { stripPeriod: true, hotwords: '', engine: 'cyime', engineReady: true, engineLoadFailed: true } });
     assert(world.$('asrEngineHint').textContent.includes('failed to load'), 'English load-failure hint');
+    world.push({ ...BASE_STATE, uiLanguage: 'en', uiLocale: 'en', asr: { stripPeriod: true, hotwords: '', engine: 'default', engineReady: true, lastEngine: 'default', lastEngineAt: Date.now() } });
+    assert(world.$('asrEngineHint').textContent.startsWith('Default plan:'), 'English default naming');
+    assert(world.$('asrLastEngine').textContent.includes('Last recording used: Default plan'), 'English last-recording line');
+    world.push({ ...BASE_STATE, uiLanguage: 'en', uiLocale: 'en', asr: { stripPeriod: true, hotwords: '', engine: 'cyime', engineReady: true } });
+    assert(world.$('asrEngineHint').textContent.startsWith('New plan:'), 'English new-plan naming');
+    assert(world.$('hotwordsSummary').textContent.includes('does not support'), 'English folded title');
     // An unknown native value reads as default rather than a dead option.
     world.push({ ...asrDefault, asr: { ...asrDefault.asr, engine: 'nonsense' } });
     equal(world.$('asrEngine').value, 'default', 'unknown value reads as default');
@@ -3549,7 +3585,7 @@ test('ASR engine selector saves through the bridge and explains the effective en
 test('a model without an official archive hides the import action', () => {
     const world = new SettingsWorld();
     world.push({ ...BASE_STATE, models: [
-        { id: 'cyime-zh-en', title: 'CyIME 语音模型整套（流式 Paraformer + X-ASR 整句）', sizeBytes: 412167526,
+        { id: 'cyime-zh-en', title: '新方案语音模型（流式 Paraformer + X-ASR 整句）', sizeBytes: 412167526,
             downloadBytes: 357586085, importable: false, state: 'missing' },
         { id: 'm-stream', title: '流式语音识别（中英）', sizeBytes: 122577743, state: 'missing' },
     ] });
