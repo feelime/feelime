@@ -1,6 +1,12 @@
 import java.io.File
 import java.io.FileInputStream
 import java.security.MessageDigest
+import org.gradle.api.DefaultTask
+import org.gradle.api.file.DirectoryProperty
+import org.gradle.api.provider.Property
+import org.gradle.api.tasks.Input
+import org.gradle.api.tasks.OutputDirectory
+import org.gradle.api.tasks.TaskAction
 
 // Machine-local build environment: ~/.config/feelime/env.sh (see AGENTS.md,
 // "Machine-local build environment"). The open-source repo never stores SDK
@@ -302,6 +308,45 @@ val generateModelManifest = tasks.register("generateModelManifest") {
 }
 tasks.named("preBuild") { dependsOn(generateModelManifest) }
 
+// debug 包的包名后缀：默认 .dev。同一台设备上几个分支的验收包并存时，构建
+// 前设 FEELIME_APP_ID_SUFFIX=.dev2 之类换掉——包名、数据目录、输入法 id 都
+// 跟着变，名称用同一个后缀（Feelime Dev2）。verify 套件要显式给 FEELIME_PKG
+// （各脚本默认只探测 .dev）。
+val devAppIdSuffix = feelimeEnv("FEELIME_APP_ID_SUFFIX") ?: ".dev"
+check(devAppIdSuffix.matches(Regex("\\.[A-Za-z][A-Za-z0-9_]*"))) {
+    "FEELIME_APP_ID_SUFFIX must be a package segment starting with a dot, e.g. .dev2"
+}
+val devLabel = "Feelime " + devAppIdSuffix.substring(1).replaceFirstChar { it.uppercaseChar() }
+
+/** debug 包的名称资源（app_name / ime_name，中英各一份），按后缀生成。
+ *  resValue 不能带 locale，所以是两份 strings.xml。 */
+abstract class DevNameResTask : DefaultTask() {
+    @get:Input abstract val appLabel: Property<String>
+    @get:OutputDirectory abstract val outputDir: DirectoryProperty
+
+    @TaskAction
+    fun generate() {
+        val name = appLabel.get()
+        mapOf(
+            "values" to "$name 中英语音输入法",
+            "values-en" to "$name Chinese-English voice keyboard",
+        ).forEach { (locale, imeName) ->
+            val file = outputDir.get().file("$locale/strings.xml").asFile
+            file.parentFile.mkdirs()
+            file.writeText(
+                "<resources>\n" +
+                    "    <string name=\"app_name\">$name</string>\n" +
+                    "    <string name=\"ime_name\">$imeName</string>\n" +
+                    "</resources>\n",
+            )
+        }
+    }
+}
+
+val generateDevNameRes = tasks.register<DevNameResTask>("generateDevNameRes") {
+    appLabel.set(devLabel)
+}
+
 android {
     namespace = "com.feelime.ime"
     compileSdk = 36
@@ -389,36 +434,11 @@ android {
     buildTypes {
         debug {
             // 与正式包共存（Play/直装 release 是 com.feelime.ime）：debug
-            // 加 .dev 后缀 + 名称带 Dev（下面的 devNameRes 覆盖 app_name /
-            // ime_name，locale 语义正确），装机互不覆盖——Play 灰度装正式包后
-            // 真机仍能装 debug 迭代，两套数据目录独立。verify 套件的 PKG 解析
-            // 跟随（device_verify.py 探测逻辑）。
-            //
-            // 同一台设备上几个分支的验收包并存：FEELIME_APP_ID_SUFFIX=.dev2
-            // 换掉后缀，包名、数据目录、输入法 id 都跟着变，名称用同一个
-            // 后缀（Feelime Dev2）。套件要显式给 FEELIME_PKG（默认只探测 .dev）。
-            val appIdSuffix = feelimeEnv("FEELIME_APP_ID_SUFFIX") ?: ".dev"
-            check(appIdSuffix.matches(Regex("\\.[A-Za-z0-9_]+"))) { "FEELIME_APP_ID_SUFFIX must look like .dev2" }
-            applicationIdSuffix = appIdSuffix
-            // resValue 不能带 locale：输入法名称中英各一份，这里生成一个 debug
-            // 资源目录。只在内容变化时写，免得每次配置都让资源合并重跑。
-            val devLabel = "Feelime " + appIdSuffix.substring(1).replaceFirstChar { it.uppercaseChar() }
-            val devRes = layout.buildDirectory.dir("generated/devNameRes").get().asFile
-            mapOf(
-                "values" to "$devLabel 中英语音输入法",
-                "values-en" to "$devLabel Chinese-English voice keyboard",
-            ).forEach { (locale, imeName) ->
-                val xml = "<resources>\n" +
-                    "    <string name=\"app_name\">$devLabel</string>\n" +
-                    "    <string name=\"ime_name\">$imeName</string>\n" +
-                    "</resources>\n"
-                val file = File(devRes, "$locale/strings.xml")
-                if (!file.isFile || file.readText() != xml) {
-                    file.parentFile.mkdirs()
-                    file.writeText(xml)
-                }
-            }
-            sourceSets.getByName("debug").res.srcDir(devRes)
+            // 加 .dev 后缀 + 名称带 Dev（DevNameResTask 生成的资源覆盖
+            // app_name / ime_name，locale 语义正确），装机互不覆盖——Play
+            // 灰度装正式包后真机仍能装 debug 迭代，两套数据目录独立。verify
+            // 套件的 PKG 解析跟随（device_verify.py 探测逻辑）。
+            applicationIdSuffix = devAppIdSuffix
             val debugKeystore = feelimeEnv("FEELIME_DEBUG_KEYSTORE")
             val debugStorePassword = feelimeEnv("FEELIME_DEBUG_STORE_PASSWORD")
             val debugKeyAlias = feelimeEnv("FEELIME_DEBUG_KEY_ALIAS")
@@ -635,6 +655,10 @@ dependencies {
 // 回落纯净版本号。release 不动。
 androidComponents {
     onVariants(selector().withBuildType("debug")) { variant ->
+        // 名称资源按任务生成：声明成任务输出，同一次执行里的 clean 删不掉它
+        //（配置阶段写文件会，codex 评审复现过名称丢失）。
+        variant.sources.res?.addGeneratedSourceDirectory(generateDevNameRes, DevNameResTask::outputDir)
+
         val short = providers.exec {
             commandLine("git", "rev-parse", "--short", "HEAD")
         }.standardOutput.asText.get().trim()

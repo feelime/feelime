@@ -116,10 +116,12 @@ ANDROID_HOME=… ./gradlew testDebugUnitTest   # 应用 JVM 套件（direct/play
 ——release 包冒烟走 §4a）。debug 包名带 `.dev` 后缀，套件的包名/组件串
 统一由 `FEELIME_PKG` / `IME_SVC` 解析（规则见 §4 与 AGENTS.md）。
 
-同一台设备上几个分支的验收包并存：构建时给
-`FEELIME_APP_ID_SUFFIX=.dev2 assembleDirectDebug`，包名变成
+同一台设备上几个分支的验收包并存：构建时设
+`FEELIME_APP_ID_SUFFIX=.dev2 ./gradlew :app:assembleDirectDebug`，包名变成
 `com.feelime.ime.dev2`、名称变成「Feelime Dev2」，数据目录与输入法 id 都
-独立（不设时仍是 `.dev`）。对这种包跑套件要显式
+独立（不设时仍是 `.dev`；这个变量也可以写在 `~/.config/feelime/env.sh`，
+环境变量优先）。名称资源由 `generateDevNameRes` 任务按后缀生成，只接到
+debug 变体，release 产物不变。对这种包跑套件要显式
 `FEELIME_PKG=com.feelime.ime.dev2`，各脚本的默认探测只认 `.dev`。
 
 前置环境变量（`run-all.sh` 第一步会核对装机 APK 与本地字节一致）：

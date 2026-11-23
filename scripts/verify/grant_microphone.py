@@ -20,14 +20,15 @@ def _resolve_pkg():
     return "com.feelime.ime.dev" if "package:com.feelime.ime.dev\n" in out else "com.feelime.ime"
 
 
+def sh(cmd):
+    return subprocess.run(["adb", "-s", SERIAL] + cmd.split(), capture_output=True, text=True).stdout
+
+
+# 探测要用 sh()，所以放在它后面（原先在前，不设 FEELIME_PKG 直接 NameError）。
 PKG = _resolve_pkg()
 IME_SVC = f"{PKG}/.FeelimeService" if PKG == "com.feelime.ime" else f"{PKG}/com.feelime.ime.FeelimeService"
 if not SERIAL:
     raise SystemExit("set FEELIME_ADB_SERIAL (adb serial of the test device)")
-
-
-def sh(cmd):
-    return subprocess.run(["adb", "-s", SERIAL] + cmd.split(), capture_output=True, text=True).stdout
 
 
 def dump():
@@ -64,7 +65,7 @@ if not tap_text(xml, ["仅在使用中允许", "使用应用时允许", "允许"
     sys.exit(1)
 time.sleep(1.0)
 sh(f"ime set {IME_SVC}")
-out = sh("dumpsys package com.feelime.ime")
+out = sh(f"dumpsys package {PKG}")
 granted = re.search(r"RECORD_AUDIO: granted=(\w+)", out)
 print("RECORD_AUDIO granted =", granted.group(1) if granted else "unknown")
 sys.exit(0 if granted and granted.group(1) == "true" else 1)
