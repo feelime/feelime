@@ -824,20 +824,26 @@ class SettingsBridge(
      * evaluate per percent instead of hundreds per second. */
     private val lastPercent = java.util.concurrent.atomic.AtomicInteger(-1)
 
+    /** [member] 非空 = 整套下载里正在下的那一件的名字：页面只看一个进度
+     *  条，靠它点名。放在事件里带上，页面就不用拿可能是旧的状态去猜。 */
+    private fun pushModelProgress(id: String, doneBytes: Long, totalBytes: Long, member: String) {
+        if (closed) return
+        val percent = if (totalBytes > 0) ((doneBytes * 100) / totalBytes).toInt() else 0
+        if (lastPercent.getAndSet(percent) == percent) return
+        pushEvent(
+            JSONObject()
+                .put("type", "modelProgress")
+                .put("id", id)
+                .put("percent", percent)
+                .put("doneBytes", doneBytes)
+                .put("totalBytes", totalBytes)
+                .put("member", member),
+        )
+    }
+
     private val modelListener = object : ModelStore.Listener {
-        override fun onProgress(modelId: String, doneBytes: Long, totalBytes: Long) {
-            if (closed) return
-            val percent = if (totalBytes > 0) ((doneBytes * 100) / totalBytes).toInt() else 0
-            if (lastPercent.getAndSet(percent) == percent) return
-            pushEvent(
-                JSONObject()
-                    .put("type", "modelProgress")
-                    .put("id", modelId)
-                    .put("percent", percent)
-                    .put("doneBytes", doneBytes)
-                    .put("totalBytes", totalBytes),
-            )
-        }
+        override fun onProgress(modelId: String, doneBytes: Long, totalBytes: Long) =
+            pushModelProgress(modelId, doneBytes, totalBytes, "")
 
         override fun onFinished(modelId: String, state: ModelStore.State, error: String?) {
             if (closed) return
@@ -1175,6 +1181,14 @@ class SettingsBridge(
         if (error == null) {
             errorMember = members.firstOrNull { modelStore.lastDownloadError(it.id) != null }
             error = errorMember?.let { modelStore.lastDownloadError(it.id) }
+        } else if (members.all {
+                !DefaultModelSet.needsDownload(modelStore.state(it)) && modelStore.lastDownloadError(it.id) == null
+            }
+        ) {
+            // 整轮下载失败后，用户靠「导入单个模型」把缺的补齐了：三件都好、
+            // 成员也没有失败记录，整套名下的旧错误就没有意义了，顺手清掉。
+            modelStore.clearDownloadError(DefaultModelSet.ID)
+            error = null
         }
         return JSONObject()
             .put("id", DefaultModelSet.ID)
@@ -1294,6 +1308,7 @@ class SettingsBridge(
 
     /** 关会话、清「正在下载」的记录。单件下完或整套整轮结束时调用。 */
     private fun endModelDownload(session: ModelDownloadNetwork, set: ModelSetDownload?) {
+        lastPercent.set(-1)
         session.close()
         if (modelDownloadNetwork === session) modelDownloadNetwork = null
         if (set != null && modelSetDownload === set) modelSetDownload = null
@@ -1307,8 +1322,8 @@ class SettingsBridge(
         val session = set?.session ?: openDownloadSession(model.id, allowMetered) ?: return
         val listener = object : ModelStore.Listener {
             override fun onProgress(modelId: String, doneBytes: Long, totalBytes: Long) {
-                // 整套只有一个进度条：已下完成员的字节 + 这一件的进度。
-                if (set != null) modelListener.onProgress(DefaultModelSet.ID, set.doneBytes + doneBytes, set.totalBytes)
+                // 整套只有一个进度条：已下完成员的字节 + 这一件的进度，事件里点名这一件。
+                if (set != null) pushModelProgress(DefaultModelSet.ID, set.doneBytes + doneBytes, set.totalBytes, modelTitle(model))
                 else modelListener.onProgress(modelId, doneBytes, totalBytes)
             }
 
@@ -1320,7 +1335,12 @@ class SettingsBridge(
         var accepted = false
         try {
             accepted = modelStore.download(model, listener, session.transport, session::check)
-            if (accepted) pushState()
+            if (accepted) {
+                pushState()
+                // 整套：这一件一开跑就先把名字发出去（lastPercent 此刻是 -1，必发），
+                // 页面不会拿上一件的进度撑到这一件的第一个字节。
+                if (set != null) pushModelProgress(DefaultModelSet.ID, set.doneBytes, set.totalBytes, modelTitle(model))
+            }
         } finally {
             if (!accepted) {
                 endModelDownload(session, set)
@@ -3032,7 +3052,11 @@ class SettingsBridge(
     @JavascriptInterface
     fun downloadModel(id: String, token: String) = guarded(token) {
         // 整套 id（DefaultModelSet.ID）也走这里：按还缺的成员合计确认流量。
-        val request = downloadRequest(id) ?: return@guarded
+        // 没什么可下时也推一次状态：三件都好后卡片上残留的整套错误在这时清掉。
+        val request = downloadRequest(id) ?: run {
+            if (id == DefaultModelSet.ID) pushState()
+            return@guarded
+        }
         val result = modelDownloadGate.request(request, networkDecision())
         when (result.action) {
             ModelDownloadGateAction.START -> startRequestedDownload(id, allowMetered = false)
@@ -3540,7 +3564,22 @@ class SettingsBridge(
         val models = if (id == DefaultModelSet.ID) DefaultModelSet.members(modelStore.manifest())
             else listOfNotNull(modelStore.manifest().models.firstOrNull { it.id == id })
         if (models.isEmpty()) return@guarded
-        for (model in models) modelStore.delete(model)
+        synchronized(lifecycleLock) {
+            // 整套正在下的时候删除（删整套或其中一件）：整轮停下。否则队列里
+            // 的成员、或刚落盘还没来得及推进的当前成员，会被重新下回来。
+            val set = modelSetDownload
+            if (set != null && models.any { model ->
+                    set.queue.contains(model) || modelStore.state(model) == ModelStore.State.DOWNLOADING
+                }
+            ) {
+                modelSetDownload = null
+                modelStore.cancelDownload()
+                modelDownloadNetwork?.cancelByUser()
+            }
+            for (model in models) modelStore.delete(model)
+        }
+        // 还没答复的流量确认作废：确认时的队列可能已经变了。
+        modelDownloadGate.cancelPending()
         modelStore.clearDownloadError(id)
         pushState()
         notifyModelsChanged()

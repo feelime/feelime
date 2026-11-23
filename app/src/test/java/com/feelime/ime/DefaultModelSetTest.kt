@@ -3,6 +3,7 @@ package com.feelime.ime
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 
 /** 默认方案的三件在设置页合成一张卡片：成员来自仓库清单的三个 role，卡片
@@ -21,7 +22,8 @@ class DefaultModelSetTest {
     @Test
     fun membersAreTheRepoManifestDefaultRolesInRoleOrder() {
         val repo = java.io.File("../models/manifest.json")
-        if (!repo.isFile) return // 非 app/ 工作目录的运行环境跳过
+        // 非 app/ 工作目录的运行环境：明确记为跳过，不假装通过。
+        assumeTrue("repo manifest not found from this working directory", repo.isFile)
         val members = DefaultModelSet.members(ModelManifest.parse(repo.readText()))
         assertEquals(AsrEngineKind.ROLES, members.map { it.role })
         assertEquals(
@@ -48,6 +50,9 @@ class DefaultModelSetTest {
         assertEquals("partial", card(ModelStore.State.INSTALLED, ModelStore.State.MISSING, ModelStore.State.MISSING))
         assertEquals("missing", card(ModelStore.State.MISSING, ModelStore.State.MISSING, ModelStore.State.MISSING))
         assertEquals("broken", card(ModelStore.State.INSTALLED, ModelStore.State.BROKEN, ModelStore.State.INSTALLED))
+        // 下过的文件坏了要说清楚，哪怕一件都没就绪（动作同样是重新下载）。
+        assertEquals("broken", card(ModelStore.State.BROKEN, ModelStore.State.MISSING, ModelStore.State.MISSING))
+        assertEquals("broken", card(ModelStore.State.BROKEN, ModelStore.State.BROKEN, ModelStore.State.BROKEN))
         assertEquals("downloading", card(ModelStore.State.DOWNLOADING, ModelStore.State.MISSING, ModelStore.State.INSTALLED))
         assertEquals("importing", card(ModelStore.State.MISSING, ModelStore.State.IMPORTING, ModelStore.State.MISSING))
         assertEquals("missing", DefaultModelSet.summarize(emptyList()).state)
@@ -58,7 +63,7 @@ class DefaultModelSetTest {
         val summary = DefaultModelSet.summarize(
             listOf(streaming to ModelStore.State.INSTALLED, final to ModelStore.State.BROKEN, punct to ModelStore.State.MISSING),
         )
-        // 有文件异常的成员时卡片优先说「异常」（点重新下载会把异常的和缺的一起补）。
+        // 有文件异常的成员时卡片说「异常」（点重新下载会把异常的和缺的一起补）。
         assertEquals("broken", summary.state)
         assertEquals(1, summary.ready)
         assertEquals(3, summary.total)

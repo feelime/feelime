@@ -571,7 +571,7 @@ const I18N = {
         "voice.mic.permission": "麦克风权限",
         "voice.mic.hint": "语音输入必需，全程本地处理",
         "voice.mic.action": "去授权",
-        "voice.models.note": "完整安装包已内置默认方案的模型；精简安装包在此一次下齐三件（流式识别、整句纠错、标点），支持断点续传，逐文件校验。新方案的模型不随安装包分发，在此下载后可在上方切换。",
+        "voice.models.note": "完整安装包已内置默认方案的模型；精简安装包在此点一次即可下齐默认方案的三件（流式识别、整句纠错、标点），已就绪的会跳过，支持断点续传、逐文件校验。新方案的模型不随安装包分发，在此下载后可在上方切换。",
         "voice.asr.title": "语音识别设置",
         "voice.asr.badge": "识别",
         "voice.asr.stripPeriod": "去掉句尾句号",
@@ -1469,7 +1469,7 @@ const I18N = {
         "voice.mic.permission": "Microphone permission",
         "voice.mic.hint": "Required for voice input; processing stays on this device",
         "voice.mic.action": "Allow",
-        "voice.models.note": "The full package bundles the default plan's models; smaller packages download all three here in one go (streaming, sentence correction, punctuation) with resume and per-file verification. The new plan's models are not bundled: download them here, then switch above.",
+        "voice.models.note": "The full package bundles the default plan's models; smaller packages download the default plan's three models here with one tap (streaming, sentence correction, punctuation; ones already in place are skipped), with resume and per-file verification. The new plan's models are not bundled: download them here, then switch above.",
         "voice.asr.title": "Voice recognition options",
         "voice.asr.badge": "Recognition",
         "voice.asr.stripPeriod": "Remove final periods",
@@ -1933,6 +1933,8 @@ const I18N = {
 const PAGES = ["home", "appearance", "skin", "input", "pairs", "fuzzy", "landscape", "keyboards", "dict", "phrases", "userwords", "voice", "update", "backup", "about", "customkeys", "cksymbol", "cklang", "ckt9strip", "ckstrokestrip", "ckinkstrip", "cknumpadstrip", "licenses", "test"];
 const ERROR_KEYS = new Set(Object.keys(I18N.zh).filter(key => key.startsWith("error.")));
 const progressPercent = {};
+/** 整套下载里最近一次进度事件点名的成员（事件自带，不拿状态去猜）。 */
+const progressMember = {};
 
 function browserLocale() {
     const value = (typeof navigator !== "undefined" && navigator.language) ||
@@ -3293,7 +3295,7 @@ function updateModelRow(node, model) {
             }
             break;
         case "downloading":
-            status.textContent = t("model.downloading", { percent: lastPercentFor(model.id) });
+            status.textContent = downloadingText(model.id, lastPercentFor(model.id));
             status.classList.add("warn");
             bar.hidden = false;
             bar.firstElementChild.style.width = `${lastPercentFor(model.id)}%`;
@@ -3324,6 +3326,9 @@ function updateModelRow(node, model) {
                 status.classList.add("warn");
             }
             download.hidden = false;
+            // 已经下下来的那几件可以删掉腾空间（和原来三张卡各自能删一样）；
+            // 随包提供的不算，它们没有可删的下载副本。
+            remove.hidden = !(members || []).some(member => member.state === "installed");
             break;
         default:
             if (model.errorCode) {
@@ -3346,6 +3351,8 @@ function renderModelMembers(node, model) {
     const box = node.querySelector(".model-members");
     if (!box) return;
     box.textContent = "";
+    // 整套自己正在下载/导入时，成员的导入点了也只会被拒（模型正在处理），先收起来。
+    const busy = model.state === "downloading" || model.state === "importing";
     (model.members || []).forEach(member => {
         const row = document.createElement("div");
         row.className = "model-member";
@@ -3357,7 +3364,7 @@ function renderModelMembers(node, model) {
         status.className = `model-status ${memberStateClass(member)}`;
         status.textContent = memberStatusText(member);
         row.append(name, status);
-        if (member.importable !== false) {
+        if (member.importable !== false && !busy) {
             const importer = document.createElement("button");
             importer.type = "button";
             importer.className = "btn small";
@@ -3404,26 +3411,25 @@ function memberStateClass(member) {
 
 function lastPercentFor(id) { return progressPercent[id] ?? 0; }
 
-/** 整套卡片下载时进度行带上正在下的那一件（成员里状态为下载中的那个）。 */
-function memberInProgress(id) {
-    const card = ((lastState && lastState.models) || []).find(model => model.id === id);
-    return card && Array.isArray(card.members) ?
-        card.members.find(member => member.state === "downloading") : null;
+/** 「下载中 n%」这行字；整套下载时带上进度事件点名的成员。 */
+function downloadingText(id, percent) {
+    const member = progressMember[id];
+    return t("model.downloading", { percent }) + (member ? ` · ${member}` : "");
 }
 
 function renderProgress(event) {
     const percent = Math.max(0, Math.min(100, Number(event.percent) || 0));
     progressPercent[event.id] = percent;
+    progressMember[event.id] = String(event.member || "");
     const node = document.querySelector(`.model[data-id="${event.id}"]`);
     if (!node) return;
     const bar = node.querySelector(".progress");
     const status = node.querySelector(".model-status");
     bar.hidden = false;
     bar.firstElementChild.style.width = `${percent}%`;
-    const member = memberInProgress(event.id);
     status.textContent = t("model.downloadingBytes", {
         percent, done: mb(event.doneBytes), total: mb(event.totalBytes),
-    }) + (member ? ` · ${modelTitle(member)}` : "");
+    }) + (event.member ? ` · ${event.member}` : "");
 }
 
 function renderImportStatus(event) {

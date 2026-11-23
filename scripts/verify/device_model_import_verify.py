@@ -109,6 +109,10 @@ def model_row_js():
             + json.dumps(model_selector(member=True)) + "))")
 
 
+def default_set_card():
+    return f".model[data-id={json.dumps(DEFAULT_SET_ID)}]"
+
+
 def row_is_member():
     return settings_eval(
         "!!document.querySelector(" + json.dumps(model_selector(member=True)) + ")"
@@ -118,7 +122,7 @@ def row_is_member():
 def member_list_open():
     value = settings_eval(
         "(() => { const box = document.querySelector("
-        + json.dumps(f".model[data-id={json.dumps(DEFAULT_SET_ID)}] .model-members")
+        + json.dumps(default_set_card() + " .model-members")
         + "); return !!box && !box.hidden; })()"
     )
     return value is True
@@ -488,11 +492,11 @@ def open_import_picker():
         selector = model_selector()
         if row_is_member():
             # Member rows start collapsed inside the default plan's card; a
-            # hidden row has no tappable rect, so reveal it through the card's
-            # own import button first.
+            # hidden row has no tappable rect, so reveal it through that
+            # card's own import button first (not the member's: it has no card).
             selector = model_selector(member=True)
             if not member_list_open() and not shared.settings_tap(
-                    model_selector() + ' [data-action="import"]', wait=0.8
+                    default_set_card() + ' [data-action="import"]', wait=0.8
             ):
                 return False
         tapped = shared.settings_tap(selector + ' [data-action="import"]', wait=0.8)

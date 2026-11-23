@@ -3,7 +3,8 @@
 
 This gate exercises the path that the ASR regression APK cannot cover:
 
-* the installed production APK contains a verified model manifest;
+* the installed APK (``FEELIME_PKG``, ``.dev`` when present) contains a
+  verified model manifest;
 * SetupActivity's real voice-settings page is opened;
 * every model card's real ``Download``/``下载`` button is activated through
   ``input tap`` (the default plan's three models share one card,
@@ -585,6 +586,20 @@ def main():
                "settings/index.html did not attach; " + diagnostic_snapshot())
         return 1
     record("settings WebView ready", True)
+    # A soft keyboard left up by an earlier suite overlays the bottom of the
+    # page without resizing the window.  The consent card sits there once the
+    # page is scrolled, and a physical tap on its buttons would land on the
+    # IME window, which the page's own hit-test cannot see.  Start from a
+    # page without one.
+    if d.input_shown():
+        d.shell("input keyevent KEYCODE_BACK")
+        keyboard_deadline = time.monotonic() + 5
+        while d.input_shown() and time.monotonic() < keyboard_deadline:
+            time.sleep(0.25)
+        d._DT_SOCKET = None
+        record("settings page starts without a soft keyboard", not d.input_shown())
+        if d.input_shown():
+            return 1
     settings_eval("window.FeelimeSettings.showPage('voice'); 'ok'")
     rows_deadline = time.monotonic() + 60
     rows = []

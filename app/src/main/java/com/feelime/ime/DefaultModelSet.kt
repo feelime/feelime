@@ -31,18 +31,19 @@ object DefaultModelSet {
         val downloadBytes: Long,
     )
 
-    /** 卡片状态：有成员在下载/导入就说在下载/导入；全部就绪=已安装（全随包
-     *  =已随包提供）；有文件异常=异常；部分就绪=部分；其余=未下载。 */
+    /** 卡片状态：有成员在下载/导入就说在下载/导入；有文件异常=异常（一件
+     *  都没就绪时也一样，下过的文件坏了要说清楚，动作都是重新下载）；全部
+     *  就绪=已安装（全随包=已随包提供）；部分就绪=部分；其余=未下载。 */
     fun summarize(members: List<Pair<ModelSpec, ModelStore.State>>): Summary {
         val states = members.map { it.second }
         val ready = states.count { !needsDownload(it) }
         val state = when {
             ModelStore.State.DOWNLOADING in states -> "downloading"
             ModelStore.State.IMPORTING in states -> "importing"
+            ModelStore.State.BROKEN in states -> "broken"
             states.isEmpty() || ready == 0 -> "missing"
             ready == states.size ->
                 if (states.all { it == ModelStore.State.BUILT_IN }) "built_in" else "installed"
-            ModelStore.State.BROKEN in states -> "broken"
             else -> "partial"
         }
         return Summary(

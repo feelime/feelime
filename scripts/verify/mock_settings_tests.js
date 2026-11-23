@@ -3620,7 +3620,8 @@ test('the default plan renders as one card: Download and Delete act on the set, 
     equal(actions[0].hidden, false, 'download visible');
     actions[0].click();
     equal(world.lastCall('downloadModel').args, ['default-set', world.token], 'download targets the set id');
-    equal(actions[2].hidden, true, 'remove hidden while partly missing');
+    // 已经下下来的一件可以删掉腾空间（原来三张卡各自能删）。
+    equal(actions[2].hidden, false, 'remove shown when a downloaded member exists');
     equal(actions[3].textContent, '导入单个模型', 'import label names the set behaviour');
 
     // 成员列表默认收起，只用来挑单个模型导入；整套本身没有「一包导入」。
@@ -3641,12 +3642,19 @@ test('the default plan renders as one card: Download and Delete act on the set, 
         members[0], member('paraformer-zh-small', '整句纠错识别', 'downloading'), members[2],
     ])] });
     equal(row.querySelector('.model-status').textContent, '下载中 0%', 'downloading copy');
+    // 整套自己在下时成员行不给导入入口（点了也只会被拒）。
+    equal(list.querySelectorAll('[data-action="import"]').length, 0, 'no member import while the set is busy');
     equal(row.querySelectorAll('.model-actions .btn')[1].hidden, false, 'cancel visible');
     row.querySelectorAll('.model-actions .btn')[1].click();
     equal(world.lastCall('cancelModelDownload').args, [world.token], 'cancel token');
-    world.FeelimeSettings().onEvent({ type: 'modelProgress', id: 'default-set', percent: 40, doneBytes: 60 * MB, totalBytes: 150 * MB });
+    // 进度事件自带正在下的成员名：不靠页面状态去猜（状态推送和进度事件走两条通道，会乱序）。
+    world.FeelimeSettings().onEvent({ type: 'modelProgress', id: 'default-set', percent: 40, doneBytes: 60 * MB, totalBytes: 150 * MB, member: '整句纠错识别' });
     equal(row.querySelector('.progress').firstElementChild.style.width, '40%', 'one bar for the set');
     equal(row.querySelector('.model-status').textContent, '下载中 40%（60.0 MB / 150.0 MB） · 整句纠错识别', 'set percent names the member in flight');
+    world.push({ ...BASE_STATE, models: [set('downloading', [
+        members[0], member('paraformer-zh-small', '整句纠错识别', 'downloading'), members[2],
+    ])] });
+    equal(row.querySelector('.model-status').textContent, '下载中 40% · 整句纠错识别', 'state re-push keeps percent and member name');
     // 整套的进度事件不带成员自己的百分比，成员行不能显示假的 0%。
     equal(row.querySelector('[data-member-id="paraformer-zh-small"] .model-status').textContent, '下载中…', 'member row copy');
     world.FeelimeSettings().onEvent({ type: 'modelImportStatus', id: 'offline-punct-zh-en', status: 'validating' });
@@ -3665,6 +3673,12 @@ test('the default plan renders as one card: Download and Delete act on the set, 
     world.push({ ...BASE_STATE, models: [set('partial', members, { downloadBytes: 100 * MB, errorCode: 'MODEL_NETWORK_CHANGED', errorDetail: '' })] });
     equal(row.querySelector('.model-status').textContent, '网络已变化，下载已暂停；请重新确认后重试。', 'set error copy');
     equal(row.querySelector('.model-status').className, 'model-status bad', 'set error style');
+
+    // 部分就绪但下下来的那件是随包提供的：没有可删的下载副本。
+    world.push({ ...BASE_STATE, models: [set('partial', [
+        { ...members[0], state: 'built_in' }, members[1], members[2],
+    ])] });
+    equal(row.querySelectorAll('.model-actions .btn')[2].hidden, true, 'remove hidden when the ready member is bundled');
 
     // 某个成员导入失败（三件其实都在）：卡片点名是哪一件，成员行照常显示错误。
     const failed = { ...members[1], state: 'installed', errorCode: 'MODEL_IMPORT_FAILED', errorDetail: 'bad zip' };
