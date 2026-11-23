@@ -170,7 +170,7 @@ profiles（2026-11-14 codex 方案落地：所有 profile 自动含本地三段�
 
 | profile | 段 |
 | --- | --- |
-| daily | 本地三层 + base、gesture、editor、panel、control-layer |
+| daily | 本地三层 + base、gesture、caret-reveal、editor、panel、control-layer |
 | quick | 本地三层 + base、extended、feel-degrade、input-prefs、panel、height-card |
 | input | 本地三层 + base、feel-degrade、input-prefs、t9、appearance、stroke、handwriting |
 | keyboard-js | 本地三层 + base、extended、caps-flick、keymap、pool |
@@ -187,7 +187,7 @@ diff → 追加专项映射表（profile 是起点，按改动面在预算内追
 | keyboard.css / index.html | appearance(9q)、height-card(9j)、control-layer(9e) |
 | 设置页 / SettingsBridge / 偏好存储 | input-prefs(9o)、appearance(9q)、height-card(9j)、phrase-codes(9k) |
 | TextInputCoordinator / 引擎适配 / schema 数据 | extended(7)、keymap(9c)、delete(9h)；数据类型决定加 t9/stroke |
-| FeelimeService / InputConnection / 编辑器生命周期 | editor-modes(9l)、backspace(9g)、ctrl-switch(9f) |
+| FeelimeService / InputConnection / 编辑器生命周期 | editor-modes(9l)、backspace(9g)、ctrl-switch(9f)；光标通道的改动由 daily 核心里的 caret-reveal(6c) 兜住 |
 | 语音会话 / 模型 / ASR 参数 | voice-hold(6b)、asr(11)；性能相关在 ace 真机跑五跑 |
 | 手写 / ORT | handwriting(9s)；诊断/发布跑崩溃导出 |
 | 构建 / manifest / 打包资产 | firstlaunch/upgrade 专项 + resource(10) |
@@ -212,7 +212,7 @@ retry-only 绿的段按 flaky 线索记录并治本。
 | 2 | mock 桥接 / mock 设置页 + 旧代基线（锁 failed=0 且通过数不低于下限） |
 | 3 | 应用 JVM + 引擎冒烟 JVM |
 | 5 | `device_verify`：基础输入、中文全拼/双拼候选、模式持久化 |
-| 6/6b | `device_gesture_verify`：纯物理手势（连删、上滑、长按弹层、光标滑动）；`device_voice_hold_verify`：空格长按语音（含模型预热与浮层收尾） |
+| 6/6b/6c | `device_gesture_verify`：纯物理手势（连删、上滑、长按弹层、光标滑动）；`device_voice_hold_verify`：空格长按语音（含模型预热与浮层收尾）；`device_caret_reveal_verify`：设置页 WebView 输入框刷动移光标后跟随滚动（单行横向、多行纵向、打字落点） |
 | 7 | `device_extended_verify`：扩展语言/UI（法/俄/日、符号、候选翻页、主题） |
 | 8 | `device_editor_verify`：宿主编辑器（多行、密码框、imeOptions、日语转换） |
 | 9 | `device_panel_verify`：剪贴板/常用语面板与敏感编辑器行为 |
@@ -250,6 +250,7 @@ import 其它套件当库（历史教训：height_card 曾被 6 个套件当库�
 | --- | --- |
 | `device_verify` | 基础输入/布局/持久化（英文、全拼、双拼候选与确认、模式记忆） |
 | `device_gesture_verify` | 退格连删、上滑/下滑、长按弹层与拖远取消、光标滑动（语音长按在 `device_voice_hold_verify`） |
+| `device_caret_reveal` | WebView 文本框刷动移光标后的跟随滚动：设置页搜索框（横向）、热词框（纵向）、连续快滑、打字落点与退格 |
 | `device_extended_verify` | 法/俄/日、符号层、候选翻页与展开区真实滑动、主题切换 |
 | `device_editor_verify` | 多行 Enter、密码框、imeOptions、日语转换、宿主动作 |
 | `device_panel_verify` | 剪贴板显示/粘贴/删除、常用语增删、敏感编辑器置空 |

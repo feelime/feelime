@@ -2394,6 +2394,7 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
                                 hostSelectionEnd = target
                                 coordinator.onEditorSelectionApplied(target, target)
                                 applied = true
+                                revealWebViewCaret(connection)
                             }
                         } else {
                             applied = true
@@ -2408,6 +2409,29 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
                 startCursorQueryIfNeeded()
             }
         }
+    }
+
+    /**
+     * A WebView editor moves the caret for InputConnection.setSelection() but
+     * does not scroll it into view: Blink reveals the caret only for
+     * selections changed by keys and editing commands (FrameSelection
+     * reveals when SetSelectionBy::kUser), and an IME's setSelection - like
+     * the page's own setSelectionRange() - is not one. Scrubbing therefore
+     * left the text in place while the caret slid out of the field (user
+     * 2026-11-23: the settings page search box and the custom source field).
+     *
+     * Blink's InputMethodController::SetComposition runs entirely inside a
+     * RevealSelectionScope, which scrolls the caret into view when it
+     * closes. An empty setComposingText on a collapsed caret edits nothing
+     * (its DeleteSelection returns at once for a caret) and leaves only that
+     * scroll, so that is the nudge. Only web text fields get it: a native
+     * editor may read an empty composing text as it likes.
+     */
+    private fun revealWebViewCaret(connection: InputConnection) {
+        val info = currentInputEditorInfo ?: return
+        if (!CursorMovement.isWebViewTextField(info.inputType)) return
+        runCatching { connection.setComposingText("", 1) }
+            .onFailure { android.util.Log.w("FeelimeService", "caret reveal failed", it) }
     }
 
     private fun sendNativeCursorArrows(

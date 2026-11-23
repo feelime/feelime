@@ -22,6 +22,7 @@
     "5/11 base":          { "triggers": ["app/src/main/assets/keyboard/**"] },
     "6/11 gesture":       { "triggers": ["app/src/main/assets/keyboard/**"] },
     "6b/11 voice-hold":   { "triggers": ["app/src/main/assets/keyboard/**", "app/src/main/assets/settings/**"] },
+    "6c caret-reveal":    { "triggers": ["app/src/main/assets/keyboard/**", "app/src/main/assets/settings/**"] },
     "7/11 extended":      { "triggers": ["app/src/main/assets/keyboard/**"] },
     "8/11 editor":        { "triggers": ["app/src/main/assets/keyboard/**"] },
     "9/11 panel":         { "triggers": ["app/src/main/assets/keyboard/**", "app/src/main/assets/settings/**"] },

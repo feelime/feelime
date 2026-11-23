@@ -41,7 +41,7 @@ TRIGGER_MAP = json.loads((HERE / "gate-trigger-map.json").read_text())
 # 单跑子段（前缀匹配）也允许记账，check 只认这里的完整 label）。
 ALL_SEGMENTS = [
     "1/11 css-lint", "2/11 mock-suites", "3/11 jvm",
-    "5/11 base", "6/11 gesture", "6b/11 voice-hold", "7/11 extended",
+    "5/11 base", "6/11 gesture", "6b/11 voice-hold", "6c caret-reveal", "7/11 extended",
     "8/11 editor", "9/11 panel",
     "9a caps-flick", "9b settings-phrases", "9c keymap", "9d pool",
     "9e control-layer", "9f ctrl-switch", "9g backspace", "9h delete",

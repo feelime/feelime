@@ -1087,7 +1087,17 @@ onImeGestureDeleteAll/Restore（同步读写输入框）：空删保留既有快
   文本上顺序计算。
 - **通道选择**：
   1. 普通编辑器：快照路径（getExtractedText + setSelection），焦点不
-     逃逸（方向键会把焦点挪到别的控件）；
+     逃逸（方向键会把焦点挪到别的控件）。WebView 文本框（EditorInfo
+     的 inputType 带 Chromium 专用的 WEB_* 变体）在 setSelection 成功后
+     补一次空的 `setComposingText("", 1)`（`revealWebViewCaret`）：Blink
+     只为按键/编辑命令引起的选区变化把光标滚进可见区，输入法的
+     setSelection 与页面自己的 setSelectionRange 都不滚，刷动时文字
+     原地不动、光标滑出输入框（2026-11-23 用户报设置页搜索框、自定义源
+     输入框）。空 setComposingText 走 InputMethodController
+     ::SetComposition，整段包在 RevealSelectionScope 里、结束时滚一次，
+     对折叠光标不改任何文字。原生编辑器对空组合文本各有各的理解，
+     不发（`CursorMovement.isWebViewTextField`）。门禁 6c 段
+     `device_caret_reveal_verify`；
   2. 完整快照不可用 → 读光标前后文本与已知选区，选区非空必须取得真实
      选中文字再按码点计算；读取暂时失败允许重查；
   3. 确认不提供文本快照的连接（空快照形态）→ 后续直接发系统方向键，

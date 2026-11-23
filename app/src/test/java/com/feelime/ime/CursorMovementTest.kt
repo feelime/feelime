@@ -1,10 +1,32 @@
 package com.feelime.ime
 
+import android.text.InputType
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CursorMovementTest {
+    @Test
+    fun `only web text fields count as WebView editors`() {
+        // The web engine's tags for text and search inputs, textareas,
+        // email and password fields.
+        val text = InputType.TYPE_CLASS_TEXT
+        assertTrue(CursorMovement.isWebViewTextField(text or InputType.TYPE_TEXT_VARIATION_WEB_EDIT_TEXT))
+        assertTrue(CursorMovement.isWebViewTextField(
+            text or InputType.TYPE_TEXT_VARIATION_WEB_EDIT_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE))
+        assertTrue(CursorMovement.isWebViewTextField(text or InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS))
+        assertTrue(CursorMovement.isWebViewTextField(text or InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD))
+        // Native editors never carry the WEB_* variants: plain text, URL,
+        // number, phone, and TYPE_NULL terminals.
+        assertFalse(CursorMovement.isWebViewTextField(text or InputType.TYPE_TEXT_VARIATION_NORMAL))
+        assertFalse(CursorMovement.isWebViewTextField(text or InputType.TYPE_TEXT_VARIATION_URI))
+        assertFalse(CursorMovement.isWebViewTextField(text or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD))
+        assertFalse(CursorMovement.isWebViewTextField(InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_NORMAL))
+        assertFalse(CursorMovement.isWebViewTextField(InputType.TYPE_CLASS_PHONE))
+        assertFalse(CursorMovement.isWebViewTextField(InputType.TYPE_NULL))
+    }
     @Test
     fun `delayed own selection callback keeps newest expected baseline`() {
         val first = 4 to 4

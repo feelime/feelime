@@ -1,5 +1,7 @@
 package com.feelime.ime
 
+import android.text.InputType
+
 /** A full editor snapshot used to calculate a cursor scrub target off-main. */
 data class CursorSnapshot(
     val text: String,
@@ -102,6 +104,23 @@ object CursorMovement {
             moved = true
         }
         return if (moved) start + snapshot.startOffset else null
+    }
+
+    /**
+     * Whether the editor is a text field inside a WebView, judged by what the
+     * host reports in EditorInfo.inputType: web engines tag web text fields
+     * with the TYPE_TEXT_VARIATION_WEB_* variants, which no native editor
+     * sets (other classes, TYPE_NULL included, never qualify).
+     */
+    fun isWebViewTextField(inputType: Int): Boolean {
+        if (inputType and InputType.TYPE_MASK_CLASS != InputType.TYPE_CLASS_TEXT) return false
+        return when (inputType and InputType.TYPE_MASK_VARIATION) {
+            InputType.TYPE_TEXT_VARIATION_WEB_EDIT_TEXT,
+            InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS,
+            InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD,
+            -> true
+            else -> false
+        }
     }
 
     private fun previousBoundary(text: String, position: Int): Int {

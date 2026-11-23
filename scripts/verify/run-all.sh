@@ -50,6 +50,7 @@ SEGMENTS=(
     "5/11 base|device"
     "6/11 gesture|device"
     "6b/11 voice-hold|device"
+    "6c caret-reveal|device"
     "7/11 extended|device"
     "8/11 editor|device"
     "9/11 panel|device"
@@ -87,7 +88,7 @@ SEGMENTS=(
 # 预算=核心 596s+按 diff 追加专项 ≤180s+波动 ≤120s）。profile 只是起点，
 # 按 diff 映射表（docs/testing/verification.md）追加专项段。
 PROFILES=(
-    "daily|1/11 css-lint 2/11 mock-suites 3/11 jvm 5/11 base 6/11 gesture 8/11 editor 9/11 panel 9e control-layer"
+    "daily|1/11 css-lint 2/11 mock-suites 3/11 jvm 5/11 base 6/11 gesture 6c caret-reveal 8/11 editor 9/11 panel 9e control-layer"
     "quick|1/11 css-lint 2/11 mock-suites 3/11 jvm 5/11 base 7/11 extended 9n feel-degrade 9o input-prefs 9/11 panel 9j height-card"
     "input|1/11 css-lint 2/11 mock-suites 3/11 jvm 5/11 base 9n feel-degrade 9o input-prefs 9p t9 9q appearance 9r stroke 9s handwriting"
     "keyboard-js|1/11 css-lint 2/11 mock-suites 3/11 jvm 5/11 base 7/11 extended 9a caps-flick 9c keymap 9d pool"
@@ -691,6 +692,7 @@ for entry in "${SEGMENTS[@]}"; do
                 "5/11 base") run_suite "$label" python3 "$HERE/device_verify.py" ;;
                 "6/11 gesture") run_suite "$label" python3 "$HERE/device_gesture_verify.py" ;;
                 "6b/11 voice-hold") run_suite "$label" python3 "$HERE/device_voice_hold_verify.py" ;;
+                "6c caret-reveal") run_suite "$label" python3 "$HERE/device_caret_reveal_verify.py" ;;
                 "7/11 extended") run_suite "$label" python3 "$HERE/device_extended_verify.py" ;;
                 "8/11 editor") run_suite "$label" python3 "$HERE/device_editor_verify.py" ;;
                 "9/11 panel") run_suite "$label" python3 "$HERE/device_panel_verify.py" ;;
