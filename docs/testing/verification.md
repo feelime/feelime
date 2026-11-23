@@ -148,7 +148,7 @@ bash scripts/verify/run-all.sh --list        # 列出段与 profiles
 bash scripts/verify/run-all.sh 9n 9j         # 只跑指定段（前缀匹配）
 bash scripts/verify/run-all.sh --from 9g     # 从某段跑到尾
 bash scripts/verify/run-all.sh --resume      # 跳过状态文件里已绿的段
-bash scripts/verify/run-all.sh --profile daily   # 日常档（固定核心 ~10min）
+bash scripts/verify/run-all.sh --profile daily   # 日常档（固定核心 ~11min）
 bash scripts/verify/run-all.sh --profile quick   # 按改动面选层
 FEELIME_GATE_NO_RESET=1 bash scripts/verify/run-all.sh  # 调试：跳过基线复位
 # 另有 FEELIME_GATE_RETRIES=<n>（失败段自动重试次数）与 FEELIME_GATE_NO_RESET
@@ -165,8 +165,9 @@ commit/改工作区自动作废（已绿的段重新验才算数）。qemu 死�
 不算绿，补齐后 `--resume` 会重跑。
 
 profiles（2026-11-14 codex 方案落地：所有 profile 自动含本地三段——
-「改资产先跑 mock」从纪律变机制；日常默认 `daily` 档固定核心 ~10min，
-预算=核心 596s + 按 diff 映射追加专项 ≤180s + 波动 ≤120s）：
+「改资产先跑 mock」从纪律变机制；日常默认 `daily` 档固定核心 ~11min
+（2026-11-23 起含 6c caret-reveal，实测约 33s），
+预算=核心 630s + 按 diff 映射追加专项 ≤180s + 波动 ≤120s）：
 
 | profile | 段 |
 | --- | --- |
