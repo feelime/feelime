@@ -676,7 +676,7 @@ const I18N = {
     "voice.mic.permission": "\u9EA6\u514B\u98CE\u6743\u9650",
     "voice.mic.hint": "\u8BED\u97F3\u8F93\u5165\u5FC5\u9700\uFF0C\u5168\u7A0B\u672C\u5730\u5904\u7406",
     "voice.mic.action": "\u53BB\u6388\u6743",
-    "voice.models.note": "\u5B8C\u6574\u5B89\u88C5\u5305\u5DF2\u5185\u7F6E\u9ED8\u8BA4\u65B9\u6848\u7684\u6A21\u578B\uFF1B\u7CBE\u7B80\u5B89\u88C5\u5305\u5728\u6B64\u6309\u9700\u4E0B\u8F7D\uFF08\u65AD\u70B9\u7EED\u4F20\uFF0C\u9010\u6587\u4EF6\u6821\u9A8C\uFF09\u3002\u65B0\u65B9\u6848\u7684\u6A21\u578B\u4E0D\u968F\u5B89\u88C5\u5305\u5206\u53D1\uFF0C\u5728\u6B64\u4E0B\u8F7D\u540E\u53EF\u5728\u4E0A\u65B9\u5207\u6362\u3002",
+    "voice.models.note": "\u5B8C\u6574\u5B89\u88C5\u5305\u5DF2\u5185\u7F6E\u9ED8\u8BA4\u65B9\u6848\u7684\u6A21\u578B\uFF1B\u7CBE\u7B80\u5B89\u88C5\u5305\u5728\u6B64\u4E00\u6B21\u4E0B\u9F50\u4E09\u4EF6\uFF08\u6D41\u5F0F\u8BC6\u522B\u3001\u6574\u53E5\u7EA0\u9519\u3001\u6807\u70B9\uFF09\uFF0C\u652F\u6301\u65AD\u70B9\u7EED\u4F20\uFF0C\u9010\u6587\u4EF6\u6821\u9A8C\u3002\u65B0\u65B9\u6848\u7684\u6A21\u578B\u4E0D\u968F\u5B89\u88C5\u5305\u5206\u53D1\uFF0C\u5728\u6B64\u4E0B\u8F7D\u540E\u53EF\u5728\u4E0A\u65B9\u5207\u6362\u3002",
     "voice.asr.title": "\u8BED\u97F3\u8BC6\u522B\u8BBE\u7F6E",
     "voice.asr.badge": "\u8BC6\u522B",
     "voice.asr.stripPeriod": "\u53BB\u6389\u53E5\u5C3E\u53E5\u53F7",
@@ -850,7 +850,10 @@ const I18N = {
     "model.remove": "\u5220\u9664",
     "model.redownload": "\u91CD\u65B0\u4E0B\u8F7D",
     "model.import": "\u5BFC\u5165\u6A21\u578B\u6587\u4EF6",
+    "model.importOne": "\u5BFC\u5165\u5355\u4E2A\u6A21\u578B",
     "model.importing": "\u6B63\u5728\u8BFB\u53D6\u6A21\u578B\u6587\u4EF6\u2026",
+    "model.memberDownloading": "\u4E0B\u8F7D\u4E2D\u2026",
+    "model.partial": "\u90E8\u5206\u5C31\u7EEA\uFF08{ready}/{total}\uFF09",
     "model.importValidating": "\u6B63\u5728\u9A8C\u8BC1\u6A21\u578B\u6587\u4EF6\u2026",
     "model.importInstalling": "\u6B63\u5728\u5B89\u88C5\u5DF2\u9A8C\u8BC1\u6A21\u578B\u2026",
     "model.importFormat": "\u4EC5\u652F\u6301\u4E0E\u5185\u7F6E\u6E05\u5355\u5BF9\u5E94\u7684\u5B98\u65B9\u6A21\u578B tar.bz2 \u6216 zip \u5F52\u6863\u3002",
@@ -1571,7 +1574,7 @@ const I18N = {
     "voice.mic.permission": "Microphone permission",
     "voice.mic.hint": "Required for voice input; processing stays on this device",
     "voice.mic.action": "Allow",
-    "voice.models.note": "The full package bundles the default plan's models; smaller packages download them here (resume, per-file verification). The new plan's models are not bundled: download them here, then switch above.",
+    "voice.models.note": "The full package bundles the default plan's models; smaller packages download all three here in one go (streaming, sentence correction, punctuation) with resume and per-file verification. The new plan's models are not bundled: download them here, then switch above.",
     "voice.asr.title": "Voice recognition options",
     "voice.asr.badge": "Recognition",
     "voice.asr.stripPeriod": "Remove final periods",
@@ -1745,7 +1748,10 @@ const I18N = {
     "model.remove": "Delete",
     "model.redownload": "Download again",
     "model.import": "Import model file",
+    "model.importOne": "Import one model",
     "model.importing": "Reading model file\u2026",
+    "model.memberDownloading": "Downloading\u2026",
+    "model.partial": "Partly ready ({ready}/{total})",
     "model.importValidating": "Verifying model file\u2026",
     "model.importInstalling": "Installing verified model\u2026",
     "model.importFormat": "Only official tar.bz2 or zip archives matching the built-in model list are accepted.",
@@ -3140,7 +3146,9 @@ function buildModelRow(model) {
     if (kind === "import") buttonNode.addEventListener("click", () => {
       lastModelError = null;
       setNote("modelNote", "");
-      call("openModelDocument", model.id);
+      const membersBox = node.querySelector(".model-members");
+      if (membersBox) membersBox.hidden = !membersBox.hidden;
+      else call("openModelDocument", model.id);
     });
     return buttonNode;
   }, "button");
@@ -3150,6 +3158,12 @@ function buildModelRow(model) {
     button("remove", "link", "model.remove"),
     button("import", "", "model.import")
   );
+  if (Array.isArray(model.members)) {
+    const membersBox = document.createElement("div");
+    membersBox.className = "model-members";
+    membersBox.hidden = true;
+    node.append(membersBox);
+  }
   return node;
 }
 __name(buildModelRow, "buildModelRow");
@@ -3160,6 +3174,7 @@ function updateModelRow(node, model) {
   const cancel = node.querySelector('[data-action="cancel"]');
   const remove = node.querySelector('[data-action="remove"]');
   const importer = node.querySelector('[data-action="import"]');
+  const members = Array.isArray(model.members) ? model.members : null;
   node.querySelector(".model-name").textContent = modelTitle(model);
   const hasArchive = model.downloadBytes > model.sizeBytes && model.state !== "built_in" && model.state !== "installed";
   node.querySelector(".model-size").textContent = hasArchive ? t("model.transferSize", { download: mb(model.downloadBytes), installed: mb(model.sizeBytes) }) : mb(model.sizeBytes);
@@ -3168,7 +3183,7 @@ function updateModelRow(node, model) {
       download: model.state === "broken" ? "model.redownload" : "model.download",
       cancel: "model.cancel",
       remove: "model.remove",
-      import: "model.import"
+      import: members ? "model.importOne" : "model.import"
     }[button.dataset.action];
     if (key) {
       button.textContent = t(key);
@@ -3227,6 +3242,16 @@ function updateModelRow(node, model) {
       download.textContent = t("model.redownload");
       download.hidden = false;
       break;
+    case "partial":
+      if (model.errorCode) {
+        status.textContent = eventText(model, "error.MODEL_DOWNLOAD_FAILED");
+        status.classList.add("bad");
+      } else {
+        status.textContent = t("model.partial", { ready: model.ready, total: members ? members.length : 0 });
+        status.classList.add("warn");
+      }
+      download.hidden = false;
+      break;
     default:
       if (model.errorCode) {
         status.textContent = eventText(model, "error.MODEL_DOWNLOAD_FAILED");
@@ -3239,13 +3264,76 @@ function updateModelRow(node, model) {
       download.hidden = false;
       break;
   }
+  if (members) renderModelMembers(node, model);
 }
 __name(updateModelRow, "updateModelRow");
+function renderModelMembers(node, model) {
+  const box = node.querySelector(".model-members");
+  if (!box) return;
+  box.textContent = "";
+  (model.members || []).forEach((member) => {
+    const row = document.createElement("div");
+    row.className = "model-member";
+    row.dataset.memberId = member.id;
+    const name = document.createElement("span");
+    name.className = "model-member-name";
+    name.textContent = modelTitle(member);
+    const status = document.createElement("span");
+    status.className = `model-status ${memberStateClass(member)}`;
+    status.textContent = memberStatusText(member);
+    row.append(name, status);
+    if (member.importable !== false) {
+      const importer = document.createElement("button");
+      importer.type = "button";
+      importer.className = "btn small";
+      importer.textContent = t("model.import");
+      importer.setAttribute("aria-label", `${t("model.import")}: ${modelTitle(member)}`);
+      importer.addEventListener("click", () => {
+        lastModelError = null;
+        setNote("modelNote", "");
+        call("openModelDocument", member.id);
+      });
+      row.append(importer);
+    }
+    box.append(row);
+  });
+}
+__name(renderModelMembers, "renderModelMembers");
+function memberStatusText(member) {
+  if (member.errorCode) return eventText(member, "error.MODEL_DOWNLOAD_FAILED");
+  switch (member.state) {
+    case "built_in":
+      return t("model.builtIn");
+    case "installed":
+      return t("model.installed");
+    // 整套的进度事件只带整套 id，成员自己的百分比页面不知道。
+    case "downloading":
+      return t("model.memberDownloading");
+    case "importing":
+      return t("model.importing");
+    case "broken":
+      return t("model.broken");
+    default:
+      return t("model.missing", { size: mb(member.downloadBytes || member.sizeBytes) });
+  }
+}
+__name(memberStatusText, "memberStatusText");
+function memberStateClass(member) {
+  if (member.errorCode || member.state === "broken") return "bad";
+  if (member.state === "downloading" || member.state === "importing") return "warn";
+  return member.state === "built_in" || member.state === "installed" ? "ok" : "";
+}
+__name(memberStateClass, "memberStateClass");
 function lastPercentFor(id) {
   var _a;
   return (_a = progressPercent[id]) != null ? _a : 0;
 }
 __name(lastPercentFor, "lastPercentFor");
+function memberInProgress(id) {
+  const card = (lastState && lastState.models || []).find((model) => model.id === id);
+  return card && Array.isArray(card.members) ? card.members.find((member) => member.state === "downloading") : null;
+}
+__name(memberInProgress, "memberInProgress");
 function renderProgress(event) {
   const percent = Math.max(0, Math.min(100, Number(event.percent) || 0));
   progressPercent[event.id] = percent;
@@ -3255,15 +3343,16 @@ function renderProgress(event) {
   const status = node.querySelector(".model-status");
   bar.hidden = false;
   bar.firstElementChild.style.width = `${percent}%`;
+  const member = memberInProgress(event.id);
   status.textContent = t("model.downloadingBytes", {
     percent,
     done: mb(event.doneBytes),
     total: mb(event.totalBytes)
-  });
+  }) + (member ? ` \xB7 ${modelTitle(member)}` : "");
 }
 __name(renderProgress, "renderProgress");
 function renderImportStatus(event) {
-  const node = document.querySelector(`.model[data-id="${event.id}"]`);
+  const node = document.querySelector(`.model[data-id="${event.id}"]`) || document.querySelector(`.model-member[data-member-id="${event.id}"]`);
   if (!node) return;
   const status = node.querySelector(".model-status");
   const labels = {

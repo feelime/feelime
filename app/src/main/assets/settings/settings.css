@@ -639,6 +639,10 @@ textarea { resize: vertical; min-height: 96px; font-family: var(--mono); font-si
 .model-status.warn { color: var(--warning); }
 .model-status.bad { color: var(--danger); }
 .model-actions { display: flex; gap: 8px; margin: 8px 0 0 18px; flex-wrap: wrap; }
+.model-members { margin: 4px 0 0 18px; }
+.model-member { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 0; border-top: 1px solid var(--line); font-size: 12px; }
+.model-member-name { flex: 1 1 120px; min-width: 0; font-size: 13px; }
+.model-member .model-status { order: 3; flex: 1 1 100%; margin: 0; }
 
 .progress {
     height: 4px;

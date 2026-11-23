@@ -766,6 +766,15 @@ class SettingsBridge(
     @Volatile private var closed = false
     private var modelDownloadNetwork: ModelDownloadNetwork? = null
 
+    /** 一次「整套下载」（[DefaultModelSet]）：还没开跑的成员、总进度、贯穿
+     *  整轮的会话。已下完的成员按各自的下载大小计入 doneBytes，页面只看到
+     *  一个进度条。流量确认只做一次；中途换网由 [ModelDownloadNetwork.check]
+     *  拦下整轮（见 finishModelDownload）。 */
+    private class ModelSetDownload(val queue: ArrayDeque<ModelSpec>, val totalBytes: Long, val session: ModelDownloadNetwork) {
+        var doneBytes = 0L
+    }
+    private var modelSetDownload: ModelSetDownload? = null
+
     /**
      * The settings page can stay open while another surface changes the
      * language preference.  Re-push both the shell hello (theme/language) and
@@ -867,6 +876,7 @@ class SettingsBridge(
         invalidatePendingInstall()
         modelDownloadNetwork?.close()
         modelDownloadNetwork = null
+        modelSetDownload = null
         modelStore.release()
         worker.shutdown()
     }
@@ -1120,27 +1130,65 @@ class SettingsBridge(
     }
 
     private fun modelsJson(): JSONArray = JSONArray().apply {
+        val members = DefaultModelSet.members(modelStore.manifest())
+        val memberIds = members.map { it.id }.toSet()
+        var setEmitted = false
         for (model in modelStore.manifest().models) {
-            val state = modelStore.state(model)
-            val error = modelStore.lastDownloadError(model.id)
-            put(JSONObject()
-                .put("id", model.id)
-                .put("title", modelTitle(model))
-                .put("sizeBytes", model.totalBytes)
-                .put("downloadBytes", model.totalDownloadBytes)
-                .put("importable", model.importable)
-                .put("errorCode", error?.code ?: "")
-                .put("errorDetail", error?.detail ?: "")
-                .put("state", when (state) {
-                    ModelStore.State.BUILT_IN -> "built_in"
-                    ModelStore.State.MISSING -> "missing"
-                    ModelStore.State.DOWNLOADING -> "downloading"
-                    ModelStore.State.IMPORTING -> "importing"
-                    ModelStore.State.INSTALLED -> "installed"
-                    ModelStore.State.BROKEN -> "broken"
-                }))
+            // 默认方案的三件合成一张卡片，排在第一个成员原来的位置。
+            if (model.id in memberIds) {
+                if (setEmitted) continue
+                setEmitted = true
+                put(defaultSetJson(members))
+                continue
+            }
+            put(modelJson(model, modelStore.state(model)))
         }
     }
+
+    private fun modelJson(model: ModelSpec, state: ModelStore.State): JSONObject {
+        val error = modelStore.lastDownloadError(model.id)
+        return JSONObject()
+            .put("id", model.id)
+            .put("title", modelTitle(model))
+            .put("sizeBytes", model.totalBytes)
+            .put("downloadBytes", model.totalDownloadBytes)
+            .put("importable", model.importable)
+            .put("errorCode", error?.code ?: "")
+            .put("errorDetail", error?.detail ?: "")
+            .put("state", when (state) {
+                ModelStore.State.BUILT_IN -> "built_in"
+                ModelStore.State.MISSING -> "missing"
+                ModelStore.State.DOWNLOADING -> "downloading"
+                ModelStore.State.IMPORTING -> "importing"
+                ModelStore.State.INSTALLED -> "installed"
+                ModelStore.State.BROKEN -> "broken"
+            })
+    }
+
+    private fun defaultSetJson(members: List<ModelSpec>): JSONObject {
+        val states = members.map { it to modelStore.state(it) }
+        val summary = DefaultModelSet.summarize(states)
+        // 整轮下载失败记在整套名下；单件导入失败记在那一件名下，卡片也要看得到。
+        val error = modelStore.lastDownloadError(DefaultModelSet.ID)
+            ?: members.firstNotNullOfOrNull { modelStore.lastDownloadError(it.id) }
+        return JSONObject()
+            .put("id", DefaultModelSet.ID)
+            .put("title", defaultSetTitle())
+            .put("sizeBytes", summary.sizeBytes)
+            .put("downloadBytes", summary.downloadBytes)
+            .put("importable", members.any { it.importable })
+            .put("errorCode", error?.code ?: "")
+            .put("errorDetail", error?.detail ?: "")
+            .put("state", summary.state)
+            .put("ready", summary.ready)
+            .put("members", JSONArray().apply {
+                for ((model, state) in states) put(modelJson(model, state))
+            })
+    }
+
+    private fun defaultSetTitle() = t(context,
+        "默认方案语音模型（流式识别 + 整句纠错 + 标点）",
+        "Default plan speech models (streaming + sentence correction + punctuation)")
 
     private fun modelTitle(model: ModelSpec): String = when (model.id) {
         "streaming-zipformer-bilingual-zh-en" -> t(context, "流式语音识别（中英）", "Streaming speech recognition (Chinese/English)")
@@ -1219,42 +1267,47 @@ class SettingsBridge(
         return NetworkDownloadConsent.decision(hasInternet, manager.isActiveNetworkMetered)
     }
 
-    private fun startModelDownload(model: ModelSpec, allowMetered: Boolean = false) = synchronized(lifecycleLock) {
-        if (closed || modelDownloadNetwork != null) return
+    /** 建一次下载会话。没有网络、或建会话时网络已经变了，记错返回 null。 */
+    private fun openDownloadSession(errorId: String, allowMetered: Boolean): ModelDownloadNetwork? {
         val manager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
         val network = manager?.activeNetwork
         if (manager == null || network == null) {
-            pushModelError(model.id, "NO_NETWORK")
-            return
+            pushModelError(errorId, "NO_NETWORK")
+            return null
         }
         val session = ModelDownloadNetwork(manager, network, allowMetered)
         try {
             session.check()
         } catch (_: ModelDownloadNetworkChanged) {
             session.close()
-            pushModelError(model.id, "MODEL_NETWORK_CHANGED")
-            return
+            pushModelError(errorId, "MODEL_NETWORK_CHANGED")
+            return null
         }
+        return session
+    }
+
+    /** 关会话、清「正在下载」的记录。单件下完或整套整轮结束时调用。 */
+    private fun endModelDownload(session: ModelDownloadNetwork, set: ModelSetDownload?) {
+        session.close()
+        if (modelDownloadNetwork === session) modelDownloadNetwork = null
+        if (set != null && modelSetDownload === set) modelSetDownload = null
+    }
+
+    /** 下载一个模型。[set] 非空 = 它是整套下载里的一件：沿用整套的会话
+     *  （一次流量确认管到最后一件事下完），进度按整套累计上报。 */
+    private fun startModelDownload(model: ModelSpec, allowMetered: Boolean = false, set: ModelSetDownload? = null): Unit = synchronized(lifecycleLock) {
+        if (closed) return
+        if (set == null && modelDownloadNetwork != null) return
+        val session = set?.session ?: openDownloadSession(model.id, allowMetered) ?: return
         val listener = object : ModelStore.Listener {
-            override fun onProgress(modelId: String, doneBytes: Long, totalBytes: Long) =
-                modelListener.onProgress(modelId, doneBytes, totalBytes)
+            override fun onProgress(modelId: String, doneBytes: Long, totalBytes: Long) {
+                // 整套只有一个进度条：已下完成员的字节 + 这一件的进度。
+                if (set != null) modelListener.onProgress(DefaultModelSet.ID, set.doneBytes + doneBytes, set.totalBytes)
+                else modelListener.onProgress(modelId, doneBytes, totalBytes)
+            }
 
             override fun onFinished(modelId: String, state: ModelStore.State, error: String?) {
-                val changed = runCatching { session.check() }.isFailure
-                session.close()
-                synchronized(lifecycleLock) {
-                    if (modelDownloadNetwork === session) modelDownloadNetwork = null
-                    if (closed) return
-                }
-                if (session.cancelledByUser) {
-                    modelListener.onFinished(modelId, state, null)
-                } else if (changed && state != ModelStore.State.INSTALLED) {
-                    lastPercent.set(-1)
-                    pushModelError(modelId, "MODEL_NETWORK_CHANGED")
-                    pushState()
-                } else {
-                    modelListener.onFinished(modelId, state, error)
-                }
+                finishModelDownload(session, model, state, error, set)
             }
         }
         modelDownloadNetwork = session
@@ -1264,10 +1317,85 @@ class SettingsBridge(
             if (accepted) pushState()
         } finally {
             if (!accepted) {
-                modelDownloadNetwork = null
-                session.close()
+                endModelDownload(session, set)
+                // 整套开跑时撞上别的模型正在导入（单件路径原来只是静默不动）。
+                if (set != null) pushModelError(DefaultModelSet.ID, "MODEL_IMPORT_BUSY")
             }
         }
+    }
+
+    /** 一件事下完了。单件：收尾上报。整套：这一件成功、没被取消、网络没变，
+     *  就接着下队列里的下一件，会话留着；否则整轮收尾，错误记在整套名下
+     *  （[DefaultModelSet.ID]），页面在整套卡片上看到。 */
+    private fun finishModelDownload(
+        session: ModelDownloadNetwork,
+        model: ModelSpec,
+        state: ModelStore.State,
+        error: String?,
+        set: ModelSetDownload?,
+    ): Unit = synchronized(lifecycleLock) {
+        val changed = runCatching { session.check() }.isFailure
+        val cancelled = session.cancelledByUser
+        val reportId = if (set != null) DefaultModelSet.ID else model.id
+        if (set != null && modelSetDownload === set && !cancelled && !changed && error == null &&
+            state == ModelStore.State.INSTALLED
+        ) {
+            set.doneBytes += model.totalDownloadBytes
+            notifyModelsChanged()
+            val next = set.queue.removeFirstOrNull()
+            if (next != null) {
+                lastPercent.set(-1)
+                startModelDownload(next, set = set)
+                return
+            }
+        }
+        endModelDownload(session, set)
+        if (closed) return
+        if (cancelled) {
+            modelListener.onFinished(reportId, state, null)
+        } else if (changed && (set != null || state != ModelStore.State.INSTALLED)) {
+            // 整套中途换网：这一件哪怕下完了，剩下的也下不了，要告诉用户重新点。
+            lastPercent.set(-1)
+            pushModelError(reportId, "MODEL_NETWORK_CHANGED")
+            pushState()
+        } else {
+            modelListener.onFinished(reportId, state, error)
+        }
+    }
+
+    /** 整套下载开跑：按当下还缺的成员排队（已经下好的不重下）。 */
+    private fun startModelSetDownload(allowMetered: Boolean): Unit = synchronized(lifecycleLock) {
+        if (closed || modelDownloadNetwork != null) return
+        val queue = DefaultModelSet.members(modelStore.manifest()).filter { DefaultModelSet.needsDownload(modelStore.state(it)) }
+        if (queue.isEmpty()) {
+            pushState()
+            return
+        }
+        val session = openDownloadSession(DefaultModelSet.ID, allowMetered) ?: return
+        val set = ModelSetDownload(ArrayDeque(queue), queue.sumOf { it.totalDownloadBytes }, session)
+        modelSetDownload = set
+        modelStore.clearDownloadError(DefaultModelSet.ID)
+        startModelDownload(set.queue.removeFirst(), set = set)
+    }
+
+    /** 用户点「下载」并过了流量确认之后开跑：整套 id 走整套，其余按单件。 */
+    private fun startRequestedDownload(id: String, allowMetered: Boolean) {
+        if (id == DefaultModelSet.ID) {
+            startModelSetDownload(allowMetered)
+            return
+        }
+        val model = modelStore.manifest().models.firstOrNull { it.id == id } ?: return
+        startModelDownload(model, allowMetered)
+    }
+
+    /** 流量确认卡上的名字和字节数：整套 = 还缺的成员合计。 */
+    private fun downloadRequest(id: String): ModelDownloadRequest? {
+        if (id != DefaultModelSet.ID) {
+            return modelStore.manifest().models.firstOrNull { it.id == id }?.let { modelRequest(it) }
+        }
+        val pending = DefaultModelSet.members(modelStore.manifest()).filter { DefaultModelSet.needsDownload(modelStore.state(it)) }
+        if (pending.isEmpty()) return null
+        return ModelDownloadRequest(DefaultModelSet.ID, defaultSetTitle(), pending.sumOf { it.totalDownloadBytes })
     }
 
     private fun startModelImport(model: ModelSpec, uri: Uri) = synchronized(lifecycleLock) {
@@ -2890,10 +3018,11 @@ class SettingsBridge(
 
     @JavascriptInterface
     fun downloadModel(id: String, token: String) = guarded(token) {
-        val model = modelStore.manifest().models.firstOrNull { it.id == id } ?: return@guarded
-        val result = modelDownloadGate.request(modelRequest(model), networkDecision())
+        // 整套 id（DefaultModelSet.ID）也走这里：按还缺的成员合计确认流量。
+        val request = downloadRequest(id) ?: return@guarded
+        val result = modelDownloadGate.request(request, networkDecision())
         when (result.action) {
-            ModelDownloadGateAction.START -> startModelDownload(model)
+            ModelDownloadGateAction.START -> startRequestedDownload(id, allowMetered = false)
             ModelDownloadGateAction.ASK -> {
                 val request = result.request ?: return@guarded
                 pushEvent(
@@ -2914,6 +3043,8 @@ class SettingsBridge(
     fun openModelDocument(id: String, token: String) = guarded(token) {
         val model = modelStore.manifest().models.firstOrNull { it.id == id }
         when {
+            // 整套没有「一包导入」：页面让用户挑单个成员导入。
+            id == DefaultModelSet.ID -> pushModelError(id, "MODEL_IMPORT_FAILED", IMPORT_NOT_OFFERED)
             model == null -> pushModelError(id, "MODEL_IMPORT_FAILED", "未知模型")
             !model.importable -> pushModelError(id, "MODEL_IMPORT_FAILED", IMPORT_NOT_OFFERED)
             else -> host.openModelDocument(id)
@@ -3354,11 +3485,9 @@ class SettingsBridge(
         val result = modelDownloadGate.confirm(id, approved)
         when (result.action) {
             ModelDownloadGateAction.START -> {
-                val model = modelStore.manifest().models.firstOrNull { it.id == id }
                 when {
-                    model == null -> pushModelError(id, "STALE_CONFIRMATION")
                     networkDecision() == NetworkDownloadDecision.NO_NETWORK -> pushModelError(id, "NO_NETWORK")
-                    else -> startModelDownload(model, allowMetered = true)
+                    else -> startRequestedDownload(id, allowMetered = true)
                 }
             }
             ModelDownloadGateAction.REJECTED -> Unit
@@ -3394,8 +3523,12 @@ class SettingsBridge(
 
     @JavascriptInterface
     fun deleteModel(id: String, token: String) = guarded(token) {
-        val model = modelStore.manifest().models.firstOrNull { it.id == id } ?: return@guarded
-        modelStore.delete(model)
+        // 整套卡片的「删除」= 三个成员一起删。
+        val models = if (id == DefaultModelSet.ID) DefaultModelSet.members(modelStore.manifest())
+            else listOfNotNull(modelStore.manifest().models.firstOrNull { it.id == id })
+        if (models.isEmpty()) return@guarded
+        for (model in models) modelStore.delete(model)
+        modelStore.clearDownloadError(id)
         pushState()
         notifyModelsChanged()
     }

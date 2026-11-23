@@ -3596,6 +3596,82 @@ test('a model without an official archive hides the import action', () => {
     equal(world.doc.querySelector('.model[data-id="m-stream"] [data-action="import"]').hidden, false, 'importable models keep it');
 });
 
+test('the default plan renders as one card: Download and Delete act on the set, members are only import targets', () => {
+    const world = new SettingsWorld();
+    const MB = 1048576;
+    const member = (id, title, state, extra = {}) => ({ id, title, state, sizeBytes: 50 * MB, downloadBytes: 50 * MB, ...extra });
+    const set = (state, members, extra = {}) => ({
+        id: 'default-set', title: '默认方案语音模型（流式识别 + 整句纠错 + 标点）',
+        sizeBytes: 150 * MB, downloadBytes: 150 * MB, importable: true, state, ready: 1, members, ...extra,
+    });
+    const members = [
+        member('streaming-zipformer-bilingual-zh-en', '流式语音识别（中英）', 'installed'),
+        member('paraformer-zh-small', '整句纠错识别', 'missing'),
+        member('offline-punct-zh-en', '中英标点恢复', 'missing'),
+    ];
+    world.push({ ...BASE_STATE, models: [set('partial', members, { downloadBytes: 100 * MB })] });
+    // 三件只出一张卡，不再各占一行。
+    equal(world.doc.querySelectorAll('#modelRows .model').length, 1, 'single card');
+    const row = world.doc.querySelector('.model[data-id="default-set"]');
+    equal(row.querySelector('.model-name').textContent, '默认方案语音模型（流式识别 + 整句纠错 + 标点）', 'set title from the bridge');
+    equal(row.querySelector('.model-size').textContent, '150.0 MB', 'installed size');
+    equal(row.querySelector('.model-status').textContent, '部分就绪（1/3）', 'partial copy');
+    const actions = row.querySelectorAll('.model-actions .btn');
+    equal(actions[0].hidden, false, 'download visible');
+    actions[0].click();
+    equal(world.lastCall('downloadModel').args, ['default-set', world.token], 'download targets the set id');
+    equal(actions[2].hidden, true, 'remove hidden while partly missing');
+    equal(actions[3].textContent, '导入单个模型', 'import label names the set behaviour');
+
+    // 成员列表默认收起，只用来挑单个模型导入；整套本身没有「一包导入」。
+    const list = row.querySelector('.model-members');
+    equal(list.hidden, true, 'members collapsed');
+    equal(list.querySelectorAll('.model-member').length, 3, 'one row per member');
+    equal(list.querySelector('[data-member-id="streaming-zipformer-bilingual-zh-en"] .model-status').textContent, '已下载，校验通过', 'installed member copy');
+    equal(list.querySelector('[data-member-id="streaming-zipformer-bilingual-zh-en"] .model-status').className, 'model-status ok', 'installed member style');
+    equal(list.querySelector('[data-member-id="paraformer-zh-small"] .model-status').textContent, '未下载（约 50.0 MB）', 'missing member copy');
+    actions[3].click();
+    equal(world.native.of('openModelDocument').length, 0, 'the set itself is never imported');
+    equal(list.hidden, false, 'members expanded');
+    list.querySelector('[data-member-id="paraformer-zh-small"] button').click();
+    equal(world.lastCall('openModelDocument').args, ['paraformer-zh-small', world.token], 'member import targets the member');
+
+    // 下载中：整套一个进度条，进度行点名正在下的那一件。
+    world.push({ ...BASE_STATE, models: [set('downloading', [
+        members[0], member('paraformer-zh-small', '整句纠错识别', 'downloading'), members[2],
+    ])] });
+    equal(row.querySelector('.model-status').textContent, '下载中 0%', 'downloading copy');
+    equal(row.querySelectorAll('.model-actions .btn')[1].hidden, false, 'cancel visible');
+    row.querySelectorAll('.model-actions .btn')[1].click();
+    equal(world.lastCall('cancelModelDownload').args, [world.token], 'cancel token');
+    world.FeelimeSettings().onEvent({ type: 'modelProgress', id: 'default-set', percent: 40, doneBytes: 60 * MB, totalBytes: 150 * MB });
+    equal(row.querySelector('.progress').firstElementChild.style.width, '40%', 'one bar for the set');
+    equal(row.querySelector('.model-status').textContent, '下载中 40%（60.0 MB / 150.0 MB） · 整句纠错识别', 'set percent names the member in flight');
+    // 整套的进度事件不带成员自己的百分比，成员行不能显示假的 0%。
+    equal(row.querySelector('[data-member-id="paraformer-zh-small"] .model-status').textContent, '下载中…', 'member row copy');
+    world.FeelimeSettings().onEvent({ type: 'modelImportStatus', id: 'offline-punct-zh-en', status: 'validating' });
+    equal(row.querySelector('[data-member-id="offline-punct-zh-en"] .model-status').textContent, '正在验证模型文件…', 'member import status reaches the member row');
+
+    // 全部就绪：删除删的是整套。
+    world.push({ ...BASE_STATE, models: [set('installed', members.map(m => ({ ...m, state: 'installed' })), { ready: 3 })] });
+    equal(row.querySelector('.model-status').textContent, '已下载，校验通过', 'installed copy');
+    const installedActions = row.querySelectorAll('.model-actions .btn');
+    equal(installedActions[0].hidden, true, 'download hidden when installed');
+    equal(installedActions[2].hidden, false, 'remove visible');
+    installedActions[2].click();
+    equal(world.lastCall('deleteModel').args, ['default-set', world.token], 'delete targets the set id');
+
+    // 整套级别的失败（下到一半换网）显示在整套卡片上。
+    world.push({ ...BASE_STATE, models: [set('partial', members, { downloadBytes: 100 * MB, errorCode: 'MODEL_NETWORK_CHANGED', errorDetail: '' })] });
+    equal(row.querySelector('.model-status').textContent, '网络已变化，下载已暂停；请重新确认后重试。', 'set error copy');
+    equal(row.querySelector('.model-status').className, 'model-status bad', 'set error style');
+
+    // 英文界面照常。
+    world.push({ ...BASE_STATE, uiLanguage: 'en', uiLocale: 'en', models: [set('partial', members, { downloadBytes: 100 * MB })] });
+    equal(row.querySelector('.model-status').textContent, 'Partly ready (1/3)', 'English partial copy');
+    equal(row.querySelectorAll('.model-actions .btn')[3].textContent, 'Import one model', 'English import label');
+});
+
 test('background resource URLs feed preview directly and errors are visible', () => {
     const world = new SettingsWorld();
     const url = 'https://feelime.local/keyboard/background/light/new-version.jpg';

@@ -571,7 +571,7 @@ const I18N = {
         "voice.mic.permission": "麦克风权限",
         "voice.mic.hint": "语音输入必需，全程本地处理",
         "voice.mic.action": "去授权",
-        "voice.models.note": "完整安装包已内置默认方案的模型；精简安装包在此按需下载（断点续传，逐文件校验）。新方案的模型不随安装包分发，在此下载后可在上方切换。",
+        "voice.models.note": "完整安装包已内置默认方案的模型；精简安装包在此一次下齐三件（流式识别、整句纠错、标点），支持断点续传，逐文件校验。新方案的模型不随安装包分发，在此下载后可在上方切换。",
         "voice.asr.title": "语音识别设置",
         "voice.asr.badge": "识别",
         "voice.asr.stripPeriod": "去掉句尾句号",
@@ -745,7 +745,10 @@ const I18N = {
         "model.remove": "删除",
         "model.redownload": "重新下载",
         "model.import": "导入模型文件",
+        "model.importOne": "导入单个模型",
         "model.importing": "正在读取模型文件…",
+        "model.memberDownloading": "下载中…",
+        "model.partial": "部分就绪（{ready}/{total}）",
         "model.importValidating": "正在验证模型文件…",
         "model.importInstalling": "正在安装已验证模型…",
         "model.importFormat": "仅支持与内置清单对应的官方模型 tar.bz2 或 zip 归档。",
@@ -1465,7 +1468,7 @@ const I18N = {
         "voice.mic.permission": "Microphone permission",
         "voice.mic.hint": "Required for voice input; processing stays on this device",
         "voice.mic.action": "Allow",
-        "voice.models.note": "The full package bundles the default plan's models; smaller packages download them here (resume, per-file verification). The new plan's models are not bundled: download them here, then switch above.",
+        "voice.models.note": "The full package bundles the default plan's models; smaller packages download all three here in one go (streaming, sentence correction, punctuation) with resume and per-file verification. The new plan's models are not bundled: download them here, then switch above.",
         "voice.asr.title": "Voice recognition options",
         "voice.asr.badge": "Recognition",
         "voice.asr.stripPeriod": "Remove final periods",
@@ -1639,7 +1642,10 @@ const I18N = {
         "model.remove": "Delete",
         "model.redownload": "Download again",
         "model.import": "Import model file",
+        "model.importOne": "Import one model",
         "model.importing": "Reading model file…",
+        "model.memberDownloading": "Downloading…",
+        "model.partial": "Partly ready ({ready}/{total})",
         "model.importValidating": "Verifying model file…",
         "model.importInstalling": "Installing verified model…",
         "model.importFormat": "Only official tar.bz2 or zip archives matching the built-in model list are accepted.",
@@ -3204,7 +3210,10 @@ function buildModelRow(model) {
         if (kind === "import") buttonNode.addEventListener("click", () => {
             lastModelError = null;
             setNote("modelNote", "");
-            call("openModelDocument", model.id);
+            // 整套卡片没有「一包导入」：展开成员列表，让用户挑单个模型导入。
+            const membersBox = node.querySelector(".model-members");
+            if (membersBox) membersBox.hidden = !membersBox.hidden;
+            else call("openModelDocument", model.id);
         });
         return buttonNode;
     };
@@ -3214,6 +3223,12 @@ function buildModelRow(model) {
         button("remove", "link", "model.remove"),
         button("import", "", "model.import"),
     );
+    if (Array.isArray(model.members)) {
+        const membersBox = document.createElement("div");
+        membersBox.className = "model-members";
+        membersBox.hidden = true;
+        node.append(membersBox);
+    }
     return node;
 }
 
@@ -3224,6 +3239,7 @@ function updateModelRow(node, model) {
     const cancel = node.querySelector('[data-action="cancel"]');
     const remove = node.querySelector('[data-action="remove"]');
     const importer = node.querySelector('[data-action="import"]');
+    const members = Array.isArray(model.members) ? model.members : null;
     node.querySelector(".model-name").textContent = modelTitle(model);
     const hasArchive = model.downloadBytes > model.sizeBytes &&
         model.state !== "built_in" && model.state !== "installed";
@@ -3235,7 +3251,7 @@ function updateModelRow(node, model) {
             download: model.state === "broken" ? "model.redownload" : "model.download",
             cancel: "model.cancel",
             remove: "model.remove",
-            import: "model.import",
+            import: members ? "model.importOne" : "model.import",
         }[button.dataset.action];
         if (key) {
             button.textContent = t(key);
@@ -3296,6 +3312,17 @@ function updateModelRow(node, model) {
             download.textContent = t("model.redownload");
             download.hidden = false;
             break;
+        case "partial":
+            // 整套卡片：有的成员下好了、有的还没有（下到一半失败或换网也落在这）。
+            if (model.errorCode) {
+                status.textContent = eventText(model, "error.MODEL_DOWNLOAD_FAILED");
+                status.classList.add("bad");
+            } else {
+                status.textContent = t("model.partial", { ready: model.ready, total: members ? members.length : 0 });
+                status.classList.add("warn");
+            }
+            download.hidden = false;
+            break;
         default:
             if (model.errorCode) {
                 status.textContent = eventText(model, "error.MODEL_DOWNLOAD_FAILED");
@@ -3308,9 +3335,70 @@ function updateModelRow(node, model) {
             download.hidden = false;
             break;
     }
+    if (members) renderModelMembers(node, model);
+}
+
+/** 整套卡片的成员列表（点「导入单个模型」展开）：每行一件，状态字与单卡
+ *  同一套，导入入口按成员走。 */
+function renderModelMembers(node, model) {
+    const box = node.querySelector(".model-members");
+    if (!box) return;
+    box.textContent = "";
+    (model.members || []).forEach(member => {
+        const row = document.createElement("div");
+        row.className = "model-member";
+        row.dataset.memberId = member.id;
+        const name = document.createElement("span");
+        name.className = "model-member-name";
+        name.textContent = modelTitle(member);
+        const status = document.createElement("span");
+        status.className = `model-status ${memberStateClass(member)}`;
+        status.textContent = memberStatusText(member);
+        row.append(name, status);
+        if (member.importable !== false) {
+            const importer = document.createElement("button");
+            importer.type = "button";
+            importer.className = "btn small";
+            importer.textContent = t("model.import");
+            importer.setAttribute("aria-label", `${t("model.import")}: ${modelTitle(member)}`);
+            importer.addEventListener("click", () => {
+                lastModelError = null;
+                setNote("modelNote", "");
+                call("openModelDocument", member.id);
+            });
+            row.append(importer);
+        }
+        box.append(row);
+    });
+}
+
+function memberStatusText(member) {
+    if (member.errorCode) return eventText(member, "error.MODEL_DOWNLOAD_FAILED");
+    switch (member.state) {
+        case "built_in": return t("model.builtIn");
+        case "installed": return t("model.installed");
+        // 整套的进度事件只带整套 id，成员自己的百分比页面不知道。
+        case "downloading": return t("model.memberDownloading");
+        case "importing": return t("model.importing");
+        case "broken": return t("model.broken");
+        default: return t("model.missing", { size: mb(member.downloadBytes || member.sizeBytes) });
+    }
+}
+
+function memberStateClass(member) {
+    if (member.errorCode || member.state === "broken") return "bad";
+    if (member.state === "downloading" || member.state === "importing") return "warn";
+    return member.state === "built_in" || member.state === "installed" ? "ok" : "";
 }
 
 function lastPercentFor(id) { return progressPercent[id] ?? 0; }
+
+/** 整套卡片下载时进度行带上正在下的那一件（成员里状态为下载中的那个）。 */
+function memberInProgress(id) {
+    const card = ((lastState && lastState.models) || []).find(model => model.id === id);
+    return card && Array.isArray(card.members) ?
+        card.members.find(member => member.state === "downloading") : null;
+}
 
 function renderProgress(event) {
     const percent = Math.max(0, Math.min(100, Number(event.percent) || 0));
@@ -3321,13 +3409,16 @@ function renderProgress(event) {
     const status = node.querySelector(".model-status");
     bar.hidden = false;
     bar.firstElementChild.style.width = `${percent}%`;
+    const member = memberInProgress(event.id);
     status.textContent = t("model.downloadingBytes", {
         percent, done: mb(event.doneBytes), total: mb(event.totalBytes),
-    });
+    }) + (member ? ` · ${modelTitle(member)}` : "");
 }
 
 function renderImportStatus(event) {
-    const node = document.querySelector(`.model[data-id="${event.id}"]`);
+    // 整套卡片的成员在 .model-member 行里（导入状态事件带的是成员 id）。
+    const node = document.querySelector(`.model[data-id="${event.id}"]`) ||
+        document.querySelector(`.model-member[data-member-id="${event.id}"]`);
     if (!node) return;
     const status = node.querySelector(".model-status");
     const labels = {
