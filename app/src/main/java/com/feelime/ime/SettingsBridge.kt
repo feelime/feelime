@@ -1168,9 +1168,14 @@ class SettingsBridge(
     private fun defaultSetJson(members: List<ModelSpec>): JSONObject {
         val states = members.map { it to modelStore.state(it) }
         val summary = DefaultModelSet.summarize(states)
-        // 整轮下载失败记在整套名下；单件导入失败记在那一件名下，卡片也要看得到。
-        val error = modelStore.lastDownloadError(DefaultModelSet.ID)
-            ?: members.firstNotNullOfOrNull { modelStore.lastDownloadError(it.id) }
+        // 整轮下载失败记在整套名下；单件导入失败记在那一件名下，卡片也要看
+        // 到（errorMember 指明是哪一件，页面在文案前点名）。
+        var error = modelStore.lastDownloadError(DefaultModelSet.ID)
+        var errorMember: ModelSpec? = null
+        if (error == null) {
+            errorMember = members.firstOrNull { modelStore.lastDownloadError(it.id) != null }
+            error = errorMember?.let { modelStore.lastDownloadError(it.id) }
+        }
         return JSONObject()
             .put("id", DefaultModelSet.ID)
             .put("title", defaultSetTitle())
@@ -1179,6 +1184,7 @@ class SettingsBridge(
             .put("importable", members.any { it.importable })
             .put("errorCode", error?.code ?: "")
             .put("errorDetail", error?.detail ?: "")
+            .put("errorMember", errorMember?.id ?: "")
             .put("state", summary.state)
             .put("ready", summary.ready)
             .put("members", JSONArray().apply {
@@ -1366,7 +1372,7 @@ class SettingsBridge(
     /** 整套下载开跑：按当下还缺的成员排队（已经下好的不重下）。 */
     private fun startModelSetDownload(allowMetered: Boolean): Unit = synchronized(lifecycleLock) {
         if (closed || modelDownloadNetwork != null) return
-        val queue = DefaultModelSet.members(modelStore.manifest()).filter { DefaultModelSet.needsDownload(modelStore.state(it)) }
+        val queue = modelSetQueue()
         if (queue.isEmpty()) {
             pushState()
             return
@@ -1393,9 +1399,16 @@ class SettingsBridge(
         if (id != DefaultModelSet.ID) {
             return modelStore.manifest().models.firstOrNull { it.id == id }?.let { modelRequest(it) }
         }
-        val pending = DefaultModelSet.members(modelStore.manifest()).filter { DefaultModelSet.needsDownload(modelStore.state(it)) }
+        val pending = modelSetQueue()
         if (pending.isEmpty()) return null
         return ModelDownloadRequest(DefaultModelSet.ID, defaultSetTitle(), pending.sumOf { it.totalDownloadBytes })
+    }
+
+    /** 整套还要走一遍下载的成员：没装好的，加上带着失败记录的（比如单个
+     *  成员导入失败后点卡片上的「重新下载」）——download 会逐文件复核、重写
+     *  安装记录并清掉旧错误，和单张卡片的「重新下载」做的是同一件事。 */
+    private fun modelSetQueue(): List<ModelSpec> = DefaultModelSet.members(modelStore.manifest()).filter {
+        DefaultModelSet.needsDownload(modelStore.state(it)) || modelStore.lastDownloadError(it.id) != null
     }
 
     private fun startModelImport(model: ModelSpec, uri: Uri) = synchronized(lifecycleLock) {

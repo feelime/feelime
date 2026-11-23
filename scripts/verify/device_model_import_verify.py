@@ -5,7 +5,9 @@ The model row is found and observed through the settings WebView's DevTools
 oracle, but every action under test is a physical ADB action:
 
 * the model's ``导入模型文件`` button is tapped through
-  :func:`device_height_card_verify.settings_tap`;
+  :func:`device_height_card_verify.settings_tap` (the default plan's three
+  models sit in one card: its ``导入单个模型`` button is tapped first to
+  reveal the member rows, then the member's own ``导入模型文件``);
 * the archive is selected in DocumentsUI from ``Downloads`` (or by its
   visible ASCII search result); and
 * cancellation, rotation, and picker confirmation use Android input/settings
@@ -44,6 +46,10 @@ import device_verify as d
 PKG = d.PKG
 SETTINGS_MARKER = "settings/index.html"
 MODEL_ID = os.environ.get("FEELIME_IMPORT_MODEL_ID", "").strip()
+# The settings page folds the default plan's models into one card whose id is
+# not in the manifest (SettingsBridge.DefaultModelSet); each model is a member
+# row inside it, revealed by the card's own import button.
+DEFAULT_SET_ID = "default-set"
 GOOD_ARCHIVE = os.environ.get("FEELIME_IMPORT_ARCHIVE", "").strip()
 BAD_ARCHIVE = (
     os.environ.get("FEELIME_IMPORT_BAD_ARCHIVE", "").strip()
@@ -83,20 +89,44 @@ def wait_until(read, predicate=lambda value: bool(value), timeout=8.0,
     return None
 
 
-def model_selector():
+def model_selector(member=False):
     # Model IDs originate in the embedded manifest.  Keep the selector
     # construction closed to CSS/JS injection even though the normal IDs are
-    # ASCII slugs.
+    # ASCII slugs.  ``member`` selects the row inside the default plan's card.
     if not re.fullmatch(r"[A-Za-z0-9._-]+", MODEL_ID):
         raise ValueError("FEELIME_IMPORT_MODEL_ID must be an ASCII model ID")
     quoted = json.dumps(MODEL_ID)
+    if member:
+        return f".model-member[data-member-id={quoted}]"
     return f".model[data-id={quoted}]"
 
 
-def model_state():
-    selector = json.dumps(model_selector())
+def model_row_js():
+    """JS expression for the model's row: its own card, or else its member
+    row inside the default plan's card (whichever the page renders)."""
+    return ("(document.querySelector(" + json.dumps(model_selector())
+            + ") || document.querySelector("
+            + json.dumps(model_selector(member=True)) + "))")
+
+
+def row_is_member():
     return settings_eval(
-        "(() => { const row = document.querySelector(" + selector + ");"
+        "!!document.querySelector(" + json.dumps(model_selector(member=True)) + ")"
+    ) is True
+
+
+def member_list_open():
+    value = settings_eval(
+        "(() => { const box = document.querySelector("
+        + json.dumps(f".model[data-id={json.dumps(DEFAULT_SET_ID)}] .model-members")
+        + "); return !!box && !box.hidden; })()"
+    )
+    return value is True
+
+
+def model_state():
+    return settings_eval(
+        "(() => { const row = " + model_row_js() + ";"
         " if (!row) return null;"
         " const status = row.querySelector('.model-status');"
         " const importer = row.querySelector('[data-action=\"import\"]');"
@@ -112,8 +142,7 @@ def voice_page_ready():
     return settings_eval(
         "(() => ({ready: !!window.FeelimeSettings,"
         " page: [...document.querySelectorAll('.page')].find(p => !p.hidden)"
-        "?.dataset.page || '', row: !!document.querySelector(" +
-        json.dumps(model_selector()) + ")}))()"
+        "?.dataset.page || '', row: !!" + model_row_js() + "}))()"
     )
 
 
@@ -456,9 +485,17 @@ def open_import_picker():
     if not state or state.get("importHidden"):
         return False
     try:
-        tapped = shared.settings_tap(
-            model_selector() + ' [data-action="import"]', wait=0.8
-        )
+        selector = model_selector()
+        if row_is_member():
+            # Member rows start collapsed inside the default plan's card; a
+            # hidden row has no tappable rect, so reveal it through the card's
+            # own import button first.
+            selector = model_selector(member=True)
+            if not member_list_open() and not shared.settings_tap(
+                    model_selector() + ' [data-action="import"]', wait=0.8
+            ):
+                return False
+        tapped = shared.settings_tap(selector + ' [data-action="import"]', wait=0.8)
     except (RuntimeError, ValueError):
         tapped = False
     return tapped and bool(picker_open())

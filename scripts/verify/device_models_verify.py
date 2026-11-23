@@ -5,8 +5,9 @@ This gate exercises the path that the ASR regression APK cannot cover:
 
 * the installed production APK contains a verified model manifest;
 * SetupActivity's real voice-settings page is opened;
-* every model's real ``Download``/``下载`` button is activated through
-  ``input tap``;
+* every model card's real ``Download``/``下载`` button is activated through
+  ``input tap`` (the default plan's three models share one card,
+  ``default-set``: one tap downloads all three in sequence);
 * a metered-network consent card is handled through physical ADB taps;
 * the native files and INSTALL.json agree with the embedded manifest; and
 * the production keyboard can enter the listening state after the download.
@@ -32,8 +33,12 @@ import fv_common as shared
 import device_verify as d
 
 
-PKG = "com.feelime.ime"
+PKG = d.PKG  # FEELIME_PKG explicit > .dev when installed > release name
 SETTINGS_MARKER = "settings/index.html"
+# The settings page folds the default plan's three models into one card; its
+# id is not in the manifest (SettingsBridge.DefaultModelSet).
+DEFAULT_SET_ID = "default-set"
+DEFAULT_SET_ROLES = ("asr-streaming", "asr-final", "punctuation")
 MODEL_TIMEOUT_SECONDS = int(os.environ.get("FEELIME_MODEL_TIMEOUT_S", "1200"))
 VOICE_TIMEOUT_SECONDS = int(os.environ.get("FEELIME_VOICE_TIMEOUT_S", "240"))
 MIB = 1024 * 1024
@@ -492,7 +497,7 @@ def physical_mic_point():
 
 
 def voice_smoke():
-    d.shell("pm grant com.feelime.ime android.permission.RECORD_AUDIO 2>/dev/null")
+    d.shell(f"pm grant {PKG} android.permission.RECORD_AUDIO 2>/dev/null")
     d.app_hard_reset()
     keyboard = d.fresh_kb(refocus=True)
     if not keyboard:
@@ -552,8 +557,17 @@ def main():
                "fresh thin install required; clear only files/models before retry")
         return 1
 
-    by_id = {model.get("id"): model for model in models}
     expected_ids = [model.get("id") for model in models]
+    # Cards to tap, in page order: the default plan's three models behind one
+    # card, every other model on its own card.  Taps and status reads go by
+    # card; the on-disk checks below still cover every member.
+    set_members = [model for model in models if model.get("role") in DEFAULT_SET_ROLES]
+    models_by_row = {DEFAULT_SET_ID: set_members}
+    models_by_row.update(
+        (model.get("id"), [model])
+        for model in models if model.get("role") not in DEFAULT_SET_ROLES
+    )
+    row_ids = list(models_by_row)
     record("embedded manifest contains streaming/final/punctuation models",
            {model.get("role") for model in models} >= {"asr-streaming", "asr-final", "punctuation"},
            ", ".join(expected_ids))
@@ -576,10 +590,10 @@ def main():
     rows = []
     while time.monotonic() < rows_deadline:
         rows = model_states()
-        if {entry.get("id") for entry in rows} >= set(expected_ids):
+        if {entry.get("id") for entry in rows} >= set(row_ids):
             break
         time.sleep(1.0)
-    if {entry.get("id") for entry in rows} < set(expected_ids):
+    if {entry.get("id") for entry in rows} < set(row_ids):
         record("voice model rows rendered", False, diagnostic_snapshot())
         return 1
     record("voice model rows rendered", True)
@@ -587,7 +601,7 @@ def main():
     states = {entry.get("id"): entry.get("status", "") for entry in model_states()}
     non_missing = {
         model_id: states.get(model_id, "")
-        for model_id in expected_ids
+        for model_id in row_ids
         if not status_is_missing(states.get(model_id, ""))
     }
     if non_missing:
@@ -596,7 +610,7 @@ def main():
         return 1
     record("thin model download starts from missing models", True, str(states))
 
-    for model_id in expected_ids:
+    for model_id in row_ids:
         before = {entry.get("id"): entry.get("status", "") for entry in model_states()}
         before_note = model_note()
         baseline_snapshot, baseline_detail = device_model_snapshot()
@@ -613,9 +627,9 @@ def main():
                    f"model={model_id}; {diagnostic_snapshot(before)}")
             return 1
         tapped_model_id = model_id
-        if tapped_model_id not in by_id:
+        if tapped_model_id not in models_by_row:
             record("real settings download tap", False,
-                   f"unknown model id={tapped_model_id}; "
+                   f"unknown card id={tapped_model_id}; "
                    + diagnostic_snapshot(before))
             return 1
 
@@ -663,16 +677,17 @@ def main():
                    diagnostic_snapshot(after))
             return 1
         record(f"real settings download tap: {downloaded_id}", True)
-        ok, detail = device_file_checks(by_id[downloaded_id])
-        record(f"{downloaded_id} files and INSTALL.json match manifest", ok, detail)
-        if not ok:
-            record(f"{downloaded_id} download failure diagnostic", False,
-                   diagnostic_snapshot(after))
-            return 1
+        for model in models_by_row[downloaded_id]:
+            ok, detail = device_file_checks(model)
+            record(f"{model.get('id')} files and INSTALL.json match manifest", ok, detail)
+            if not ok:
+                record(f"{model.get('id')} download failure diagnostic", False,
+                       diagnostic_snapshot(after))
+                return 1
 
     final_states = {entry.get("id"): entry.get("status", "") for entry in model_states()}
     all_installed = all(status_is_installed(final_states.get(model_id, ""))
-                        for model_id in expected_ids)
+                        for model_id in row_ids)
     record("all manifest models show verified installed", all_installed,
            str(final_states) if all_installed else diagnostic_snapshot(final_states))
     if not all_installed:

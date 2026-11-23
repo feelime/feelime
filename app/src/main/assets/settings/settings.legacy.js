@@ -854,6 +854,7 @@ const I18N = {
     "model.importing": "\u6B63\u5728\u8BFB\u53D6\u6A21\u578B\u6587\u4EF6\u2026",
     "model.memberDownloading": "\u4E0B\u8F7D\u4E2D\u2026",
     "model.partial": "\u90E8\u5206\u5C31\u7EEA\uFF08{ready}/{total}\uFF09",
+    "model.memberError": "{name}\uFF1A{message}",
     "model.importValidating": "\u6B63\u5728\u9A8C\u8BC1\u6A21\u578B\u6587\u4EF6\u2026",
     "model.importInstalling": "\u6B63\u5728\u5B89\u88C5\u5DF2\u9A8C\u8BC1\u6A21\u578B\u2026",
     "model.importFormat": "\u4EC5\u652F\u6301\u4E0E\u5185\u7F6E\u6E05\u5355\u5BF9\u5E94\u7684\u5B98\u65B9\u6A21\u578B tar.bz2 \u6216 zip \u5F52\u6863\u3002",
@@ -1752,6 +1753,7 @@ const I18N = {
     "model.importing": "Reading model file\u2026",
     "model.memberDownloading": "Downloading\u2026",
     "model.partial": "Partly ready ({ready}/{total})",
+    "model.memberError": "{name}: {message}",
     "model.importValidating": "Verifying model file\u2026",
     "model.importInstalling": "Installing verified model\u2026",
     "model.importFormat": "Only official tar.bz2 or zip archives matching the built-in model list are accepted.",
@@ -3199,7 +3201,7 @@ function updateModelRow(node, model) {
   switch (model.state) {
     case "built_in":
       if (model.errorCode) {
-        status.textContent = eventText(model, "error.MODEL_DOWNLOAD_FAILED");
+        status.textContent = modelErrorText(model);
         status.classList.add("bad");
         download.textContent = t("model.redownload");
         download.hidden = false;
@@ -3210,7 +3212,7 @@ function updateModelRow(node, model) {
       break;
     case "installed":
       if (model.errorCode) {
-        status.textContent = eventText(model, "error.MODEL_DOWNLOAD_FAILED");
+        status.textContent = modelErrorText(model);
         status.classList.add("bad");
         download.textContent = t("model.redownload");
         download.hidden = false;
@@ -3237,14 +3239,14 @@ function updateModelRow(node, model) {
       importer.hidden = true;
       break;
     case "broken":
-      status.textContent = model.errorCode ? eventText(model, "error.MODEL_DOWNLOAD_FAILED") : t("model.broken");
+      status.textContent = model.errorCode ? modelErrorText(model) : t("model.broken");
       status.classList.add("bad");
       download.textContent = t("model.redownload");
       download.hidden = false;
       break;
     case "partial":
       if (model.errorCode) {
-        status.textContent = eventText(model, "error.MODEL_DOWNLOAD_FAILED");
+        status.textContent = modelErrorText(model);
         status.classList.add("bad");
       } else {
         status.textContent = t("model.partial", { ready: model.ready, total: members ? members.length : 0 });
@@ -3254,7 +3256,7 @@ function updateModelRow(node, model) {
       break;
     default:
       if (model.errorCode) {
-        status.textContent = eventText(model, "error.MODEL_DOWNLOAD_FAILED");
+        status.textContent = modelErrorText(model);
         status.classList.add("bad");
         download.textContent = t("model.redownload");
       } else {
@@ -3286,6 +3288,7 @@ function renderModelMembers(node, model) {
       const importer = document.createElement("button");
       importer.type = "button";
       importer.className = "btn small";
+      importer.dataset.action = "import";
       importer.textContent = t("model.import");
       importer.setAttribute("aria-label", `${t("model.import")}: ${modelTitle(member)}`);
       importer.addEventListener("click", () => {
@@ -3299,6 +3302,12 @@ function renderModelMembers(node, model) {
   });
 }
 __name(renderModelMembers, "renderModelMembers");
+function modelErrorText(model) {
+  const message = eventText(model, "error.MODEL_DOWNLOAD_FAILED");
+  const member = model.errorMember && (model.members || []).find((item) => item.id === model.errorMember);
+  return member ? t("model.memberError", { name: modelTitle(member), message }) : message;
+}
+__name(modelErrorText, "modelErrorText");
 function memberStatusText(member) {
   if (member.errorCode) return eventText(member, "error.MODEL_DOWNLOAD_FAILED");
   switch (member.state) {

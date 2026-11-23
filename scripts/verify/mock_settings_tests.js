@@ -3633,7 +3633,7 @@ test('the default plan renders as one card: Download and Delete act on the set, 
     actions[3].click();
     equal(world.native.of('openModelDocument').length, 0, 'the set itself is never imported');
     equal(list.hidden, false, 'members expanded');
-    list.querySelector('[data-member-id="paraformer-zh-small"] button').click();
+    list.querySelector('[data-member-id="paraformer-zh-small"] [data-action="import"]').click();
     equal(world.lastCall('openModelDocument').args, ['paraformer-zh-small', world.token], 'member import targets the member');
 
     // 下载中：整套一个进度条，进度行点名正在下的那一件。
@@ -3665,6 +3665,17 @@ test('the default plan renders as one card: Download and Delete act on the set, 
     world.push({ ...BASE_STATE, models: [set('partial', members, { downloadBytes: 100 * MB, errorCode: 'MODEL_NETWORK_CHANGED', errorDetail: '' })] });
     equal(row.querySelector('.model-status').textContent, '网络已变化，下载已暂停；请重新确认后重试。', 'set error copy');
     equal(row.querySelector('.model-status').className, 'model-status bad', 'set error style');
+
+    // 某个成员导入失败（三件其实都在）：卡片点名是哪一件，成员行照常显示错误。
+    const failed = { ...members[1], state: 'installed', errorCode: 'MODEL_IMPORT_FAILED', errorDetail: 'bad zip' };
+    world.push({ ...BASE_STATE, models: [set('installed', [members[0], failed, { ...members[2], state: 'installed' }],
+        { ready: 3, errorCode: 'MODEL_IMPORT_FAILED', errorDetail: 'bad zip', errorMember: 'paraformer-zh-small' })] });
+    equal(row.querySelector('.model-status').textContent,
+        '整句纠错识别：模型导入失败，请检查官方归档格式后重试。 bad zip', 'member error names the member');
+    equal(row.querySelector('.model-status').className, 'model-status bad', 'member error style on the card');
+    equal(row.querySelector('[data-member-id="paraformer-zh-small"] .model-status').textContent,
+        '模型导入失败，请检查官方归档格式后重试。 bad zip', 'member row keeps its own error');
+    equal(row.querySelectorAll('.model-actions .btn')[0].hidden, false, 'redownload offered to repair the member');
 
     // 英文界面照常。
     world.push({ ...BASE_STATE, uiLanguage: 'en', uiLocale: 'en', models: [set('partial', members, { downloadBytes: 100 * MB })] });

@@ -749,6 +749,7 @@ const I18N = {
         "model.importing": "正在读取模型文件…",
         "model.memberDownloading": "下载中…",
         "model.partial": "部分就绪（{ready}/{total}）",
+        "model.memberError": "{name}：{message}",
         "model.importValidating": "正在验证模型文件…",
         "model.importInstalling": "正在安装已验证模型…",
         "model.importFormat": "仅支持与内置清单对应的官方模型 tar.bz2 或 zip 归档。",
@@ -1646,6 +1647,7 @@ const I18N = {
         "model.importing": "Reading model file…",
         "model.memberDownloading": "Downloading…",
         "model.partial": "Partly ready ({ready}/{total})",
+        "model.memberError": "{name}: {message}",
         "model.importValidating": "Verifying model file…",
         "model.importInstalling": "Installing verified model…",
         "model.importFormat": "Only official tar.bz2 or zip archives matching the built-in model list are accepted.",
@@ -3268,7 +3270,7 @@ function updateModelRow(node, model) {
     switch (model.state) {
         case "built_in":
             if (model.errorCode) {
-                status.textContent = eventText(model, "error.MODEL_DOWNLOAD_FAILED");
+                status.textContent = modelErrorText(model);
                 status.classList.add("bad");
                 download.textContent = t("model.redownload");
                 download.hidden = false;
@@ -3279,7 +3281,7 @@ function updateModelRow(node, model) {
             break;
         case "installed":
             if (model.errorCode) {
-                status.textContent = eventText(model, "error.MODEL_DOWNLOAD_FAILED");
+                status.textContent = modelErrorText(model);
                 status.classList.add("bad");
                 download.textContent = t("model.redownload");
                 download.hidden = false;
@@ -3307,7 +3309,7 @@ function updateModelRow(node, model) {
             break;
         case "broken":
             status.textContent = model.errorCode ?
-                eventText(model, "error.MODEL_DOWNLOAD_FAILED") : t("model.broken");
+                modelErrorText(model) : t("model.broken");
             status.classList.add("bad");
             download.textContent = t("model.redownload");
             download.hidden = false;
@@ -3315,7 +3317,7 @@ function updateModelRow(node, model) {
         case "partial":
             // 整套卡片：有的成员下好了、有的还没有（下到一半失败或换网也落在这）。
             if (model.errorCode) {
-                status.textContent = eventText(model, "error.MODEL_DOWNLOAD_FAILED");
+                status.textContent = modelErrorText(model);
                 status.classList.add("bad");
             } else {
                 status.textContent = t("model.partial", { ready: model.ready, total: members ? members.length : 0 });
@@ -3325,7 +3327,7 @@ function updateModelRow(node, model) {
             break;
         default:
             if (model.errorCode) {
-                status.textContent = eventText(model, "error.MODEL_DOWNLOAD_FAILED");
+                status.textContent = modelErrorText(model);
                 status.classList.add("bad");
                 download.textContent = t("model.redownload");
             } else {
@@ -3359,6 +3361,7 @@ function renderModelMembers(node, model) {
             const importer = document.createElement("button");
             importer.type = "button";
             importer.className = "btn small";
+            importer.dataset.action = "import";
             importer.textContent = t("model.import");
             importer.setAttribute("aria-label", `${t("model.import")}: ${modelTitle(member)}`);
             importer.addEventListener("click", () => {
@@ -3370,6 +3373,14 @@ function renderModelMembers(node, model) {
         }
         box.append(row);
     });
+}
+
+/** 卡片上的错误文案。整套卡片的错误可能是某个成员的（比如单个成员导入
+ *  失败）：native 用 errorMember 指明是哪一件，文案前点名。 */
+function modelErrorText(model) {
+    const message = eventText(model, "error.MODEL_DOWNLOAD_FAILED");
+    const member = model.errorMember && (model.members || []).find(item => item.id === model.errorMember);
+    return member ? t("model.memberError", { name: modelTitle(member), message }) : message;
 }
 
 function memberStatusText(member) {
