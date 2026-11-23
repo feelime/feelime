@@ -9,6 +9,8 @@ import sys
 import time
 
 SERIAL = os.environ.get("FEELIME_ADB_SERIAL", os.environ.get("ANDROID_SERIAL", ""))
+if not SERIAL:
+    raise SystemExit("set FEELIME_ADB_SERIAL (adb serial of the test device)")
 
 # debug 构建包名带 .dev 后缀（与正式包共存）：显式 FEELIME_PKG >
 # 设备装了 .dev 用 .dev > 正式包名（与 device_verify._resolve_pkg 同规）。
@@ -21,14 +23,14 @@ def _resolve_pkg():
 
 
 def sh(cmd):
-    return subprocess.run(["adb", "-s", SERIAL] + cmd.split(), capture_output=True, text=True).stdout
+    # 设备端命令必须经过 adb shell：漏掉时 adb 只报 unknown command，stdout
+    # 为空会让包名探测静默回落到正式包。
+    return subprocess.run(["adb", "-s", SERIAL, "shell"] + cmd.split(), capture_output=True, text=True).stdout
 
 
-# 探测要用 sh()，所以放在它后面（原先在前，不设 FEELIME_PKG 直接 NameError）。
+# 探测要用 sh()，所以放在它后面。
 PKG = _resolve_pkg()
 IME_SVC = f"{PKG}/.FeelimeService" if PKG == "com.feelime.ime" else f"{PKG}/com.feelime.ime.FeelimeService"
-if not SERIAL:
-    raise SystemExit("set FEELIME_ADB_SERIAL (adb serial of the test device)")
 
 
 def dump():
