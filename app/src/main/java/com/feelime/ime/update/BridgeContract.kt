@@ -32,6 +32,8 @@ object BridgeContract {
         // Unicode setComposition accepts non-ASCII letters used by accent
         // variants and other locale-specific keyboard parses.
         "unicode-compose-v1",
+        // 分组键盘：已选汉字前缀固化到编辑器 + 剩余码重新开组合。
+        "compose-prefix-v1",
         // #72 只读候选通道：候选浏览走 candidate_list 迭代器取页，不再
         // PAGE_DOWN 挪 selector 高亮（预加载拖走高亮会污染 stable-seg
         // hint，nihlk 第 5 帧病态）。不进键盘 REQUIRED——旧键盘热更到

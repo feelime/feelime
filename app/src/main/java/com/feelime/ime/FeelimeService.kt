@@ -82,17 +82,46 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
      *  the height stale-read until this epoch check fires on show). */
     private var keyboardPrefsEpoch = 0
     private var appliedKeyboardPrefsEpoch = 0
-    /** 最近一次 hello 下发的键位外挂 id（null=26 键）。会话异步换代后
-     *  用它检测键面是否需要补推。 */
-    private var lastHelloAddonId: String? = null
+    /** 最近一次 hello 下发的键盘 id（用于会话异步换代后补推键面）。 */
+    private var lastHelloKeyboardId: String? = null
 
-    /** 上次已应用的外挂配置三元组（布局/外挂可用性/双拼方案）。比较
-     *  基准必须是「上次看到的偏好」，不能拿会话实际 schema 比期望值：
-     *  26 键的内置 schema 与期望 null 永远不等，会让每次无关偏好广播
-     *  都重建会话（进行中的拼音被 commitText 成原串）。 */
-    private var appliedKbLayout: String = "26"
-    private var appliedAddonId: String? = null
+    /** 上次已应用的键盘配置（有效键盘 id / 外挂包版本 / 双拼方案）。
+     *  比较基准是「上次看到的偏好」，不是会话实际 schema：拿 schema 比
+     *  期望值会让无关偏好广播反复重建会话（进行中的拼音被提交成原串）。 */
+    private var appliedKeyboardId: String = ""
+    private var appliedAddonVersion: Int = -1
+    private var appliedAddonContent: String = ""
     private var appliedDpScheme: String = ""
+
+    /** 物理键盘接管或自定义基底时，外挂键盘让位到同模式的内置键盘；
+     *  选择偏好本身保留，拔掉/换回内置后自动恢复。 */
+    private fun effectiveKeyboardId(): String {
+        val id = readCurrentKeyboardId(this)
+        if (com.feelime.ime.engine.KeyboardCatalog.addonId(id) == null) return id
+        val descriptor = com.feelime.ime.engine.KeyboardCatalog.find(this, id)
+            // 包被删除/备份恢复缺包：用已存模式的内置键盘，别让会话
+            // 拿着不存在的 addon id 反复 NOT_INSTALLED 后掉进英文。
+            ?: return runCatching {
+                com.feelime.ime.engine.InputMode.valueOf(
+                    getSharedPreferences(
+                        com.feelime.ime.engine.DoublePinyinScheme.PREF_FILE, MODE_PRIVATE,
+                    ).getString("selected_input_mode", null) ?: "",
+                ).wireName
+            }.getOrDefault(com.feelime.ime.engine.InputMode.DIRECT.wireName)
+        if (descriptor.unavailable != null) return descriptor.inputMode.wireName
+        return id
+    }
+
+    private fun addonVersionOf(id: String): Int {
+        val addonId = com.feelime.ime.engine.KeyboardCatalog.addonId(id) ?: return -1
+        return com.feelime.ime.engine.KeyboardAddonStore.find(this, addonId)?.versionCode ?: -1
+    }
+
+    private fun addonContentOf(id: String): String {
+        val addonId = com.feelime.ime.engine.KeyboardCatalog.addonId(id) ?: return ""
+        val addon = com.feelime.ime.engine.KeyboardAddonStore.find(this, addonId) ?: return ""
+        return addon.contentSha.ifEmpty { "${addon.versionCode}" }
+    }
 
     /** 清掉已落盘的错类型字符串偏好（坏备份导入/旧版本）。运行时读取
      *  都已容错，但坏值继续存在会污染导出，让同一份备份再导入被拒。 */
@@ -102,7 +131,6 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
         val kb = getSharedPreferences(KEYBOARD_PREFS_FILE, MODE_PRIVATE)
         listOf(
             engine to listOf("dp_scheme", "selected_input_mode"),
-            kb to listOf(PREF_KB_LAYOUT, "dp_layout"),
         ).forEach { (prefs, keys) ->
             val bad = keys.filter { key ->
                 prefs.contains(key) &&
@@ -114,6 +142,9 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
                 editor.apply()
             }
         }
+        // 旧 26/14 开关已退役：按用户决定直接忽略（不迁移、不保留行为），
+        // 旧备份恢复带来的值也在启动时清掉，避免死键继续污染导出。
+        kb.edit().remove("kb_layout").remove("dp_layout").apply()
     }
 
     /** 把当前偏好记为「已应用」。任何自己直接重建会话的入口（双拼方案
@@ -121,8 +152,9 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
      *  把这次已完成的切换当成新的变化，再重建一遍（组合中的原串会被
      *  提交）。 */
     private fun noteAppliedConfig() {
-        appliedKbLayout = readKbLayout(this)
-        appliedAddonId = com.feelime.ime.engine.KeyboardAddonStore.active(this)?.id
+        appliedKeyboardId = effectiveKeyboardId()
+        appliedAddonVersion = addonVersionOf(appliedKeyboardId)
+        appliedAddonContent = addonContentOf(appliedKeyboardId)
         appliedDpScheme = com.feelime.ime.engine.DoublePinyinScheme.resolve(this)
     }
 
@@ -130,17 +162,35 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
      *  双拼方案只影响双拼会话：只恢复 dp_scheme 时，全拼会话不重建
      *  （重建会把预热中的原串当成用户确认提交）。 */
     private fun refreshSessionConfig(): Boolean {
-        val layout = readKbLayout(this)
-        val addon = com.feelime.ime.engine.KeyboardAddonStore.active(this)?.id
+        val id = effectiveKeyboardId()
+        val version = addonVersionOf(id)
+        val content = addonContentOf(id)
         val dp = com.feelime.ime.engine.DoublePinyinScheme.resolve(this)
-        val dpMatters = coordinator.currentMode ==
-            com.feelime.ime.engine.InputMode.DOUBLE_PINYIN
-        val changed = layout != appliedKbLayout ||
-            addon != appliedAddonId || (dpMatters && dp != appliedDpScheme)
-        appliedKbLayout = layout
-        appliedAddonId = addon
+        val mode = coordinator.currentMode
+        val dpMatters = mode == com.feelime.ime.engine.InputMode.DOUBLE_PINYIN
+        // contentSha 覆盖「同 versionCode 重装但内容变了」：只比版本号
+        // 会留下新键面配旧引擎的会话。
+        val changed = id != appliedKeyboardId ||
+            version != appliedAddonVersion ||
+            content != appliedAddonContent ||
+            (dpMatters && dp != appliedDpScheme)
+        appliedKeyboardId = id
+        appliedAddonVersion = version
+        appliedAddonContent = content
         appliedDpScheme = dp
         return changed
+    }
+
+    /** 按已生效的键盘配置重建会话（键面与 schema 同源）。 */
+    private fun rebuildSessionForConfig() {
+        val mode = coordinator.currentMode
+        if (mode != com.feelime.ime.engine.InputMode.PINYIN &&
+            mode != com.feelime.ime.engine.InputMode.DOUBLE_PINYIN
+        ) {
+            return
+        }
+        coordinator.setCurrentKeyboardId(effectiveKeyboardId())
+        coordinator.recreateEngineSession { }
     }
     private var assetStore: KeyboardAssetStore? = null
     private var state = VoiceState.IDLE
@@ -567,10 +617,9 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
                 runCatching {
                     com.feelime.ime.engine.RimeTextEngine.reloadGlobal(applicationContext)
                 }
-                val nextAddon =
-                    com.feelime.ime.engine.KeyboardAddonStore.active(this@FeelimeService)?.id
+                coordinator.setCurrentKeyboardId(effectiveKeyboardId())
                 coordinator.recreateEngineSession { }
-                appliedAddonId = nextAddon
+                noteAppliedConfig()
                 pushBridgeHello()
             }
         }
@@ -608,17 +657,25 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
                 (keyboardView?.parent as? View)?.requestLayout()
                 // #39 横屏透明度改窗口涂层，pref 变更即重涂。
                 applyChromeColor()
-                // 键位策略（14 键外挂）变更：键面随 hello 重绘，引擎必须
-                // 同步换成该布局的派生 schema——只换键面会出现「按代表码、
-                // 引擎还认 26 键」的假候选。物理键盘插拔也走这里（外挂
-                // 在接管期间自动让位给 26 键）。
-                if (refreshSessionConfig() &&
-                    (coordinator.currentMode ==
-                        com.feelime.ime.engine.InputMode.PINYIN ||
-                        coordinator.currentMode ==
-                        com.feelime.ime.engine.InputMode.DOUBLE_PINYIN)
+                // 设置页只写 current_keyboard_id：选中另一块键盘（甚至
+                // 换模式，如 Direct → 14 键全拼）时，必须走统一的
+                // selectKeyboard 入口切模式+建会话；只调
+                // rebuildSessionForConfig 会拿旧 currentMode 建引擎，模式
+                // 不符再降级 Direct。
+                val targetId = effectiveKeyboardId()
+                val target = com.feelime.ime.engine.KeyboardCatalog.find(this@FeelimeService, targetId)
+                if (target != null &&
+                    (coordinator.currentKeyboardId != targetId ||
+                        coordinator.currentMode != target.inputMode)
                 ) {
-                    coordinator.recreateEngineSession { }
+                    coordinator.selectKeyboard(target.inputMode, targetId)
+                    noteAppliedConfig()
+                } else if (refreshSessionConfig()) {
+                    // 键盘配置（外挂包版本/双拼方案）变更：键面随 hello
+                    // 重绘，引擎必须同步换成对应 schema——只换键面会出
+                    // 现「按代表码、引擎还认 26 键」的假候选。物理键盘
+                    // 插拔也走这里（外挂接管期间自动让位给内置键盘）。
+                    rebuildSessionForConfig()
                 }
                 // #H 形态档位变更（design §7 六审 P1-6）：重推 hello 之外
                 // 必须重评估 input view 显示（follow↔candidates/full 的
@@ -676,12 +733,9 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
             coordinator.recreateEngineSession {
                 backup.applyPendingUserdb()
                 // 换入完成后基底可用性可能翻转（自定义 → 内置）：把新的
-                // 外挂可用性记为已应用，避免下一次无关广播把这次恢复
-                // 当成新变化再重建一次。
-                onMain {
-                    appliedAddonId = com.feelime.ime.engine.KeyboardAddonStore
-                        .active(this@FeelimeService)?.id
-                }
+                // 键盘配置记为已应用，避免下一次无关广播把这次恢复当成
+                // 新变化再重建一次。
+                onMain { noteAppliedConfig() }
                 // 恢复的 rime-user 已换入：custom_phrase.txt 按恢复后的
                 // json 幂等重派生（老备份可能只有 txt 无 json，或两者
                 // 错代），并广播让引擎重载 + 设置页重读 state——否则设置
@@ -714,17 +768,11 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
                     "window.Feelime.onStoresRestored($values)",
             )
         }
-        // 新 kb_layout/外挂偏好/双拼方案必须同步换会话：否则旧会话继续
-        // 认旧 schema、hello 已让页面画新键面。带 userdb 的恢复也在这里
-        // 推一次 hello——换目录的回调可能因再换代而不执行，恢复的偏好
-        // 不能等一条未必到来的广播；换入完成的广播随后会再对齐一次。
+        // 恢复的当前键盘/双拼方案必须同步换会话：否则旧会话继续认旧
+        // schema、hello 已让页面画新键面。带 userdb 的恢复也在这里推一次
+        // hello——换目录的回调可能因再换代而不执行。
         val configChanged = refreshSessionConfig()
-        if (configChanged && !recreatedForUserdb &&
-            (coordinator.currentMode == com.feelime.ime.engine.InputMode.PINYIN ||
-                coordinator.currentMode == com.feelime.ime.engine.InputMode.DOUBLE_PINYIN)
-        ) {
-            coordinator.recreateEngineSession { }
-        }
+        if (configChanged && !recreatedForUserdb) rebuildSessionForConfig()
         pushBridgeHello()
     }
 
@@ -1056,14 +1104,34 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
                 // 会话切换是异步的（关旧引擎→建新引擎）：重建刚发起时
                 // 推的 hello 仍看到旧 sessionSchemaId。会话真正换到（或
                 // 退出）外挂 schema 后补推一次，键面跟上，不再停在 26。
-                val addonNow = com.feelime.ime.engine.KeyboardAddonStore.helloForSession(
-                    this@FeelimeService,
-                    coordinator.currentMode,
-                    com.feelime.ime.engine.DoublePinyinScheme.resolve(this@FeelimeService),
-                    coordinator.sessionSchemaId,
-                )?.optString("id")
-                if (addonNow != lastHelloAddonId) {
-                    lastHelloAddonId = addonNow
+                val sessionAddon = com.feelime.ime.engine.KeyboardCatalog
+                    .addonForSession(
+                        this@FeelimeService,
+                        coordinator.currentKeyboardId,
+                        coordinator.sessionSchemaId,
+                    )
+                // v2 没有 schema，按当前选中的直出包识别实际键面；否则
+                // 这里永远算成 "direct"，每次引擎事件都会重复推 hello
+                // （codex review P2）。
+                val directAddon = com.feelime.ime.engine.KeyboardCatalog
+                    .addonId(coordinator.currentKeyboardId)
+                    ?.let { com.feelime.ime.engine.KeyboardAddonStore.find(this@FeelimeService, it) }
+                    ?.takeIf { addon ->
+                        addon.formatVersion ==
+                            com.feelime.ime.engine.DirectKeyboardLayout.FORMAT_VERSION &&
+                            addon.inputMode == coordinator.currentMode
+                    }
+                // 预热期不下发外挂键面；READY 后再补推（lastHelloKeyboardId
+                // 记的是实际下发过的键面，否则这里会被当成已推过）。
+                val keyboardNow = if (coordinator.engineWarming) {
+                    coordinator.currentMode.wireName
+                } else {
+                    directAddon?.let { "addon:${it.id}" }
+                        ?: sessionAddon?.let { "addon:${it.id}" }
+                        ?: coordinator.currentMode.wireName
+                }
+                if (keyboardNow != lastHelloKeyboardId) {
+                    lastHelloKeyboardId = keyboardNow
                     pushBridgeHello()
                 }
                 val payload = JSONObject()
@@ -1110,13 +1178,33 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
                 }
                 // #H 返回键盘记忆（codex 二轮 §2.3）：非英文键盘引擎 READY
                 //  成功落地才写——LOADING/降级/密码框强制 Direct 都不污染。
+                // v2 直出键盘也是 DIRECT 模式：身份必须按包记，否则
+                // 「当前键盘↔英文」策略会把它当成英文侧。
+                val activeAddon = com.feelime.ime.engine.KeyboardCatalog
+                    .addonForSession(
+                        this@FeelimeService,
+                        coordinator.currentKeyboardId,
+                        coordinator.sessionSchemaId,
+                    )
+                    ?: com.feelime.ime.engine.KeyboardCatalog
+                        .addonId(coordinator.currentKeyboardId)
+                        ?.let { com.feelime.ime.engine.KeyboardAddonStore.find(this@FeelimeService, it) }
+                        ?.takeIf { addon ->
+                            addon.formatVersion ==
+                                com.feelime.ime.engine.DirectKeyboardLayout.FORMAT_VERSION &&
+                                addon.inputMode == coordinator.currentMode
+                        }
                 if (event.phase == com.feelime.ime.engine.Phase.READY &&
-                    event.stamp.mode != com.feelime.ime.engine.InputMode.DIRECT &&
+                    (event.stamp.mode != com.feelime.ime.engine.InputMode.DIRECT ||
+                        activeAddon != null) &&
                     event.degrade == null
                 ) {
-                    val wire = event.stamp.mode.wireName
-                    if (wire != com.feelime.ime.readQuickReturnMode(this@FeelimeService)) {
-                        com.feelime.ime.writeQuickReturnMode(this@FeelimeService, wire)
+                    // 记住键盘身份而不只是模式：外挂会话要能从英文切回
+                    // 同一块外挂键盘（只记 wireName 会回到内置 26 键）。
+                    val returnId = activeAddon?.let { "addon:${it.id}" }
+                        ?: event.stamp.mode.wireName
+                    if (returnId != com.feelime.ime.readQuickReturnMode(this@FeelimeService)) {
+                        com.feelime.ime.writeQuickReturnMode(this@FeelimeService, returnId)
                     }
                 }
                 // #H 切换在途的完成检测（design §3）：state 载荷的 mode
@@ -1180,11 +1268,11 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
                     requestAssociation(committed)
                 }
             },
-            engineFactory = { mode ->
+            engineFactory = { mode, keyboardId ->
                 // 诊断埋点（issue #12）：会话生命周期起点，与 startEngine/
                 // engineReady 对账（快速切换后 schema 绑定错位的排查）。
-                Diagnostics.log("engine", "factory mode=${mode.wireName}")
-                EngineFactory.create(applicationContext, mode)
+                Diagnostics.log("engine", "factory mode=${mode.wireName} kb=$keyboardId")
+                EngineFactory.create(applicationContext, mode, keyboardId)
             },
             asrGuard = { stopVoice(discardResults = true) },
             mainPoster = { block -> main.post(block) },
@@ -1212,6 +1300,21 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
                     android.text.InputType.TYPE_NULL
             },
         )
+        // 随包 demo：未安装且用户没删过的键盘包走同一安装器，装上即启用
+        // （不切换当前键盘）。删除过的包由 tombstone 挡住，不会复活。
+        background.execute {
+            val added = runCatching {
+                com.feelime.ime.engine.KeyboardAddonStore.ensureBundled(applicationContext)
+            }.getOrDefault(emptyList())
+            if (added.isNotEmpty()) {
+                main.post {
+                    sendBroadcast(
+                        Intent(ACTION_KEYBOARD_PREFS_CHANGED).setPackage(packageName),
+                    )
+                    pushBridgeHello()
+                }
+            }
+        }
     }
 
     /** survives process death via SharedPreferences. */
@@ -1225,10 +1328,23 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
             override fun load(): com.feelime.ime.engine.InputMode? {
                 // 错类型（坏备份/旧版本）时 getString 会抛异常；协调器
                 // 构造时就读这个值，必须整段容错，否则 IME 起不来。
+                // 键盘 id 是更具体的真相：外挂不可用/包缺失时
+                // effectiveKeyboardId 已回落到同模式内置 id，模式取它
+                // 才能保证冷启动的引擎与键面一致（旧 selected_input_mode
+                // 可能还是切换前的模式）。
+                val id = effectiveKeyboardId()
+                com.feelime.ime.engine.KeyboardCatalog.find(this@FeelimeService, id)
+                    ?.let { return it.inputMode }
                 val name = runCatching {
                     prefs.getString("selected_input_mode", null)
                 }.getOrNull() ?: return null
                 return runCatching { com.feelime.ime.engine.InputMode.valueOf(name) }.getOrNull()
+            }
+
+            override fun loadKeyboardId(): String? = effectiveKeyboardId()
+
+            override fun saveKeyboardId(id: String) {
+                writeCurrentKeyboardId(this@FeelimeService, id)
             }
         }
     }
@@ -1282,14 +1398,22 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
                     request: WebResourceRequest,
                 ): WebResourceResponse? {
                     val url = request.url
+                    val requestPath = url.path.orEmpty()
                     if (url.scheme != "https" || url.host != LOCAL_HOST ||
-                        !url.path.orEmpty().startsWith("/keyboard/")
+                        (!requestPath.startsWith("/keyboard/") &&
+                            !requestPath.startsWith("/addon-face/"))
                     ) return blocked()
+                    // v2 共用键面只认 APK 内的精确路径，热更键盘目录
+                    // 不能影响它。
+                    if (requestPath.startsWith("/addon-face/")) {
+                        return KeyboardAssetStore.sharedResponse(this@FeelimeService, requestPath)
+                            ?: blocked()
+                    }
                     // 用户字体（issue #70）：/keyboard/fonts/<digest>/face.css
                     // 与字体二进制。digest 不匹配当前导入（未导入/换过/丢失）
                     // 一律 404——WebView 对 @font-face 404 的行为就是逐字回退
                     // 字体栈，键盘功能不受影响。
-                    val path = url.path.orEmpty()
+                    val path = requestPath
                     if (path.startsWith(BackgroundImageStore.PREFIX)) {
                         return BackgroundImageStore.response(this@FeelimeService, path) ?: blocked()
                     }
@@ -2965,14 +3089,7 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
             assertCutoutMode()
             // 物理键盘插拔走 configuration 变化：外挂会话让位/恢复 26 键，
             // 键面与 schema 必须同步重建。
-            if (refreshSessionConfig() &&
-                (coordinator.currentMode ==
-                    com.feelime.ime.engine.InputMode.PINYIN ||
-                    coordinator.currentMode ==
-                    com.feelime.ime.engine.InputMode.DOUBLE_PINYIN)
-            ) {
-                coordinator.recreateEngineSession { }
-            }
+            if (refreshSessionConfig()) rebuildSessionForConfig()
             pushBridgeHello()
             pushState()
         }
@@ -2986,15 +3103,47 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
         }
         val landscape =
             resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
-        // 键面数据只认会话实际 schema；顺带记录本次下发结果，供会话
-        // 异步换代后的补推判定。
-        val kbAddonNow = com.feelime.ime.engine.KeyboardAddonStore.helloForSession(
+        // 键面数据只认会话实际 schema：外挂会话真正建起来、且与当前选中
+        // 的键盘/方案一致时才下发 rows；安装失败、降级、物理键盘让位时
+        // 键面回落 26，和引擎同一个真相。
+        val sessionAddon = com.feelime.ime.engine.KeyboardCatalog.addonForSession(
             this,
-            coordinator.currentMode,
-            com.feelime.ime.engine.DoublePinyinScheme.resolve(this),
+            coordinator.currentKeyboardId,
             coordinator.sessionSchemaId,
         )
-        lastHelloAddonId = kbAddonNow?.optString("id")
+        // v2 直出包没有 schema/引擎产物，身份本身就是会话依据；Direct
+        // 会话同步起跑（不 warmup），只需核对当前选中与模式。
+        val directAddon = com.feelime.ime.engine.KeyboardCatalog
+            .addonId(coordinator.currentKeyboardId)
+            ?.let { com.feelime.ime.engine.KeyboardAddonStore.find(this, it) }
+            ?.takeIf { addon ->
+                addon.formatVersion == com.feelime.ime.engine.DirectKeyboardLayout.FORMAT_VERSION &&
+                    coordinator.currentKeyboardId == "addon:${addon.id}" &&
+                    addon.inputMode == coordinator.currentMode
+            }
+        val faceAddon = directAddon ?: sessionAddon?.takeIf { addon ->
+            // 会话还在异步预热时不下发外挂键面：键面必须等引擎真的
+            // 建在该 schema 上（LOADING 阶段键面先行的假候选回归）。
+            !coordinator.engineWarming &&
+                coordinator.currentKeyboardId == "addon:${addon.id}" &&
+                addon.inputMode == coordinator.currentMode &&
+                addon.variants.values.any { it.schemaId == coordinator.sessionSchemaId }
+        }
+        val keyboardPayload = faceAddon?.let { addon ->
+            JSONObject()
+                .put("id", "addon:${addon.id}")
+                .put("name", JSONObject().put("zh", addon.nameZh).put("en", addon.nameEn))
+                .put("short", JSONObject().put("zh", addon.shortZh).put("en", addon.shortEn))
+                .put("rows", addon.rows)
+                .put("alts", org.json.JSONObject(addon.alts as Map<*, *>))
+                .put("inputMode", addon.inputMode.wireName)
+                .put("schemes", JSONArray(addon.variants.keys.toList()))
+                .put("formatVersion", addon.formatVersion)
+        } ?: JSONObject.NULL
+        val keyboardCatalogNow = com.feelime.ime.engine.KeyboardCatalog
+            .catalogJson(this, coordinator.currentKeyboardId)
+        lastHelloKeyboardId =
+            faceAddon?.let { "addon:${it.id}" } ?: coordinator.currentMode.wireName
         val payload = JSONObject()
             .put("nativeApiVersion", NATIVE_API_VERSION)
             .put("capabilities", JSONArray(CAPABILITIES.toList()))
@@ -3132,11 +3281,11 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
             .put("themeL", readThemeL(this))
             .put("keyL", readKeyL(this))
             .put("toolbarLayout", readToolbarLayout(this))
-            .put("kbLayout", readKbLayout(this))
-            // 可加载键位策略（14 键等）：键面数据随 hello 下发，核心不再
-            // 内置分组布局。只认会话实际使用的 schema——安装失败/降级/
-            // 硬键盘让位时这里是 null，键面回落 26，和引擎同一个真相。
-            .put("kbAddon", kbAddonNow)
+            // 键盘身份与目录：菜单/快捷对/键面都按 id 对齐。`keyboard`
+            // 只在外挂会话真正生效时携带 rows，否则为 null（26 键面）。
+            .put("keyboardId", coordinator.currentKeyboardId)
+            .put("keyboards", keyboardCatalogNow)
+            .put("keyboard", keyboardPayload)
             .put("spaceHoldTap", readSpaceHoldTap(this))
             .put("voiceOnSpace", readVoiceOnSpace(this))
             .put("associationOn", readAssociation(this))
@@ -3678,8 +3827,11 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
             // 硬键接管与配置回调赛跑：会话仍是外挂 schema（分组代表码
             // prism）时，物理键的 26 键原码会被当成代表码吞错词。这一枚
             // 按字面落地，配置变化随后把会话换回 26。
-            if (com.feelime.ime.engine.KeyboardAddonStore
-                    .isAddonSchema(coordinator.sessionSchemaId)
+            if (com.feelime.ime.engine.KeyboardCatalog.addonForSession(
+                    applicationContext,
+                    coordinator.currentKeyboardId,
+                    coordinator.sessionSchemaId,
+                ) != null
             ) {
                 Diagnostics.log("hwkey", "charOnAddonSession literal")
                 coordinator.pasteExternal(char)
@@ -4051,6 +4203,20 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
             coordinator.setComposition(keys)
         }
 
+        /** 分组键盘：先把显示域里已选的汉字前缀固化到编辑器，再用剩余
+         *  码开新组合（详见 coordinator.commitCompositionPrefix）。 */
+        @JavascriptInterface
+        fun commitCompositionPrefix(prefix: String, keys: String, token: String) =
+            guarded(token, limited = false) {
+                if (!isValidCommitPayload(prefix) ||
+                    !BridgeContract.isValidComposition(keys)
+                ) {
+                    rejectedCalls += 1
+                    return@guarded
+                }
+                coordinator.commitCompositionPrefix(prefix, keys)
+            }
+
         /** 按键声音/触感（issue #5 问题 2；issue #15 真机返工；#30-2 三风格）：
          *  直接走 Vibrator/ToneGenerator 自播通道。原先 View 层的
          *  performHapticFeedback(FLAG_IGNORE_GLOBAL_SETTING) 在 Android 14+
@@ -4318,12 +4484,6 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
                         (value.startsWith("dsl:") && value.length <= 4 + 128)
                     if (!ok) return@guarded
                     keyboardPrefs.edit().putString(PREF_SPACE_HOLD_TAP, value).commit()
-                    ACTION_KEYBOARD_PREFS_CHANGED
-                }
-                "kbLayout" -> {
-                    // 字母键盘布局（"26"|"14"，拼音/双拼/英文）。
-                    if (value !in listOf("26", "14")) return@guarded
-                    keyboardPrefs.edit().putString(PREF_KB_LAYOUT, value).commit()
                     ACTION_KEYBOARD_PREFS_CHANGED
                 }
                 "bottomPad" -> {
@@ -4729,6 +4889,88 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
                 }
                 else -> Unit
             }
+            pushBridgeHello()
+        }
+
+        /** 键盘页选中的键盘（内置 id 或 `addon:<pkgId>`）。外挂按包内
+         *  方案解析 schema；会话真正建起来之前键面不会提前换。 */
+        @JavascriptInterface
+        fun selectKeyboard(id: String, token: String) = guarded(token, limited = false) {
+            if (id.length > 200) {
+                rejectedCalls += 1
+                return@guarded
+            }
+            val descriptor = com.feelime.ime.engine.KeyboardCatalog
+                .find(this@FeelimeService, id)
+            if (descriptor == null || descriptor.unavailable != null) {
+                pushState(
+                    message = t(
+                        this@FeelimeService,
+                        "该键盘当前不可用（物理键盘接管或自定义词库不兼容）",
+                        "This keyboard is unavailable (hardware keyboard or custom dictionary)",
+                    ),
+                    messageCode = "KEYBOARD_UNAVAILABLE",
+                )
+                return@guarded
+            }
+            if (!descriptor.addon && !engineDataReady(descriptor.inputMode.wireName)) {
+                pushState(
+                    message = t(
+                        this@FeelimeService,
+                        "该输入法正在准备语言数据，请稍后再试",
+                        "Language data is still being prepared. Try again shortly",
+                    ),
+                    messageCode = "ENGINE_DATA_PREPARING",
+                )
+                return@guarded
+            }
+            var scheme = com.feelime.ime.engine.DoublePinyinScheme.resolve(this@FeelimeService)
+            if (descriptor.addon &&
+                descriptor.inputMode == com.feelime.ime.engine.InputMode.DOUBLE_PINYIN
+            ) {
+                val addon = descriptor.addonData ?: return@guarded
+                if (scheme !in addon.variants) {
+                    val only = com.feelime.ime.engine.KeyboardCatalog.onlyScheme(addon)
+                    if (only == null) {
+                        pushState(
+                            message = t(
+                                this@FeelimeService,
+                                "该键盘仅支持：${addon.variants.keys.joinToString("、")}",
+                                "This keyboard supports: ${addon.variants.keys.joinToString(", ")}",
+                            ),
+                            messageCode = "SCHEME_UNSUPPORTED",
+                        )
+                        return@guarded
+                    }
+                    com.feelime.ime.engine.DoublePinyinScheme.set(this@FeelimeService, only)
+                    scheme = only
+                }
+            }
+            val resolved = runCatching {
+                com.feelime.ime.engine.KeyboardCatalog
+                    .resolve(this@FeelimeService, id, scheme)
+            }.getOrElse { error ->
+                pushState(
+                    message = error.message ?: "Keyboard unavailable",
+                    messageCode = "KEYBOARD_UNAVAILABLE",
+                )
+                return@guarded
+            }
+            // 持久化由协调器在真正接受选择后负责：密码框拒绝时不能
+            // 先把偏好改走（codex review P2）。
+            when (coordinator.selectKeyboard(resolved.mode, resolved.id)) {
+                TextInputCoordinator.ModeSelectionResult.BLOCKED_SENSITIVE_EDITOR ->
+                    pushState(
+                        message = t(
+                            this@FeelimeService,
+                            "密码输入框只能使用英文键盘",
+                            "Password fields only support English Direct",
+                        ),
+                        messageCode = "SENSITIVE_EDITOR_DIRECT_ONLY",
+                    )
+                else -> Unit
+            }
+            noteAppliedConfig()
             pushBridgeHello()
         }
 

@@ -1,181 +1,229 @@
-# 可加载键位策略（分组键位 / 14 键等）
+# 可加载键盘（独立键盘包）
 
-状态：首版 demo（2026-11-22）。核心只实现机制，键行、分组、代表键与派生
-schema 都是 `keyboard-addons/<id>/` 下的数据；换布局不改输入法核心。
+状态：2026-11-22 重构。键盘是**一等身份**，不是模式里的开关：内置键盘
+（直接复用模式名）与外部键盘包（`addon:<pkgId>`）并列，菜单、快捷对、
+排序、备份恢复、快捷切换对它们一视同仁。
 
-## 1. 边界
+## 1. 身份与边界
 
-- 核心负责：策略加载与校验、键面渲染、代表码发键、按「模式 × 双拼方案」
-  解析 schema、把产物落到 librime 能读的位置、与引擎会话同步切换。
-- 外挂负责：`layout.json`（键行/分组/适用模式）、每个方案的
-  `schema.yaml` + `prism.bin`、`manifest.json`（哈希与基底 table 哈希）。
-- 输入法不新增 `InputMode`；14 键仍是 pinyin / double-pinyin 模式。
+- 内置键盘 id = 现有模式 `wireName`：`direct`、`pinyin`、
+  `double-pinyin`、`t9`、`stroke`、`flypy`、`japanese`、`french`、
+  `russian`、`handwriting`。存量菜单/快捷对值天然兼容。
+- 外挂键盘 id = `addon:<packageId>`，一个 zip 只装一块键盘。
+- 不新增 `InputMode`：模式由键盘描述符推导，一个包只声明一个
+  `inputMode`。14 键全拼与 14 键双拼是两个独立包，分别演示单模式与
+  多双拼方案。
+- `KeyboardCatalog` 负责把「id → 键盘描述符」解析成不可变结果（模式、
+  可用性、方案、schema、键行）；引擎、键面、hello 共用同一份真相。
+- 当前选择存原生 pref `current_keyboard_id`（`feelime_keyboard`）；
+  `selected_input_mode` 继续写解析后的模式，作为兼容与降级依据。
 
-## 2. 数据契约
+## 2. 包格式（zip）
 
 ```
-keyboard-addons/<id>/
-  layout.json
-  manifest.json
-  schemas/<schema_id>.schema.yaml
-  schemas/<schema_id>.prism.bin
+manifest.json
+layout.json
+schemas/<scheme>/<schemaId>.schema.yaml
+schemas/<scheme>/<schemaId>.prism.bin
+manifest.sig        # 可选，Ed25519(base64)
 ```
 
-`layout.json`：
+`manifest.json` 关键字段：
 
 ```json
 {
   "formatVersion": 1,
-  "id": "kb14",
-  "version": "1.0.2",
-  "modes": ["pinyin", "double-pinyin"],
-  "rows": [
-    { "keys": ["qw", "er", "ty", "ui", "op"] },
-    { "keys": ["as", "df", "gh", "jk", "l"], "indent": true },
-    { "keys": ["zx", "cv", "bn", "m"], "shift": true, "backspace": true }
+  "id": "org.feelime.group14.pinyin",
+  "name": {"zh": "14 键全拼", "en": "14-key Pinyin"},
+  "short": {"zh": "14拼", "en": "14P"},
+  "versionCode": 1,
+  "versionName": "1.0.0",
+  "inputMode": "pinyin",
+  "variants": [
+    {"scheme": "pinyin", "schemaId": "kb_241f6109d1_v1_pinyin",
+     "schema": "schemas/pinyin/....schema.yaml",
+     "prism": "schemas/pinyin/....prism.bin",
+     "baseTableSha256": "<随包 luna_pinyin.table.bin 的 sha>"}
   ],
-  "schemas": {
-    "pinyin": "luna_pinyin_kb14",
-    "ziranma": "ziranma_double_pinyin_kb14",
-    "flypy": "double_pinyin_flypy_kb14",
-    "sogou": "double_pinyin_sogou_kb14",
-    "ziguang": "double_pinyin_ziguang_kb14"
-  }
+  "files": [{"path": "layout.json", "bytes": 703, "sha256": "..."}],
+  "requires": {"layoutApi": 1, "engineDataAbi": 1}
 }
 ```
 
-- 一个分组 = 一个物理键；组首字母是代表码，整块触区只发代表码。
-- `modes` 是输入模式名（`wireName`），`schemas` 的键是双拼方案 id
-  （`pinyin` 槽位给全拼）。
-- `manifest.json` 的 `tableSha256` 必须是随包 `luna_pinyin.table.bin` 的
-  哈希：prism 里的音节编号与该 table 耦合，源漂移会静默错词。
+- `variants` 的 scheme 集合就是支持范围：全拼包只有 `pinyin`，双拼包
+  可以是 `ziranma/flypy/sogou/ziguang` 的任意子集。
+- schema id 必须按「包 id 短哈希 + versionCode + scheme」命名，避免
+  两个包写同名文件。
+- `layout.json` 带键行与 `variants`（scheme → schemaId），安装器核对
+  manifest/layout/schema 三方一致；键行是分组，一个分组 = 一个物理键，
+  组首字母是代表码，整块触区只发代表码。
+- `baseTableSha256` 必须等于随包 table；存在自定义基底
+  （`rime-user/build/luna_pinyin.table.bin`）时该外挂标记不可用。
 
-## 3. 引擎侧投影
+## 3. 安装、启用、删除
 
-生成器在基底 schema 的 `speller/algebra` 末尾追加**一条 xlit**，把组内
-每个字母映射到代表码：
+存储：`filesDir/keyboard-addons/packages/<safeId>/<versionCode>/` 不可变
+版本目录；`registry.json` 原子写入，记录方案、文件归属、来源、签名状态。
+schemas 部署到 `rime-user/build/`（librime 只读 deployed config）。
+
+安装事务：下载/复制到私有临时文件 → 校验（路径穿越、重复项、符号链接、
+zip ≤32MB / 解压 ≤64MB / 单文件 ≤32MB / ≤128 项、逐文件长度+SHA、
+schema_id/prism 引用、table 哈希、可选签名）→ staging 解压复核 → rename
+版本目录 → 部署 schema/prism → 提交 registry。失败清理 staging，旧版本
+不动。
+
+- URL 安装：设置页输入 `https://` 直链，后台下载（仅 https，重定向后仍
+  必须 https），进度/错误事件回推。
+- 本地安装：`SetupActivity` 的 SAF launcher 把文档复制成临时文件后走
+  同一安装器。
+- 签名可选；有 `manifest.sig` 就验，失败发警告事件，用户确认后可继续
+  （提醒不阻断），registry 记录签名状态。
+- 安装即启用（写入菜单/顺序镜像），**不切换**当前键盘。
+- 删除当前外挂：先回落到同模式内置键盘；删除回收该包声明的文件、从
+  菜单/顺序/快捷对中移除、写 tombstone（`deleted_addon_ids`）。
+- 随包 demo：`assets/keyboard-addons/bundled/index.json` + 两个 zip，
+  IME service 启动时对未安装且未 tombstone 的包走同一安装器（同样
+  「安装即启用、不切换」）。用户删除后不再自动装回。
+
+## 4. 引擎与键面同步
+
+- `EngineFactory.create(context, mode, keyboardId)`：`addon:` 前缀按
+  registry 解析当前双拼方案对应的 schema；解析失败不静默回退内置
+  schema，由上层保留上一可用键盘并提示。
+- `TextInputCoordinator` 的工厂签名是 `(InputMode, String) -> TextEngine`；
+  内部降级/密码框等回落一律带对应内置键盘 id。
+- hello 下发 `keyboardId`、`keyboards`（目录）与 `keyboard`（仅当会话
+  真的建在该外挂 schema 上时带 rows）；键面只认 `keyboard`，其余回落
+  26 键。
+- 物理键盘接管、自定义基底不兼容：外挂标记不可用（原因可见），用户
+  选择保留，恢复后重新建会话。
+
+## 5. 生成器与门禁
+
+- `scripts/generate-keyboard-addon.py --policy addons/*/policy.json`：
+  按 variants 编译 schema/prism。投影不再用会覆盖原拼写的 xlit，而是
+  为每个音节追加 derive 别名：保留原拼写（全拼/当前双拼方案的键码），
+  再加「组代表码」，以及点选专用的 `vv<音节>` 别名。`vv` 前缀不会出现
+  在任何代表码里，所以点 tu 对应的 yi 时发 `vvyi` 能唯一收窄，不会和
+  物理码 `tu` 同串两义；退格时先把 `vv` 段还原成点选前的物理码。
+  生成器按依赖顺序排 derive，逐条模拟并与独立投影做集合相等校验，
+  防止级联别名把物理码候选集悄悄放大。写确定性 zip，并在
+  `bundled/index.json` 里维护条目。
+- 双拼音节目录由 `scripts/generate-keyboard-data.py` 生成的
+  `DP_SYLLABLE_CODES`（音节 → 当前方案键码）反查，不能拿全拼字母直接
+  投影——两套编码域不同。
+- 编译需要与随包 table 配套的 deployer 现场：
+  `FEELIME_GROUPED_DEPLOYER` / `FEELIME_GROUPED_SHARED`。table 不配对
+  直接拒绝（prism 音节编号漂移会静默错词）。
+- `checkEngineArtifacts` 复核 bundled index/zip：哈希、manifest 与 index
+  一致、变体文件声明、表哈希。
+- 改键盘资产必须双 bump `keyboard/VERSION` 与 `KEYBOARD_VERSION`，并
+  重跑 `scripts/generate-legacy-web.sh`；mock 里的布局/目录直接读随包
+  zip，禁止手写 fixture。
+
+## 6. 直出键盘包（formatVersion 2）
+
+v1 的键是「一组字母」，适合带候选的拼音类键盘；v2 的键是**封闭的动作
+声明**，适合短语、符号、编辑动作组成的直出键区。一个包仍然只装一块
+键盘，身份、安装/删除/菜单/快捷对全部沿用 v1。
 
 ```
-xlit/abcdefghijklmnopqrstuvwxyz/abcdedggujjlmbooqeatucqztz/
+manifest.json    formatVersion 2, inputMode "direct", 只声明 layout.json
+layout.json      {"formatVersion":2,"rows":[{"id","keys":[Key...]}]}
 ```
 
-`DictCompiler::BuildPrism` 对音节表的每个拼写执行完整 algebra；不同拼写
-落到同一键串时 `Script::Merge` 保留各自原音节。运行时 syllabifier 反查
-得到一对多音节集合，即编译期多对一、打字期一对多。自然码 `[q,w]→q`、
-`[d,f]→d` 后，键入 `qd` 同时命中 `qiang`（原码 `qd`）与 `wen`（原码
-`wf`）。
+- `Key`：`id`（`^[a-z][a-z0-9_]{0,31}$`，全局唯一）、`label`（1-12 码点）、
+  可选 `altText`（0-8，只显示，不自动绑定手势）、`width`（1-4，按权重分
+  行宽）、`tap`（必填）、`up`/`down`/`hold`。
+- `Action`：`{"type":"text","text":"..."}`（1-128 码点）、
+  `{"type":"edit","name":"backspace"|"enter"}`、`{"type":"none"}`。
+- `hold` 还可以是 `{"type":"choices","items":[{id,label,text}...]}`（1-8
+  项，长按弹层滑选）。长按直接动作与长按候选互斥。
+- 封闭对象：未知字段直接拒绝；标签/文字拒绝控制字符、孤立代理项和
+  双向覆写控制符；换行只能通过 enter 动作，不塞进文字。
+- 限额：rows 1-3（宿主底行另占一行）、每行 1-12 键、总键数 48、layout 64 KiB、包 128 KiB。
+  这些判定集中在 `engine/DirectKeyboardLayout.kt`，安装器与 Agent 草稿
+  共用同一份实现。
+- v2 不产生 schema/prism，不依赖词库表配对；删除只回收包目录。
+  `KeyboardCatalog` 把 v2 解析成 `InputMode.DIRECT` + rows，引擎使用内置
+  Direct（承载提交、退格、回车）。密码框仍回落内置英文直出。
 
-T9 的 protect 级联 / 2^k 展开在这里不需要：那套机制服务「同段组合里
-数字通配与精确字母混用」，而分组键只发代表码，没有混合入口。若以后手势
-要在同一段组合里精确指定组内字母，组键与精确字母必须发不同的引擎码，
-属于后续设计。
+## 7. AI 键盘设计 Agent（多键盘 + 双 tab）
 
-约束：
+设置页「键盘选择 → AI 定制键盘」分「对话」「模型服务」两个 tab。
+对话页先选一块自定义键盘，再开始聊天；每块键盘有自己的草稿、会话、
+试打反馈与撤销记录。
 
-- 代表码必须是可作首键的字母（不要把 `;` 选成代表，旧 `initials` 会在
-  串首拒绝整组）；`;` 是搜狗/紫光的 `ing` 码元，参与分组，但由独立的
-  `ing` 键发出，不并入 `[l,;]`。
-- 空格与 `'` 是 rime delimiter，键盘保留独立分词键，不参与分组。
-- 基底 algebra 原样保留，简拼/纠错自动覆盖。
-
-## 4. 生成与校验
-
-```
-FEELIME_GROUPED_DEPLOYER=<pinned rime_deployer> \
-FEELIME_GROUPED_SHARED=<build-cmake-native-engines.sh 的 rime-data/shared> \
-scripts/generate-grouped-schema.py --policy addons/kb14/policy.json
-```
-
-生成器做四道检查：
-
-1. `table_paired`：deployer 同场产出的 `luna_pinyin.table.bin` 与随包
-   逐字节一致；
-2. **映射全集**：用基底 prism 的每个拼写按分组逐字符投影，与新产品逐项
-   比较（kb14 实测：全拼 531 键串、自然码 206 键串，零缺零多）；
-3. 固定用例：`qd→qiang/wen`、`bu→bi/bu/ni/nu`、`qq→qiu/qia`、
-   `jubdt→junding`、全拼 `qeb→wen` / `quabg→qiang`；
-4. 构建期 `checkEngineArtifacts` 复核 manifest 哈希、table 哈希、清单外
-   产物。
-
-host 候选探针（candidate-paging-probe）实测：全拼/四双拼 `bu` 首选
-「你|比|不|部|补」，自然码 `qd` 首选「问|强|文|抢|枪」。
-
-## 5. 运行时落位（关键）
-
-librime 的 `select_schema` 走 `DeployedConfigResourceProvider`：
-**staging（`rime-user/build`）→ prebuilt（`engine-data/rime`）**。
-`user` 根目录不在解析链里。
-
-因此 `KeyboardAddonStore.ensureInstalled` 把 schema yaml 与 prism 都写进
-`rime-user/build/`。host 探针定罪：schema yaml 只放 user 根时，
-`select_schema` 仍返回成功，但会话是空壳——按键全部不消费、直接字面上屏
-（AVD 同样复现）。
-
-## 6. 激活与切换
-
-- 设置页「字母键盘布局」仍写 `kb_layout`（`14`/`26`），14 = 启用外挂；
-- `EngineFactory` 按 `(mode, dpScheme)` 取外挂 schema；外挂不可用时走
-  原内置路径；
-- **键面只认会话实际 schema**：`TextInputCoordinator.sessionSchemaId` 记录
-  本次会话真正建起来的 rime schema，hello 只在它属于当前外挂、且模式/槽位
-  对得上时才下发 `kbAddon`。安装失败、降级到 Direct、物理键盘让位时键面
-  自动回落 26 键，不会出现「合并键发代表码、引擎还认 26 键」。会话切换是
-  异步的，换代事件里检测到外挂归属变化会补推一次 hello；
-- 偏好变化广播里，若目标 schema 与会话 schema 不同（布局、双拼方案、
-  基底换装、备份恢复都算），重建引擎会话；
-- 旧原生不带 `kbAddon` 字段 → 键面回落 26 键；旧策略若把 direct 写进
-  `modes`，JS 侧也固定 direct 用 26 键面（组键没有引擎投影，会吞字母）。
-
-## 6.1 安装事务
-
-- `ensureInstalled` 逐文件校验 manifest 的 SHA，先写 `.tmp`、复核长度/SHA
-  后再 rename；manifest 的 slot→id 映射必须与 layout 完全一致，空表/缺槽
-  直接拒绝（否则会建出指向不存在文件的空壳会话）；
-- 物化目录用「元数据字节哈希」命名的 seed 标记，缺 layout/manifest/prism
-  任一项或零字节都整套重种；重种前清掉旧 seed（APK 回退 A→B→A 时旧标记
-  不能给另一版内容背书）。已加载的外挂在进程内缓存（每次按键都要判定
-  归属）；外部替换 `filesDir/keyboard-addons` 从下一次进程启动生效；
-- 生成器先在输出目录旁的暂存目录组装五套 schema，全部编译 + table 配对 +
-  投影校验通过后才整体切换；任一槽失败旧目录原样保留。`--no-compile`
-  只写 `addons/<id>/preview`，与 `--out` 互斥；
-- 整目录替换前按本策略的精确产物清单核对目标：多余文件、`schemas` 之外的
-  目录、符号链接一律拒绝（不做猜测性清理），需要人工处理后再发布。同一
-  目标的并发生成用 `flock` 串行化：锁施加在输出父目录的目录 fd 上，不产生
-  锁文件、也不依赖 `TMPDIR`，避免备份与切换互相穿插。
-
-## 7. 首版限制
-
-- **自定义基底暂不启用**：`rime-user/build/luna_pinyin.table.bin` 存在时
-  外挂自动回落 26 键（预编译 prism 与设备 table 不保证配套）。
-- **解析变体列关闭**：`DP_INITIAL_FINALS` 按 26 键字母推导，代表码不是
-  原键位；展开候选层仍可用，只是不列解析变体。
-- **手势键面**：长按/上滑/下滑仍挂在代表码上；组内第二字母没有独立触区。
-- **英文直出维持 26 键**：direct 没有派生 schema，合并键无法还原第二个
-  字母（`f/h/i/k/...` 会打不出来），策略不声明 direct。
-- **物理键盘与配置回调赛跑**：硬键盘接管靠 `Configuration` 变化触发会话
-  切回 26。切换窗口内（配置回调到达前）的字符按字面提交，不进入分组
-  schema，随后会话重建；这些键不参与联想，紧随的控制键最多等一次
-  120ms 的硬键屏障超时。
-- **普通数字框不强制 26**：只有密码类输入框走 Direct（既有编辑器策略），
-  普通数字框仍用用户保存的拼音会话，14 键键面照常。
-- **切换瞬间的在途输入**：预热队列里旧键面的代表码可能在切换后按新
-  schema 回放（`qd` 被当成普通 q、d），软键桥又只带页面 token，旧键面
-  的软键若恰在新会话启动后的极短窗口内到达也会按新 schema 解释。这是
-  既有会话切换（26↔14、双拼方案、基底换装共用同一条重建路径）的限制；
-  本版不引入新的队列改写，未做键面代号协议。
-- **自定义短语**：custom_phrase 按实际按键串匹配，现有词条存的是 26 键
-  码（如 `wf`）；14 键下输入的是代表码（`qd`），这类词条暂不命中。
-  首版不派生布局专用的短语表。
-- **按需安装**：首版把 demo 策略随 APK 放在 `keyboard-addons/kb14/`，
-  运行时物化到 `filesDir/keyboard-addons/kb14/` 后按同一契约加载；
-  第三方导入/回滚仍是后续工作，但换策略数据不需要改核心代码。
-
-## 8. 已验
-
-- host：五份 schema 的映射全集与固定用例全过；候选探针符合预期。
-- AVD（thin debug）：14 键键面（QW/ER/…）；全拼与自然码/小鹤/搜狗/紫光
-  五套会话都按 `*_kb14` schema 创建；`bu` 与 `qd` 候选与 host 一致；
-  `kb_layout` 切回 26 后键面与 schema 同步回落；`tume` 池头出现 `03:15`
-  式时间候选；删除 `rime-user/build` 里一个已部署 prism 后，切换布局
-  重建会话时补回（`ensureInstalled`）；物理键盘插拔双向切换（插=26、
-  拔=14）；英文 direct 固定 26 键。
+- 三种键盘：直出（`inputMode=direct`）、全拼（`pinyin`）、双拼
+  （`double-pinyin`）。直出用 v2 封闭动作布局；全拼/双拼用 v1 分组
+  字母布局（每键 1-2 个字母，整块只发组代表字母；26 字母恰好覆盖
+  一次），候选由 librime 按模式与当前双拼方案产生。
+- 草稿与模板：草稿按 ID 存 `noBackupFilesDir/keyboard-agent/drafts/<id>/`
+  （`draft.json` + `session.json` + 可选 `pending-turn.json`）。创建分两
+  步：先选键盘类型（直出/全拼/双拼），再选该类型的基础键位——直出
+  提供空白/26/T9，全拼与双拼提供 26/14。也可以直接复制现有草稿（连
+  inputMode 与引擎来源一起复制）。直出模板里 T9 点按数字长按选字母，
+  26 键点按小写、上滑大写；14 键是全拼/双拼的基础键位，整键只发代表
+  字母，其余字母在长按弹层里选。
+- 引擎键盘的安装：设备端不编译 schema/prism。26 键单字母布局用
+  `variants[].builtin=true` 引用随包 `luna_pinyin` 或四个双拼方案资产，
+  键位排列不改变字母流，安装器只部署 `layout.json`。分组键盘（14 键）
+  不同：组内字母到代表码的映射编译在 schema/prism 里，草稿因此记录
+  `engineBase`（随包分组包 id）与 `engineGroups`；导出时从
+  `assets/keyboard-addons/bundled/<engineBase>.zip` 复制 schema/prism，
+  改名为本包命名空间（`kb_<包哈希>_v<版本>_<方案>`）并写入 manifest。
+  分组集合被草稿校验锁定，只能调整键序与角标；自定义基底/换表时与
+  随包分组键盘一样按 table 哈希判定不可用。
+  旧版单草稿在首次打开时迁移到新目录，旧文件保留一版供恢复。
+- Provider：OpenAI 兼容 `/chat/completions`，HTTPS 根路径（拒绝 URL 内
+  凭据/query/fragment），普通 `messages`、`stream:false`、`max_tokens`
+  受单次输出上限约束；请求携带 `tools`（见下）并允许模型多轮调用。
+  API key 用 Android Keystore 的不可导出 AES 密钥
+  做 AES-GCM 加密，密文放 `noBackupFilesDir`；表单只回显 `hasKey` 与
+  `credentialState`（可用/缺失/需重绑），请求头/正文/原始错误/模型回复
+  都不进日志。Provider 配置与草稿不进用户数据备份。key 与
+  `scheme+host+port` 绑定：改地址后必须重新输入，`"keep"` 不能把旧 key
+  静默发给新服务；每次请求取一次 endpoint/key 快照，轮次中途改配置不
+  影响在途请求。模型服务 tab 支持预置服务商（OpenAI/DeepSeek/智谱/
+  Kimi/火山/百炼/硅基流动等）预填地址与候选模型、手填模型、连通性测试
+  （只读表单，不带键面/历史，不写配置）。可保存多个 Provider：预设的
+  名称默认取 identifier（如 `deepseek`），自定义必须手填；每个 Provider
+  独立保存配置与 key（`provider-<id>.key`，同 origin 绑定）。已保存的
+  key 在输入框里以首尾各 4 位掩码预填，原样保存等于 keep。对话输入区的
+  「模型」按钮按 `[provider/model]` 聚合所有 Provider 的模型，选中即切换
+  当前 Provider 与模型，下一轮生效。
+- 工具：`get_layout`、`replace_layout`、`apply_ops`（每轮最多 32 条）。
+  直出支持 `replaceRows` / `replaceKey` / `setBinding`；全拼/双拼支持
+  `replaceRows` / `setAlts`。工具只改候选草稿，一律跑安装器同款布局
+  校验；工具参数错误作为 tool 结果回给模型自行修正。一轮最多 6 个
+  工具往返 / 16 次调用。全部修改在轮末折叠为一次 `rev+1` 和一级撤销，
+  用户一次要求只占一个撤销点。
+- 协议回退：不支持 tools 的 Provider 仍接受旧 JSON
+  `{"protocol":1,"baseRev":N,"reply":"...","ops":[...]}`；格式/语义错误
+  自动修复一次，认证/网络/超时/过期响应不重发。同一时刻只允许一个
+  在途请求；取消或草稿 rev 已变化时，回包在落盘前重新核对，过期候选
+  直接丢弃，不覆盖用户新编辑。
+- 上下文与会话：system 说明写死在原生；当前草稿、用户要求和最近 32 条
+  试打记录合并进当前 user 消息。对话与较早轮次的压缩摘要持久化在每块
+  草稿自己的 `drafts/<id>/session.json`，重开设置页/重启进程后仍能接着
+  调整。超过 `contextSize` 预算时，最旧消息并入摘要（摘要上限 3000
+  字符）并只保留最近若干轮；渲染请求时再按预算截断。摘要为用户主动
+  的「整理上下文」保留入口。键帽、摘要与试打结果都在数据区，明确声明
+  不执行其中的指令。
+- 界面对齐 Harness 的呈现：用户/助手气泡、每轮耗时（原生从受理到提交
+  用单调时钟计时）、工具活动（读取/替换/修改，默认折叠为次数）、服务端
+  `usage` 逐响应累加（缺报时如实显示「未报告」），累计用量按键盘会话
+  持久化。切换键盘/取消/提交用请求号与草稿 ID 双重归属，迟到回执不能
+  覆盖当前键盘。
+- 预览：APK 内 `assets/addon-face/direct-layout-v2.{js,css}` 是正式 IME
+  与设置页共用的唯一键面组件（手势识别、长按弹层、宽度、角标都在这里）。
+  组件只接收已校验 rows 和有限 sink，不解释 HTML、不加载包内资源。
+  试打框接收 text/backspace/enter 并记录
+  `{keyId,gesture,choiceId,status,effect}`；下一次发送时随请求携带。
+- 导出/安装：同一时刻只保留一个待完成的 SAF 导出（落盘一份字节 +
+  元数据，进程重建后仍能收尾）；导出冻结当前 `(draft, rev)`，规范化布局 → 固定条目顺序和
+  零时间戳生成 ZIP → 先跑安装器只验证入口 → SAF `CreateDocument` 写入
+  同一份字节。安装走现有 `installAddonFile`，安装即启用、不切换。
+  导出的包在另一台设备上不需要 Provider/API key。
+- 风险边界：模型不能写任意桥方法、URL、脚本或动作链；显示与输出统一
+  按文本插入 DOM；v1 的 `cklang` 定制入口保持独立，不互相覆盖。

@@ -703,10 +703,6 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
     "\u9009\u62E9": "Select",
     "\u5149\u6807\u5230\u884C\u9996": "Line start",
     "\u5149\u6807\u5230\u884C\u5C3E": "Line end",
-    // #36 双拼 14 键布局。
-    "\u53CC\u62FC14\u952E": "Dp 14-key",
-    "14\u952E": "14",
-    "26\u952E": "26",
     "\u5149\u6807\u5DE6\u79FB": "Move cursor left",
     "\u5149\u6807\u53F3\u79FB": "Move cursor right",
     "\u5149\u6807\u4E0A\u79FB": "Move cursor up",
@@ -860,7 +856,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
     });
   }
   __name(translateStaticUi, "translateStaticUi");
-  const KEYBOARD_VERSION = "3.74.6";
+  const KEYBOARD_VERSION = "3.75.4";
   const PAIR_OPEN_SYMBOLS = /* @__PURE__ */ new Set(["(", "\uFF08", "[", "\u3010", "{", "\u300A", "\u300C", "\u300E"]);
   const EXCLUSIVE_VIEWS = {
     settings: { el: "settingsPanel", openClass: "open", close: "closeSettingsPanel", returnField: "settingsReturnLayer" },
@@ -1218,7 +1214,6 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
   };
   const HW_TEXT_MODES = /* @__PURE__ */ new Set(["pinyin", "double-pinyin", "flypy", "french", "russian", "japanese"]);
   const PREEDIT_SCRUB_MODES = /* @__PURE__ */ new Set(["pinyin", "double-pinyin"]);
-  const CHINESE_INPUT_MODES = /* @__PURE__ */ new Set(["pinyin", "double-pinyin", "t9", "stroke", "flypy"]);
   const TOOLBAR_DEFAULT = { left: ["ctrl", "ime"], right: ["clipboard", "favorites", "mic"] };
   const MIN_NATIVE_API = 1;
   const REQUIRED_CAPABILITIES = [
@@ -1470,7 +1465,6 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
     snap: "M12 8a2 2 0 110 4 2 2 0 010-4zM2 11h5v2H2v-2zm15 0h5v2h-5v-2zM11 3h2v5h-2V3zm0 13h2v5h-2v-5z",
     menu: "M5 4h3v3H5V4zm5.5 0h3v3h-3V4zM16 4h3v3h-3V4zM5 10.5h3v3H5v-3zm5.5 0h3v3h-3v-3zm5.5 0h3v3h-3v-3zM5 17h3v3H5v-3zm5.5 0h3v3h-3v-3zm5.5 0h3v3h-3v-3z",
     keyboard: "M3 6h18a1 1 0 011 1v10a1 1 0 01-1 1H3a1 1 0 01-1-1V7a1 1 0 011-1zm1 2v8h16V8H4zm2 1.5h2v2H6v-2zm3.5 0h2v2h-2v-2zm3.5 0h2v2h-2v-2zM6 13h8v1.5H6V13zm9.5 0H17v1.5h-1.5V13z",
-    dp: "M8 3.5L3 12l5 8.5 5-8.5-5-8.5zm8 0l-5 8.5 5 8.5 5-8.5-5-8.5z",
     // #39-10 编辑工具条：衬线 I（编辑语义）+ 左右小箭头（选区/光标
     // 可向两侧移动；2026-09-30 用户参照图定稿）。
     edit: "M9 4h6v2H9V4zM11 6h2v12h-2V6zM9 18h6v2H9v-2zM6 10L2.5 12 6 14zM18 10L21.5 12 18 14z",
@@ -2162,7 +2156,8 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
   }
   __name(dpFinals, "dpFinals");
   const DP_INITIAL_FINALS = { "ziranma": { "a": "ahijklno", "b": "acdfghijklmnouxyz", "c": "abefghijkloprsuvz", "d": "abcefghijklmopqrsuvwxyz", "e": "efginrz", "f": "abcfghjosuz", "g": "abdefghjkloprsuvwyz", "h": "abdefghjkloprsuvwyz", "i": "abdefghijkloprsuvwy", "j": "cdimnpqrstuvwxy", "k": "abdefghjkloprsuvwyz", "l": "abcdeghijklmnopqrstuvwxyz", "m": "abcefghijklmnoquxyz", "n": "abcdefghijklmnopqrstuvwxyz", "o": "abefghjkloruz", "p": "abcfghijklmnouwxyz", "q": "cdimnpqrstuvwxy", "r": "befghijkoprsuvw", "s": "abefghijkloprsuvz", "t": "abceghijklmoprsuvxyz", "u": "abdefghijklopruvwyz", "v": "abdefghijkloprsuvwyz", "w": "afghjlosuz", "x": "cdimnpqrstuvwxy", "y": "abehijklnoprstuvy", "z": "abefghijkloprsuvz" }, "flypy": { "a": "acdhijno", "b": "abcdfghijklmnopuw", "c": "acdefghijorsuvwyz", "d": "acdefghijkmnopqrsuvwxyz", "e": "efghinrw", "f": "afghjnosuwz", "g": "acdefghjklorsuvwxyz", "h": "acdefghjklorsuvwxyz", "i": "acdefghijklorsuvxyz", "j": "biklmnpqrstuvxy", "k": "acdefghjklorsuvwxyz", "l": "abcdeghijklmnopqrstuvwxyz", "m": "abcdefghijkmnopquwz", "n": "abcdefghijklmnopqrstuvwxyz", "o": "ouz", "p": "abcdfghijkmnopuwxz", "q": "biklmnpqrstuvxy", "r": "cefghijorsuvxyz", "s": "acdefghijorsuvwyz", "t": "acdeghijkmnoprsuvwyz", "u": "acdefghijkloruvwxyz", "v": "acdefghijklorsuvwxyz", "w": "adfghjosuw", "x": "biklmnpqrstuvxy", "y": "abcdehijkorstuvyz", "z": "acdefghijorsuvwyz" }, "sogou": { "a": "ahjkl", "b": ";acdfghijklmnouxz", "c": "abefghijkloprsuvz", "d": ";abcefghijklmopqrsuvwxz", "e": "efgrz", "f": "abcfghjosuz", "g": "abdefghjkloprsuvwyz", "h": "abdefghjkloprsuvwyz", "i": "abdefghijkloprsuvwy", "j": ";cdimnpqrstuwxy", "k": "abdefghjkloprsuvwyz", "l": ";abcdeghijklmnopqrstuwxyz", "m": ";abcefghijklmnoquxz", "n": ";abcdefghijklmnopqrstuwxyz", "o": "abefghjkloruz", "p": ";abcfghijklmnouwxz", "q": ";cdimnpqrstuwxy", "r": "befghijkoprsuvw", "s": "abefghijkloprsuvz", "t": ";abceghijklmoprsuvxz", "u": "abdefghijklopruvwyz", "v": "abdefghijkloprsuvwyz", "w": "afghjlosuz", "x": ";cdimnpqrstuwxy", "y": ";abehijklnoprstuy", "z": "abefghijkloprsuvz" }, "ziguang": { "a": "aeghilmnopqrstuwxyz", "b": ";abdfgikopqrstuwy", "c": "aehiklmnopqrstuwz", "d": ";abdefhijklmnopqrstuwxz", "f": "abhkorstuwz", "g": "aeghklmnopqrstuwxyz", "h": "aeghklmnopqrstuwxyz", "i": "aegiklmnopqrstuwxyz", "j": ";bdfghijlmnuvxy", "k": "aeghklmnopqrstuwxyz", "l": ";abdefghijklmnopqrstuvxyz", "m": ";abdefijkopqrstuwyz", "n": ";abdefghijklmnopqrstuvwxyz", "o": "aejkopqrstwz", "p": ";abdfikopqrstuwxyz", "q": ";bdfghijlmnuvxy", "r": "ehilmnoqrstuwxz", "s": "aehiklmnopqrstuwz", "t": ";abdefhiklmnopqrstuz", "u": "aeghiklmnopqrstuwxyz", "w": "ahkoprstuw", "x": ";bdfghijlmnuvxy", "y": ";aehilmnopqrsuvyz", "z": "aehiklmnopqrstuwz" } };
-  const DP_KEYMAP = { "ziranma": { "q": "iu", "w": "ua/ia", "e": null, "r": "uan/er", "t": "ue/ve", "y": "ing/uai", "u": "sh", "i": "ch", "o": "uo", "p": "un", "a": null, "s": "ong/iong", "d": "iang/uang", "f": "en", "g": "eng", "h": "ang", "j": "an", "k": "ao", "l": "ai", "z": "ei", "x": "ie", "c": "iao", "v": "zh/ui \xFC", "b": "ou", "n": "in", "m": "ian" }, "flypy": { "q": "iu", "w": "ei", "e": null, "r": "uan/er", "t": "ue/ve", "y": "un", "u": "sh", "i": "ch", "o": "uo", "p": "ie", "a": null, "s": "ong/iong", "d": "ai", "f": "en", "g": "eng", "h": "ang", "j": "an", "k": "ing/uai", "l": "iang/uang", "z": "ou", "x": "ua/ia", "c": "ao", "v": "zh/ui \xFC", "b": "in", "n": "iao", "m": "ian" }, "sogou": { "q": "iu", "w": "ua/ia", "e": null, "r": "uan/er", "t": "ue/ve", "y": "uai", "u": "sh", "i": "ch", "o": "uo", "p": "un", "a": null, "s": "ong/iong", "d": "iang/uang", "f": "en", "g": "eng", "h": "ang", "j": "an", "k": "ao", "l": "ai", "z": "ei", "x": "ie", "c": "iao", "v": "zh/ui", "b": "ou", "n": "in", "m": "ian" }, "ziguang": { "q": "ao", "w": "en", "e": null, "r": "an", "t": "eng", "y": "uai/in", "u": "zh", "i": "sh", "o": "uo", "p": "ai", "a": "ch", "s": "ang", "d": "ie", "f": "ian", "g": "iang/uang", "h": "ong/iong", "j": "iu/er", "k": "ei", "l": "uan", "z": "ou", "x": "ua/ia", "v": null, "b": "iao", "n": "ui \xFCe", "m": "un" } };
+  const DP_SYLLABLE_CODES = { "ziranma": { "a": "aa", "ang": "ah", "ai": "ai", "an": "aj", "ao": "ak", "ou": "b", "ba": "ba", "biao": "bc", "biang": "bd", "ben": "bf", "beng": "bg", "bang": "bh", "bi": "bi", "ban": "bj", "bao": "bk", "bai": "bl", "bian": "bm", "bin": "bn", "bo": "bo", "bu": "bu", "bie": "bx", "bing": "by", "bei": "bz", "ca": "ca", "cou": "cb", "ce": "ce", "cen": "cf", "ceng": "cg", "cang": "ch", "ci": "ci", "can": "cj", "cao": "ck", "cai": "cl", "cuo": "co", "cun": "cp", "cuan": "cr", "cong": "cs", "cu": "cu", "cui": "cv", "cei": "cz", "da": "da", "dou": "db", "diao": "dc", "de": "de", "den": "df", "deng": "dg", "dang": "dh", "di": "di", "dan": "dj", "dao": "dk", "dai": "dl", "dian": "dm", "duo": "do", "dun": "dp", "diu": "dq", "duan": "dr", "dong": "ds", "du": "du", "dui": "dv", "dia": "dw", "die": "dx", "ding": "dy", "dei": "dz", "e": "ee", "eh": "eeh", "er": "eer", "en": "ef", "eng": "eg", "ei": "ei", "fa": "fa", "fou": "fb", "fiao": "fc", "fen": "ff", "feng": "fg", "fang": "fh", "fan": "fj", "fo": "fo", "fong": "fs", "fu": "fu", "fei": "fz", "ga": "ga", "gou": "gb", "guang": "gd", "ge": "ge", "gen": "gf", "geng": "gg", "gang": "gh", "gan": "gj", "gao": "gk", "gai": "gl", "guo": "go", "gun": "gp", "guan": "gr", "gong": "gs", "gu": "gu", "gui": "gv", "gua": "gw", "guai": "gy", "gei": "gz", "ha": "ha", "hou": "hb", "huang": "hd", "he": "he", "hen": "hf", "heng": "hg", "hang": "hh", "han": "hj", "hao": "hk", "hai": "hl", "huo": "ho", "hun": "hp", "huan": "hr", "hong": "hs", "hu": "hu", "hui": "hv", "hua": "hw", "huai": "hy", "hei": "hz", "cha": "ia", "chou": "ib", "chuang": "id", "che": "ie", "chen": "if", "cheng": "ig", "chang": "ih", "chi": "ii", "chan": "ij", "chao": "ik", "chai": "il", "chuo": "io", "chun": "ip", "chuan": "ir", "chong": "is", "chu": "iu", "chui": "iv", "chua": "iw", "chuai": "iy", "jiao": "jc", "jiang": "jd", "ji": "ji", "jian": "jm", "jin": "jn", "jun": "jp", "jiu": "jq", "juan": "jr", "jiong": "js", "jue": "jt", "ju": "ju", "junding": "jundy", "jia": "jw", "jie": "jx", "jing": "jy", "ka": "ka", "kou": "kb", "kuang": "kd", "ke": "ke", "ken": "kf", "keng": "kg", "kang": "kh", "kan": "kj", "kao": "kk", "kai": "kl", "kuo": "ko", "kun": "kp", "kuan": "kr", "kong": "ks", "ku": "ku", "kui": "kv", "kua": "kw", "kuai": "ky", "kei": "kz", "la": "la", "lou": "lb", "liao": "lc", "liang": "ld", "le": "le", "leng": "lg", "lang": "lh", "li": "li", "lan": "lj", "lao": "lk", "lai": "ll", "lian": "lm", "lin": "ln", "luo": "lo", "lun": "lp", "liu": "lq", "luan": "lr", "long": "ls", "lve": "lt", "lu": "lu", "lv": "lv", "lvan": "lvj", "lia": "lw", "lie": "lx", "ling": "ly", "lei": "lz", "ma": "ma", "mou": "mb", "miao": "mc", "me": "me", "men": "mf", "meng": "mg", "mang": "mh", "mi": "mi", "man": "mj", "mao": "mk", "mai": "ml", "mian": "mm", "min": "mn", "mo": "mo", "miu": "mq", "mu": "mu", "mie": "mx", "ming": "my", "mei": "mz", "na": "na", "nou": "nb", "niao": "nc", "niang": "nd", "ne": "ne", "nen": "nf", "neng": "ng", "nang": "nh", "ni": "ni", "nan": "nj", "nao": "nk", "nai": "nl", "nian": "nm", "nin": "nn", "nuo": "no", "nun": "np", "niu": "nq", "nuan": "nr", "nong": "ns", "nve": "nt", "nu": "nu", "nv": "nv", "nia": "nw", "nie": "nx", "ning": "ny", "nei": "nz", "o": "oo", "pa": "pa", "pou": "pb", "piao": "pc", "pen": "pf", "peng": "pg", "pang": "ph", "pi": "pi", "pan": "pj", "pao": "pk", "pai": "pl", "pian": "pm", "pin": "pn", "po": "po", "pu": "pu", "pia": "pw", "pie": "px", "ping": "py", "pei": "pz", "qiao": "qc", "qiang": "qd", "qi": "qi", "qian": "qm", "qin": "qn", "qun": "qp", "qiu": "qq", "quan": "qr", "qiong": "qs", "que": "qt", "qu": "qu", "qia": "qw", "qie": "qx", "qing": "qy", "rou": "rb", "re": "re", "ren": "rf", "reng": "rg", "rang": "rh", "ri": "ri", "ran": "rj", "rao": "rk", "ruo": "ro", "run": "rp", "ruan": "rr", "rong": "rs", "ru": "ru", "rui": "rv", "rua": "rw", "sa": "sa", "sou": "sb", "se": "se", "sen": "sf", "seng": "sg", "sang": "sh", "si": "si", "san": "sj", "sao": "sk", "sai": "sl", "suo": "so", "sun": "sp", "suan": "sr", "song": "ss", "su": "su", "sui": "sv", "sei": "sz", "ta": "ta", "tou": "tb", "tiao": "tc", "te": "te", "teng": "tg", "tang": "th", "ti": "ti", "tan": "tj", "tao": "tk", "tai": "tl", "tian": "tm", "tuo": "to", "tun": "tp", "tuan": "tr", "tong": "ts", "tu": "tu", "tui": "tv", "tie": "tx", "ting": "ty", "tei": "tz", "sha": "ua", "shou": "ub", "shuang": "ud", "she": "ue", "shen": "uf", "sheng": "ug", "shang": "uh", "shi": "ui", "shan": "uj", "shao": "uk", "shai": "ul", "shuo": "uo", "shun": "up", "shuan": "ur", "shu": "uu", "shui": "uv", "shua": "uw", "shuai": "uy", "shei": "uz", "zha": "va", "zhou": "vb", "zhuang": "vd", "zhe": "ve", "zhen": "vf", "zheng": "vg", "zhang": "vh", "zhi": "vi", "zhan": "vj", "zhao": "vk", "zhai": "vl", "zhuo": "vo", "zhun": "vp", "zhuan": "vr", "zhong": "vs", "zhu": "vu", "zhui": "vv", "zhua": "vw", "zhuai": "vy", "zhei": "vz", "wa": "wa", "wen": "wf", "weng": "wg", "wang": "wh", "wan": "wj", "wai": "wl", "wo": "wo", "wong": "ws", "wu": "wu", "wei": "wz", "xiao": "xc", "xiang": "xd", "xi": "xi", "xian": "xm", "xin": "xn", "xun": "xp", "xiu": "xq", "xuan": "xr", "xiong": "xs", "xue": "xt", "xu": "xu", "xia": "xw", "xie": "xx", "xing": "xy", "ya": "ya", "you": "yb", "ye": "ye", "yang": "yh", "yi": "yi", "yan": "yj", "yao": "yk", "yai": "yl", "yin": "yn", "yo": "yo", "yun": "yp", "yuan": "yr", "yong": "ys", "yue": "yt", "yu": "yu", "ying": "yy", "za": "za", "zou": "zb", "ze": "ze", "zen": "zf", "zeng": "zg", "zang": "zh", "zi": "zi", "zan": "zj", "zao": "zk", "zai": "zl", "zuo": "zo", "zun": "zp", "zuan": "zr", "zong": "zs", "zu": "zu", "zui": "zv", "zei": "zz" }, "flypy": { "a": "aa", "ao": "ac", "ai": "ad", "ang": "ah", "an": "aj", "ba": "ba", "bin": "bb", "bao": "bc", "bai": "bd", "ben": "bf", "beng": "bg", "bang": "bh", "bi": "bi", "ban": "bj", "bing": "bk", "biang": "bl", "bian": "bm", "biao": "bn", "bo": "bo", "bie": "bp", "bu": "bu", "bei": "bw", "ca": "ca", "cao": "cc", "cai": "cd", "ce": "ce", "cen": "cf", "ceng": "cg", "cang": "ch", "ci": "ci", "can": "cj", "cuo": "co", "cuan": "cr", "cong": "cs", "cu": "cu", "cui": "cv", "cei": "cw", "cun": "cy", "cou": "cz", "da": "da", "dao": "dc", "dai": "dd", "de": "de", "den": "df", "deng": "dg", "dang": "dh", "di": "di", "dan": "dj", "ding": "dk", "dian": "dm", "diao": "dn", "duo": "do", "die": "dp", "diu": "dq", "duan": "dr", "dong": "ds", "du": "du", "dui": "dv", "dei": "dw", "dia": "dx", "dun": "dy", "dou": "dz", "e": "ee", "en": "ef", "eng": "eg", "eh": "eh", "ei": "ei", "er": "er", "fa": "fa", "fen": "ff", "feng": "fg", "fang": "fh", "fan": "fj", "fiao": "fn", "fo": "fo", "fong": "fs", "fu": "fu", "fei": "fw", "fou": "fz", "ga": "ga", "gao": "gc", "gai": "gd", "ge": "ge", "gen": "gf", "geng": "gg", "gang": "gh", "gan": "gj", "guai": "gk", "guang": "gl", "guo": "go", "guan": "gr", "gong": "gs", "gu": "gu", "gui": "gv", "gei": "gw", "gua": "gx", "gun": "gy", "gou": "gz", "ha": "ha", "hao": "hc", "hai": "hd", "he": "he", "hen": "hf", "heng": "hg", "hang": "hh", "han": "hj", "huai": "hk", "huang": "hl", "huo": "ho", "huan": "hr", "hong": "hs", "hu": "hu", "hui": "hv", "hei": "hw", "hua": "hx", "hun": "hy", "hou": "hz", "cha": "ia", "chao": "ic", "chai": "id", "che": "ie", "chen": "if", "cheng": "ig", "chang": "ih", "chi": "ii", "chan": "ij", "chuai": "ik", "chuang": "il", "chuo": "io", "chuan": "ir", "chong": "is", "chu": "iu", "chui": "iv", "chua": "ix", "chun": "iy", "chou": "iz", "jin": "jb", "ji": "ji", "jing": "jk", "jiang": "jl", "jian": "jm", "jiao": "jn", "jie": "jp", "jiu": "jq", "juan": "jr", "jiong": "js", "jue": "jt", "ju": "ju", "junding": "jundk", "jia": "jx", "jun": "jy", "ka": "ka", "kao": "kc", "kai": "kd", "ke": "ke", "ken": "kf", "keng": "kg", "kang": "kh", "kan": "kj", "kuai": "kk", "kuang": "kl", "kuo": "ko", "kuan": "kr", "kong": "ks", "ku": "ku", "kui": "kv", "kei": "kw", "kua": "kx", "kun": "ky", "kou": "kz", "la": "la", "lin": "lb", "lao": "lc", "lai": "ld", "le": "le", "leng": "lg", "lang": "lh", "li": "li", "lan": "lj", "ling": "lk", "liang": "ll", "lian": "lm", "liao": "ln", "luo": "lo", "lie": "lp", "liu": "lq", "luan": "lr", "long": "ls", "lve": "lt", "lu": "lu", "lv": "lv", "lvan": "lvj", "lei": "lw", "lia": "lx", "lun": "ly", "lou": "lz", "ma": "ma", "min": "mb", "mao": "mc", "mai": "md", "me": "me", "men": "mf", "meng": "mg", "mang": "mh", "mi": "mi", "man": "mj", "ming": "mk", "mian": "mm", "miao": "mn", "mo": "mo", "mie": "mp", "miu": "mq", "mu": "mu", "mei": "mw", "mou": "mz", "na": "na", "nin": "nb", "nao": "nc", "nai": "nd", "ne": "ne", "nen": "nf", "neng": "ng", "nang": "nh", "ni": "ni", "nan": "nj", "ning": "nk", "niang": "nl", "nian": "nm", "niao": "nn", "nuo": "no", "nie": "np", "niu": "nq", "nuan": "nr", "nong": "ns", "nve": "nt", "nu": "nu", "nv": "nv", "nei": "nw", "nia": "nx", "nun": "ny", "nou": "nz", "o": "oo", "ou": "ou", "pa": "pa", "pin": "pb", "pao": "pc", "pai": "pd", "pen": "pf", "peng": "pg", "pang": "ph", "pi": "pi", "pan": "pj", "ping": "pk", "pian": "pm", "piao": "pn", "po": "po", "pie": "pp", "pu": "pu", "pei": "pw", "pia": "px", "pou": "pz", "qin": "qb", "qi": "qi", "qing": "qk", "qiang": "ql", "qian": "qm", "qiao": "qn", "qie": "qp", "qiu": "qq", "quan": "qr", "qiong": "qs", "que": "qt", "qu": "qu", "qia": "qx", "qun": "qy", "rao": "rc", "re": "re", "ren": "rf", "reng": "rg", "rang": "rh", "ri": "ri", "ran": "rj", "ruo": "ro", "ruan": "rr", "rong": "rs", "ru": "ru", "rui": "rv", "rua": "rx", "run": "ry", "rou": "rz", "sa": "sa", "sao": "sc", "sai": "sd", "se": "se", "sen": "sf", "seng": "sg", "sang": "sh", "si": "si", "san": "sj", "suo": "so", "suan": "sr", "song": "ss", "su": "su", "sui": "sv", "sei": "sw", "sun": "sy", "sou": "sz", "ta": "ta", "tao": "tc", "tai": "td", "te": "te", "teng": "tg", "tang": "th", "ti": "ti", "tan": "tj", "ting": "tk", "tian": "tm", "tiao": "tn", "tuo": "to", "tie": "tp", "tuan": "tr", "tong": "ts", "tu": "tu", "tui": "tv", "tei": "tw", "tun": "ty", "tou": "tz", "sha": "ua", "shao": "uc", "shai": "ud", "she": "ue", "shen": "uf", "sheng": "ug", "shang": "uh", "shi": "ui", "shan": "uj", "shuai": "uk", "shuang": "ul", "shuo": "uo", "shuan": "ur", "shu": "uu", "shui": "uv", "shei": "uw", "shua": "ux", "shun": "uy", "shou": "uz", "zha": "va", "zhao": "vc", "zhai": "vd", "zhe": "ve", "zhen": "vf", "zheng": "vg", "zhang": "vh", "zhi": "vi", "zhan": "vj", "zhuai": "vk", "zhuang": "vl", "zhuo": "vo", "zhuan": "vr", "zhong": "vs", "zhu": "vu", "zhui": "vv", "zhei": "vw", "zhua": "vx", "zhun": "vy", "zhou": "vz", "wa": "wa", "wai": "wd", "wen": "wf", "weng": "wg", "wang": "wh", "wan": "wj", "wo": "wo", "wong": "ws", "wu": "wu", "wei": "ww", "xin": "xb", "xi": "xi", "xing": "xk", "xiang": "xl", "xian": "xm", "xiao": "xn", "xie": "xp", "xiu": "xq", "xuan": "xr", "xiong": "xs", "xue": "xt", "xu": "xu", "xia": "xx", "xun": "xy", "ya": "ya", "yin": "yb", "yao": "yc", "yai": "yd", "ye": "ye", "yang": "yh", "yi": "yi", "yan": "yj", "ying": "yk", "yo": "yo", "yuan": "yr", "yong": "ys", "yue": "yt", "yu": "yu", "yun": "yy", "you": "yz", "za": "za", "zao": "zc", "zai": "zd", "ze": "ze", "zen": "zf", "zeng": "zg", "zang": "zh", "zi": "zi", "zan": "zj", "zuo": "zo", "zuan": "zr", "zong": "zs", "zu": "zu", "zui": "zv", "zei": "zw", "zun": "zy", "zou": "zz" }, "sogou": { "a": "aa", "ang": "ah", "an": "aj", "ao": "ak", "ai": "al", "bing": "b;", "ba": "ba", "biao": "bc", "biang": "bd", "ben": "bf", "beng": "bg", "bang": "bh", "bi": "bi", "ban": "bj", "bao": "bk", "bai": "bl", "bian": "bm", "bin": "bn", "bo": "bo", "bu": "bu", "bie": "bx", "bei": "bz", "ca": "ca", "cou": "cb", "ce": "ce", "cen": "cf", "ceng": "cg", "cang": "ch", "ci": "ci", "can": "cj", "cao": "ck", "cai": "cl", "cuo": "co", "cun": "cp", "cuan": "cr", "cong": "cs", "cu": "cu", "cui": "cv", "cei": "cz", "ding": "d;", "da": "da", "dou": "db", "diao": "dc", "de": "de", "den": "df", "deng": "dg", "dang": "dh", "di": "di", "dan": "dj", "dao": "dk", "dai": "dl", "dian": "dm", "duo": "do", "dun": "dp", "diu": "dq", "duan": "dr", "dong": "ds", "du": "du", "dui": "dv", "dia": "dw", "die": "dx", "dei": "dz", "e": "ee", "eh": "eeh", "en": "ef", "eng": "eg", "er": "er", "ei": "ez", "fa": "fa", "fou": "fb", "fiao": "fc", "fen": "ff", "feng": "fg", "fang": "fh", "fan": "fj", "fo": "fo", "fong": "fs", "fu": "fu", "fei": "fz", "ga": "ga", "gou": "gb", "guang": "gd", "ge": "ge", "gen": "gf", "geng": "gg", "gang": "gh", "gan": "gj", "gao": "gk", "gai": "gl", "guo": "go", "gun": "gp", "guan": "gr", "gong": "gs", "gu": "gu", "gui": "gv", "gua": "gw", "guai": "gy", "gei": "gz", "ha": "ha", "hou": "hb", "huang": "hd", "he": "he", "hen": "hf", "heng": "hg", "hang": "hh", "han": "hj", "hao": "hk", "hai": "hl", "huo": "ho", "hun": "hp", "huan": "hr", "hong": "hs", "hu": "hu", "hui": "hv", "hua": "hw", "huai": "hy", "hei": "hz", "cha": "ia", "chou": "ib", "chuang": "id", "che": "ie", "chen": "if", "cheng": "ig", "chang": "ih", "chi": "ii", "chan": "ij", "chao": "ik", "chai": "il", "chuo": "io", "chun": "ip", "chuan": "ir", "chong": "is", "chu": "iu", "chui": "iv", "chua": "iw", "chuai": "iy", "jing": "j;", "jiao": "jc", "jiang": "jd", "ji": "ji", "jian": "jm", "jin": "jn", "jun": "jp", "jiu": "jq", "juan": "jr", "jiong": "js", "jue": "jt", "ju": "ju", "junding": "jund;", "jia": "jw", "jie": "jx", "ka": "ka", "kou": "kb", "kuang": "kd", "ke": "ke", "ken": "kf", "keng": "kg", "kang": "kh", "kan": "kj", "kao": "kk", "kai": "kl", "kuo": "ko", "kun": "kp", "kuan": "kr", "kong": "ks", "ku": "ku", "kui": "kv", "kua": "kw", "kuai": "ky", "kei": "kz", "ling": "l;", "la": "la", "lou": "lb", "liao": "lc", "liang": "ld", "le": "le", "leng": "lg", "lang": "lh", "li": "li", "lan": "lj", "lao": "lk", "lai": "ll", "lian": "lm", "lin": "ln", "luo": "lo", "lun": "lp", "liu": "lq", "luan": "lr", "long": "ls", "lve": "lt", "lu": "lu", "lia": "lw", "lie": "lx", "lv": "ly", "lei": "lz", "ming": "m;", "ma": "ma", "mou": "mb", "miao": "mc", "me": "me", "men": "mf", "meng": "mg", "mang": "mh", "mi": "mi", "man": "mj", "mao": "mk", "mai": "ml", "mian": "mm", "min": "mn", "mo": "mo", "miu": "mq", "mu": "mu", "mie": "mx", "mei": "mz", "ning": "n;", "na": "na", "nou": "nb", "niao": "nc", "niang": "nd", "ne": "ne", "nen": "nf", "neng": "ng", "nang": "nh", "ni": "ni", "nan": "nj", "nao": "nk", "nai": "nl", "nian": "nm", "nin": "nn", "nuo": "no", "nun": "np", "niu": "nq", "nuan": "nr", "nong": "ns", "nve": "nt", "nu": "nu", "nia": "nw", "nie": "nx", "nv": "ny", "nei": "nz", "o": "o", "ou": "ob", "ping": "p;", "pa": "pa", "pou": "pb", "piao": "pc", "pen": "pf", "peng": "pg", "pang": "ph", "pi": "pi", "pan": "pj", "pao": "pk", "pai": "pl", "pian": "pm", "pin": "pn", "po": "po", "pu": "pu", "pia": "pw", "pie": "px", "pei": "pz", "qing": "q;", "qiao": "qc", "qiang": "qd", "qi": "qi", "qian": "qm", "qin": "qn", "qun": "qp", "qiu": "qq", "quan": "qr", "qiong": "qs", "que": "qt", "qu": "qu", "qia": "qw", "qie": "qx", "rou": "rb", "re": "re", "ren": "rf", "reng": "rg", "rang": "rh", "ri": "ri", "ran": "rj", "rao": "rk", "ruo": "ro", "run": "rp", "ruan": "rr", "rong": "rs", "ru": "ru", "rui": "rv", "rua": "rw", "sa": "sa", "sou": "sb", "se": "se", "sen": "sf", "seng": "sg", "sang": "sh", "si": "si", "san": "sj", "sao": "sk", "sai": "sl", "suo": "so", "sun": "sp", "suan": "sr", "song": "ss", "su": "su", "sui": "sv", "sei": "sz", "ting": "t;", "ta": "ta", "tou": "tb", "tiao": "tc", "te": "te", "teng": "tg", "tang": "th", "ti": "ti", "tan": "tj", "tao": "tk", "tai": "tl", "tian": "tm", "tuo": "to", "tun": "tp", "tuan": "tr", "tong": "ts", "tu": "tu", "tui": "tv", "tie": "tx", "tei": "tz", "sha": "ua", "shou": "ub", "shuang": "ud", "she": "ue", "shen": "uf", "sheng": "ug", "shang": "uh", "shi": "ui", "shan": "uj", "shao": "uk", "shai": "ul", "shuo": "uo", "shun": "up", "shuan": "ur", "shu": "uu", "shui": "uv", "shua": "uw", "shuai": "uy", "shei": "uz", "zha": "va", "zhou": "vb", "zhuang": "vd", "zhe": "ve", "zhen": "vf", "zheng": "vg", "zhang": "vh", "zhi": "vi", "zhan": "vj", "zhao": "vk", "zhai": "vl", "zhuo": "vo", "zhun": "vp", "zhuan": "vr", "zhong": "vs", "zhu": "vu", "zhui": "vv", "zhua": "vw", "zhuai": "vy", "zhei": "vz", "wa": "wa", "wen": "wf", "weng": "wg", "wang": "wh", "wan": "wj", "wai": "wl", "wo": "wo", "wong": "ws", "wu": "wu", "wei": "wz", "xing": "x;", "xiao": "xc", "xiang": "xd", "xi": "xi", "xian": "xm", "xin": "xn", "xun": "xp", "xiu": "xq", "xuan": "xr", "xiong": "xs", "xue": "xt", "xu": "xu", "xia": "xw", "xie": "xx", "ying": "y;", "ya": "ya", "you": "yb", "ye": "ye", "yang": "yh", "yi": "yi", "yan": "yj", "yao": "yk", "yai": "yl", "yin": "yn", "yo": "yo", "yun": "yp", "yuan": "yr", "yong": "ys", "yue": "yt", "yu": "yu", "za": "za", "zou": "zb", "ze": "ze", "zen": "zf", "zeng": "zg", "zang": "zh", "zi": "zi", "zan": "zj", "zao": "zk", "zai": "zl", "zuo": "zo", "zun": "zp", "zuan": "zr", "zong": "zs", "zu": "zu", "zui": "zv", "zei": "zz" }, "ziguang": { "cha": "aa", "che": "ae", "chuang": "ag", "chong": "ah", "chi": "ai", "chuan": "al", "chun": "am", "chui": "an", "chuo": "ao", "chai": "ap", "chao": "aq", "chan": "ar", "chang": "as", "cheng": "at", "chu": "au", "chen": "aw", "chua": "ax", "chuai": "ay", "chou": "az", "bing": "b;", "ba": "ba", "biao": "bb", "bie": "bd", "bian": "bf", "biang": "bg", "bi": "bi", "bei": "bk", "bo": "bo", "bai": "bp", "bao": "bq", "ban": "br", "bang": "bs", "beng": "bt", "bu": "bu", "ben": "bw", "bin": "by", "ca": "ca", "ce": "ce", "cong": "ch", "ci": "ci", "cei": "ck", "cuan": "cl", "cun": "cm", "cui": "cn", "cuo": "co", "cai": "cp", "cao": "cq", "can": "cr", "cang": "cs", "ceng": "ct", "cu": "cu", "cen": "cw", "cou": "cz", "ding": "d;", "da": "da", "diao": "db", "die": "dd", "de": "de", "dian": "df", "dong": "dh", "di": "di", "diu": "dj", "dei": "dk", "duan": "dl", "dun": "dm", "dui": "dn", "duo": "do", "dai": "dp", "dao": "dq", "dan": "dr", "dang": "ds", "deng": "dt", "du": "du", "den": "dw", "dia": "dx", "dou": "dz", "fa": "fa", "fiao": "fb", "fong": "fh", "fei": "fk", "fo": "fo", "fan": "fr", "fang": "fs", "feng": "ft", "fu": "fu", "fen": "fw", "fou": "fz", "ga": "ga", "ge": "ge", "guang": "gg", "gong": "gh", "gei": "gk", "guan": "gl", "gun": "gm", "gui": "gn", "guo": "go", "gai": "gp", "gao": "gq", "gan": "gr", "gang": "gs", "geng": "gt", "gu": "gu", "gen": "gw", "gua": "gx", "guai": "gy", "gou": "gz", "ha": "ha", "he": "he", "huang": "hg", "hong": "hh", "hei": "hk", "huan": "hl", "hun": "hm", "hui": "hn", "huo": "ho", "hai": "hp", "hao": "hq", "han": "hr", "hang": "hs", "heng": "ht", "hu": "hu", "hen": "hw", "hua": "hx", "huai": "hy", "hou": "hz", "sha": "ia", "she": "ie", "shuang": "ig", "shi": "ii", "shei": "ik", "shuan": "il", "shun": "im", "shui": "in", "shuo": "io", "shai": "ip", "shao": "iq", "shan": "ir", "shang": "is", "sheng": "it", "shu": "iu", "shen": "iw", "shua": "ix", "shuai": "iy", "shou": "iz", "jing": "j;", "jiao": "jb", "jie": "jd", "jian": "jf", "jiang": "jg", "jiong": "jh", "ji": "ji", "jiu": "jj", "juan": "jl", "jun": "jm", "jue": "jn", "ju": "ju", "junding": "jund;", "jia": "jx", "jin": "jy", "ka": "ka", "ke": "ke", "kuang": "kg", "kong": "kh", "kei": "kk", "kuan": "kl", "kun": "km", "kui": "kn", "kuo": "ko", "kai": "kp", "kao": "kq", "kan": "kr", "kang": "ks", "keng": "kt", "ku": "ku", "ken": "kw", "kua": "kx", "kuai": "ky", "kou": "kz", "ling": "l;", "la": "la", "liao": "lb", "lie": "ld", "le": "le", "lian": "lf", "liang": "lg", "long": "lh", "li": "li", "liu": "lj", "lei": "lk", "luan": "ll", "lun": "lm", "lve": "ln", "luo": "lo", "lai": "lp", "lao": "lq", "lan": "lr", "lang": "ls", "leng": "lt", "lu": "lu", "lv": "lv", "lvan": "lvr", "lia": "lx", "lin": "ly", "lou": "lz", "ming": "m;", "ma": "ma", "miao": "mb", "mie": "md", "me": "me", "mian": "mf", "mi": "mi", "miu": "mj", "mei": "mk", "mo": "mo", "mai": "mp", "mao": "mq", "man": "mr", "mang": "ms", "meng": "mt", "mu": "mu", "men": "mw", "min": "my", "mou": "mz", "ning": "n;", "na": "na", "niao": "nb", "nie": "nd", "ne": "ne", "nian": "nf", "niang": "ng", "nong": "nh", "ni": "ni", "niu": "nj", "nei": "nk", "nuan": "nl", "nun": "nm", "nve": "nn", "nuo": "no", "nai": "np", "nao": "nq", "nan": "nr", "nang": "ns", "neng": "nt", "nu": "nu", "nv": "nv", "nen": "nw", "nia": "nx", "nin": "ny", "nou": "nz", "a": "oa", "e": "oe", "eh": "oeh", "er": "oj", "ei": "ok", "o": "oo", "ai": "op", "ao": "oq", "an": "or", "ang": "os", "eng": "ot", "en": "ow", "ou": "oz", "ping": "p;", "pa": "pa", "piao": "pb", "pie": "pd", "pian": "pf", "pi": "pi", "pei": "pk", "po": "po", "pai": "pp", "pao": "pq", "pan": "pr", "pang": "ps", "peng": "pt", "pu": "pu", "pen": "pw", "pia": "px", "pin": "py", "pou": "pz", "qing": "q;", "qiao": "qb", "qie": "qd", "qian": "qf", "qiang": "qg", "qiong": "qh", "qi": "qi", "qiu": "qj", "quan": "ql", "qun": "qm", "que": "qn", "qu": "qu", "qia": "qx", "qin": "qy", "re": "re", "rong": "rh", "ri": "ri", "ruan": "rl", "run": "rm", "rui": "rn", "ruo": "ro", "rao": "rq", "ran": "rr", "rang": "rs", "reng": "rt", "ru": "ru", "ren": "rw", "rua": "rx", "rou": "rz", "sa": "sa", "se": "se", "song": "sh", "si": "si", "sei": "sk", "suan": "sl", "sun": "sm", "sui": "sn", "suo": "so", "sai": "sp", "sao": "sq", "san": "sr", "sang": "ss", "seng": "st", "su": "su", "sen": "sw", "sou": "sz", "ting": "t;", "ta": "ta", "tiao": "tb", "tie": "td", "te": "te", "tian": "tf", "tong": "th", "ti": "ti", "tei": "tk", "tuan": "tl", "tun": "tm", "tui": "tn", "tuo": "to", "tai": "tp", "tao": "tq", "tan": "tr", "tang": "ts", "teng": "tt", "tu": "tu", "tou": "tz", "zha": "ua", "zhe": "ue", "zhuang": "ug", "zhong": "uh", "zhi": "ui", "zhei": "uk", "zhuan": "ul", "zhun": "um", "zhui": "un", "zhuo": "uo", "zhai": "up", "zhao": "uq", "zhan": "ur", "zhang": "us", "zheng": "ut", "zhu": "uu", "zhen": "uw", "zhua": "ux", "zhuai": "uy", "zhou": "uz", "wa": "wa", "wong": "wh", "wei": "wk", "wo": "wo", "wai": "wp", "wan": "wr", "wang": "ws", "weng": "wt", "wu": "wu", "wen": "ww", "xing": "x;", "xiao": "xb", "xie": "xd", "xian": "xf", "xiang": "xg", "xiong": "xh", "xi": "xi", "xiu": "xj", "xuan": "xl", "xun": "xm", "xue": "xn", "xu": "xu", "xia": "xx", "xin": "xy", "ying": "y;", "ya": "ya", "ye": "ye", "yong": "yh", "yi": "yi", "yuan": "yl", "yun": "ym", "yue": "yn", "yo": "yo", "yai": "yp", "yao": "yq", "yan": "yr", "yang": "ys", "yu": "yu", "yin": "yy", "you": "yz", "za": "za", "ze": "ze", "zong": "zh", "zi": "zi", "zei": "zk", "zuan": "zl", "zun": "zm", "zui": "zn", "zuo": "zo", "zai": "zp", "zao": "zq", "zan": "zr", "zang": "zs", "zeng": "zt", "zu": "zu", "zen": "zw", "zou": "zz" } };
+  const PRISM_EDGES = { "luna": { "a": ["a", "ai", "an", "ang", "ao"], "agn": ["ang"], "ai": ["ai"], "an": ["an"], "ang": ["ang"], "ao": ["ao"], "b": ["ba", "bai", "ban", "bang", "bao", "bei", "ben", "beng", "bi", "bian", "biang", "biao", "bie", "bin", "bing", "bo", "bu"], "ba": ["ba"], "bagn": ["bang"], "bai": ["bai"], "bain": ["bian"], "baing": ["biang"], "baio": ["biao"], "ban": ["ban"], "bang": ["bang"], "bao": ["bao"], "begn": ["beng"], "bei": ["bei"], "ben": ["ben"], "beng": ["beng"], "bi": ["bi"], "biagn": ["biang"], "bian": ["bian"], "biang": ["biang"], "biao": ["biao"], "bie": ["bie"], "bign": ["bing"], "bin": ["bin"], "bing": ["bing"], "bioa": ["biao"], "bo": ["bo"], "boa": ["bao"], "bu": ["bu"], "c": ["ca", "cai", "can", "cang", "cao", "ce", "cei", "cen", "ceng", "cha", "chai", "chan", "chang", "chao", "che", "chen", "cheng", "chi", "chong", "chou", "chu", "chua", "chuai", "chuan", "chuang", "chui", "chun", "chuo", "ci", "cong", "cou", "cu", "cuan", "cui", "cun", "cuo"], "ca": ["ca"], "cagn": ["cang"], "cai": ["cai"], "can": ["can"], "cang": ["cang"], "cao": ["cao"], "caun": ["cuan"], "ce": ["ce"], "cegn": ["ceng"], "cei": ["cei"], "cen": ["cen"], "ceng": ["ceng"], "ch": ["cha", "chai", "chan", "chang", "chao", "che", "chen", "cheng", "chi", "chong", "chou", "chu", "chua", "chuai", "chuan", "chuang", "chui", "chun", "chuo"], "cha": ["cha"], "chagn": ["chang"], "chai": ["chai"], "chan": ["chan"], "chang": ["chang"], "chao": ["chao"], "chaun": ["chuan"], "chaung": ["chuang"], "che": ["che"], "chegn": ["cheng"], "chen": ["chen"], "cheng": ["cheng"], "chi": ["chi"], "cho": ["chong", "chou"], "choa": ["chao"], "chogn": ["chong"], "chon": ["chong"], "chong": ["chong"], "chou": ["chou"], "chu": ["chu"], "chua": ["chua"], "chuagn": ["chuang"], "chuai": ["chuai"], "chuan": ["chuan"], "chuang": ["chuang"], "chuei": ["chui"], "chuen": ["chun"], "chui": ["chui"], "chun": ["chun"], "chuo": ["chuo"], "ci": ["ci"], "co": ["cong", "cou"], "coa": ["cao"], "cogn": ["cong"], "con": ["cong"], "cong": ["cong"], "cou": ["cou"], "cu": ["cu"], "cuan": ["cuan"], "cuei": ["cui"], "cuen": ["cun"], "cui": ["cui"], "cun": ["cun"], "cuo": ["cuo"], "d": ["da", "dai", "dan", "dang", "dao", "de", "dei", "den", "deng", "di", "dia", "dian", "diao", "die", "ding", "diu", "dong", "dou", "du", "duan", "dui", "dun", "duo"], "da": ["da"], "dagn": ["dang"], "dai": ["dai"], "dain": ["dian"], "daio": ["diao"], "dan": ["dan"], "dang": ["dang"], "dao": ["dao"], "daun": ["duan"], "de": ["de"], "degn": ["deng"], "dei": ["dei"], "den": ["den"], "deng": ["deng"], "di": ["di"], "dia": ["dia"], "dian": ["dian"], "diao": ["diao"], "die": ["die"], "dign": ["ding"], "ding": ["ding"], "dioa": ["diao"], "diou": ["diu"], "diu": ["diu"], "do": ["dong", "dou"], "doa": ["dao"], "dogn": ["dong"], "don": ["dong"], "dong": ["dong"], "dou": ["dou"], "du": ["du"], "duan": ["duan"], "duei": ["dui"], "duen": ["dun"], "dui": ["dui"], "dun": ["dun"], "duo": ["duo"], "e": ["e", "eh", "ei", "en", "eng", "er"], "egn": ["eng"], "eh": ["eh"], "ei": ["ei"], "en": ["en"], "eng": ["eng"], "er": ["er"], "f": ["fa", "fan", "fang", "fei", "fen", "feng", "fiao", "fo", "fong", "fou", "fu"], "fa": ["fa"], "fagn": ["fang"], "faio": ["fiao"], "fan": ["fan"], "fang": ["fang"], "fegn": ["feng"], "fei": ["fei"], "fen": ["fen"], "feng": ["feng"], "fiao": ["fiao"], "fioa": ["fiao"], "fo": ["fo"], "fogn": ["fong"], "fon": ["fong"], "fong": ["fong"], "fou": ["fou"], "fu": ["fu"], "g": ["ga", "gai", "gan", "gang", "gao", "ge", "gei", "gen", "geng", "gong", "gou", "gu", "gua", "guai", "guan", "guang", "gui", "gun", "guo"], "ga": ["ga"], "gagn": ["gang"], "gai": ["gai"], "gan": ["gan"], "gang": ["gang"], "gao": ["gao"], "gaun": ["guan"], "gaung": ["guang"], "ge": ["ge"], "gegn": ["geng"], "gei": ["gei"], "gen": ["gen"], "geng": ["geng"], "go": ["gong", "gou"], "goa": ["gao"], "gogn": ["gong"], "gon": ["gong"], "gong": ["gong"], "gou": ["gou"], "gu": ["gu"], "gua": ["gua"], "guagn": ["guang"], "guai": ["guai"], "guan": ["guan"], "guang": ["guang"], "guei": ["gui"], "guen": ["gun"], "gui": ["gui"], "gun": ["gun"], "guo": ["guo"], "h": ["ha", "hai", "han", "hang", "hao", "he", "hei", "hen", "heng", "hong", "hou", "hu", "hua", "huai", "huan", "huang", "hui", "hun", "huo"], "ha": ["ha"], "hagn": ["hang"], "hai": ["hai"], "han": ["han"], "hang": ["hang"], "hao": ["hao"], "haun": ["huan"], "haung": ["huang"], "he": ["he"], "hegn": ["heng"], "hei": ["hei"], "hen": ["hen"], "heng": ["heng"], "ho": ["hong", "hou"], "hoa": ["hao"], "hogn": ["hong"], "hon": ["hong"], "hong": ["hong"], "hou": ["hou"], "hu": ["hu"], "hua": ["hua"], "huagn": ["huang"], "huai": ["huai"], "huan": ["huan"], "huang": ["huang"], "huei": ["hui"], "huen": ["hun"], "hui": ["hui"], "hun": ["hun"], "huo": ["huo"], "j": ["ji", "jia", "jian", "jiang", "jiao", "jie", "jin", "jing", "jiong", "jiu", "ju", "juan", "jue", "jun", "junding"], "jain": ["jian"], "jaing": ["jiang"], "jaio": ["jiao"], "jaun": ["juan"], "ji": ["ji"], "jia": ["jia"], "jiagn": ["jiang"], "jian": ["jian"], "jiang": ["jiang"], "jiao": ["jiao"], "jie": ["jie"], "jign": ["jing"], "jin": ["jin"], "jing": ["jing"], "jioa": ["jiao"], "jiogn": ["jiong"], "jion": ["jiong"], "jiong": ["jiong"], "jiou": ["jiu"], "jiu": ["jiu"], "ju": ["ju"], "juan": ["juan"], "jue": ["jue"], "juen": ["jun"], "jun": ["jun"], "jundign": ["junding"], "junding": ["junding"], "jv": ["ju"], "jvan": ["juan"], "jve": ["jue"], "jvn": ["jun"], "jvndign": ["junding"], "jvnding": ["junding"], "k": ["ka", "kai", "kan", "kang", "kao", "ke", "kei", "ken", "keng", "kong", "kou", "ku", "kua", "kuai", "kuan", "kuang", "kui", "kun", "kuo"], "ka": ["ka"], "kagn": ["kang"], "kai": ["kai"], "kan": ["kan"], "kang": ["kang"], "kao": ["kao"], "kaun": ["kuan"], "kaung": ["kuang"], "ke": ["ke"], "kegn": ["keng"], "kei": ["kei"], "ken": ["ken"], "keng": ["keng"], "ko": ["kong", "kou"], "koa": ["kao"], "kogn": ["kong"], "kon": ["kong"], "kong": ["kong"], "kou": ["kou"], "ku": ["ku"], "kua": ["kua"], "kuagn": ["kuang"], "kuai": ["kuai"], "kuan": ["kuan"], "kuang": ["kuang"], "kuei": ["kui"], "kuen": ["kun"], "kui": ["kui"], "kun": ["kun"], "kuo": ["kuo"], "l": ["la", "lai", "lan", "lang", "lao", "le", "lei", "leng", "li", "lia", "lian", "liang", "liao", "lie", "lin", "ling", "liu", "lo", "long", "lou", "lu", "luan", "lun", "luo", "lv", "lvan", "lve"], "la": ["la"], "lagn": ["lang"], "lai": ["lai"], "lain": ["lian"], "laing": ["liang"], "laio": ["liao"], "lan": ["lan"], "lang": ["lang"], "lao": ["lao"], "laun": ["luan"], "le": ["le"], "legn": ["leng"], "lei": ["lei"], "leng": ["leng"], "li": ["li"], "lia": ["lia"], "liagn": ["liang"], "lian": ["lian"], "liang": ["liang"], "liao": ["liao"], "lie": ["lie"], "lign": ["ling"], "lin": ["lin"], "ling": ["ling"], "lioa": ["liao"], "liou": ["liu"], "liu": ["liu"], "lo": ["lo"], "loa": ["lao"], "logn": ["long"], "lon": ["long"], "long": ["long"], "lou": ["lou"], "lu": ["lu"], "luan": ["luan"], "lue": ["lve"], "luen": ["lun"], "lun": ["lun"], "luo": ["luo"], "lv": ["lv"], "lvan": ["lvan"], "lve": ["lve"], "m": ["ma", "mai", "man", "mang", "mao", "me", "mei", "men", "meng", "mi", "mian", "miao", "mie", "min", "ming", "miu", "mo", "mou", "mu"], "ma": ["ma"], "magn": ["mang"], "mai": ["mai"], "main": ["mian"], "maio": ["miao"], "man": ["man"], "mang": ["mang"], "mao": ["mao"], "me": ["me"], "megn": ["meng"], "mei": ["mei"], "men": ["men"], "meng": ["meng"], "mi": ["mi"], "mian": ["mian"], "miao": ["miao"], "mie": ["mie"], "mign": ["ming"], "min": ["min"], "ming": ["ming"], "mioa": ["miao"], "miou": ["miu"], "miu": ["miu"], "mo": ["mo"], "moa": ["mao"], "mou": ["mou"], "mu": ["mu"], "n": ["na", "nai", "nan", "nang", "nao", "ne", "nei", "nen", "neng", "ni", "nia", "nian", "niang", "niao", "nie", "nin", "ning", "niu", "nong", "nou", "nu", "nuan", "nun", "nuo", "nv", "nve"], "na": ["na"], "nagn": ["nang"], "nai": ["nai"], "nain": ["nian"], "naing": ["niang"], "naio": ["niao"], "nan": ["nan"], "nang": ["nang"], "nao": ["nao"], "naun": ["nuan"], "ne": ["ne"], "negn": ["neng"], "nei": ["nei"], "nen": ["nen"], "neng": ["neng"], "ni": ["ni"], "nia": ["nia"], "niagn": ["niang"], "nian": ["nian"], "niang": ["niang"], "niao": ["niao"], "nie": ["nie"], "nign": ["ning"], "nin": ["nin"], "ning": ["ning"], "nioa": ["niao"], "niou": ["niu"], "niu": ["niu"], "no": ["nong", "nou"], "noa": ["nao"], "nogn": ["nong"], "non": ["nong"], "nong": ["nong"], "nou": ["nou"], "nu": ["nu"], "nuan": ["nuan"], "nue": ["nve"], "nuen": ["nun"], "nun": ["nun"], "nuo": ["nuo"], "nv": ["nv"], "nve": ["nve"], "o": ["o", "ou"], "oa": ["ao"], "ou": ["ou"], "p": ["pa", "pai", "pan", "pang", "pao", "pei", "pen", "peng", "pi", "pia", "pian", "piao", "pie", "pin", "ping", "po", "pou", "pu"], "pa": ["pa"], "pagn": ["pang"], "pai": ["pai"], "pain": ["pian"], "paio": ["piao"], "pan": ["pan"], "pang": ["pang"], "pao": ["pao"], "pegn": ["peng"], "pei": ["pei"], "pen": ["pen"], "peng": ["peng"], "pi": ["pi"], "pia": ["pia"], "pian": ["pian"], "piao": ["piao"], "pie": ["pie"], "pign": ["ping"], "pin": ["pin"], "ping": ["ping"], "pioa": ["piao"], "po": ["po"], "poa": ["pao"], "pou": ["pou"], "pu": ["pu"], "q": ["qi", "qia", "qian", "qiang", "qiao", "qie", "qin", "qing", "qiong", "qiu", "qu", "quan", "que", "qun"], "qain": ["qian"], "qaing": ["qiang"], "qaio": ["qiao"], "qaun": ["quan"], "qi": ["qi"], "qia": ["qia"], "qiagn": ["qiang"], "qian": ["qian"], "qiang": ["qiang"], "qiao": ["qiao"], "qie": ["qie"], "qign": ["qing"], "qin": ["qin"], "qing": ["qing"], "qioa": ["qiao"], "qiogn": ["qiong"], "qion": ["qiong"], "qiong": ["qiong"], "qiou": ["qiu"], "qiu": ["qiu"], "qu": ["qu"], "quan": ["quan"], "que": ["que"], "quen": ["qun"], "qun": ["qun"], "qv": ["qu"], "qvan": ["quan"], "qve": ["que"], "qvn": ["qun"], "r": ["ran", "rang", "rao", "re", "ren", "reng", "ri", "rong", "rou", "ru", "rua", "ruan", "rui", "run", "ruo"], "ragn": ["rang"], "ran": ["ran"], "rang": ["rang"], "rao": ["rao"], "raun": ["ruan"], "re": ["re"], "regn": ["reng"], "ren": ["ren"], "reng": ["reng"], "ri": ["ri"], "ro": ["rong", "rou"], "roa": ["rao"], "rogn": ["rong"], "ron": ["rong"], "rong": ["rong"], "rou": ["rou"], "ru": ["ru"], "rua": ["rua"], "ruan": ["ruan"], "ruei": ["rui"], "ruen": ["run"], "rui": ["rui"], "run": ["run"], "ruo": ["ruo"], "s": ["sa", "sai", "san", "sang", "sao", "se", "sei", "sen", "seng", "sha", "shai", "shan", "shang", "shao", "she", "shei", "shen", "sheng", "shi", "shou", "shu", "shua", "shuai", "shuan", "shuang", "shui", "shun", "shuo", "si", "song", "sou", "su", "suan", "sui", "sun", "suo"], "sa": ["sa"], "sagn": ["sang"], "sai": ["sai"], "san": ["san"], "sang": ["sang"], "sao": ["sao"], "saun": ["suan"], "se": ["se"], "segn": ["seng"], "sei": ["sei"], "sen": ["sen"], "seng": ["seng"], "sh": ["sha", "shai", "shan", "shang", "shao", "she", "shei", "shen", "sheng", "shi", "shou", "shu", "shua", "shuai", "shuan", "shuang", "shui", "shun", "shuo"], "sha": ["sha"], "shagn": ["shang"], "shai": ["shai"], "shan": ["shan"], "shang": ["shang"], "shao": ["shao"], "shaun": ["shuan"], "shaung": ["shuang"], "she": ["she"], "shegn": ["sheng"], "shei": ["shei"], "shen": ["shen"], "sheng": ["sheng"], "shi": ["shi"], "sho": ["shou"], "shoa": ["shao"], "shou": ["shou"], "shu": ["shu"], "shua": ["shua"], "shuagn": ["shuang"], "shuai": ["shuai"], "shuan": ["shuan"], "shuang": ["shuang"], "shuei": ["shui"], "shuen": ["shun"], "shui": ["shui"], "shun": ["shun"], "shuo": ["shuo"], "si": ["si"], "so": ["song", "sou"], "soa": ["sao"], "sogn": ["song"], "son": ["song"], "song": ["song"], "sou": ["sou"], "su": ["su"], "suan": ["suan"], "suei": ["sui"], "suen": ["sun"], "sui": ["sui"], "sun": ["sun"], "suo": ["suo"], "t": ["ta", "tai", "tan", "tang", "tao", "te", "tei", "teng", "ti", "tian", "tiao", "tie", "ting", "tong", "tou", "tu", "tuan", "tui", "tun", "tuo"], "ta": ["ta"], "tagn": ["tang"], "tai": ["tai"], "tain": ["tian"], "taio": ["tiao"], "tan": ["tan"], "tang": ["tang"], "tao": ["tao"], "taun": ["tuan"], "te": ["te"], "tegn": ["teng"], "tei": ["tei"], "teng": ["teng"], "ti": ["ti"], "tian": ["tian"], "tiao": ["tiao"], "tie": ["tie"], "tign": ["ting"], "ting": ["ting"], "tioa": ["tiao"], "to": ["tong", "tou"], "toa": ["tao"], "togn": ["tong"], "ton": ["tong"], "tong": ["tong"], "tou": ["tou"], "tu": ["tu"], "tuan": ["tuan"], "tuei": ["tui"], "tuen": ["tun"], "tui": ["tui"], "tun": ["tun"], "tuo": ["tuo"], "w": ["wa", "wai", "wan", "wang", "wei", "wen", "weng", "wo", "wong", "wu"], "wa": ["wa"], "wagn": ["wang"], "wai": ["wai"], "wan": ["wan"], "wang": ["wang"], "wegn": ["weng"], "wei": ["wei"], "wen": ["wen"], "weng": ["weng"], "wo": ["wo"], "wogn": ["wong"], "won": ["wong"], "wong": ["wong"], "wu": ["wu"], "x": ["xi", "xia", "xian", "xiang", "xiao", "xie", "xin", "xing", "xiong", "xiu", "xu", "xuan", "xue", "xun"], "xain": ["xian"], "xaing": ["xiang"], "xaio": ["xiao"], "xaun": ["xuan"], "xi": ["xi"], "xia": ["xia"], "xiagn": ["xiang"], "xian": ["xian"], "xiang": ["xiang"], "xiao": ["xiao"], "xie": ["xie"], "xign": ["xing"], "xin": ["xin"], "xing": ["xing"], "xioa": ["xiao"], "xiogn": ["xiong"], "xion": ["xiong"], "xiong": ["xiong"], "xiou": ["xiu"], "xiu": ["xiu"], "xu": ["xu"], "xuan": ["xuan"], "xue": ["xue"], "xuen": ["xun"], "xun": ["xun"], "xv": ["xu"], "xvan": ["xuan"], "xve": ["xue"], "xvn": ["xun"], "y": ["ya", "yai", "yan", "yang", "yao", "ye", "yi", "yin", "ying", "yo", "yong", "you", "yu", "yuan", "yue", "yun"], "ya": ["ya"], "yagn": ["yang"], "yai": ["yai"], "yan": ["yan"], "yang": ["yang"], "yao": ["yao"], "yaun": ["yuan"], "ye": ["ye"], "yi": ["yi"], "yign": ["ying"], "yin": ["yin"], "ying": ["ying"], "yo": ["yo"], "yoa": ["yao"], "yogn": ["yong"], "yon": ["yong"], "yong": ["yong"], "you": ["you"], "yu": ["yu"], "yuan": ["yuan"], "yue": ["yue"], "yuen": ["yun"], "yun": ["yun"], "yv": ["yu"], "yvan": ["yuan"], "yve": ["yue"], "yvn": ["yun"], "z": ["za", "zai", "zan", "zang", "zao", "ze", "zei", "zen", "zeng", "zha", "zhai", "zhan", "zhang", "zhao", "zhe", "zhei", "zhen", "zheng", "zhi", "zhong", "zhou", "zhu", "zhua", "zhuai", "zhuan", "zhuang", "zhui", "zhun", "zhuo", "zi", "zong", "zou", "zu", "zuan", "zui", "zun", "zuo"], "za": ["za"], "zagn": ["zang"], "zai": ["zai"], "zan": ["zan"], "zang": ["zang"], "zao": ["zao"], "zaun": ["zuan"], "ze": ["ze"], "zegn": ["zeng"], "zei": ["zei"], "zen": ["zen"], "zeng": ["zeng"], "zh": ["zha", "zhai", "zhan", "zhang", "zhao", "zhe", "zhei", "zhen", "zheng", "zhi", "zhong", "zhou", "zhu", "zhua", "zhuai", "zhuan", "zhuang", "zhui", "zhun", "zhuo"], "zha": ["zha"], "zhagn": ["zhang"], "zhai": ["zhai"], "zhan": ["zhan"], "zhang": ["zhang"], "zhao": ["zhao"], "zhaun": ["zhuan"], "zhaung": ["zhuang"], "zhe": ["zhe"], "zhegn": ["zheng"], "zhei": ["zhei"], "zhen": ["zhen"], "zheng": ["zheng"], "zhi": ["zhi"], "zho": ["zhong", "zhou"], "zhoa": ["zhao"], "zhogn": ["zhong"], "zhon": ["zhong"], "zhong": ["zhong"], "zhou": ["zhou"], "zhu": ["zhu"], "zhua": ["zhua"], "zhuagn": ["zhuang"], "zhuai": ["zhuai"], "zhuan": ["zhuan"], "zhuang": ["zhuang"], "zhuei": ["zhui"], "zhuen": ["zhun"], "zhui": ["zhui"], "zhun": ["zhun"], "zhuo": ["zhuo"], "zi": ["zi"], "zo": ["zong", "zou"], "zoa": ["zao"], "zogn": ["zong"], "zon": ["zong"], "zong": ["zong"], "zou": ["zou"], "zu": ["zu"], "zuan": ["zuan"], "zuei": ["zui"], "zuen": ["zun"], "zui": ["zui"], "zun": ["zun"], "zuo": ["zuo"] }, "ziranma": { "a": ["a", "ai", "an", "ang", "ao"], "aa": ["a"], "ah": ["ang"], "ai": ["ai"], "aj": ["an"], "ak": ["ao"], "al": ["ai"], "an": ["an"], "ang": ["ang"], "ao": ["ao"], "b": ["ba", "bai", "ban", "bang", "bao", "bei", "ben", "beng", "bi", "bian", "biang", "biao", "bie", "bin", "bing", "bo", "bu", "ou"], "ba": ["ba"], "bc": ["biao"], "bd": ["biang"], "bf": ["ben"], "bg": ["beng"], "bh": ["bang"], "bi": ["bi"], "bj": ["ban"], "bk": ["bao"], "bl": ["bai"], "bm": ["bian"], "bn": ["bin"], "bo": ["bo"], "bu": ["bu"], "bx": ["bie"], "by": ["bing"], "bz": ["bei"], "c": ["ca", "cai", "can", "cang", "cao", "ce", "cei", "cen", "ceng", "ci", "cong", "cou", "cu", "cuan", "cui", "cun", "cuo"], "ca": ["ca"], "cb": ["cou"], "ce": ["ce"], "cf": ["cen"], "cg": ["ceng"], "ch": ["cang"], "ci": ["ci"], "cj": ["can"], "ck": ["cao"], "cl": ["cai"], "co": ["cuo"], "cp": ["cun"], "cr": ["cuan"], "cs": ["cong"], "cu": ["cu"], "cv": ["cui"], "cz": ["cei"], "d": ["da", "dai", "dan", "dang", "dao", "de", "dei", "den", "deng", "di", "dia", "dian", "diao", "die", "ding", "diu", "dong", "dou", "du", "duan", "dui", "dun", "duo"], "da": ["da"], "db": ["dou"], "dc": ["diao"], "de": ["de"], "df": ["den"], "dg": ["deng"], "dh": ["dang"], "di": ["di"], "dj": ["dan"], "dk": ["dao"], "dl": ["dai"], "dm": ["dian"], "do": ["duo"], "dp": ["dun"], "dq": ["diu"], "dr": ["duan"], "ds": ["dong"], "du": ["du"], "dv": ["dui"], "dw": ["dia"], "dx": ["die"], "dy": ["ding"], "dz": ["dei"], "e": ["e", "eh", "ei", "en", "eng", "er"], "ee": ["e"], "eeh": ["eh"], "eer": ["er"], "ef": ["en"], "eg": ["eng"], "ei": ["ei"], "en": ["en"], "eng": ["eng"], "er": ["er"], "ez": ["ei"], "f": ["fa", "fan", "fang", "fei", "fen", "feng", "fiao", "fo", "fong", "fou", "fu"], "fa": ["fa"], "fb": ["fou"], "fc": ["fiao"], "ff": ["fen"], "fg": ["feng"], "fh": ["fang"], "fj": ["fan"], "fo": ["fo"], "fs": ["fong"], "fu": ["fu"], "fz": ["fei"], "g": ["ga", "gai", "gan", "gang", "gao", "ge", "gei", "gen", "geng", "gong", "gou", "gu", "gua", "guai", "guan", "guang", "gui", "gun", "guo"], "ga": ["ga"], "gb": ["gou"], "gd": ["guang"], "ge": ["ge"], "gf": ["gen"], "gg": ["geng"], "gh": ["gang"], "gj": ["gan"], "gk": ["gao"], "gl": ["gai"], "go": ["guo"], "gp": ["gun"], "gr": ["guan"], "gs": ["gong"], "gu": ["gu"], "gv": ["gui"], "gw": ["gua"], "gy": ["guai"], "gz": ["gei"], "h": ["ha", "hai", "han", "hang", "hao", "he", "hei", "hen", "heng", "hong", "hou", "hu", "hua", "huai", "huan", "huang", "hui", "hun", "huo"], "ha": ["ha"], "hb": ["hou"], "hd": ["huang"], "he": ["he"], "hf": ["hen"], "hg": ["heng"], "hh": ["hang"], "hj": ["han"], "hk": ["hao"], "hl": ["hai"], "ho": ["huo"], "hp": ["hun"], "hr": ["huan"], "hs": ["hong"], "hu": ["hu"], "hv": ["hui"], "hw": ["hua"], "hy": ["huai"], "hz": ["hei"], "i": ["cha", "chai", "chan", "chang", "chao", "che", "chen", "cheng", "chi", "chong", "chou", "chu", "chua", "chuai", "chuan", "chuang", "chui", "chun", "chuo"], "ia": ["cha"], "ib": ["chou"], "id": ["chuang"], "ie": ["che"], "if": ["chen"], "ig": ["cheng"], "ih": ["chang"], "ii": ["chi"], "ij": ["chan"], "ik": ["chao"], "il": ["chai"], "io": ["chuo"], "ip": ["chun"], "ir": ["chuan"], "is": ["chong"], "iu": ["chu"], "iv": ["chui"], "iw": ["chua"], "iy": ["chuai"], "j": ["ji", "jia", "jian", "jiang", "jiao", "jie", "jin", "jing", "jiong", "jiu", "ju", "juan", "jue", "jun", "junding"], "jc": ["jiao"], "jd": ["jiang"], "ji": ["ji"], "jm": ["jian"], "jn": ["jin"], "jp": ["jun"], "jq": ["jiu"], "jr": ["juan"], "js": ["jiong"], "jt": ["jue"], "ju": ["ju"], "jundy": ["junding"], "jv": ["ju"], "jw": ["jia"], "jx": ["jie"], "jy": ["jing"], "k": ["ka", "kai", "kan", "kang", "kao", "ke", "kei", "ken", "keng", "kong", "kou", "ku", "kua", "kuai", "kuan", "kuang", "kui", "kun", "kuo"], "ka": ["ka"], "kb": ["kou"], "kd": ["kuang"], "ke": ["ke"], "kf": ["ken"], "kg": ["keng"], "kh": ["kang"], "kj": ["kan"], "kk": ["kao"], "kl": ["kai"], "ko": ["kuo"], "kp": ["kun"], "kr": ["kuan"], "ks": ["kong"], "ku": ["ku"], "kv": ["kui"], "kw": ["kua"], "ky": ["kuai"], "kz": ["kei"], "l": ["la", "lai", "lan", "lang", "lao", "le", "lei", "leng", "li", "lia", "lian", "liang", "liao", "lie", "lin", "ling", "liu", "lo", "long", "lou", "lu", "luan", "lun", "luo", "lv", "lvan", "lve"], "la": ["la"], "lb": ["lou"], "lc": ["liao"], "ld": ["liang"], "le": ["le"], "lg": ["leng"], "lh": ["lang"], "li": ["li"], "lj": ["lan"], "lk": ["lao"], "ll": ["lai"], "lm": ["lian"], "ln": ["lin"], "lo": ["lo", "luo"], "lp": ["lun"], "lq": ["liu"], "lr": ["luan"], "ls": ["long"], "lt": ["lve"], "lu": ["lu"], "lv": ["lv"], "lvj": ["lvan"], "lw": ["lia"], "lx": ["lie"], "ly": ["ling"], "lz": ["lei"], "m": ["ma", "mai", "man", "mang", "mao", "me", "mei", "men", "meng", "mi", "mian", "miao", "mie", "min", "ming", "miu", "mo", "mou", "mu"], "ma": ["ma"], "mb": ["mou"], "mc": ["miao"], "me": ["me"], "mf": ["men"], "mg": ["meng"], "mh": ["mang"], "mi": ["mi"], "mj": ["man"], "mk": ["mao"], "ml": ["mai"], "mm": ["mian"], "mn": ["min"], "mo": ["mo"], "mq": ["miu"], "mu": ["mu"], "mx": ["mie"], "my": ["ming"], "mz": ["mei"], "n": ["na", "nai", "nan", "nang", "nao", "ne", "nei", "nen", "neng", "ni", "nia", "nian", "niang", "niao", "nie", "nin", "ning", "niu", "nong", "nou", "nu", "nuan", "nun", "nuo", "nv", "nve"], "na": ["na"], "nb": ["nou"], "nc": ["niao"], "nd": ["niang"], "ne": ["ne"], "nf": ["nen"], "ng": ["neng"], "nh": ["nang"], "ni": ["ni"], "nj": ["nan"], "nk": ["nao"], "nl": ["nai"], "nm": ["nian"], "nn": ["nin"], "no": ["nuo"], "np": ["nun"], "nq": ["niu"], "nr": ["nuan"], "ns": ["nong"], "nt": ["nve"], "nu": ["nu"], "nv": ["nv"], "nw": ["nia"], "nx": ["nie"], "ny": ["ning"], "nz": ["nei"], "o": ["a", "ai", "an", "ang", "ao", "e", "eh", "ei", "en", "eng", "er", "o", "ou"], "oa": ["a"], "ob": ["ou"], "oe": ["e"], "oeh": ["eh"], "of": ["en"], "og": ["eng"], "oh": ["ang"], "oj": ["an"], "ok": ["ao"], "ol": ["ai"], "oo": ["o"], "or": ["er"], "ou": ["ou"], "oz": ["ei"], "p": ["pa", "pai", "pan", "pang", "pao", "pei", "pen", "peng", "pi", "pia", "pian", "piao", "pie", "pin", "ping", "po", "pou", "pu"], "pa": ["pa"], "pb": ["pou"], "pc": ["piao"], "pf": ["pen"], "pg": ["peng"], "ph": ["pang"], "pi": ["pi"], "pj": ["pan"], "pk": ["pao"], "pl": ["pai"], "pm": ["pian"], "pn": ["pin"], "po": ["po"], "pu": ["pu"], "pw": ["pia"], "px": ["pie"], "py": ["ping"], "pz": ["pei"], "q": ["qi", "qia", "qian", "qiang", "qiao", "qie", "qin", "qing", "qiong", "qiu", "qu", "quan", "que", "qun"], "qc": ["qiao"], "qd": ["qiang"], "qi": ["qi"], "qm": ["qian"], "qn": ["qin"], "qp": ["qun"], "qq": ["qiu"], "qr": ["quan"], "qs": ["qiong"], "qt": ["que"], "qu": ["qu"], "qv": ["qu"], "qw": ["qia"], "qx": ["qie"], "qy": ["qing"], "r": ["ran", "rang", "rao", "re", "ren", "reng", "ri", "rong", "rou", "ru", "rua", "ruan", "rui", "run", "ruo"], "rb": ["rou"], "re": ["re"], "rf": ["ren"], "rg": ["reng"], "rh": ["rang"], "ri": ["ri"], "rj": ["ran"], "rk": ["rao"], "ro": ["ruo"], "rp": ["run"], "rr": ["ruan"], "rs": ["rong"], "ru": ["ru"], "rv": ["rui"], "rw": ["rua"], "s": ["sa", "sai", "san", "sang", "sao", "se", "sei", "sen", "seng", "si", "song", "sou", "su", "suan", "sui", "sun", "suo"], "sa": ["sa"], "sb": ["sou"], "se": ["se"], "sf": ["sen"], "sg": ["seng"], "sh": ["sang"], "si": ["si"], "sj": ["san"], "sk": ["sao"], "sl": ["sai"], "so": ["suo"], "sp": ["sun"], "sr": ["suan"], "ss": ["song"], "su": ["su"], "sv": ["sui"], "sz": ["sei"], "t": ["ta", "tai", "tan", "tang", "tao", "te", "tei", "teng", "ti", "tian", "tiao", "tie", "ting", "tong", "tou", "tu", "tuan", "tui", "tun", "tuo"], "ta": ["ta"], "tb": ["tou"], "tc": ["tiao"], "te": ["te"], "tg": ["teng"], "th": ["tang"], "ti": ["ti"], "tj": ["tan"], "tk": ["tao"], "tl": ["tai"], "tm": ["tian"], "to": ["tuo"], "tp": ["tun"], "tr": ["tuan"], "ts": ["tong"], "tu": ["tu"], "tv": ["tui"], "tx": ["tie"], "ty": ["ting"], "tz": ["tei"], "u": ["sha", "shai", "shan", "shang", "shao", "she", "shei", "shen", "sheng", "shi", "shou", "shu", "shua", "shuai", "shuan", "shuang", "shui", "shun", "shuo"], "ua": ["sha"], "ub": ["shou"], "ud": ["shuang"], "ue": ["she"], "uf": ["shen"], "ug": ["sheng"], "uh": ["shang"], "ui": ["shi"], "uj": ["shan"], "uk": ["shao"], "ul": ["shai"], "uo": ["shuo"], "up": ["shun"], "ur": ["shuan"], "uu": ["shu"], "uv": ["shui"], "uw": ["shua"], "uy": ["shuai"], "uz": ["shei"], "v": ["zha", "zhai", "zhan", "zhang", "zhao", "zhe", "zhei", "zhen", "zheng", "zhi", "zhong", "zhou", "zhu", "zhua", "zhuai", "zhuan", "zhuang", "zhui", "zhun", "zhuo"], "va": ["zha"], "vb": ["zhou"], "vd": ["zhuang"], "ve": ["zhe"], "vf": ["zhen"], "vg": ["zheng"], "vh": ["zhang"], "vi": ["zhi"], "vj": ["zhan"], "vk": ["zhao"], "vl": ["zhai"], "vo": ["zhuo"], "vp": ["zhun"], "vr": ["zhuan"], "vs": ["zhong"], "vu": ["zhu"], "vv": ["zhui"], "vw": ["zhua"], "vy": ["zhuai"], "vz": ["zhei"], "w": ["wa", "wai", "wan", "wang", "wei", "wen", "weng", "wo", "wong", "wu"], "wa": ["wa"], "wf": ["wen"], "wg": ["weng"], "wh": ["wang"], "wj": ["wan"], "wl": ["wai"], "wo": ["wo"], "ws": ["wong"], "wu": ["wu"], "wz": ["wei"], "x": ["xi", "xia", "xian", "xiang", "xiao", "xie", "xin", "xing", "xiong", "xiu", "xu", "xuan", "xue", "xun"], "xc": ["xiao"], "xd": ["xiang"], "xi": ["xi"], "xm": ["xian"], "xn": ["xin"], "xp": ["xun"], "xq": ["xiu"], "xr": ["xuan"], "xs": ["xiong"], "xt": ["xue"], "xu": ["xu"], "xv": ["xu"], "xw": ["xia"], "xx": ["xie"], "xy": ["xing"], "y": ["ya", "yai", "yan", "yang", "yao", "ye", "yi", "yin", "ying", "yo", "yong", "you", "yu", "yuan", "yue", "yun"], "ya": ["ya"], "yb": ["you"], "ye": ["ye"], "yh": ["yang"], "yi": ["yi"], "yj": ["yan"], "yk": ["yao"], "yl": ["yai"], "yn": ["yin"], "yo": ["yo"], "yp": ["yun"], "yr": ["yuan"], "ys": ["yong"], "yt": ["yue"], "yu": ["yu"], "yv": ["yu"], "yy": ["ying"], "z": ["za", "zai", "zan", "zang", "zao", "ze", "zei", "zen", "zeng", "zi", "zong", "zou", "zu", "zuan", "zui", "zun", "zuo"], "za": ["za"], "zb": ["zou"], "ze": ["ze"], "zf": ["zen"], "zg": ["zeng"], "zh": ["zang"], "zi": ["zi"], "zj": ["zan"], "zk": ["zao"], "zl": ["zai"], "zo": ["zuo"], "zp": ["zun"], "zr": ["zuan"], "zs": ["zong"], "zu": ["zu"], "zv": ["zui"], "zz": ["zei"] }, "flypy": { "a": ["a", "ai", "an", "ang", "ao"], "aa": ["a"], "ac": ["ao"], "ad": ["ai"], "ah": ["ang"], "ai": ["ai"], "aj": ["an"], "an": ["an"], "ao": ["ao"], "b": ["ba", "bai", "ban", "bang", "bao", "bei", "ben", "beng", "bi", "bian", "biang", "biao", "bie", "bin", "bing", "bo", "bu"], "ba": ["ba"], "bb": ["bin"], "bc": ["bao"], "bd": ["bai"], "bf": ["ben"], "bg": ["beng"], "bh": ["bang"], "bi": ["bi"], "bj": ["ban"], "bk": ["bing"], "bl": ["biang"], "bm": ["bian"], "bn": ["biao"], "bo": ["bo"], "bp": ["bie"], "bu": ["bu"], "bw": ["bei"], "c": ["ca", "cai", "can", "cang", "cao", "ce", "cei", "cen", "ceng", "ci", "cong", "cou", "cu", "cuan", "cui", "cun", "cuo"], "ca": ["ca"], "cc": ["cao"], "cd": ["cai"], "ce": ["ce"], "cf": ["cen"], "cg": ["ceng"], "ch": ["cang"], "ci": ["ci"], "cj": ["can"], "co": ["cuo"], "cr": ["cuan"], "cs": ["cong"], "cu": ["cu"], "cv": ["cui"], "cw": ["cei"], "cy": ["cun"], "cz": ["cou"], "d": ["da", "dai", "dan", "dang", "dao", "de", "dei", "den", "deng", "di", "dia", "dian", "diao", "die", "ding", "diu", "dong", "dou", "du", "duan", "dui", "dun", "duo"], "da": ["da"], "dc": ["dao"], "dd": ["dai"], "de": ["de"], "df": ["den"], "dg": ["deng"], "dh": ["dang"], "di": ["di"], "dj": ["dan"], "dk": ["ding"], "dm": ["dian"], "dn": ["diao"], "do": ["duo"], "dp": ["die"], "dq": ["diu"], "dr": ["duan"], "ds": ["dong"], "du": ["du"], "dv": ["dui"], "dw": ["dei"], "dx": ["dia"], "dy": ["dun"], "dz": ["dou"], "e": ["e", "eh", "ei", "en", "eng", "er"], "ee": ["e"], "ef": ["en"], "eg": ["eng"], "eh": ["eh"], "ei": ["ei"], "en": ["en"], "er": ["er"], "ew": ["ei"], "f": ["fa", "fan", "fang", "fei", "fen", "feng", "fiao", "fo", "fong", "fou", "fu"], "fa": ["fa"], "ff": ["fen"], "fg": ["feng"], "fh": ["fang"], "fj": ["fan"], "fn": ["fiao"], "fo": ["fo"], "fs": ["fong"], "fu": ["fu"], "fw": ["fei"], "fz": ["fou"], "g": ["ga", "gai", "gan", "gang", "gao", "ge", "gei", "gen", "geng", "gong", "gou", "gu", "gua", "guai", "guan", "guang", "gui", "gun", "guo"], "ga": ["ga"], "gc": ["gao"], "gd": ["gai"], "ge": ["ge"], "gf": ["gen"], "gg": ["geng"], "gh": ["gang"], "gj": ["gan"], "gk": ["guai"], "gl": ["guang"], "go": ["guo"], "gr": ["guan"], "gs": ["gong"], "gu": ["gu"], "gv": ["gui"], "gw": ["gei"], "gx": ["gua"], "gy": ["gun"], "gz": ["gou"], "h": ["ha", "hai", "han", "hang", "hao", "he", "hei", "hen", "heng", "hong", "hou", "hu", "hua", "huai", "huan", "huang", "hui", "hun", "huo"], "ha": ["ha"], "hc": ["hao"], "hd": ["hai"], "he": ["he"], "hf": ["hen"], "hg": ["heng"], "hh": ["hang"], "hj": ["han"], "hk": ["huai"], "hl": ["huang"], "ho": ["huo"], "hr": ["huan"], "hs": ["hong"], "hu": ["hu"], "hv": ["hui"], "hw": ["hei"], "hx": ["hua"], "hy": ["hun"], "hz": ["hou"], "i": ["cha", "chai", "chan", "chang", "chao", "che", "chen", "cheng", "chi", "chong", "chou", "chu", "chua", "chuai", "chuan", "chuang", "chui", "chun", "chuo"], "ia": ["cha"], "ic": ["chao"], "id": ["chai"], "ie": ["che"], "if": ["chen"], "ig": ["cheng"], "ih": ["chang"], "ii": ["chi"], "ij": ["chan"], "ik": ["chuai"], "il": ["chuang"], "io": ["chuo"], "ir": ["chuan"], "is": ["chong"], "iu": ["chu"], "iv": ["chui"], "ix": ["chua"], "iy": ["chun"], "iz": ["chou"], "j": ["ji", "jia", "jian", "jiang", "jiao", "jie", "jin", "jing", "jiong", "jiu", "ju", "juan", "jue", "jun", "junding"], "jb": ["jin"], "ji": ["ji"], "jk": ["jing"], "jl": ["jiang"], "jm": ["jian"], "jn": ["jiao"], "jp": ["jie"], "jq": ["jiu"], "jr": ["juan"], "js": ["jiong"], "jt": ["jue"], "ju": ["ju"], "jundk": ["junding"], "jv": ["ju"], "jx": ["jia"], "jy": ["jun"], "k": ["ka", "kai", "kan", "kang", "kao", "ke", "kei", "ken", "keng", "kong", "kou", "ku", "kua", "kuai", "kuan", "kuang", "kui", "kun", "kuo"], "ka": ["ka"], "kc": ["kao"], "kd": ["kai"], "ke": ["ke"], "kf": ["ken"], "kg": ["keng"], "kh": ["kang"], "kj": ["kan"], "kk": ["kuai"], "kl": ["kuang"], "ko": ["kuo"], "kr": ["kuan"], "ks": ["kong"], "ku": ["ku"], "kv": ["kui"], "kw": ["kei"], "kx": ["kua"], "ky": ["kun"], "kz": ["kou"], "l": ["la", "lai", "lan", "lang", "lao", "le", "lei", "leng", "li", "lia", "lian", "liang", "liao", "lie", "lin", "ling", "liu", "lo", "long", "lou", "lu", "luan", "lun", "luo", "lv", "lvan", "lve"], "la": ["la"], "lb": ["lin"], "lc": ["lao"], "ld": ["lai"], "le": ["le"], "lg": ["leng"], "lh": ["lang"], "li": ["li"], "lj": ["lan"], "lk": ["ling"], "ll": ["liang"], "lm": ["lian"], "ln": ["liao"], "lo": ["lo", "luo"], "lp": ["lie"], "lq": ["liu"], "lr": ["luan"], "ls": ["long"], "lt": ["lve"], "lu": ["lu"], "lv": ["lv"], "lvj": ["lvan"], "lw": ["lei"], "lx": ["lia"], "ly": ["lun"], "lz": ["lou"], "m": ["ma", "mai", "man", "mang", "mao", "me", "mei", "men", "meng", "mi", "mian", "miao", "mie", "min", "ming", "miu", "mo", "mou", "mu"], "ma": ["ma"], "mb": ["min"], "mc": ["mao"], "md": ["mai"], "me": ["me"], "mf": ["men"], "mg": ["meng"], "mh": ["mang"], "mi": ["mi"], "mj": ["man"], "mk": ["ming"], "mm": ["mian"], "mn": ["miao"], "mo": ["mo"], "mp": ["mie"], "mq": ["miu"], "mu": ["mu"], "mw": ["mei"], "mz": ["mou"], "n": ["na", "nai", "nan", "nang", "nao", "ne", "nei", "nen", "neng", "ni", "nia", "nian", "niang", "niao", "nie", "nin", "ning", "niu", "nong", "nou", "nu", "nuan", "nun", "nuo", "nv", "nve"], "na": ["na"], "nb": ["nin"], "nc": ["nao"], "nd": ["nai"], "ne": ["ne"], "nf": ["nen"], "ng": ["neng"], "nh": ["nang"], "ni": ["ni"], "nj": ["nan"], "nk": ["ning"], "nl": ["niang"], "nm": ["nian"], "nn": ["niao"], "no": ["nuo"], "np": ["nie"], "nq": ["niu"], "nr": ["nuan"], "ns": ["nong"], "nt": ["nve"], "nu": ["nu"], "nv": ["nv"], "nw": ["nei"], "nx": ["nia"], "ny": ["nun"], "nz": ["nou"], "o": ["o", "ou"], "oo": ["o"], "ou": ["ou"], "oz": ["ou"], "p": ["pa", "pai", "pan", "pang", "pao", "pei", "pen", "peng", "pi", "pia", "pian", "piao", "pie", "pin", "ping", "po", "pou", "pu"], "pa": ["pa"], "pb": ["pin"], "pc": ["pao"], "pd": ["pai"], "pf": ["pen"], "pg": ["peng"], "ph": ["pang"], "pi": ["pi"], "pj": ["pan"], "pk": ["ping"], "pm": ["pian"], "pn": ["piao"], "po": ["po"], "pp": ["pie"], "pu": ["pu"], "pw": ["pei"], "px": ["pia"], "pz": ["pou"], "q": ["qi", "qia", "qian", "qiang", "qiao", "qie", "qin", "qing", "qiong", "qiu", "qu", "quan", "que", "qun"], "qb": ["qin"], "qi": ["qi"], "qk": ["qing"], "ql": ["qiang"], "qm": ["qian"], "qn": ["qiao"], "qp": ["qie"], "qq": ["qiu"], "qr": ["quan"], "qs": ["qiong"], "qt": ["que"], "qu": ["qu"], "qv": ["qu"], "qx": ["qia"], "qy": ["qun"], "r": ["ran", "rang", "rao", "re", "ren", "reng", "ri", "rong", "rou", "ru", "rua", "ruan", "rui", "run", "ruo"], "rc": ["rao"], "re": ["re"], "rf": ["ren"], "rg": ["reng"], "rh": ["rang"], "ri": ["ri"], "rj": ["ran"], "ro": ["ruo"], "rr": ["ruan"], "rs": ["rong"], "ru": ["ru"], "rv": ["rui"], "rx": ["rua"], "ry": ["run"], "rz": ["rou"], "s": ["sa", "sai", "san", "sang", "sao", "se", "sei", "sen", "seng", "si", "song", "sou", "su", "suan", "sui", "sun", "suo"], "sa": ["sa"], "sc": ["sao"], "sd": ["sai"], "se": ["se"], "sf": ["sen"], "sg": ["seng"], "sh": ["sang"], "si": ["si"], "sj": ["san"], "so": ["suo"], "sr": ["suan"], "ss": ["song"], "su": ["su"], "sv": ["sui"], "sw": ["sei"], "sy": ["sun"], "sz": ["sou"], "t": ["ta", "tai", "tan", "tang", "tao", "te", "tei", "teng", "ti", "tian", "tiao", "tie", "ting", "tong", "tou", "tu", "tuan", "tui", "tun", "tuo"], "ta": ["ta"], "tc": ["tao"], "td": ["tai"], "te": ["te"], "tg": ["teng"], "th": ["tang"], "ti": ["ti"], "tj": ["tan"], "tk": ["ting"], "tm": ["tian"], "tn": ["tiao"], "to": ["tuo"], "tp": ["tie"], "tr": ["tuan"], "ts": ["tong"], "tu": ["tu"], "tv": ["tui"], "tw": ["tei"], "ty": ["tun"], "tz": ["tou"], "u": ["sha", "shai", "shan", "shang", "shao", "she", "shei", "shen", "sheng", "shi", "shou", "shu", "shua", "shuai", "shuan", "shuang", "shui", "shun", "shuo"], "ua": ["sha"], "uc": ["shao"], "ud": ["shai"], "ue": ["she"], "uf": ["shen"], "ug": ["sheng"], "uh": ["shang"], "ui": ["shi"], "uj": ["shan"], "uk": ["shuai"], "ul": ["shuang"], "uo": ["shuo"], "ur": ["shuan"], "uu": ["shu"], "uv": ["shui"], "uw": ["shei"], "ux": ["shua"], "uy": ["shun"], "uz": ["shou"], "v": ["zha", "zhai", "zhan", "zhang", "zhao", "zhe", "zhei", "zhen", "zheng", "zhi", "zhong", "zhou", "zhu", "zhua", "zhuai", "zhuan", "zhuang", "zhui", "zhun", "zhuo"], "va": ["zha"], "vc": ["zhao"], "vd": ["zhai"], "ve": ["zhe"], "vf": ["zhen"], "vg": ["zheng"], "vh": ["zhang"], "vi": ["zhi"], "vj": ["zhan"], "vk": ["zhuai"], "vl": ["zhuang"], "vo": ["zhuo"], "vr": ["zhuan"], "vs": ["zhong"], "vu": ["zhu"], "vv": ["zhui"], "vw": ["zhei"], "vx": ["zhua"], "vy": ["zhun"], "vz": ["zhou"], "w": ["wa", "wai", "wan", "wang", "wei", "wen", "weng", "wo", "wong", "wu"], "wa": ["wa"], "wd": ["wai"], "wf": ["wen"], "wg": ["weng"], "wh": ["wang"], "wj": ["wan"], "wo": ["wo"], "ws": ["wong"], "wu": ["wu"], "ww": ["wei"], "x": ["xi", "xia", "xian", "xiang", "xiao", "xie", "xin", "xing", "xiong", "xiu", "xu", "xuan", "xue", "xun"], "xb": ["xin"], "xi": ["xi"], "xk": ["xing"], "xl": ["xiang"], "xm": ["xian"], "xn": ["xiao"], "xp": ["xie"], "xq": ["xiu"], "xr": ["xuan"], "xs": ["xiong"], "xt": ["xue"], "xu": ["xu"], "xv": ["xu"], "xx": ["xia"], "xy": ["xun"], "y": ["ya", "yai", "yan", "yang", "yao", "ye", "yi", "yin", "ying", "yo", "yong", "you", "yu", "yuan", "yue", "yun"], "ya": ["ya"], "yb": ["yin"], "yc": ["yao"], "yd": ["yai"], "ye": ["ye"], "yh": ["yang"], "yi": ["yi"], "yj": ["yan"], "yk": ["ying"], "yo": ["yo"], "yr": ["yuan"], "ys": ["yong"], "yt": ["yue"], "yu": ["yu"], "yv": ["yu"], "yy": ["yun"], "yz": ["you"], "z": ["za", "zai", "zan", "zang", "zao", "ze", "zei", "zen", "zeng", "zi", "zong", "zou", "zu", "zuan", "zui", "zun", "zuo"], "za": ["za"], "zc": ["zao"], "zd": ["zai"], "ze": ["ze"], "zf": ["zen"], "zg": ["zeng"], "zh": ["zang"], "zi": ["zi"], "zj": ["zan"], "zo": ["zuo"], "zr": ["zuan"], "zs": ["zong"], "zu": ["zu"], "zv": ["zui"], "zw": ["zei"], "zy": ["zun"], "zz": ["zou"] }, "sogou": { "a": ["a", "ai", "an", "ang", "ao"], "aa": ["a"], "ah": ["ang"], "aj": ["an"], "ak": ["ao"], "al": ["ai"], "b": ["ba", "bai", "ban", "bang", "bao", "bei", "ben", "beng", "bi", "bian", "biang", "biao", "bie", "bin", "bing", "bo", "bu"], "b;": ["bing"], "ba": ["ba"], "bc": ["biao"], "bd": ["biang"], "bf": ["ben"], "bg": ["beng"], "bh": ["bang"], "bi": ["bi"], "bj": ["ban"], "bk": ["bao"], "bl": ["bai"], "bm": ["bian"], "bn": ["bin"], "bo": ["bo"], "bu": ["bu"], "bx": ["bie"], "bz": ["bei"], "c": ["ca", "cai", "can", "cang", "cao", "ce", "cei", "cen", "ceng", "ci", "cong", "cou", "cu", "cuan", "cui", "cun", "cuo"], "ca": ["ca"], "cb": ["cou"], "ce": ["ce"], "cf": ["cen"], "cg": ["ceng"], "ch": ["cang"], "ci": ["ci"], "cj": ["can"], "ck": ["cao"], "cl": ["cai"], "co": ["cuo"], "cp": ["cun"], "cr": ["cuan"], "cs": ["cong"], "cu": ["cu"], "cv": ["cui"], "cz": ["cei"], "d": ["da", "dai", "dan", "dang", "dao", "de", "dei", "den", "deng", "di", "dia", "dian", "diao", "die", "ding", "diu", "dong", "dou", "du", "duan", "dui", "dun", "duo"], "d;": ["ding"], "da": ["da"], "db": ["dou"], "dc": ["diao"], "de": ["de"], "df": ["den"], "dg": ["deng"], "dh": ["dang"], "di": ["di"], "dj": ["dan"], "dk": ["dao"], "dl": ["dai"], "dm": ["dian"], "do": ["duo"], "dp": ["dun"], "dq": ["diu"], "dr": ["duan"], "ds": ["dong"], "du": ["du"], "dv": ["dui"], "dw": ["dia"], "dx": ["die"], "dz": ["dei"], "e": ["e", "eh", "ei", "en", "eng", "er"], "ee": ["e"], "eeh": ["eh"], "ef": ["en"], "eg": ["eng"], "er": ["er"], "ez": ["ei"], "f": ["fa", "fan", "fang", "fei", "fen", "feng", "fiao", "fo", "fong", "fou", "fu"], "fa": ["fa"], "fb": ["fou"], "fc": ["fiao"], "ff": ["fen"], "fg": ["feng"], "fh": ["fang"], "fj": ["fan"], "fo": ["fo"], "fs": ["fong"], "fu": ["fu"], "fz": ["fei"], "g": ["ga", "gai", "gan", "gang", "gao", "ge", "gei", "gen", "geng", "gong", "gou", "gu", "gua", "guai", "guan", "guang", "gui", "gun", "guo"], "ga": ["ga"], "gb": ["gou"], "gd": ["guang"], "ge": ["ge"], "gf": ["gen"], "gg": ["geng"], "gh": ["gang"], "gj": ["gan"], "gk": ["gao"], "gl": ["gai"], "go": ["guo"], "gp": ["gun"], "gr": ["guan"], "gs": ["gong"], "gu": ["gu"], "gv": ["gui"], "gw": ["gua"], "gy": ["guai"], "gz": ["gei"], "h": ["ha", "hai", "han", "hang", "hao", "he", "hei", "hen", "heng", "hong", "hou", "hu", "hua", "huai", "huan", "huang", "hui", "hun", "huo"], "ha": ["ha"], "hb": ["hou"], "hd": ["huang"], "he": ["he"], "hf": ["hen"], "hg": ["heng"], "hh": ["hang"], "hj": ["han"], "hk": ["hao"], "hl": ["hai"], "ho": ["huo"], "hp": ["hun"], "hr": ["huan"], "hs": ["hong"], "hu": ["hu"], "hv": ["hui"], "hw": ["hua"], "hy": ["huai"], "hz": ["hei"], "i": ["cha", "chai", "chan", "chang", "chao", "che", "chen", "cheng", "chi", "chong", "chou", "chu", "chua", "chuai", "chuan", "chuang", "chui", "chun", "chuo"], "ia": ["cha"], "ib": ["chou"], "id": ["chuang"], "ie": ["che"], "if": ["chen"], "ig": ["cheng"], "ih": ["chang"], "ii": ["chi"], "ij": ["chan"], "ik": ["chao"], "il": ["chai"], "io": ["chuo"], "ip": ["chun"], "ir": ["chuan"], "is": ["chong"], "iu": ["chu"], "iv": ["chui"], "iw": ["chua"], "iy": ["chuai"], "j": ["ji", "jia", "jian", "jiang", "jiao", "jie", "jin", "jing", "jiong", "jiu", "ju", "juan", "jue", "jun", "junding"], "j;": ["jing"], "jc": ["jiao"], "jd": ["jiang"], "ji": ["ji"], "jm": ["jian"], "jn": ["jin"], "jp": ["jun"], "jq": ["jiu"], "jr": ["juan"], "js": ["jiong"], "jt": ["jue"], "ju": ["ju"], "jund;": ["junding"], "jw": ["jia"], "jx": ["jie"], "jy": ["ju"], "k": ["ka", "kai", "kan", "kang", "kao", "ke", "kei", "ken", "keng", "kong", "kou", "ku", "kua", "kuai", "kuan", "kuang", "kui", "kun", "kuo"], "ka": ["ka"], "kb": ["kou"], "kd": ["kuang"], "ke": ["ke"], "kf": ["ken"], "kg": ["keng"], "kh": ["kang"], "kj": ["kan"], "kk": ["kao"], "kl": ["kai"], "ko": ["kuo"], "kp": ["kun"], "kr": ["kuan"], "ks": ["kong"], "ku": ["ku"], "kv": ["kui"], "kw": ["kua"], "ky": ["kuai"], "kz": ["kei"], "l": ["la", "lai", "lan", "lang", "lao", "le", "lei", "leng", "li", "lia", "lian", "liang", "liao", "lie", "lin", "ling", "liu", "lo", "long", "lou", "lu", "luan", "lun", "luo", "lv", "lvan", "lve"], "l;": ["ling"], "la": ["la"], "lb": ["lou"], "lc": ["liao"], "ld": ["liang"], "le": ["le"], "lg": ["leng"], "lh": ["lang"], "li": ["li"], "lj": ["lan"], "lk": ["lao"], "ll": ["lai"], "lm": ["lian"], "ln": ["lin"], "lo": ["lo", "luo"], "lp": ["lun"], "lq": ["liu"], "lr": ["luan", "lvan"], "ls": ["long"], "lt": ["lve"], "lu": ["lu"], "lw": ["lia"], "lx": ["lie"], "ly": ["lv"], "lz": ["lei"], "m": ["ma", "mai", "man", "mang", "mao", "me", "mei", "men", "meng", "mi", "mian", "miao", "mie", "min", "ming", "miu", "mo", "mou", "mu"], "m;": ["ming"], "ma": ["ma"], "mb": ["mou"], "mc": ["miao"], "me": ["me"], "mf": ["men"], "mg": ["meng"], "mh": ["mang"], "mi": ["mi"], "mj": ["man"], "mk": ["mao"], "ml": ["mai"], "mm": ["mian"], "mn": ["min"], "mo": ["mo"], "mq": ["miu"], "mu": ["mu"], "mx": ["mie"], "mz": ["mei"], "n": ["na", "nai", "nan", "nang", "nao", "ne", "nei", "nen", "neng", "ni", "nia", "nian", "niang", "niao", "nie", "nin", "ning", "niu", "nong", "nou", "nu", "nuan", "nun", "nuo", "nv", "nve"], "n;": ["ning"], "na": ["na"], "nb": ["nou"], "nc": ["niao"], "nd": ["niang"], "ne": ["ne"], "nf": ["nen"], "ng": ["neng"], "nh": ["nang"], "ni": ["ni"], "nj": ["nan"], "nk": ["nao"], "nl": ["nai"], "nm": ["nian"], "nn": ["nin"], "no": ["nuo"], "np": ["nun"], "nq": ["niu"], "nr": ["nuan"], "ns": ["nong"], "nt": ["nve"], "nu": ["nu"], "nw": ["nia"], "nx": ["nie"], "ny": ["nv"], "nz": ["nei"], "o": ["a", "ai", "an", "ang", "ao", "e", "eh", "ei", "en", "eng", "er", "o", "ou"], "oa": ["a"], "ob": ["ou"], "oe": ["e"], "oeh": ["eh"], "of": ["en"], "og": ["eng"], "oh": ["ang"], "oj": ["an"], "ok": ["ao"], "ol": ["ai"], "oo": ["o"], "or": ["er"], "ou": ["ou"], "oz": ["ei"], "p": ["pa", "pai", "pan", "pang", "pao", "pei", "pen", "peng", "pi", "pia", "pian", "piao", "pie", "pin", "ping", "po", "pou", "pu"], "p;": ["ping"], "pa": ["pa"], "pb": ["pou"], "pc": ["piao"], "pf": ["pen"], "pg": ["peng"], "ph": ["pang"], "pi": ["pi"], "pj": ["pan"], "pk": ["pao"], "pl": ["pai"], "pm": ["pian"], "pn": ["pin"], "po": ["po"], "pu": ["pu"], "pw": ["pia"], "px": ["pie"], "pz": ["pei"], "q": ["qi", "qia", "qian", "qiang", "qiao", "qie", "qin", "qing", "qiong", "qiu", "qu", "quan", "que", "qun"], "q;": ["qing"], "qc": ["qiao"], "qd": ["qiang"], "qi": ["qi"], "qm": ["qian"], "qn": ["qin"], "qp": ["qun"], "qq": ["qiu"], "qr": ["quan"], "qs": ["qiong"], "qt": ["que"], "qu": ["qu"], "qw": ["qia"], "qx": ["qie"], "qy": ["qu"], "r": ["ran", "rang", "rao", "re", "ren", "reng", "ri", "rong", "rou", "ru", "rua", "ruan", "rui", "run", "ruo"], "rb": ["rou"], "re": ["re"], "rf": ["ren"], "rg": ["reng"], "rh": ["rang"], "ri": ["ri"], "rj": ["ran"], "rk": ["rao"], "ro": ["ruo"], "rp": ["run"], "rr": ["ruan"], "rs": ["rong"], "ru": ["ru"], "rv": ["rui"], "rw": ["rua"], "s": ["sa", "sai", "san", "sang", "sao", "se", "sei", "sen", "seng", "si", "song", "sou", "su", "suan", "sui", "sun", "suo"], "sa": ["sa"], "sb": ["sou"], "se": ["se"], "sf": ["sen"], "sg": ["seng"], "sh": ["sang"], "si": ["si"], "sj": ["san"], "sk": ["sao"], "sl": ["sai"], "so": ["suo"], "sp": ["sun"], "sr": ["suan"], "ss": ["song"], "su": ["su"], "sv": ["sui"], "sz": ["sei"], "t": ["ta", "tai", "tan", "tang", "tao", "te", "tei", "teng", "ti", "tian", "tiao", "tie", "ting", "tong", "tou", "tu", "tuan", "tui", "tun", "tuo"], "t;": ["ting"], "ta": ["ta"], "tb": ["tou"], "tc": ["tiao"], "te": ["te"], "tg": ["teng"], "th": ["tang"], "ti": ["ti"], "tj": ["tan"], "tk": ["tao"], "tl": ["tai"], "tm": ["tian"], "to": ["tuo"], "tp": ["tun"], "tr": ["tuan"], "ts": ["tong"], "tu": ["tu"], "tv": ["tui"], "tx": ["tie"], "tz": ["tei"], "u": ["sha", "shai", "shan", "shang", "shao", "she", "shei", "shen", "sheng", "shi", "shou", "shu", "shua", "shuai", "shuan", "shuang", "shui", "shun", "shuo"], "ua": ["sha"], "ub": ["shou"], "ud": ["shuang"], "ue": ["she"], "uf": ["shen"], "ug": ["sheng"], "uh": ["shang"], "ui": ["shi"], "uj": ["shan"], "uk": ["shao"], "ul": ["shai"], "uo": ["shuo"], "up": ["shun"], "ur": ["shuan"], "uu": ["shu"], "uv": ["shui"], "uw": ["shua"], "uy": ["shuai"], "uz": ["shei"], "v": ["zha", "zhai", "zhan", "zhang", "zhao", "zhe", "zhei", "zhen", "zheng", "zhi", "zhong", "zhou", "zhu", "zhua", "zhuai", "zhuan", "zhuang", "zhui", "zhun", "zhuo"], "va": ["zha"], "vb": ["zhou"], "vd": ["zhuang"], "ve": ["zhe"], "vf": ["zhen"], "vg": ["zheng"], "vh": ["zhang"], "vi": ["zhi"], "vj": ["zhan"], "vk": ["zhao"], "vl": ["zhai"], "vo": ["zhuo"], "vp": ["zhun"], "vr": ["zhuan"], "vs": ["zhong"], "vu": ["zhu"], "vv": ["zhui"], "vw": ["zhua"], "vy": ["zhuai"], "vz": ["zhei"], "w": ["wa", "wai", "wan", "wang", "wei", "wen", "weng", "wo", "wong", "wu"], "wa": ["wa"], "wf": ["wen"], "wg": ["weng"], "wh": ["wang"], "wj": ["wan"], "wl": ["wai"], "wo": ["wo"], "ws": ["wong"], "wu": ["wu"], "wz": ["wei"], "x": ["xi", "xia", "xian", "xiang", "xiao", "xie", "xin", "xing", "xiong", "xiu", "xu", "xuan", "xue", "xun"], "x;": ["xing"], "xc": ["xiao"], "xd": ["xiang"], "xi": ["xi"], "xm": ["xian"], "xn": ["xin"], "xp": ["xun"], "xq": ["xiu"], "xr": ["xuan"], "xs": ["xiong"], "xt": ["xue"], "xu": ["xu"], "xw": ["xia"], "xx": ["xie"], "xy": ["xu"], "y": ["ya", "yai", "yan", "yang", "yao", "ye", "yi", "yin", "ying", "yo", "yong", "you", "yu", "yuan", "yue", "yun"], "y;": ["ying"], "ya": ["ya"], "yb": ["you"], "ye": ["ye"], "yh": ["yang"], "yi": ["yi"], "yj": ["yan"], "yk": ["yao"], "yl": ["yai"], "yn": ["yin"], "yo": ["yo"], "yp": ["yun"], "yr": ["yuan"], "ys": ["yong"], "yt": ["yue"], "yu": ["yu"], "yy": ["yu"], "z": ["za", "zai", "zan", "zang", "zao", "ze", "zei", "zen", "zeng", "zi", "zong", "zou", "zu", "zuan", "zui", "zun", "zuo"], "za": ["za"], "zb": ["zou"], "ze": ["ze"], "zf": ["zen"], "zg": ["zeng"], "zh": ["zang"], "zi": ["zi"], "zj": ["zan"], "zk": ["zao"], "zl": ["zai"], "zo": ["zuo"], "zp": ["zun"], "zr": ["zuan"], "zs": ["zong"], "zu": ["zu"], "zv": ["zui"], "zz": ["zei"] }, "ziguang": { "a": ["cha", "chai", "chan", "chang", "chao", "che", "chen", "cheng", "chi", "chong", "chou", "chu", "chua", "chuai", "chuan", "chuang", "chui", "chun", "chuo"], "aa": ["cha"], "ae": ["che"], "ag": ["chuang"], "ah": ["chong"], "ai": ["chi"], "al": ["chuan"], "am": ["chun"], "an": ["chui"], "ao": ["chuo"], "ap": ["chai"], "aq": ["chao"], "ar": ["chan"], "as": ["chang"], "at": ["cheng"], "au": ["chu"], "aw": ["chen"], "ax": ["chua"], "ay": ["chuai"], "az": ["chou"], "b": ["ba", "bai", "ban", "bang", "bao", "bei", "ben", "beng", "bi", "bian", "biang", "biao", "bie", "bin", "bing", "bo", "bu"], "b;": ["bing"], "ba": ["ba"], "bb": ["biao"], "bd": ["bie"], "bf": ["bian"], "bg": ["biang"], "bi": ["bi"], "bk": ["bei"], "bo": ["bo"], "bp": ["bai"], "bq": ["bao"], "br": ["ban"], "bs": ["bang"], "bt": ["beng"], "bu": ["bu"], "bw": ["ben"], "by": ["bin"], "c": ["ca", "cai", "can", "cang", "cao", "ce", "cei", "cen", "ceng", "ci", "cong", "cou", "cu", "cuan", "cui", "cun", "cuo"], "ca": ["ca"], "ce": ["ce"], "ch": ["cong"], "ci": ["ci"], "ck": ["cei"], "cl": ["cuan"], "cm": ["cun"], "cn": ["cui"], "co": ["cuo"], "cp": ["cai"], "cq": ["cao"], "cr": ["can"], "cs": ["cang"], "ct": ["ceng"], "cu": ["cu"], "cw": ["cen"], "cz": ["cou"], "d": ["da", "dai", "dan", "dang", "dao", "de", "dei", "den", "deng", "di", "dia", "dian", "diao", "die", "ding", "diu", "dong", "dou", "du", "duan", "dui", "dun", "duo"], "d;": ["ding"], "da": ["da"], "db": ["diao"], "dd": ["die"], "de": ["de"], "df": ["dian"], "dh": ["dong"], "di": ["di"], "dj": ["diu"], "dk": ["dei"], "dl": ["duan"], "dm": ["dun"], "dn": ["dui"], "do": ["duo"], "dp": ["dai"], "dq": ["dao"], "dr": ["dan"], "ds": ["dang"], "dt": ["deng"], "du": ["du"], "dw": ["den"], "dx": ["dia"], "dz": ["dou"], "f": ["fa", "fan", "fang", "fei", "fen", "feng", "fiao", "fo", "fong", "fou", "fu"], "fa": ["fa"], "fb": ["fiao"], "fh": ["fong"], "fk": ["fei"], "fo": ["fo"], "fr": ["fan"], "fs": ["fang"], "ft": ["feng"], "fu": ["fu"], "fw": ["fen"], "fz": ["fou"], "g": ["ga", "gai", "gan", "gang", "gao", "ge", "gei", "gen", "geng", "gong", "gou", "gu", "gua", "guai", "guan", "guang", "gui", "gun", "guo"], "ga": ["ga"], "ge": ["ge"], "gg": ["guang"], "gh": ["gong"], "gk": ["gei"], "gl": ["guan"], "gm": ["gun"], "gn": ["gui"], "go": ["guo"], "gp": ["gai"], "gq": ["gao"], "gr": ["gan"], "gs": ["gang"], "gt": ["geng"], "gu": ["gu"], "gw": ["gen"], "gx": ["gua"], "gy": ["guai"], "gz": ["gou"], "h": ["ha", "hai", "han", "hang", "hao", "he", "hei", "hen", "heng", "hong", "hou", "hu", "hua", "huai", "huan", "huang", "hui", "hun", "huo"], "ha": ["ha"], "he": ["he"], "hg": ["huang"], "hh": ["hong"], "hk": ["hei"], "hl": ["huan"], "hm": ["hun"], "hn": ["hui"], "ho": ["huo"], "hp": ["hai"], "hq": ["hao"], "hr": ["han"], "hs": ["hang"], "ht": ["heng"], "hu": ["hu"], "hw": ["hen"], "hx": ["hua"], "hy": ["huai"], "hz": ["hou"], "i": ["sha", "shai", "shan", "shang", "shao", "she", "shei", "shen", "sheng", "shi", "shou", "shu", "shua", "shuai", "shuan", "shuang", "shui", "shun", "shuo"], "ia": ["sha"], "ie": ["she"], "ig": ["shuang"], "ii": ["shi"], "ik": ["shei"], "il": ["shuan"], "im": ["shun"], "in": ["shui"], "io": ["shuo"], "ip": ["shai"], "iq": ["shao"], "ir": ["shan"], "is": ["shang"], "it": ["sheng"], "iu": ["shu"], "iw": ["shen"], "ix": ["shua"], "iy": ["shuai"], "iz": ["shou"], "j": ["ji", "jia", "jian", "jiang", "jiao", "jie", "jin", "jing", "jiong", "jiu", "ju", "juan", "jue", "jun", "junding"], "j;": ["jing"], "jb": ["jiao"], "jd": ["jie"], "jf": ["jian"], "jg": ["jiang"], "jh": ["jiong"], "ji": ["ji"], "jj": ["jiu"], "jl": ["juan"], "jm": ["jun"], "jn": ["jue"], "ju": ["ju"], "jund;": ["junding"], "jv": ["ju"], "jx": ["jia"], "jy": ["jin"], "k": ["ka", "kai", "kan", "kang", "kao", "ke", "kei", "ken", "keng", "kong", "kou", "ku", "kua", "kuai", "kuan", "kuang", "kui", "kun", "kuo"], "ka": ["ka"], "ke": ["ke"], "kg": ["kuang"], "kh": ["kong"], "kk": ["kei"], "kl": ["kuan"], "km": ["kun"], "kn": ["kui"], "ko": ["kuo"], "kp": ["kai"], "kq": ["kao"], "kr": ["kan"], "ks": ["kang"], "kt": ["keng"], "ku": ["ku"], "kw": ["ken"], "kx": ["kua"], "ky": ["kuai"], "kz": ["kou"], "l": ["la", "lai", "lan", "lang", "lao", "le", "lei", "leng", "li", "lia", "lian", "liang", "liao", "lie", "lin", "ling", "liu", "lo", "long", "lou", "lu", "luan", "lun", "luo", "lv", "lvan", "lve"], "l;": ["ling"], "la": ["la"], "lb": ["liao"], "ld": ["lie"], "le": ["le"], "lf": ["lian"], "lg": ["liang"], "lh": ["long"], "li": ["li"], "lj": ["liu"], "lk": ["lei"], "ll": ["luan"], "lm": ["lun"], "ln": ["lve"], "lo": ["lo", "luo"], "lp": ["lai"], "lq": ["lao"], "lr": ["lan"], "ls": ["lang"], "lt": ["leng"], "lu": ["lu"], "lv": ["lv"], "lvr": ["lvan"], "lx": ["lia"], "ly": ["lin"], "lz": ["lou"], "m": ["ma", "mai", "man", "mang", "mao", "me", "mei", "men", "meng", "mi", "mian", "miao", "mie", "min", "ming", "miu", "mo", "mou", "mu"], "m;": ["ming"], "ma": ["ma"], "mb": ["miao"], "md": ["mie"], "me": ["me"], "mf": ["mian"], "mi": ["mi"], "mj": ["miu"], "mk": ["mei"], "mo": ["mo"], "mp": ["mai"], "mq": ["mao"], "mr": ["man"], "ms": ["mang"], "mt": ["meng"], "mu": ["mu"], "mw": ["men"], "my": ["min"], "mz": ["mou"], "n": ["na", "nai", "nan", "nang", "nao", "ne", "nei", "nen", "neng", "ni", "nia", "nian", "niang", "niao", "nie", "nin", "ning", "niu", "nong", "nou", "nu", "nuan", "nun", "nuo", "nv", "nve"], "n;": ["ning"], "na": ["na"], "nb": ["niao"], "nd": ["nie"], "ne": ["ne"], "nf": ["nian"], "ng": ["niang"], "nh": ["nong"], "ni": ["ni"], "nj": ["niu"], "nk": ["nei"], "nl": ["nuan"], "nm": ["nun"], "nn": ["nve"], "no": ["nuo"], "np": ["nai"], "nq": ["nao"], "nr": ["nan"], "ns": ["nang"], "nt": ["neng"], "nu": ["nu"], "nv": ["nv"], "nw": ["nen"], "nx": ["nia"], "ny": ["nin"], "nz": ["nou"], "o": ["a", "ai", "an", "ang", "ao", "e", "eh", "ei", "en", "eng", "er", "o", "ou"], "oa": ["a"], "oe": ["e"], "oeh": ["eh"], "oj": ["er"], "ok": ["ei"], "oo": ["o"], "op": ["ai"], "oq": ["ao"], "or": ["an"], "os": ["ang"], "ot": ["eng"], "ow": ["en"], "oz": ["ou"], "p": ["pa", "pai", "pan", "pang", "pao", "pei", "pen", "peng", "pi", "pia", "pian", "piao", "pie", "pin", "ping", "po", "pou", "pu"], "p;": ["ping"], "pa": ["pa"], "pb": ["piao"], "pd": ["pie"], "pf": ["pian"], "pi": ["pi"], "pk": ["pei"], "po": ["po"], "pp": ["pai"], "pq": ["pao"], "pr": ["pan"], "ps": ["pang"], "pt": ["peng"], "pu": ["pu"], "pw": ["pen"], "px": ["pia"], "py": ["pin"], "pz": ["pou"], "q": ["qi", "qia", "qian", "qiang", "qiao", "qie", "qin", "qing", "qiong", "qiu", "qu", "quan", "que", "qun"], "q;": ["qing"], "qb": ["qiao"], "qd": ["qie"], "qf": ["qian"], "qg": ["qiang"], "qh": ["qiong"], "qi": ["qi"], "qj": ["qiu"], "ql": ["quan"], "qm": ["qun"], "qn": ["que"], "qu": ["qu"], "qv": ["qu"], "qx": ["qia"], "qy": ["qin"], "r": ["ran", "rang", "rao", "re", "ren", "reng", "ri", "rong", "rou", "ru", "rua", "ruan", "rui", "run", "ruo"], "re": ["re"], "rh": ["rong"], "ri": ["ri"], "rl": ["ruan"], "rm": ["run"], "rn": ["rui"], "ro": ["ruo"], "rq": ["rao"], "rr": ["ran"], "rs": ["rang"], "rt": ["reng"], "ru": ["ru"], "rw": ["ren"], "rx": ["rua"], "rz": ["rou"], "s": ["sa", "sai", "san", "sang", "sao", "se", "sei", "sen", "seng", "si", "song", "sou", "su", "suan", "sui", "sun", "suo"], "sa": ["sa"], "se": ["se"], "sh": ["song"], "si": ["si"], "sk": ["sei"], "sl": ["suan"], "sm": ["sun"], "sn": ["sui"], "so": ["suo"], "sp": ["sai"], "sq": ["sao"], "sr": ["san"], "ss": ["sang"], "st": ["seng"], "su": ["su"], "sw": ["sen"], "sz": ["sou"], "t": ["ta", "tai", "tan", "tang", "tao", "te", "tei", "teng", "ti", "tian", "tiao", "tie", "ting", "tong", "tou", "tu", "tuan", "tui", "tun", "tuo"], "t;": ["ting"], "ta": ["ta"], "tb": ["tiao"], "td": ["tie"], "te": ["te"], "tf": ["tian"], "th": ["tong"], "ti": ["ti"], "tk": ["tei"], "tl": ["tuan"], "tm": ["tun"], "tn": ["tui"], "to": ["tuo"], "tp": ["tai"], "tq": ["tao"], "tr": ["tan"], "ts": ["tang"], "tt": ["teng"], "tu": ["tu"], "tz": ["tou"], "u": ["zha", "zhai", "zhan", "zhang", "zhao", "zhe", "zhei", "zhen", "zheng", "zhi", "zhong", "zhou", "zhu", "zhua", "zhuai", "zhuan", "zhuang", "zhui", "zhun", "zhuo"], "ua": ["zha"], "ue": ["zhe"], "ug": ["zhuang"], "uh": ["zhong"], "ui": ["zhi"], "uk": ["zhei"], "ul": ["zhuan"], "um": ["zhun"], "un": ["zhui"], "uo": ["zhuo"], "up": ["zhai"], "uq": ["zhao"], "ur": ["zhan"], "us": ["zhang"], "ut": ["zheng"], "uu": ["zhu"], "uw": ["zhen"], "ux": ["zhua"], "uy": ["zhuai"], "uz": ["zhou"], "w": ["wa", "wai", "wan", "wang", "wei", "wen", "weng", "wo", "wong", "wu"], "wa": ["wa"], "wh": ["wong"], "wk": ["wei"], "wo": ["wo"], "wp": ["wai"], "wr": ["wan"], "ws": ["wang"], "wt": ["weng"], "wu": ["wu"], "ww": ["wen"], "x": ["xi", "xia", "xian", "xiang", "xiao", "xie", "xin", "xing", "xiong", "xiu", "xu", "xuan", "xue", "xun"], "x;": ["xing"], "xb": ["xiao"], "xd": ["xie"], "xf": ["xian"], "xg": ["xiang"], "xh": ["xiong"], "xi": ["xi"], "xj": ["xiu"], "xl": ["xuan"], "xm": ["xun"], "xn": ["xue"], "xu": ["xu"], "xv": ["xu"], "xx": ["xia"], "xy": ["xin"], "y": ["ya", "yai", "yan", "yang", "yao", "ye", "yi", "yin", "ying", "yo", "yong", "you", "yu", "yuan", "yue", "yun"], "y;": ["ying"], "ya": ["ya"], "ye": ["ye"], "yh": ["yong"], "yi": ["yi"], "yl": ["yuan"], "ym": ["yun"], "yn": ["yue"], "yo": ["yo"], "yp": ["yai"], "yq": ["yao"], "yr": ["yan"], "ys": ["yang"], "yu": ["yu"], "yv": ["yu"], "yy": ["yin"], "yz": ["you"], "z": ["za", "zai", "zan", "zang", "zao", "ze", "zei", "zen", "zeng", "zi", "zong", "zou", "zu", "zuan", "zui", "zun", "zuo"], "za": ["za"], "ze": ["ze"], "zh": ["zong"], "zi": ["zi"], "zk": ["zei"], "zl": ["zuan"], "zm": ["zun"], "zn": ["zui"], "zo": ["zuo"], "zp": ["zai"], "zq": ["zao"], "zr": ["zan"], "zs": ["zang"], "zt": ["zeng"], "zu": ["zu"], "zw": ["zen"], "zz": ["zou"] } };
   function decimateInkStrokes(strokes, maxPoints = 48) {
     const total = strokes.reduce((n, stroke) => n + stroke.length, 0);
     if (total <= maxPoints) return strokes;
@@ -2194,6 +2189,8 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       this.expanded = false;
       this.lastEngineState = null;
       this.lastRawInput = "";
+      this._addonPicked = [];
+      this._addonQueuedPick = null;
       this.inputCaret = -1;
       this.preeditCaret = -1;
       this.localCaret = null;
@@ -2201,8 +2198,9 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       this.tableVariants = {};
       this.keyLayer = "letters";
       this.editSelecting = false;
-      this.kbLayout = "26";
-      this.kbAddon = null;
+      this.keyboardId = "";
+      this.keyboards = [];
+      this.keyboard = null;
       this.caseMode = null;
       this.lettersLayout = null;
       this.emojiView = false;
@@ -2346,11 +2344,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
         if (speed >= 1 && speed <= 5) this.scrubSpeed = speed;
       } catch (_) {
       }
-      try {
-        const pair = JSON.parse(localStorage.getItem("feelime_quick_pair") || "null");
-        if (Array.isArray(pair) && pair.length === 2 && MODES[pair[0]] && MODES[pair[1]]) this.quickPair = pair;
-      } catch (_) {
-      }
+      this.adoptQuickPairFromStorage();
       try {
         this.lastKbMode = localStorage.getItem("feelime_last_kb_mode") || "";
       } catch (_) {
@@ -2803,6 +2797,22 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
      *  （无组合）时，退格等效 × ——清联想恢复工具栏、不动编辑框；
      *  其余情况照旧走原生删除（回执透传给 #34 回滑恢复）。 */
     backspaceAction(hwSeq, hwGen) {
+      if (this.keyboardCovers(this.mode) && this.composing) {
+        const { prefix, segs } = this.addonDisplaySegments();
+        const picked = this.addonPicked();
+        const pick = this._addonPick;
+        if (!prefix && pick && picked.length && pick.index === picked.length - 1) {
+          picked.pop();
+          const tokens = this.addonTokensFor(segs, picked);
+          tokens[pick.index] = pick.seg || "";
+          this._addonPick = null;
+          const restore = tokens.filter(Boolean).join("");
+          if (restore) this.switchToVariant(restore);
+          else this.call(() => Native.clearComposing(this.token));
+          return true;
+        }
+      }
+      this._addonPick = null;
       if (this.backspaceAssocOn && this.assocWords.length && !this.composing) {
         this.assocWords = [];
         this.renderCandidates(this.lastEngineState || {});
@@ -2964,16 +2974,21 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
      *  其余（音形/日文等）走模式自带布局。 */
     letterLayoutName() {
       const config = MODES[this.mode] || MODES.direct;
-      const grouped = this.mode !== "direct" && this.kbAddon && Array.isArray(this.kbAddon.modes) && this.kbAddon.modes.includes(this.mode);
+      if (this.keyboard && this.keyboard.formatVersion === 2 && this.keyboard.inputMode === this.mode && Array.isArray(this.keyboard.rows)) return "addon-v2";
+      const grouped = this.mode !== "direct" && this.keyboard && this.keyboard.inputMode === this.mode && Array.isArray(this.keyboard.rows);
       return grouped && config.layout === "qwerty" ? "addon" : config.layout;
+    }
+    /** 当前外挂键盘是否覆盖该模式（键面/投影共用一个判断）。 */
+    keyboardCovers(mode) {
+      return !!this.keyboard && this.keyboard.inputMode === mode;
     }
     /** 把 26 键码投影成分组键码（常用语/动态词码与引擎同源）。
      *  非分组模式原样返回。 */
     groupCode(text) {
-      if (!text || !this.kbAddon || !Array.isArray(this.kbAddon.modes) || !this.kbAddon.modes.includes(this.mode)) return text;
-      if (!this._groupMap || this._groupMapFor !== this.kbAddon.id) {
+      if (!text || !this.keyboardCovers(this.mode) || this.keyboard && this.keyboard.formatVersion === 2) return text;
+      if (!this._groupMap || this._groupMapFor !== this.keyboard.id) {
         const map = {};
-        (this.kbAddon.rows || []).forEach((row) => {
+        (this.keyboard.rows || []).forEach((row) => {
           const groups = Array.isArray(row.keys) ? row.keys : String(row.keys || "").split("|");
           groups.forEach((group) => {
             const rep = String(group)[0];
@@ -2981,12 +2996,72 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
           });
         });
         this._groupMap = map;
-        this._groupMapFor = this.kbAddon.id;
+        this._groupMapFor = this.keyboard.id;
       }
       return [...text].map((ch) => this._groupMap[ch] || ch).join("");
     }
+    /** 快捷对允许外挂键盘 id（addon:<pkgId>）。冷启动构造时
+     *  hello 目录还没到，这里先静默跳过——目录到达后 hello 会再调
+     *  一次（rev 相同跳过 pullStores 的场景也要能采纳）。 */
+    adoptQuickPairFromStorage() {
+      try {
+        const pair = JSON.parse(localStorage.getItem("feelime_quick_pair") || "null");
+        if (Array.isArray(pair) && pair.length === 2 && this.pairIdValid(pair[0]) && this.pairIdValid(pair[1])) this.quickPair = pair;
+      } catch (_) {
+      }
+    }
+    /** 快捷对成员：内置模式名或 hello 目录里的键盘 id。 */
+    pairIdValid(id) {
+      return !!MODES[id] || !!this.keyboardById(id);
+    }
+    /** 键盘目录查询（hello.keyboards）。 */
+    keyboardById(id) {
+      return (this.keyboards || []).find((item) => item && item.id === id) || null;
+    }
+    /** 当前键盘 id（供切换键/菜单高亮）。键盘选择以 hello 为准，但
+     *  引擎回声/降级可能先到：内置 id 就是模式名，直接跟随 this.mode；
+     *  外挂 id 只在会话模式仍匹配该包时保留，降级到别的模式即回落。 */
+    currentKeyboardId() {
+      const id = this.keyboardId;
+      if (!id) return this.mode;
+      if (id.indexOf("addon:") !== 0) return this.mode;
+      const kb = this.keyboardById(id);
+      const implied = kb ? kb.mode : this.keyboard && this.keyboard.inputMode;
+      return implied === this.mode ? id : this.mode;
+    }
+    keyboardShort(id) {
+      const kb = this.keyboardById(id);
+      if (kb && kb.short) {
+        return (uiLocale === "en" ? kb.short.en : kb.short.zh) || kb.id;
+      }
+      return modeLabel(id);
+    }
+    keyboardTitle(id) {
+      var _a, _b;
+      const kb = this.keyboardById(id);
+      if (!kb) return MODES[id] ? t(MODES[id].title) : id;
+      return (uiLocale === "en" ? (_a = kb.name) == null ? void 0 : _a.en : (_b = kb.name) == null ? void 0 : _b.zh) || id;
+    }
+    /** 键盘是否可用：内置看引擎就绪，外挂看 native 给的不可用原因。 */
+    keyboardAvailable(id) {
+      const kb = this.keyboardById(id);
+      if (!kb) return this.modeAvailable(id);
+      if (kb.unavailable) return false;
+      if (!kb.addon) return this.modeAvailable(kb.mode);
+      if (kb.formatVersion === 2 && !window.FeelimeDirectLayout) return false;
+      return true;
+    }
+    isChineseKeyboard(id) {
+      const kb = this.keyboardById(id);
+      const mode = kb ? kb.mode : id;
+      return mode === "pinyin" || mode === "double-pinyin" || mode === "t9" || mode === "stroke" || mode === "flypy";
+    }
     renderLetters(layoutName) {
       this.cancelTouches();
+      if (this.directFace) {
+        this.directFace.destroy();
+        this.directFace = null;
+      }
       if (layoutName === "handwriting") {
         this.t9SymBar = false;
         if (!this.composing) this.setToolbarYield(this.assocWords.length > 0);
@@ -2999,12 +3074,14 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       }
       this.t9SymBar = false;
       if (!this.composing) this.setToolbarYield(this.assocWords.length > 0);
-      const layout = layoutName === "addon" && this.kbAddon ? { rows: this.kbAddon.rows } : LAYOUTS[layoutName] || LAYOUTS.qwerty;
+      const layout = (layoutName === "addon" || layoutName === "addon-v2") && this.keyboard ? { rows: this.keyboard.rows } : LAYOUTS[layoutName] || LAYOUTS.qwerty;
       const groupRowMetrics = /* @__PURE__ */ __name((definition) => {
         const config = typeof definition === "string" ? { keys: definition } : definition;
         const groups = Array.isArray(config.keys) ? config.keys : String(config.keys).split("|");
+        const span = Math.max(1, ...groups.map((g) => String(g).length));
         return {
-          units: Math.max(1, groups.reduce((n, g) => n + String(g).length, 0)),
+          span,
+          units: Math.max(1, groups.length * span),
           gaps: Math.max(0, groups.length - 1)
         };
       }, "groupRowMetrics");
@@ -3015,37 +3092,43 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       }
       this.lettersLayout = layoutName;
       const layer = document.getElementById("qwertyLayer");
-      layer.replaceChildren();
-      layout.rows.forEach((definition) => {
-        const config = typeof definition === "string" ? { keys: definition } : definition;
-        const row = this.row(config.indent);
-        const grouped = Array.isArray(config.keys);
-        if (grouped) {
-          const own = groupRowMetrics(config);
-          const ref = config.shift && config.backspace && groupAlignRef ? groupAlignRef : own;
-          row.classList.add("kb-align-grouped");
-          if (config.indent || config.shift) row.classList.add("kb-align-inset");
-          row.style.setProperty("--kb-units", String(ref.units));
-          row.style.setProperty("--kb-gaps", String(ref.gaps));
-        } else if (config.shift && config.backspace) {
-          const indentDef = layout.rows.find((r) => typeof r === "object" && r.indent && r.keys);
-          const indentKeys = String(indentDef ? indentDef.keys : "");
-          const letters = indentKeys.replace(/\|/g, "").length;
-          if (letters === 9) row.classList.add("kb-align-9");
-          else if (letters === 11) row.classList.add("kb-align-11");
-        }
-        if (config.shift) {
-          const separator = (this.langKeysTable() || {})["'"];
-          row.append(this.isChineseMode() && separator ? this.specialKey("sep", separator.t, () => this.runCustomCell(separator), "kb-wide-1_4 kb-mod sep") : this.isChineseMode() ? this.mode === "double-pinyin" && (dpScheme === "sogou" || dpScheme === "ziguang") ? this.specialKey("sep", "ing", () => this.call(() => Native.key(";", this.token)), "kb-wide-1_4 kb-mod sep") : this.specialKey("sep", t("\u5206\u8BCD"), () => this.call(() => Native.key("'", this.token)), "kb-wide-1_4 kb-mod sep") : this.specialKey("shift", ICONS.shift, () => this.toggleShift(), "kb-wide-1_4 kb-mod shift", "lock"));
-        }
-        if (grouped) {
-          config.keys.forEach((group) => row.append(this.groupKey(String(group))));
-        } else {
-          [...config.keys].forEach((key) => row.append(this.letterKey(key)));
-        }
-        if (config.backspace) row.append(this.specialKey("backspace", ICONS.backspace, () => this.backspaceAction(), "kb-wide-1_4 kb-special", "repeat"));
-        layer.append(row);
-      });
+      if (layoutName === "addon-v2") {
+        this.mountDirectLayout(layer);
+      } else {
+        layer.replaceChildren();
+        layout.rows.forEach((definition) => {
+          const config = typeof definition === "string" ? { keys: definition } : definition;
+          const row = this.row(config.indent);
+          const grouped = Array.isArray(config.keys);
+          let groupSpan = 0;
+          if (grouped) {
+            const own = groupRowMetrics(config);
+            const ref = config.shift && config.backspace && groupAlignRef ? groupAlignRef : own;
+            groupSpan = ref.span;
+            row.classList.add("kb-align-grouped");
+            if (config.indent || config.shift) row.classList.add("kb-align-inset");
+            row.style.setProperty("--kb-units", String(ref.units));
+            row.style.setProperty("--kb-gaps", String(ref.gaps));
+          } else if (config.shift && config.backspace) {
+            const indentDef = layout.rows.find((r) => typeof r === "object" && r.indent && r.keys);
+            const indentKeys = String(indentDef ? indentDef.keys : "");
+            const letters = indentKeys.replace(/\|/g, "").length;
+            if (letters === 9) row.classList.add("kb-align-9");
+            else if (letters === 11) row.classList.add("kb-align-11");
+          }
+          if (config.shift) {
+            const separator = (this.langKeysTable() || {})["'"];
+            row.append(this.isChineseMode() && separator ? this.specialKey("sep", separator.t, () => this.runCustomCell(separator), "kb-wide-1_4 kb-mod sep") : this.isChineseMode() ? this.mode === "double-pinyin" && (dpScheme === "sogou" || dpScheme === "ziguang") ? this.specialKey("sep", "ing", () => this.call(() => Native.key(";", this.token)), "kb-wide-1_4 kb-mod sep") : this.specialKey("sep", t("\u5206\u8BCD"), () => this.call(() => Native.key("'", this.token)), "kb-wide-1_4 kb-mod sep") : this.specialKey("shift", ICONS.shift, () => this.toggleShift(), "kb-wide-1_4 kb-mod shift", "lock"));
+          }
+          if (grouped) {
+            config.keys.forEach((group) => row.append(this.groupKey(String(group), groupSpan || String(group).length)));
+          } else {
+            [...config.keys].forEach((key) => row.append(this.letterKey(key)));
+          }
+          if (config.backspace) row.append(this.specialKey("backspace", ICONS.backspace, () => this.backspaceAction(), "kb-wide-1_4 kb-special", "repeat"));
+          layer.append(row);
+        });
+      }
       const bottom = this.row();
       if (this.bottomSymSplit) {
         bottom.append(this.specialKey(
@@ -3077,6 +3160,45 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       bottom.append(this.enterKey());
       layer.append(bottom);
       this.updateLabels();
+    }
+    /** 挂载 v2 直出键面。动作白名单与原生语义一一对应：文字提交、
+     *  退格、回车；未知动作由组件记为 unbound，绝不透传成桥调用。 */
+    mountDirectLayout(layer) {
+      if (!window.FeelimeDirectLayout) {
+        layer.replaceChildren();
+        const note = document.createElement("div");
+        note.className = "d2-missing";
+        note.textContent = t("\u952E\u76D8\u7EC4\u4EF6\u7F3A\u5931\uFF0C\u8BF7\u66F4\u65B0\u952E\u76D8\u8D44\u6E90");
+        layer.append(note);
+        return;
+      }
+      const self2 = this;
+      this.directFace = window.FeelimeDirectLayout.mount(
+        layer,
+        this.keyboard.rows,
+        { holdMs: this.holdMs },
+        (action) => {
+          if (!action || action.type === "none") return { status: "unbound" };
+          if (action.type === "text") {
+            const text = String(action.text || "");
+            if (!text) return { status: "noChange" };
+            self2.call(() => Native.commitText(text, self2.token));
+            return {
+              status: "applied",
+              effect: { inserted: text, deletedCount: 0 }
+            };
+          }
+          if (action.type === "edit" && action.name === "backspace") {
+            self2.backspaceAction();
+            return { status: "applied", effect: { deletedCount: 1 } };
+          }
+          if (action.type === "edit" && action.name === "enter") {
+            self2.call(() => Native.enter(self2.token));
+            return { status: "applied" };
+          }
+          return { status: "unbound" };
+        }
+      );
     }
     /* ===== 九宫格 T9 键面：五列网格（微信式，preview-t9 定稿） =====
      * c1 音节/常用字符条（grid-row 1/5，底部符号键）· c2-c4 字母组 3×3 ·
@@ -4179,16 +4301,26 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
      *  fixed：固定配对翻转（配对外模式回 pair[0]，存量约定）。
      *  降级重试优先级保留在上层调用处。 */
     quickSwitchTarget() {
-      const fallbackChinese = /* @__PURE__ */ __name(() => this.orderedModeNames().find((n) => CHINESE_INPUT_MODES.has(n) && this.modeAvailable(n)) || "direct", "fallbackChinese");
+      const fallbackChinese = /* @__PURE__ */ __name(() => this.orderedModeNames().find((n) => this.isChineseKeyboard(n) && this.keyboardAvailable(n)) || "direct", "fallbackChinese");
       if ((this.quickSwitchPolicy || "fixed") === "fixed") {
         const pair = this.quickPair;
-        const eff = pair.map((m) => this.modeAvailable(m) ? m : fallbackChinese());
-        return this.mode === eff[0] ? eff[1] : eff[0];
+        const eff = pair.map((m) => this.keyboardAvailable(m) ? m : fallbackChinese());
+        return this.currentKeyboardId() === eff[0] ? eff[1] : eff[0];
       }
-      if (this.mode === "direct") {
-        return MODES[this.quickReturnMode] && this.modeAvailable(this.quickReturnMode) ? this.quickReturnMode : fallbackChinese();
+      const curKb = this.keyboardById(this.currentKeyboardId());
+      const builtinEnglish = this.mode === "direct" && !(curKb && curKb.addon);
+      if (builtinEnglish) {
+        return this.keyboardAvailable(this.quickReturnMode) ? this.quickReturnMode : fallbackChinese();
       }
       return "direct";
+    }
+    /** 统一选择入口：外挂键盘必须走 selectKeyboard（旧宿主只认
+     *  selectMode，内置 id 仍可用）。 */
+    selectKeyboardId(id) {
+      if (typeof Native.selectKeyboard === "function") {
+        return Native.selectKeyboard(id, this.token);
+      }
+      return Native.selectMode(id, this.token);
     }
     toggleChineseEnglish() {
       if (this.cnEnGuard && this.composing) {
@@ -4204,7 +4336,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
         this.showToast(t("\u8BE5\u952E\u76D8\u8FD8\u5728\u51C6\u5907\u4E2D"));
         return;
       }
-      this.call(() => Native.selectMode(target, this.token));
+      this.call(() => this.selectKeyboardId(target));
     }
     row(indent = false) {
       const row = document.createElement("div");
@@ -4225,14 +4357,20 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
     /** 分组键（外挂策略）：整块一个触区，data-key 是代表码；键面
      *  显示组内全部字母（如 QW）。单键韵母小字会误导（组内两键的
      *  韵母不同），这里留空。 */
-    groupKey(group) {
+    groupKey(group, span) {
       const button = this.letterKey(group[0]);
       button.classList.add("kb-group");
       button.dataset.group = group;
-      button.style.setProperty("--kb-span", String(group.length));
+      button.style.setProperty("--kb-span", String(span || group.length));
       const alt = button.querySelector(".kb-alt");
-      if (alt) alt.textContent = "";
+      if (alt) alt.textContent = this.addonAlt(group[0]);
       return button;
+    }
+    /** 外挂包为分组键声明的上滑字面（按代表字母索引）。 */
+    addonAlt(key) {
+      if (!this.keyboard || !this.keyboard.alts) return "";
+      const value = this.keyboard.alts[key];
+      return typeof value === "string" ? value : "";
     }
     functionKey(label, action, classes = "", longPress = "") {
       const button = document.createElement("button");
@@ -4272,6 +4410,9 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       this.hwWaitSeq = 0;
       if (this.pendingPunct && this.pendingPunct.gen !== void 0) {
         this.pendingPunct = null;
+      }
+      if (this.directFace && typeof this.directFace.cancel === "function") {
+        this.directFace.cancel();
       }
     }
     hwEnqueue(kind, value, gen) {
@@ -4765,6 +4906,9 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
     }
     cancelTouches() {
       this.traceTouch("cancel-all");
+      if (this.directFace && typeof this.directFace.cancel === "function") {
+        this.directFace.cancel();
+      }
       this.inkCancelTouch();
       this.cancelFloatGestures();
       this.cancelCustomChain();
@@ -5202,6 +5346,8 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       return true;
     }
     altCandidates(key) {
+      const addonAlt = this.addonAlt(key);
+      if (addonAlt) return [addonAlt];
       if (this.chineseSymMode() && CN_ALTS[key]) return [CN_ALTS[key]];
       const layout = LAYOUTS[(MODES[this.mode] || MODES.direct).layout] || LAYOUTS.qwerty;
       if (layout.hintsOnly) return [];
@@ -5421,8 +5567,10 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       this.hideKeyBubble();
       const key = button.dataset.key;
       const upper = key.toUpperCase();
+      const group = button.dataset.group || "";
       const chars = [
         ...this.altCandidates(key).flatMap((char) => new RegExp("^\\p{L}$", "u").test(char) && char === char.toLowerCase() ? [char, char.toUpperCase()] : [char]),
+        ...group ? [...group].flatMap((ch) => [ch.toUpperCase(), ch]) : [],
         upper,
         key
       ].filter((v, i, all) => all.indexOf(v) === i);
@@ -5700,12 +5848,24 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       this.updateEnterLabel();
       this.renderFnLabels();
     }
+    /** 切换键简称：3 字外挂简写（14拼/14双）用窄字号，且绝不换行。 */
+    setToggleLabel(el, text) {
+      if (!el) return;
+      el.textContent = text;
+      el.classList.toggle("kb-label-long", [...String(text)].length > 2);
+    }
     updateToggleLabels() {
       const toggle = document.getElementById("modeToggle");
       if (!toggle) return;
       const target = this.quickSwitchTarget();
-      toggle.querySelector(".cn-main").textContent = modeLabel(this.mode);
-      toggle.querySelector(".cn-sub").textContent = modeLabel(target);
+      this.setToggleLabel(
+        toggle.querySelector(".cn-main"),
+        this.keyboardShort(this.currentKeyboardId())
+      );
+      this.setToggleLabel(
+        toggle.querySelector(".cn-sub"),
+        this.keyboardShort(target)
+      );
     }
     updateEnterLabel() {
       const label = this.composing ? t("\u786E\u5B9A") : t("\u6362\u884C");
@@ -7292,8 +7452,14 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       const active = document.body.classList.contains("hwkb") && this.hwBandFormMode();
       el.hidden = !active;
       if (!active) return;
-      el.querySelector(".cn-main").textContent = modeLabel(this.mode);
-      el.querySelector(".cn-sub").textContent = modeLabel(this.quickSwitchTarget());
+      this.setToggleLabel(
+        el.querySelector(".cn-main"),
+        this.keyboardShort(this.currentKeyboardId())
+      );
+      this.setToggleLabel(
+        el.querySelector(".cn-sub"),
+        this.keyboardShort(this.quickSwitchTarget())
+      );
     }
     hwPanelHeightState() {
       if (["listening", "loading", "stopping"].includes(this.voiceState)) return "full";
@@ -8693,14 +8859,19 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       this.modeOrder().forEach((name) => {
         const config = MODES[name];
         const button = document.createElement("button");
-        const ready = this.modeAvailable(name);
-        const current = name === this.mode;
+        const ready = this.keyboardAvailable(name);
+        const current = name === this.currentKeyboardId();
         button.className = current ? "current" : ready ? "" : "preparing";
-        button.innerHTML = `<span class="prep">${ready ? modeLabel(name) : "\u2026"}</span><span>${t(config.title)}</span>`;
+        const prepSpan = document.createElement("span");
+        prepSpan.className = "prep";
+        prepSpan.textContent = ready ? this.keyboardShort(name) : "\u2026";
+        const titleSpan = document.createElement("span");
+        titleSpan.textContent = this.keyboardTitle(name);
+        button.append(prepSpan, titleSpan);
         if (ready && !current) {
           button.addEventListener("click", () => {
             this.closeModeMenu();
-            this.call(() => Native.selectMode(name, this.token));
+            this.call(() => this.selectKeyboardId(name));
           });
         }
         menu.append(button);
@@ -9841,7 +10012,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
         {
           icon: ICONS.swap,
           label: t("\u5FEB\u6377\u5207\u6362"),
-          state: /* @__PURE__ */ __name(() => this.quickPair.map((m) => modeLabel(m)).join(" \xB7 "), "state"),
+          state: /* @__PURE__ */ __name(() => this.quickPair.map((m) => this.keyboardShort(m)).join(" \xB7 "), "state"),
           // 验收 2026-09-24 二改：tile 直达完整设置的「对应设置
           // 行」（quickPairA=快捷切换对），不再只落卡级；锚定
           // 与呼吸灯由设置页 focusSetting 统一处理。
@@ -10037,10 +10208,17 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
         const filtered = ordered.filter((name) => menu.includes(name));
         if (filtered.length) list = filtered;
       } else {
-        const enabled = ordered.filter((name) => DEFAULT_MENU_MODES.includes(name));
+        const defaultMenu = new Set(DEFAULT_MENU_MODES);
+        (this.keyboards || []).forEach((kb) => {
+          if (kb && kb.addon && kb.id && !kb.unavailable) defaultMenu.add(kb.id);
+        });
+        const enabled = ordered.filter((name) => defaultMenu.has(name));
         if (enabled.length) list = enabled;
       }
-      const available = list.filter((name) => name === this.mode || MODES[name].strictReady || this.modeAvailable(name));
+      const available = list.filter((name) => {
+        const config = MODES[name];
+        return name === this.currentKeyboardId() || config && config.strictReady || this.keyboardAvailable(name);
+      });
       return available.length ? available : list;
     }
     /** Every known keyboard in the saved drag order (unfiltered). */
@@ -10051,8 +10229,12 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       } catch (_) {
       }
       const names = Object.keys(MODES);
+      (this.keyboards || []).forEach((kb) => {
+        if (kb && kb.id && !names.includes(kb.id)) names.push(kb.id);
+      });
       if (Array.isArray(saved)) {
-        const clean = saved.filter((n) => MODES[n]);
+        const known = new Set(names);
+        const clean = saved.filter((n) => known.has(n));
         names.forEach((n) => {
           if (!clean.includes(n)) clean.push(n);
         });
@@ -10310,12 +10492,167 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
     renderExpanded() {
       const strip = document.getElementById("expandGrid");
       const expandPreeditEl = document.getElementById("expandPreedit");
-      expandPreeditEl.textContent = this.mode === "t9" ? this.t9Reading() || this.t9PreeditLabel(this.lastRawInput) : this.lastRawInput || "";
+      expandPreeditEl.textContent = this.mode === "t9" ? this.t9Reading() || this.t9PreeditLabel(this.lastRawInput) : this.addonDisplayText(this.lastRawInput || "");
       this.renderPreeditCaret(expandPreeditEl, expandPreeditEl.textContent);
       strip.replaceChildren();
       this.expandRendered = 0;
       this.renderVariants();
       this.appendExpandedCandidates();
+    }
+    /** 外挂分组键：把显示串拆成「已选汉字前缀 + 未确认码段」。
+     *
+     * 选过单字后引擎回显是 `你gao`：前缀是已固化内容，不能拿来分词；
+     * 只有末尾的纯小写码段还能继续点选。 */
+    addonDisplaySegments() {
+      const raw = (this.lastRawInput || "").trim();
+      if (!raw) return { prefix: "", segs: [] };
+      let cut = raw.length;
+      while (cut > 0 && /[a-z\s']/.test(raw[cut - 1])) cut -= 1;
+      const prefix = raw.slice(0, cut).trim();
+      const tail = raw.slice(cut).trim();
+      const segs = tail ? tail.split(/[\s']+/).filter((seg) => /^[a-z]+$/.test(seg)) : [];
+      return { prefix, segs };
+    }
+    /** 已固化的前导音节（只允许按段序推进，重置由组合生命周期管）。 */
+    addonPicked() {
+      if (!Array.isArray(this._addonPicked)) this._addonPicked = [];
+      const { segs } = this.addonDisplaySegments();
+      if (this._addonPicked.length > segs.length) {
+        this._addonPicked.length = segs.length;
+      }
+      return this._addonPicked;
+    }
+    /** 固化段写成 vv+音节，其余段保留原始键码。 */
+    addonTokensFor(segs, picked) {
+      return segs.map((seg, index) => index < picked.length ? "vv" + picked[index] : seg);
+    }
+    addonComposeLabel(segs, picked) {
+      return segs.map((seg, index) => index < picked.length ? picked[index] : seg).join(" ");
+    }
+    /** 该投影段可能的完整音节（如 tu → tu/ti/yu/yi），以及段不完整
+     *  时下一格的代表字母。 */
+    addonSegmentSyllables(seg) {
+      if (!seg) return { full: [], pre: [] };
+      const edges = this.mode === "double-pinyin" ? PRISM_EDGES[dpScheme] || PRISM_EDGES.ziranma : PRISM_EDGES.luna;
+      const picked = this.addonPickedSyllable(seg);
+      const code = picked ? this.addonSyllableCode(picked) : seg;
+      const full = /* @__PURE__ */ new Set();
+      Object.entries(edges).forEach(([spelling, syllables]) => {
+        if (this.groupCode(spelling) === code) {
+          syllables.forEach((syllable) => full.add(syllable));
+        }
+      });
+      const listed = [...full].sort();
+      const pre = [];
+      if (!picked) {
+        const seen = /* @__PURE__ */ new Set();
+        Object.keys(edges).forEach((spelling) => {
+          const projected = this.groupCode(spelling);
+          if (!projected.startsWith(code) || projected.length <= code.length) return;
+          const rep = projected[code.length];
+          if (!seen.has(rep)) {
+            seen.add(rep);
+            pre.push(rep);
+          }
+        });
+        pre.sort();
+      }
+      return { full: listed, pre };
+    }
+    addonPickedSyllable(seg) {
+      return seg && seg.startsWith("vv") ? seg.slice(2) : "";
+    }
+    /** 音节 → 当前键盘的代表码（双拼先查当前方案键码）。 */
+    addonSyllableCode(syllable) {
+      const dpTable = this.mode === "double-pinyin" ? DP_SYLLABLE_CODES[dpScheme] || DP_SYLLABLE_CODES.ziranma : null;
+      return this.groupCode(dpTable ? dpTable[syllable] || syllable : syllable);
+    }
+    /** preedit 显示：去掉点选用的 vv 标记，用户只看到音节/键码。 */
+    addonDisplayText(raw) {
+      if (!this.keyboardCovers(this.mode) || !raw || !raw.includes("vv")) return raw;
+      return raw.replace(/vv\s*/g, "");
+    }
+    /** 点选当前音节：该段固化，展开列立即推进到下一段。
+     *
+     * 显示串带已选汉字前缀时不能走整串 setComposition（引擎不收
+     * 汉字键码），先把前缀提交到编辑器，再用剩余码开新组合。 */
+    addonPickSyllable(syllable, index) {
+      if (this.variantReplaying) {
+        this._addonQueuedPick = { kind: "syllable", value: syllable, index };
+        return;
+      }
+      const { prefix, segs } = this.addonDisplaySegments();
+      const picked = prefix ? [] : this.addonPicked().slice();
+      const at = Number.isInteger(index) ? index : picked.length;
+      const seg = segs[at] || "";
+      const nextPicked = picked.slice(0, at).concat([syllable]);
+      const tokens = this.addonTokensFor(segs, nextPicked);
+      const keys = tokens.join("");
+      const label = this.addonComposeLabel(segs, nextPicked);
+      this._addonPicked = nextPicked;
+      this._addonPick = { index: at, seg };
+      this.addonSendComposition(prefix, keys, label, segs, nextPicked);
+    }
+    /** 点选代表字母：只限定下一格，保留本段已输入的前缀（仅末段）。 */
+    addonPickInitial(rep, index) {
+      if (this.variantReplaying) {
+        this._addonQueuedPick = { kind: "initial", value: rep, index };
+        return;
+      }
+      const { prefix, segs } = this.addonDisplaySegments();
+      const picked = prefix ? [] : this.addonPicked().slice();
+      const at = Number.isInteger(index) ? index : prefix ? 0 : segs.length - 1;
+      const seg = segs[at] || "";
+      const nextSegs = segs.slice();
+      nextSegs[at] = seg + rep;
+      const keys = this.addonTokensFor(nextSegs, picked).join("");
+      const label = this.addonComposeLabel(nextSegs, picked);
+      this._addonPick = { index: at, seg };
+      this.addonSendComposition(prefix, keys, label, nextSegs, picked);
+    }
+    /** 发送组合并做乐观渲染：候选要等引擎回声，左侧段选择立刻推进。 */
+    addonSendComposition(prefix, keys, label, segs, picked) {
+      const native = window.FeelimeNative;
+      const canCommitPrefix = typeof window.FeelimeNative !== "undefined" && typeof native.commitCompositionPrefix === "function";
+      if (prefix && canCommitPrefix) {
+        native.commitCompositionPrefix(prefix, keys, this.token);
+      } else {
+        this.switchToVariant(keys);
+      }
+      const preedit = document.getElementById("expandPreedit");
+      if (preedit) preedit.textContent = label;
+      this.renderAddonOptions(segs, picked, "");
+    }
+    /** 只剩第一个未固化段的音节候选；前缀已提交时不重复显示。 */
+    renderAddonOptions(segs, picked, prefix) {
+      const column = document.getElementById("expandVariants");
+      if (!column) return;
+      const index = prefix ? 0 : picked.length;
+      const seg = segs[index] || "";
+      const { full, pre } = this.addonSegmentSyllables(seg);
+      if (!seg || !full.length && !pre.length) {
+        column.hidden = true;
+        return;
+      }
+      column.hidden = false;
+      column.replaceChildren();
+      if (prefix || index > 0) {
+        const head = document.createElement("div");
+        head.className = "expand-seg-label";
+        head.textContent = seg;
+        column.append(head);
+      }
+      const make = /* @__PURE__ */ __name((syllable, isInitial) => {
+        const button = document.createElement("button");
+        button.className = "expand-variant" + (isInitial ? " is-initial" : "");
+        button.textContent = syllable;
+        button.addEventListener("click", () => isInitial ? this.addonPickInitial(syllable, index) : this.addonPickSyllable(syllable, index));
+        column.append(button);
+      }, "make");
+      full.forEach((syllable) => make(syllable, false));
+      if (index === segs.length - 1) {
+        pre.forEach((letter) => make(letter, true));
+      }
     }
     /** Parse variants (double pinyin): every way to read the raw
      * keys as exact syllables or first-key abbreviations. The first entry
@@ -10391,8 +10728,9 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
         return;
       }
       const raw = this.mode === "pinyin" ? (this.lastRawInput || "").trim().replace(/ +/g, "'") : (this.lastRawInput || "").replace(/ /g, "");
-      if (this.kbAddon && Array.isArray(this.kbAddon.modes) && this.kbAddon.modes.includes(this.mode)) {
-        column.hidden = true;
+      if (this.keyboardCovers(this.mode)) {
+        const { prefix, segs } = this.addonDisplaySegments();
+        this.renderAddonOptions(segs, this.addonPicked(), prefix);
         return;
       }
       if (!this.variantAnchor) this.variantAnchor = raw;
@@ -10476,6 +10814,15 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       this.accumulateCandidates(state);
       this.renderExpanded();
       this.renderCandidates(state);
+      const queued = this._addonQueuedPick;
+      this._addonQueuedPick = null;
+      if (queued) {
+        if (queued.kind === "initial") {
+          this.addonPickInitial(queued.value, queued.index);
+        } else {
+          this.addonPickSyllable(queued.value, queued.index);
+        }
+      }
     }
     /** Incremental strip append (P1-2): replacing the whole strip would
      * collapse scrollWidth and clamp scrollLeft back to 0 on every page
@@ -10711,6 +11058,15 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
         this.updateCaseKeyVisual();
       }
       if (this.composing && rawInput !== void 0) this.lastRawInput = rawInput;
+      if (!this.composing) {
+        this._addonPicked = [];
+        this._addonQueuedPick = null;
+      }
+      if (this.composing && !wasComposing) {
+        this._addonPicked = [];
+        this._addonPick = null;
+        this._addonQueuedPick = null;
+      }
       this.inputCaret = Number.isInteger(state.inputCaret) ? state.inputCaret : -1;
       this.preeditCaret = Number.isInteger(state.preeditCaret) ? state.preeditCaret : -1;
       if (this.composing) {
@@ -10738,11 +11094,12 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       this.wildcardInFlight = false;
       document.body.classList.toggle("composing", this.composing);
       const preedit = document.getElementById("preeditLine");
-      preedit.textContent = this.composing ? this.mode === "t9" ? this.t9Reading() || this.t9PreeditLabel(this.lastRawInput) : this.lastRawInput : "";
+      preedit.textContent = this.composing ? this.mode === "t9" ? this.t9Reading() || this.t9PreeditLabel(this.lastRawInput) : this.addonDisplayText(this.lastRawInput) : "";
       this.renderPreeditCaret(preedit, preedit.textContent);
       if (!this.composing) {
         this.t9ConfirmedLen = 0;
         this._t9ConfirmedText = "";
+        this._addonPick = null;
       } else if (this.mode === "t9" && this.t9ConfirmedLen) {
         const raw = (this.lastRawInput || "").replace(/ /g, "");
         if (!raw.startsWith(this._t9ConfirmedText || "")) {
@@ -11590,11 +11947,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
         }
       }
       if (quickPairRemoved) this.quickPair = ["pinyin", "direct"];
-      try {
-        const pair = JSON.parse(localStorage.getItem("feelime_quick_pair") || "null");
-        if (Array.isArray(pair) && pair.length === 2 && MODES[pair[0]] && MODES[pair[1]]) this.quickPair = pair;
-      } catch (_) {
-      }
+      this.adoptQuickPairFromStorage();
       this.updateToggleLabels();
       if (localeChanged) {
         uiLocale = String((stores || {})["feelime_ui_locale"] || (localeRemoved ? "zh" : uiLocale));
@@ -12007,19 +12360,22 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       const nextSpaceText = typeof payload.spaceHoldText === "string" ? [...payload.spaceHoldText].slice(0, 8).join("") : "";
       const spaceTextChanged = nextSpaceText !== this.spaceHoldText;
       this.spaceHoldText = nextSpaceText;
-      const nextKbLayout = payload.kbLayout === "14" ? "14" : "26";
-      const kbLayoutChanged = nextKbLayout !== this.kbLayout;
-      this.kbLayout = nextKbLayout;
-      const nextAddon = payload.kbAddon && payload.kbAddon.id && Array.isArray(payload.kbAddon.rows) ? payload.kbAddon : null;
-      const addonChanged = JSON.stringify(nextAddon) !== JSON.stringify(this.kbAddon);
-      this.kbAddon = nextAddon;
-      if (addonChanged) {
+      const nextCatalog = Array.isArray(payload.keyboards) ? payload.keyboards : [];
+      const catalogChanged = JSON.stringify(nextCatalog) !== JSON.stringify(this.keyboards);
+      this.keyboards = nextCatalog;
+      if (catalogChanged) this.adoptQuickPairFromStorage();
+      const nextKeyboardId = typeof payload.keyboardId === "string" && payload.keyboardId ? payload.keyboardId : this.mode;
+      const keyboardIdChanged = nextKeyboardId !== this.keyboardId;
+      this.keyboardId = nextKeyboardId;
+      const nextKeyboard = payload.keyboard && payload.keyboard.id && Array.isArray(payload.keyboard.rows) ? payload.keyboard : null;
+      const keyboardChanged = JSON.stringify(nextKeyboard) !== JSON.stringify(this.keyboard);
+      this.keyboard = nextKeyboard;
+      if (keyboardChanged) {
         this._groupMap = null;
         this._groupMapFor = null;
       }
       this.updateHwModeTag();
-      if (modeChanged) this.renderMode();
-      else if (kbLayoutChanged || addonChanged) {
+      if (modeChanged || keyboardIdChanged || keyboardChanged || catalogChanged) {
         this.renderMode();
       } else if (spaceHoldChanged || spaceTextChanged) {
         this.renderMode();
@@ -12594,6 +12950,9 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       backspaceAssocOn: keyboard.backspaceAssocOn,
       // #45 万象 / 键功能引导开关。
       wxSlashOn: keyboard.wxSlashOn,
+      // 外挂音节点选取证：引擎回显的原始串 + 可撤销的物理段。
+      addonRaw: keyboard.lastRawInput || "",
+      addonPickSeg: keyboard._addonPick && keyboard._addonPick.seg || "",
       // Automation gates drive setComposition (T9 音节条引擎验证等)；
       // DevTools 已是调试构建的完整控制面，token 不放大攻击面。
       token: keyboard.token

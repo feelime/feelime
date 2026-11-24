@@ -21,7 +21,7 @@ import java.util.concurrent.Executor
 class TextInputCoordinator(
     private val editor: EditorPort,
     private val listener: (EngineEvent) -> Unit,
-    private val engineFactory: (InputMode) -> TextEngine,
+    private val engineFactory: (InputMode, String) -> TextEngine,
     private val asrGuard: () -> Unit = {},
     private val mainPoster: (() -> Unit) -> Unit = { it() },
     private val background: Executor? = null,
@@ -36,11 +36,16 @@ class TextInputCoordinator(
      *  完全无回显），镜像恢复所见即所得，选词 commitText 正常替换。 */
     private val ownAppEditor: () -> Boolean = { false },
 ) {
-    /** process-death-safe persistence of the user's selected mode. */
+    /** process-death-safe persistence of the user's selected keyboard/mode.
+     *  键盘 id 与模式分开存：外挂键盘是独立身份，模式只是它绑定的引擎。 */
     interface ModeStore {
         fun save(mode: InputMode)
 
         fun load(): InputMode?
+
+        fun loadKeyboardId(): String? = null
+
+        fun saveKeyboardId(id: String) {}
     }
 
     private var editorGeneration = 0L
@@ -53,6 +58,11 @@ class TextInputCoordinator(
     private var engineStartAt = 0L
     private var mode: InputMode = InputMode.DIRECT
     private var savedUserMode: InputMode = modeStore?.load() ?: InputMode.DIRECT
+    private var savedKeyboardId: String = modeStore?.loadKeyboardId() ?: savedUserMode.wireName
+    /** 当前会话请求的键盘身份（可能是 `addon:<pkg>`）。键面只认实际
+     *  schema，所以这里记录的是「用户选了哪块键盘」，不是「引擎是谁」。 */
+    var currentKeyboardId: String = savedKeyboardId
+        private set
     /** True once the LIVE engine is the real target (not interim/fallback). */
     private var engineMatchesMode = true
     private var inPasswordField = false
@@ -113,7 +123,7 @@ class TextInputCoordinator(
 
     private sealed interface QueuedInput {
         data class Command(val value: EngineCommand) : QueuedInput
-        data class Mode(val value: InputMode) : QueuedInput
+        data class Mode(val value: InputMode, val keyboardId: String) : QueuedInput
         data class Accept(val after: () -> Unit) : QueuedInput
         data class Literal(val text: String, val countStats: Boolean, val after: () -> Unit) : QueuedInput
         data class Symbol(val open: String, val isCurrent: () -> Boolean, val canPair: () -> Boolean) : QueuedInput
@@ -588,7 +598,7 @@ class TextInputCoordinator(
             // shell regardless of the engine. Composing-span alphabetic
             // modes (French/Russian) still do not echo on a dummy
             // InputConnection - a declared limitation, not a restriction.
-            startEngine(savedUserMode)
+            startEngine(savedUserMode, savedKeyboardId)
         }
     }
 
@@ -598,11 +608,18 @@ class TextInputCoordinator(
         BLOCKED_SENSITIVE_EDITOR,
     }
 
-    fun selectMode(next: InputMode): ModeSelectionResult {
-        // A same-mode request is harmless even when the current editor is a
-        // restricted one.  The keyboard can use this result to avoid showing
+    /** 内置键盘的选择入口（模式名就是键盘 id）；外挂键盘走 [selectKeyboard]。 */
+    fun selectMode(next: InputMode): ModeSelectionResult =
+        selectKeyboard(next, next.wireName)
+
+    /** [next] 为解析后的键盘身份（内置模式名或 `addon:<pkgId>`）。 */
+    fun selectKeyboard(next: InputMode, keyboardId: String): ModeSelectionResult {
+        // A same-keyboard request is harmless even when the current editor is
+        // a restricted one.  The keyboard can use this result to avoid showing
         // a warning for a tap on the already-selected Direct row.
-        if (next == mode && engineIsActive() && engineMatchesMode) {
+        if (next == mode && keyboardId == currentKeyboardId &&
+            engineIsActive() && engineMatchesMode
+        ) {
             return ModeSelectionResult.ALREADY_ACTIVE
         }
         // Only password fields restrict the mode; terminal editors accept
@@ -612,22 +629,34 @@ class TextInputCoordinator(
         invalidateWordUndo()
 
         if (pendingEngine != null || replaying) {
-            enqueueQueued(QueuedInput.Mode(next))
-            savedUserMode = next
-            modeStore?.save(next)
+            enqueueQueued(QueuedInput.Mode(next, keyboardId))
+            rememberSelection(next, keyboardId)
             return ModeSelectionResult.ACCEPTED
         }
 
         // A same-mode switch must still re-attempt the real engine when the
         // interim/fallback Direct engine is serving (pending never landed).
         acceptCurrentComposition()
-        savedUserMode = next
-        modeStore?.save(next)
+        rememberSelection(next, keyboardId)
         closeEngineSession()
         abandonPending()
         newSession()
-        startEngine(next)
+        startEngine(next, keyboardId)
         return ModeSelectionResult.ACCEPTED
+    }
+
+    private fun rememberSelection(next: InputMode, keyboardId: String) {
+        savedUserMode = next
+        savedKeyboardId = keyboardId
+        modeStore?.save(next)
+        modeStore?.saveKeyboardId(keyboardId)
+    }
+
+    /** 配置变化（物理键盘接管、基底换装、外挂被禁用）时，把「本会话应
+     *  用的键盘身份」同步给重建路径；不动用户保存的选择。 */
+    fun setCurrentKeyboardId(id: String) {
+        savedKeyboardId = id
+        currentKeyboardId = id
     }
 
     /**
@@ -670,7 +699,11 @@ class TextInputCoordinator(
             newSession()
             diag("recreateBegin mode=${mode.wireName}")
             // 与 endVoiceSession 同规则：降级态下重建 = 重试失败模式。
-            startEngine(if (inPasswordField) InputMode.DIRECT else degraded?.failedMode ?: mode)
+            startEngine(
+                if (inPasswordField) InputMode.DIRECT else degraded?.failedMode ?: mode,
+                if (inPasswordField) InputMode.DIRECT.wireName
+                else degraded?.failedMode?.wireName ?: currentKeyboardId,
+            )
         }
 
         fun swapAndBegin() {
@@ -862,7 +895,7 @@ class TextInputCoordinator(
         clearPairedSymbol()
         editorGeneration += 1
         newSession()
-        startEngine(savedUserMode)
+        startEngine(savedUserMode, savedKeyboardId)
     }
 
     /**
@@ -893,7 +926,11 @@ class TextInputCoordinator(
         // 降级态下语音结束 = 重试失败模式（mode-fallback §2.2：与重绑同
         // 规则，重试中保留降级、落地 READY 清除）。旧实现用 mode（降级
         // 后已是 DIRECT）→ 静默续跑英文直出还清了角标，用户无感知。
-        startEngine(if (inPasswordField) InputMode.DIRECT else degraded?.failedMode ?: mode)
+        startEngine(
+            if (inPasswordField) InputMode.DIRECT else degraded?.failedMode ?: mode,
+            if (inPasswordField) InputMode.DIRECT.wireName
+            else degraded?.failedMode?.wireName ?: currentKeyboardId,
+        )
     }
 
     fun key(unicodeScalar: Int, hw: Boolean = false): DispatchAck {
@@ -927,6 +964,18 @@ class TextInputCoordinator(
             if (ack != DispatchAck.Accepted) break
         }
         return ack
+    }
+
+    /**
+     * 分组键盘点选下一音节时，组合里已经出现「已选汉字」前缀（显示域
+     * 的 `你gao`）：引擎不会接受把汉字塞回 setComposition 重放，先按
+     * 用户看到的顺序把前缀固化到编辑器，再用剩余码重新开一段组合。
+     */
+    fun commitCompositionPrefix(prefix: String, keys: String): DispatchAck {
+        if (prefix.isEmpty()) return setComposition(keys)
+        clearComposing()
+        editor.commitText(prefix)
+        return setComposition(keys)
     }
 
     fun space(): DispatchAck {
@@ -1573,7 +1622,7 @@ class TextInputCoordinator(
                 }
                 is QueuedInput.Mode -> {
                     replaying = false
-                    selectMode(item.value)
+                    selectKeyboard(item.value, item.keyboardId)
                     if (pendingEngine == null) replayWarmupQueue()
                 }
             }
@@ -1711,7 +1760,7 @@ class TextInputCoordinator(
     private fun servesDirectly(mode: InputMode): Boolean =
         mode == InputMode.DIRECT || mode == InputMode.HANDWRITING
 
-    private fun startEngine(next: InputMode) {
+    private fun startEngine(next: InputMode, keyboardId: String = next.wireName) {
         // Transition table (mode-fallback §2.2): a deliberate start clears the
         // degraded state — EXCEPT the retry of the very mode that failed,
         // which stays degraded until the real engine's READY lands (or the
@@ -1723,10 +1772,11 @@ class TextInputCoordinator(
             clearDegrade(notify = true)
         }
         mode = next
+        currentKeyboardId = keyboardId
         stamp = EngineStamp(editorGeneration, engineSessionGeneration, mode)
         lastAppliedRevision = 0
         closed = false
-        val target = runCatching { engineFactory(next) }.getOrElse {
+        val target = runCatching { engineFactory(next, keyboardId) }.getOrElse {
             // The old branch silently served a started Direct under the
             // TARGET mode's label with no event and no flag — the exact
             // invisible-degradation shape reported in the field. Route it

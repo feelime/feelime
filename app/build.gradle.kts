@@ -1,6 +1,7 @@
 import java.io.File
 import java.io.FileInputStream
 import java.security.MessageDigest
+import java.util.zip.ZipFile
 
 // Machine-local build environment: ~/.config/feelime/env.sh (see AGENTS.md,
 // "Machine-local build environment"). The open-source repo never stores SDK
@@ -134,22 +135,21 @@ val checkEngineArtifacts = tasks.register("checkEngineArtifacts") {
             }
         }
 
-        // 可加载键位策略（14 键等外挂）：layout/manifest 必须与产物一致，
-        // 且 manifest 登记的 table 哈希必须就是随包 table——prism 的音节
-        // 编号与 table 耦合，源漂移会静默错词。清单外的 .schema.yaml/
-        // .prism.bin 一律拒收，防止生成器换名后旧产物混进 APK。
+        // 可加载键盘包：bundled/index.json + 每个 zip 必须自洽。构建期不
+        // 重新编译 schema，但会核对包内每一份已编译产物、逐文件 SHA、
+        // layout 分组投影、schema id 冲突与随包 table 配套。清单外文件与
+        // 未登记的 zip 一律拒收。
         val addonsDir = File(projectDir, "src/main/assets/keyboard-addons")
-        // 随包 demo 必须在，否则「键盘布局=14」会静默回落 26。放在
-        // isDirectory 之外：整个目录缺失时同样要拦住。
-        if (!File(addonsDir, "kb14").isDirectory) {
-            failures += "keyboard-addons/kb14: demo add-on missing"
-        }
-        if (addonsDir.isDirectory) {
-            // 目录直属杂文件（非外挂目录）也会被打包。
-            addonsDir.listFiles().orEmpty().filter { it.isFile }.forEach {
-                failures += "keyboard-addons/${it.name}: stray file at addon root"
+        val bundledDir = File(addonsDir, "bundled")
+        val indexFile = File(bundledDir, "index.json")
+        if (!indexFile.isFile) {
+            failures += "keyboard-addons/bundled/index.json: missing"
+        } else {
+            addonsDir.listFiles().orEmpty().filter { it.name != "bundled" }.forEach {
+                failures += "keyboard-addons/${it.name}: unexpected entry (only bundled/ is packaged)"
             }
-            val shippedTable = File(projectDir, "src/main/assets/engine-data/rime/luna_pinyin.table.bin")
+            val shippedTable =
+                File(projectDir, "src/main/assets/engine-data/rime/luna_pinyin.table.bin")
             val shippedTableSha = sha256(shippedTable)
             val builtInSchemaIds = File(projectDir, "src/main/assets/engine-data/rime")
                 .listFiles().orEmpty()
@@ -157,146 +157,170 @@ val checkEngineArtifacts = tasks.register("checkEngineArtifacts") {
                 .map { it.name.removeSuffix(".schema.yaml") }
                 .toSet()
             val addonSchemaIds = mutableSetOf<String>()
-            addonsDir.listFiles()?.filter { it.isDirectory }?.forEach { dir ->
-                val manifestFile = File(dir, "manifest.json")
-                val layoutFile = File(dir, "layout.json")
-                if (!manifestFile.isFile || !layoutFile.isFile) {
-                    failures += "keyboard-addon ${dir.name}: missing manifest.json/layout.json"
-                    return@forEach
+            val index = groovy.json.JsonSlurper().parse(indexFile) as Map<*, *>
+            if ((index["formatVersion"] as? Number)?.toInt() != 1) {
+                failures += "bundled/index.json: unsupported formatVersion"
+            }
+            val packages = index["packages"] as? List<*> ?: emptyList<Any?>()
+            if (packages.isEmpty()) failures += "bundled/index.json: no packages"
+            val listedZips = mutableSetOf<String>()
+            val coveredModes = mutableSetOf<String>()
+            for (raw in packages) {
+                val pkg = raw as? Map<*, *> ?: continue
+                val id = pkg["id"] as? String ?: ""
+                val versionCode = (pkg["versionCode"] as? Number)?.toInt() ?: 0
+                val zipName = pkg["zip"] as? String ?: ""
+                val wantSha = pkg["sha256"] as? String ?: ""
+                val wantBytes = (pkg["bytes"] as? Number)?.toLong() ?: -1
+                val zip = File(bundledDir, zipName)
+                listedZips += zipName
+                if (id.isEmpty() || versionCode < 1 || zipName.isEmpty()) {
+                    failures += "bundled: package entry is incomplete"
+                    continue
                 }
-                val manifest = groovy.json.JsonSlurper().parse(manifestFile) as Map<*, *>
-                val layout = groovy.json.JsonSlurper().parse(layoutFile) as Map<*, *>
-                val id = manifest["id"] as? String
-                if (id != dir.name || layout["id"] != id) {
-                    failures += "keyboard-addon ${dir.name}: id mismatch in manifest/layout"
+                if (!zip.isFile) {
+                    failures += "bundled: $zipName missing"
+                    continue
                 }
-                val version = manifest["version"] as? String
-                if (version.isNullOrBlank() || version != layout["version"]) {
-                    failures += "keyboard-addon ${dir.name}: version missing or mismatched manifest/layout"
+                if (sha256(zip) != wantSha || zip.length() != wantBytes) {
+                    failures += "bundled/$zipName: index hash/size does not match the file"
                 }
-                if ((manifest["formatVersion"] as? Number)?.toInt() != 1 ||
-                    (layout["formatVersion"] as? Number)?.toInt() != 1
-                ) {
-                    failures += "keyboard-addon ${dir.name}: unsupported formatVersion"
-                }
-                if (manifest["tableSha256"] != shippedTableSha) {
-                    failures += "keyboard-addon ${dir.name}: tableSha256 does not match shipped luna_pinyin.table.bin"
-                }
-                val entries = manifest["schemas"] as List<Map<*, *>>
-                if (entries.isEmpty()) {
-                    failures += "keyboard-addon ${dir.name}: manifest declares no schemas"
-                }
-                val slots = entries.map { it["slot"] as String }
-                if (slots.size != slots.toSet().size) {
-                    failures += "keyboard-addon ${dir.name}: duplicate schema slot in manifest"
-                }
-                val layoutSchemas = layout["schemas"] as Map<*, *>
-                // 整份 slot→id 映射必须逐项相等：只比 slot 集合会放过
-                // 「自然码/小鹤的值互换」（两项都在、都不冲突）。
-                val manifestMap = entries.associate {
-                    (it["slot"] as String) to (it["id"] as String)
-                }
-                val layoutMap = layoutSchemas.entries.associate {
-                    it.key.toString() to it.value.toString()
-                }
-                if (layoutMap != manifestMap) {
-                    failures += "keyboard-addon ${dir.name}: layout slot→id $layoutMap " +
-                        "!= manifest $manifestMap"
-                }
-                val modes = (layout["modes"] as List<*>).map { it.toString() }.toSet()
-                if ("pinyin" in modes && "pinyin" !in slots) {
-                    failures += "keyboard-addon ${dir.name}: pinyin mode declared but no pinyin slot"
-                }
-                if ("double-pinyin" in modes) {
-                    for (scheme in listOf("ziranma", "flypy", "sogou", "ziguang")) {
-                        if (scheme !in slots) {
-                            failures += "keyboard-addon ${dir.name}: double-pinyin mode needs slot $scheme"
-                        }
+                ZipFile(zip).use { zf ->
+                    val entries = zf.entries().toList()
+                    val byName = entries.associateBy { it.name }
+                    if (byName.size != entries.size) {
+                        failures += "bundled/$zipName: duplicate zip entry"
                     }
-                }
-                val listed = mutableSetOf<String>()
-                for (entry in entries) {
-                    val schemaId = entry["id"] as String
-                    if (schemaId in builtInSchemaIds || !addonSchemaIds.add(schemaId)) {
-                        failures += "keyboard-addon ${dir.name}: schema id $schemaId collides " +
-                            "with a built-in schema or another add-on"
+                    val manifestEntry = byName["manifest.json"]
+                    if (manifestEntry == null) {
+                        failures += "bundled/$zipName: manifest.json missing"
+                        return@use
                     }
-                    val schema = File(dir, "schemas/$schemaId.schema.yaml")
-                    val prism = File(dir, "schemas/$schemaId.prism.bin")
-                    listed += schema.name
-                    listed += prism.name
-                    for ((file, key) in listOf(schema to "schemaSha256", prism to "prismSha256")) {
-                        if (!file.isFile) {
-                            failures += "keyboard-addon ${dir.name}: missing ${file.name}"
+                    val manifestBytes =
+                        zf.getInputStream(manifestEntry).use { it.readBytes() }
+                    val manifest = groovy.json.JsonSlurper().parse(manifestBytes) as Map<*, *>
+                    if (manifest["id"] != id ||
+                        (manifest["versionCode"] as? Number)?.toInt() != versionCode
+                    ) {
+                        failures += "bundled/$zipName: manifest id/version does not match index"
+                    }
+                    val mode = manifest["inputMode"] as? String ?: ""
+                    if (mode !in listOf("pinyin", "double-pinyin")) {
+                        failures += "bundled/$zipName: unsupported inputMode"
+                    } else coveredModes += mode
+                    val manifestFiles = (manifest["files"] as? List<*>)
+                        ?.mapNotNull { it as? Map<*, *> }
+                        ?.associateBy { it["path"] as? String ?: "" }
+                        ?: emptyMap()
+                    val variants = (manifest["variants"] as? List<*>)
+                        ?.mapNotNull { it as? Map<*, *> } ?: emptyList()
+                    if (variants.isEmpty()) failures += "bundled/$zipName: no variants"
+                    val declared = mutableSetOf("manifest.json")
+                    if (byName.containsKey("manifest.sig")) declared += "manifest.sig"
+                    declared += manifestFiles.keys
+                    for (name in byName.keys) {
+                        if (name !in declared) failures += "bundled/$zipName: undeclared entry $name"
+                    }
+                    for ((path, item) in manifestFiles) {
+                        val entry = byName[path]
+                        if (entry == null) {
+                            failures += "bundled/$zipName: payload $path missing"
                             continue
                         }
-                        if (sha256(file) != entry[key] as String) {
-                            failures += "keyboard-addon ${dir.name}: ${file.name} hash mismatch"
+                        val bytes = zf.getInputStream(entry).use { it.readBytes() }
+                        if (bytes.size.toLong() != (item["bytes"] as? Number)?.toLong()) {
+                            failures += "bundled/$zipName: $path size mismatch"
+                        }
+                        val digest = MessageDigest.getInstance("SHA-256")
+                            .digest(bytes).joinToString("") { "%02x".format(it) }
+                        if (digest != item["sha256"]) {
+                            failures += "bundled/$zipName: $path hash mismatch"
                         }
                     }
-                    if (prism.isFile &&
-                        prism.length() != (entry["prismBytes"] as Number).toLong()
-                    ) {
-                        failures += "keyboard-addon ${dir.name}: ${prism.name} size mismatch"
+                    val layoutEntry = byName["layout.json"]
+                    val layout = if (layoutEntry == null) null else groovy.json.JsonSlurper().parse(
+                        zf.getInputStream(layoutEntry).use { it.readBytes() },
+                    ) as Map<*, *>
+                    if (layout == null) {
+                        failures += "bundled/$zipName: layout.json missing"
+                    } else {
+                        if (layout["id"] != id || layout["inputMode"] != mode) {
+                            failures += "bundled/$zipName: layout identity does not match manifest"
+                        }
                     }
-                    // 零字节产物配上自洽的空哈希也能过上面几关。
-                    if (schema.isFile && schema.length() == 0L) {
-                        failures += "keyboard-addon ${dir.name}: empty ${schema.name}"
-                    }
-                    if (prism.isFile && prism.length() == 0L) {
-                        failures += "keyboard-addon ${dir.name}: empty ${prism.name}"
-                    }
-                    // schema 里的分组投影必须等于 layout rows 推出的映射：
-                    // 只换 rows 不重生成时，键面发的代表码与 prism 对不上。
-                    if (schema.isFile) {
-                        val mapping = mutableMapOf<Char, Char>()
-                        val rows = layout["rows"] as List<Map<*, *>>
-                        rows.forEach { row ->
-                            val groups = row["keys"] as? List<*>
-                            if (groups == null) {
-                                failures += "keyboard-addon ${dir.name}: rows[].keys " +
-                                    "must be an array of group strings"
-                            } else groups.forEach { group ->
-                                val letters = group.toString()
-                                if (letters.isNotEmpty()) {
-                                    val rep = letters.first()
-                                    letters.forEach { mapping[it] = rep }
-                                }
+                    val mapping = mutableMapOf<Char, Char>()
+                    val rows = (layout?.get("rows") as? List<*>)
+                        ?.mapNotNull { it as? Map<*, *> } ?: emptyList()
+                    rows.forEach { row ->
+                        (row["keys"] as? List<*>)?.forEach { group ->
+                            val letters = group.toString()
+                            if (letters.isNotEmpty()) {
+                                val rep = letters.first()
+                                letters.forEach { mapping[it] = rep }
                             }
                         }
-                        val source = "abcdefghijklmnopqrstuvwxyz"
-                        val uncovered = source.filter { it !in mapping }
-                        if (uncovered.isNotEmpty()) {
-                            failures += "keyboard-addon ${dir.name}: layout rows miss " +
-                                "letters $uncovered"
+                    }
+                    val source = "abcdefghijklmnopqrstuvwxyz"
+                    val uncovered = source.filter { it !in mapping }
+                    if (uncovered.isNotEmpty()) {
+                        failures += "bundled/$zipName: layout rows miss letters $uncovered"
+                    }
+                    // 投影规则从 xlit 改成「保留原拼写 + derive 组码/全拼
+                    // 别名」（T9 式逐段选音节要能用全拼收窄），生成器把
+                    // 组映射写成 schema 顶部标记，审计按标记核对键行。
+                    val expectedGroups = source.map { mapping[it] ?: it }.joinToString(separator = "")
+                    val mask = Regex("# feelime-group-map: $source -> ([a-z]{26})")
+                    for (variant in variants) {
+                        val schemaId = variant["schemaId"] as? String ?: ""
+                        val schemaPath = variant["schema"] as? String ?: ""
+                        val prismPath = variant["prism"] as? String ?: ""
+                        if (schemaId in builtInSchemaIds || !addonSchemaIds.add(schemaId)) {
+                            failures += "bundled/$zipName: schema id $schemaId collides"
                         }
-                        val expected = source.map { mapping[it] ?: it }.joinToString(separator = "")
-                        // 取最后一条同源规则：生成器追加在 algebra 末尾，
-                        // 基底自己的同源小写映射不能冒充分组投影。
-                        val match = Regex("xlit/$source/([a-z]{26})/")
-                            .findAll(schema.readText()).lastOrNull()
-                        if (match == null) {
-                            failures += "keyboard-addon ${dir.name}: ${schema.name} missing grouped xlit"
-                        } else if (match.groupValues[1] != expected) {
-                            failures += "keyboard-addon ${dir.name}: ${schema.name} xlit " +
-                                "${match.groupValues[1]} != layout rows $expected"
+                        if (variant["baseTableSha256"] != shippedTableSha) {
+                            failures += "bundled/$zipName: $schemaId targets a different table"
+                        }
+                        if (schemaPath !in manifestFiles || prismPath !in manifestFiles) {
+                            failures += "bundled/$zipName: $schemaId payload not declared"
+                        }
+                        val schemaEntry = byName[schemaPath]
+                        if (schemaEntry == null) {
+                            failures += "bundled/$zipName: $schemaId schema missing"
+                            continue
+                        }
+                        val text = String(
+                            zf.getInputStream(schemaEntry).use { it.readBytes() }, Charsets.UTF_8,
+                        )
+                        if (!text.contains("schema_id: $schemaId") ||
+                            !text.contains("prism: $schemaId")
+                        ) {
+                            failures += "bundled/$zipName: $schemaId schema prism/id mismatch"
+                        }
+                        val match = mask.findAll(text).lastOrNull()
+                        if (match == null || match.groupValues[1] != expectedGroups) {
+                            failures += "bundled/$zipName: $schemaId group map != layout rows"
                         }
                     }
-                }
-                for (schemaId in layoutSchemas.values.map { it.toString() }) {
-                    if (entries.none { it["id"] == schemaId }) {
-                        failures += "keyboard-addon ${dir.name}: layout schema $schemaId not in manifest"
+                    val layoutVariants = layout?.get("variants") as? Map<*, *>
+                    if (layoutVariants != null) {
+                        for (variant in variants) {
+                            val scheme = variant["scheme"] as? String ?: ""
+                            if (layoutVariants[scheme] != variant["schemaId"]) {
+                                failures += "bundled/$zipName: layout variant $scheme mismatch"
+                            }
+                        }
+                    } else {
+                        failures += "bundled/$zipName: layout variants missing"
                     }
                 }
-                // 递归核对整份外挂目录（不只 schemas/）：清单外文件一律拒收。
-                dir.walkTopDown().filter { it.isFile }.forEach { f ->
-                    val rel = f.relativeTo(dir).invariantSeparatorsPath
-                    val ok = rel == "layout.json" || rel == "manifest.json" ||
-                        (rel.startsWith("schemas/") && rel.removePrefix("schemas/") in listed)
-                    if (!ok) {
-                        failures += "keyboard-addon ${dir.name}: unlisted $rel"
-                    }
+            }
+            bundledDir.listFiles().orEmpty().filter { it.isFile }.forEach { file ->
+                if (file.name != "index.json" && file.name !in listedZips) {
+                    failures += "bundled/${file.name}: not listed in index.json"
                 }
+            }
+            if ("pinyin" !in coveredModes || "double-pinyin" !in coveredModes) {
+                failures += "bundled: packages must cover both pinyin and double-pinyin keyboards"
             }
         }
 

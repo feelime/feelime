@@ -1,0 +1,80 @@
+{
+  "formatVersion": 1,
+  "package": {
+    "id": "org.feelime.group14.doublepinyin",
+    "name": {
+      "zh": "14 键双拼",
+      "en": "14-key Double Pinyin"
+    },
+    "short": {
+      "zh": "14双",
+      "en": "14D"
+    },
+    "versionCode": 4,
+    "versionName": "1.3.0"
+  },
+  "inputMode": "double-pinyin",
+  "layout": {
+    "rows": [
+      {
+        "keys": [
+          "qw",
+          "er",
+          "ty",
+          "ui",
+          "op"
+        ]
+      },
+      {
+        "keys": [
+          "as",
+          "df",
+          "gh",
+          "jk",
+          "l"
+        ],
+        "indent": true
+      },
+      {
+        "keys": [
+          "zx",
+          "cv",
+          "bn",
+          "m"
+        ],
+        "shift": true,
+        "backspace": true
+      }
+    ],
+    "alts": {
+      "q": "0",
+      "e": "1",
+      "t": "2",
+      "u": "3",
+      "o": "4",
+      "a": "5",
+      "d": "6",
+      "g": "7",
+      "j": "8",
+      "l": "9",
+      "z": "！",
+      "c": "@",
+      "b": "-",
+      "m": "?"
+    }
+  },
+  "variants": {
+    "ziranma": {
+      "base": "ziranma_double_pinyin"
+    },
+    "flypy": {
+      "base": "double_pinyin_flypy"
+    },
+    "sogou": {
+      "base": "double_pinyin_sogou"
+    },
+    "ziguang": {
+      "base": "double_pinyin_ziguang"
+    }
+  }
+}

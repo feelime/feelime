@@ -18,7 +18,7 @@ class AssociationCommitIntegrationTest {
         var enabled = true
         val queries = mutableListOf<String>()
         val delivered = mutableListOf<List<String>>()
-        val coordinator = TextInputCoordinator(editor, { generation++ }, { FakeEngine() },
+        val coordinator = TextInputCoordinator(editor, { generation++ }, { _, _ -> FakeEngine() },
             mainPoster = { main.addLast(it) })
         init {
             coordinator.onEditorStarted(false)
@@ -152,7 +152,7 @@ class AssociationCommitIntegrationTest {
         for (inline in listOf(false, true)) {
             val main = ArrayDeque<() -> Unit>()
             val editor = RecordingEditor()
-            val c = TextInputCoordinator(editor, {}, { FakeEngine() },
+            val c = TextInputCoordinator(editor, {}, { _, _ -> FakeEngine() },
                 mainPoster = { if (inline) it() else main.addLast(it) })
             fun drain() { while (main.isNotEmpty()) main.removeFirst()() }
             c.onEditorStarted(false)

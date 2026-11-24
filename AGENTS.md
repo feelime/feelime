@@ -218,22 +218,31 @@ feelime_flypy.schema.yaml 后设备报 `missing input schema`，登记后即好�
 冒出来，把文件挪回 `scripts/data/` 或删掉，别加登记——它们本来就不该
 部署。
 
-## 可加载键位策略（keyboard-addons/）
+## 界面弹框纪律（2026-11-22 用户裁定）
 
-`app/src/main/assets/keyboard-addons/<id>/` 是分组键位（14 键等）的外挂
-数据：`layout.json` + `manifest.json` + 每个方案的 schema/prism。核心只
-实现加载/渲染/发键/会话切换机制，换布局不改核心；设计见
-`docs/design/keyboard-addons.md`。
+- **禁止使用原生 `window.confirm/alert/prompt` 或系统原生确认框**：设置页/键盘页的确认一律用页面内自绘弹层（复用 `.ck-modal` 骨架），样式跟随主题，禁止出现突兀的系统白框。
+- 破坏性操作（删除键盘、覆盖安装、签名异常继续安装等）用自绘确认框，危险按钮用 `btn danger`，取消/确认文案走 i18n。
 
-- 生成器 `scripts/generate-grouped-schema.py` 必须用与随包 table 配套的
+## 可加载键盘（keyboard-addons/）
+
+键盘是一等身份：内置键盘 id 就是模式名，外挂键盘 id 是
+`addon:<packageId>`；14 键全拼与 14 键双拼是两个独立包，不再有
+`kb_layout` 开关。包放在 `addons/<name>/policy.json`（生成器输入）与
+`app/src/main/assets/keyboard-addons/bundled/`（随包 zip + index）；设计
+见 `docs/design/keyboard-addons.md`。
+
+- 生成器 `scripts/generate-keyboard-addon.py` 必须用与随包 table 配套的
   deployer 现场（`FEELIME_GROUPED_DEPLOYER/FEELIME_GROUPED_SHARED`），
   自带 `table_paired`、映射全集与固定用例校验；
-- 产物 schema yaml 与 prism 运行时都落 `rime-user/build/`——librime 的
+- 产物 schema yaml 与 prism 部署时落 `rime-user/build/`——librime 的
   `select_schema` 只读 deployed config（staging → prebuilt），放 user 根
   会得到「返回成功但按键全不消费」的空壳会话（host/AVD 已定罪）；
-- `checkEngineArtifacts` 复核 manifest 里每个产物的哈希、`tableSha256`
-  与随包 table 一致、清单外文件拒收。改生成器/分组后必须重跑生成器，
-  不要手改 assets。
+- `checkEngineArtifacts` 复核 bundled index/zip：哈希、manifest 与 index
+  一致、变体文件声明、table 哈希。改生成器/键行后必须重跑生成器，不要
+  手改 assets；
+- 安装器 `KeyboardAddonStore` 负责校验/落位/registry/删除与随包 seed；
+  菜单/顺序/快捷对仍是 WebView localStorage 镜像，外挂 id 与内置模式名
+  同列，备份恢复走同一镜像。
 
 **词库导入/编译类功能的部署依赖**：`EngineDataStore.ensureAsync` 只挂在
 IME service 的 onCreate——装新 APK 后直接进设置页（service 未起）时部署

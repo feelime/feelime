@@ -6,73 +6,65 @@ import com.feelime.ime.engine.DoublePinyinScheme
 import com.feelime.ime.engine.FuzzyPinyin
 import com.feelime.ime.engine.HunspellTextEngine
 import com.feelime.ime.engine.InputMode
+import com.feelime.ime.engine.KeyboardCatalog
 import com.feelime.ime.engine.MozcTextEngine
 import com.feelime.ime.engine.RimeTextEngine
 import com.feelime.ime.engine.TextEngine
 
 object InputModeBridge {
-    private val byWire = com.feelime.ime.engine.InputMode.entries.associateBy { it.wireName }
+    private val byWire = InputMode.entries.associateBy { it.wireName }
     fun fromWire(wire: String): InputMode? = byWire[wire]
 }
 
 object EngineFactory {
-    /** 外挂 schema 只有产物真正落盘可用时才返回；安装失败回落内置，
-     *  避免建出「schema id 指向不存在文件」的空壳会话。 */
-    private fun addonSchema(
-        context: Context,
-        mode: InputMode,
-        dpScheme: String?,
-    ): String? {
-        val schema = com.feelime.ime.engine.KeyboardAddonStore
-            .schemaId(context, mode, dpScheme) ?: return null
-        val addon = com.feelime.ime.engine.KeyboardAddonStore.active(context) ?: return null
-        return schema.takeIf {
-            com.feelime.ime.engine.KeyboardAddonStore.ensureInstalled(context, addon)
+    /**
+     * [keyboardId] 是用户选中的键盘身份（`addon:<pkgId>` 或内置模式名）。
+     * 外挂键盘必须解析出本次会话实际使用的 schema；解析失败直接抛错，由
+     * 上层保留上一块可用键盘——不能键面显示分组键、引擎却静默用内置 schema。
+     */
+    fun create(context: Context, mode: InputMode, keyboardId: String? = null): TextEngine {
+        if (KeyboardCatalog.isAddonId(keyboardId)) {
+            val resolved = KeyboardCatalog.resolve(
+                context, keyboardId!!, DoublePinyinScheme.resolve(context),
+            )
+            if (resolved.mode != mode) {
+                throw IllegalStateException("keyboard ${resolved.id} is not a ${mode.wireName} keyboard")
+            }
+            val schema = resolved.schemaId
+            // v2 直出包没有 schema：键面上屏的就是文字/编辑动作，引擎
+            // 仍是内置 Direct（用来承载退格、回车与宿主提交）。
+            if (schema == null) {
+                if (resolved.mode == InputMode.DIRECT) return DirectTextEngine()
+                throw IllegalStateException("keyboard ${resolved.id} has no schema")
+            }
+            return RimeTextEngine(context, schema)
         }
-    }
-
-    fun create(context: Context, mode: InputMode): TextEngine = when (mode) {
-        InputMode.DIRECT -> DirectTextEngine()
-        // 模糊音开启时用预编译的 fuzzy 变体（按掩码物化 prism）；其资产缺失
-        // （部署不完整/变体缺失）时回落正宫，保证全拼模式始终可用。
-        // 可加载键位策略（外挂）：14 键等分组键位有自己的派生 schema，
-        // 键面与会话必须同源切换（只换键面会出现「按代表码、引擎还认
-        // 旧 26 键」的假候选）。外挂不可用/不覆盖该模式时走原路径。
-        InputMode.PINYIN -> RimeTextEngine(
-            context,
-            addonSchema(context, InputMode.PINYIN, null)
-                ?: com.feelime.ime.engine.EngineDataStore.fuzzySchemaId(context)
-                ?: FuzzyPinyin.STRICT_SCHEMA_ID,
-        )
-        InputMode.DOUBLE_PINYIN -> RimeTextEngine(
-            context,
-            addonSchema(context, InputMode.DOUBLE_PINYIN, DoublePinyinScheme.resolve(context))
-                ?: DoublePinyinScheme.schemaId(context),
-        )
-        // T9 九宫格：数字键面（schema 侧 xlit 把音节表映射成数字串，
-        // 见 scripts/generate-t9-schema.py）；资产缺失时由引擎数据
-        // 就绪判定挡在模式菜单，不会走到这里。
-        // T9 模糊音（issue #73）：模糊开启且变体可用时用 T9 模糊 schema，
-        // 否则严格 T9——全拼同款回落语义。
-        InputMode.T9 -> RimeTextEngine(
-            context,
-            com.feelime.ime.engine.EngineDataStore.t9FuzzySchemaId(context)
-                ?: com.feelime.ime.engine.FuzzyPinyin.T9_STRICT_SCHEMA_ID,
-        )
-        // 笔画五键（issue #18）：GB2312 裁剪词典 + 单通配派生行，资产
-        // 缺失时由引擎数据就绪判定挡在模式菜单。
-        InputMode.STROKE -> RimeTextEngine(context, "feelime_stroke")
-        // 音形码（issue #20）：用户导入码表的设备端编译产物；就绪判定
-        // （EngineDataStore.isModeReady）以产物存在为准，未导入不会走到这。
-        InputMode.FLYPY -> RimeTextEngine(
-            context, com.feelime.ime.engine.BaseDictFiles.FLYPY_SCHEMA,
-        )
-        InputMode.FRENCH -> HunspellTextEngine(context, "fr", "bonjour")
-        InputMode.RUSSIAN -> HunspellTextEngine(context, "ru_RU", "ёлка")
-        InputMode.JAPANESE -> MozcTextEngine(context)
-        // 手写（design/handwriting.md §1）：笔迹识别在独立的
-        // 手写引擎（OchwproEngine）不实现 TextEngine。这里的 Direct 只承载
-        // 手写键面的控制键（退格/空格/回车）——同步起跑、无 warmup。
-        InputMode.HANDWRITING -> DirectTextEngine()
+        return when (mode) {
+            InputMode.DIRECT -> DirectTextEngine()
+            // 模糊音开启时用预编译的 fuzzy 变体（按掩码物化 prism）；其资产缺失
+            // （部署不完整/变体缺失）时回落正宫，保证全拼模式始终可用。
+            InputMode.PINYIN -> RimeTextEngine(
+                context,
+                com.feelime.ime.engine.EngineDataStore.fuzzySchemaId(context)
+                    ?: FuzzyPinyin.STRICT_SCHEMA_ID,
+            )
+            InputMode.DOUBLE_PINYIN -> RimeTextEngine(
+                context, DoublePinyinScheme.schemaId(context),
+            )
+            // T9 九宫格：数字键面（schema 侧 xlit 把音节表映射成数字串）。
+            InputMode.T9 -> RimeTextEngine(
+                context,
+                com.feelime.ime.engine.EngineDataStore.t9FuzzySchemaId(context)
+                    ?: com.feelime.ime.engine.FuzzyPinyin.T9_STRICT_SCHEMA_ID,
+            )
+            InputMode.STROKE -> RimeTextEngine(context, "feelime_stroke")
+            InputMode.FLYPY -> RimeTextEngine(
+                context, com.feelime.ime.engine.BaseDictFiles.FLYPY_SCHEMA,
+            )
+            InputMode.FRENCH -> HunspellTextEngine(context, "fr", "bonjour")
+            InputMode.RUSSIAN -> HunspellTextEngine(context, "ru_RU", "ёлка")
+            InputMode.JAPANESE -> MozcTextEngine(context)
+            InputMode.HANDWRITING -> DirectTextEngine()
+        }
     }
 }

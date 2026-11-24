@@ -1,0 +1,71 @@
+{
+  "formatVersion": 1,
+  "package": {
+    "id": "org.feelime.group14.pinyin",
+    "name": {
+      "zh": "14 键全拼",
+      "en": "14-key Pinyin"
+    },
+    "short": {
+      "zh": "14拼",
+      "en": "14P"
+    },
+    "versionCode": 4,
+    "versionName": "1.3.0"
+  },
+  "inputMode": "pinyin",
+  "layout": {
+    "rows": [
+      {
+        "keys": [
+          "qw",
+          "er",
+          "ty",
+          "ui",
+          "op"
+        ]
+      },
+      {
+        "keys": [
+          "as",
+          "df",
+          "gh",
+          "jk",
+          "l"
+        ],
+        "indent": true
+      },
+      {
+        "keys": [
+          "zx",
+          "cv",
+          "bn",
+          "m"
+        ],
+        "shift": true,
+        "backspace": true
+      }
+    ],
+    "alts": {
+      "q": "0",
+      "e": "1",
+      "t": "2",
+      "u": "3",
+      "o": "4",
+      "a": "5",
+      "d": "6",
+      "g": "7",
+      "j": "8",
+      "l": "9",
+      "z": "！",
+      "c": "@",
+      "b": "-",
+      "m": "?"
+    }
+  },
+  "variants": {
+    "pinyin": {
+      "base": "luna_pinyin"
+    }
+  }
+}

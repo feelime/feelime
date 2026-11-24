@@ -74,6 +74,10 @@ class MockSettingsNative {
     downloadModel(...a) { this._rec('downloadModel', a); }
     openModelDocument(...a) { this._rec('openModelDocument', a); }
     openKeyboardDocument(...a) { this._rec('openKeyboardDocument', a); }
+    deleteKeyboardAddon(...a) { this._rec('deleteKeyboardAddon', a); }
+    restoreBundledKeyboards(...a) { this._rec('restoreBundledKeyboards', a); }
+    confirmKeyboardAddonInstall(...a) { this._rec('confirmKeyboardAddonInstall', a); }
+    confirmKeyboardAddonOverwrite(...a) { this._rec('confirmKeyboardAddonOverwrite', a); }
     exportUserdata(...a) { this._rec('exportUserdata', a); }
     webdavGetConfig(...a) {
         this._rec('webdavGetConfig', a);
@@ -85,6 +89,48 @@ class MockSettingsNative {
     webdavListBackups(...a) { this._rec('webdavListBackups', a); }
     webdavRestore(...a) { this._rec('webdavRestore', a); }
     openBackupDocument(...a) { this._rec('openBackupDocument', a); }
+    getAgentProvider(...a) {
+        this._rec('getAgentProvider', a);
+        return this.agentProvider || '';
+    }
+    saveAgentProvider(...a) { this._rec('saveAgentProvider', a); }
+    openKeyboardDraft(...a) {
+        this._rec('openKeyboardDraft', a);
+        return this.agentDraft || '';
+    }
+    getKeyboardTemplate(...a) {
+        this._rec('getKeyboardTemplate', a);
+        return this.agentTemplate || '';
+    }
+    listKeyboardDrafts(...a) {
+        this._rec('listKeyboardDrafts', a);
+        return this.agentDraftList || '[]';
+    }
+    openKeyboardDraftById(...a) {
+        this._rec('openKeyboardDraftById', a);
+        return this.agentDraft || '';
+    }
+    createKeyboardDraft(...a) {
+        this._rec('createKeyboardDraft', a);
+        return this.agentCreated || '';
+    }
+    renameKeyboardDraft(...a) {
+        this._rec('renameKeyboardDraft', a);
+        return this.agentRenamed || '';
+    }
+    deleteKeyboardDraftById(...a) { this._rec('deleteKeyboardDraftById', a); }
+    undoKeyboardDraftById(...a) { this._rec('undoKeyboardDraftById', a); }
+    installKeyboardDraftById(...a) { this._rec('installKeyboardDraftById', a); }
+    exportKeyboardDraftById(...a) { this._rec('exportKeyboardDraftById', a); }
+    compactKeyboardAgentSession(...a) { this._rec('compactKeyboardAgentSession', a); }
+    setAgentModel(...a) { this._rec('setAgentModel', a); }
+    testAgentProvider(...a) { this._rec('testAgentProvider', a); }
+    sendKeyboardAgentTurn(...a) { this._rec('sendKeyboardAgentTurn', a); }
+    cancelKeyboardAgentTurn(...a) { this._rec('cancelKeyboardAgentTurn', a); }
+    stopKeyboardAgentTurn(...a) { this._rec('stopKeyboardAgentTurn', a); }
+    undoKeyboardDraft(...a) { this._rec('undoKeyboardDraft', a); }
+    installKeyboardDraft(...a) { this._rec('installKeyboardDraft', a); }
+    exportKeyboardDraft(...a) { this._rec('exportKeyboardDraft', a); }
     confirmKeyboardInstall(...a) { this._rec('confirmKeyboardInstall', a); }
     dismissKeyboardInstall(...a) { this._rec('dismissKeyboardInstall', a); }
     confirmModelDownload(...a) { this._rec('confirmModelDownload', a); }
@@ -1369,14 +1415,14 @@ test('navigation: home starts as the only visible page; showPage swaps and repor
     const hiddenMap = () => Object.fromEntries(
         [...world.doc.querySelectorAll('[data-page]')].map(p => [p.dataset.page, p.hidden]));
     equal(hiddenMap(), {
-        home: false, appearance: true, skin: true, input: true, pairs: true, fuzzy: true, landscape: true, keyboards: true, dict: true, userwords: true, phrases: true, voice: true, modelsources: true, update: true,
+        home: false, appearance: true, skin: true, input: true, pairs: true, fuzzy: true, landscape: true, keyboards: true, kbagent: true, dict: true, userwords: true, phrases: true, voice: true, modelsources: true, update: true,
         backup: true, about: true, customkeys: true, ckcommon: true, cksymbol: true, cklang: true,
         ckt9strip: true, ckstrokestrip: true, ckinkstrip: true, cknumpadstrip: true, licenses: true, test: true,
     }, 'initial: home visible, sub-pages hidden');
 
     world.FeelimeSettings().showPage('voice');
     equal(hiddenMap(), {
-        home: true, appearance: true, skin: true, input: true, pairs: true, fuzzy: true, landscape: true, keyboards: true, dict: true, userwords: true, phrases: true, voice: false, modelsources: true, update: true,
+        home: true, appearance: true, skin: true, input: true, pairs: true, fuzzy: true, landscape: true, keyboards: true, kbagent: true, dict: true, userwords: true, phrases: true, voice: false, modelsources: true, update: true,
         backup: true, about: true, customkeys: true, ckcommon: true, cksymbol: true, cklang: true,
         ckt9strip: true, ckstrokestrip: true, ckinkstrip: true, cknumpadstrip: true, licenses: true, test: true,
     }, 'voice page visible, everything else hidden');
@@ -1505,6 +1551,486 @@ test('quick switch policy lives on the keyboards page, defaults fixed (2026-11-0
     sel.listeners.find(l => l.type === 'change').handler({ target: sel });
     equal(world.lastCall('setQuickSwitchPolicy').args, ['fixed', world.token],
         'change writes setQuickSwitchPolicy(value, token)');
+});
+
+test('AI keyboard agent: pick a draft, chat carries interactions and usage', {since: '3.74.7'}, () => {
+    const world = new SettingsWorld();
+    const rows = [{ id: 'r1', keys: [{ id: 'thanks', label: '谢谢',
+        tap: { type: 'text', text: '谢谢' } }] }];
+    world.native.agentProvider = JSON.stringify({
+        baseUrl: 'https://api.example.com/v1',
+        endpoint: 'https://api.example.com/v1/chat/completions',
+        model: 'demo-model', models: ['demo-model', 'demo-2'],
+        contextSize: 8192, maxOutput: 1024, hasKey: true,
+        credentialState: 'usable',
+    });
+    world.native.agentDraftList = JSON.stringify([{
+        draftId: 'draft-1', name: { zh: '随手谢', en: 'Thanks' },
+        rev: 3, exportVersion: 3, updatedAt: 0, installed: null,
+        sourceKind: 'blank', packageId: 'org.feelime.custom.demo',
+    }]);
+    world.native.agentDraft = JSON.stringify({
+        draft: {
+            draftId: 'draft-1', rev: 3,
+            name: { zh: '随手谢', en: 'Thanks' },
+            short: { zh: '谢', en: 'TY' },
+            versionCode: 1, packageId: 'org.feelime.custom.demo',
+            layout: { formatVersion: 2, rows },
+        },
+        session: {
+            sessionId: 's-1', draftId: 'draft-1', summary: '', compacted: 0,
+            totals: { turns: 1, input: 120, output: 30, reportedCalls: 1, missingCalls: 0 },
+            messages: [{ role: 'user', text: '先做一个谢谢键' },
+                { role: 'assistant', text: '已加好' }],
+        },
+        installed: null,
+    });
+    let mounted = null;
+    world.sandbox.FeelimeDirectLayout = {
+        mount(root, gotRows, opts, sink) {
+            mounted = { rows: gotRows, opts, sink };
+            const box = world.doc.createElement('div');
+            box.className = 'd2-root';
+            root.append(box);
+            return { destroy() {} };
+        },
+    };
+    world.$('kbAgentOpen').click();
+    assert(world.$('kbAgentDraftList').textContent.includes('随手谢'),
+        'draft list renders before a keyboard is chosen');
+    equal(world.$('kbAgentChatView').hidden, true, 'chat stays hidden until a draft is chosen');
+
+    world.$('kbAgentDraftList').querySelector('.agent-draft-main').click();
+    equal(world.lastCall('openKeyboardDraftById').args[0], 'draft-1', 'opens the chosen draft');
+    equal(world.$('agentBaseUrl').value, 'https://api.example.com/v1', 'provider URL filled');
+    equal(world.$('agentModel').value, 'demo-model', 'active model filled');
+    equal(world.$('kbAgentChatView').hidden, false, 'chat view shown');
+    assert(mounted && mounted.rows.length === 1, 'preview mounted from the draft');
+    assert(world.$('kbAgentLog').textContent.includes('先做一个谢谢键'),
+        'persisted session history renders after reopening');
+    equal(world.$('kbAgentRev').textContent, '第 3 版', 'revision label');
+    assert(!world.doc.getElementById('kbAgentStats'),
+        'cumulative usage text is gone from the composer');
+    equal(world.$('kbAgentModelSelectButton').textContent.trim().replace(/\s+/g, ''), '模型▾',
+        'model button shows a fixed label instead of the model name');
+    const actionRow = [...world.$('kbAgentSend').parentElement.querySelectorAll('button')]
+        .map(b => b.id).filter(Boolean);
+    assert(actionRow.join(',') ===
+        'kbAgentInstall,kbAgentExport,kbAgentModelSelectButton,kbAgentPreviewJump,kbAgentSend,kbAgentCancel',
+        'composer keeps one row of install/export/model/preview/send');
+
+    // 预览手势结算：适配器写入试打框并留下可反馈的记录。
+    mounted.opts.onRecord({ keyId: 'thanks', gesture: 'tap', status: 'applied',
+        effect: { inserted: '谢谢', deletedCount: 0 } });
+    assert(world.$('kbAgentInteractions').textContent.includes('thanks'),
+        'interaction line rendered');
+
+    world.$('kbAgentInput').value = '把谢谢的上滑改成谢啦';
+    world.$('kbAgentSend').click();
+    const sent = world.lastCall('sendKeyboardAgentTurn');
+    equal(sent.args[1], world.token, 'send carries the page token');
+    const payload = JSON.parse(sent.args[0]);
+    equal(payload.text, '把谢谢的上滑改成谢啦', 'user text sent');
+    equal(payload.draftId, 'draft-1', 'send is bound to the chosen draft');
+    equal(payload.baseRev, 3, 'send carries the draft revision');
+    equal(payload.sessionId, 's-1', 'send carries the session id');
+    equal(payload.model, 'demo-model', 'send carries the selected model');
+    equal(payload.interactions.length, 1, 'preview interaction attached');
+    equal(payload.interactions[0].keyId, 'thanks', 'interaction key id');
+    equal(payload.history, undefined, 'history comes from the native session, not the page');
+    equal(world.$('kbAgentCancel').hidden, false, 'stop becomes available');
+    assert(!world.$('kbAgentInteractions').textContent.includes('thanks'),
+        'sent records clear from the pending list');
+
+    world.FeelimeSettings().onEvent({
+        type: 'keyboardAgentProgress', requestId: payload.requestId, draftId: 'draft-1',
+        event: { phase: 'tool', name: 'apply_ops', ok: true },
+    });
+    assert(world.$('kbAgentToolStatus').textContent.includes('修改按键'),
+        'tool phase is visible while the turn runs');
+
+    world.FeelimeSettings().onEvent({
+        type: 'keyboardAgentReply', requestId: payload.requestId, draftId: 'draft-1',
+        reply: '已改好', applied: 1, durationMs: 3400,
+        usage: { input: 1200, output: 96, reportedCalls: 1, missingCalls: 0 },
+        tools: [{ name: 'apply_ops', ok: true }],
+        draft: { draftId: 'draft-1', rev: 4, name: { zh: '随手谢', en: 'Thanks' },
+            short: { zh: '谢', en: 'TY' }, versionCode: 1,
+            packageId: 'org.feelime.custom.demo', layout: { formatVersion: 2, rows } },
+        session: { sessionId: 's-1', draftId: 'draft-1', summary: '', compacted: 0,
+            totals: { turns: 2, input: 1320, output: 126, reportedCalls: 2, missingCalls: 0 },
+            messages: [{ role: 'user', text: '先做一个谢谢键' },
+                { role: 'assistant', text: '已加好' },
+                { role: 'user', text: '把谢谢的上滑改成谢啦' },
+                { role: 'assistant', text: '已改好', durationMs: 3400, toolCount: 1,
+                    usage: { input: 1200, output: 96,
+                        reportedCalls: 1, missingCalls: 0 } }] },
+        installed: null,
+    });
+    equal(world.$('kbAgentCancel').hidden, true, 'send re-enabled after reply');
+    equal(world.$('kbAgentRev').textContent, '第 4 版', 'preview follows the new revision');
+    assert(world.$('kbAgentLog').textContent.includes('已改好'), 'assistant reply rendered');
+    assert(world.$('kbAgentLog').textContent.includes('3.4 秒'), 'turn duration rendered');
+    assert(world.$('kbAgentLog').textContent.includes('键位操作 1 次'), 'tool count rendered');
+    assert(world.$('kbAgentLog').textContent.includes('1.2k'), 'turn usage rendered');
+    assert(world.$('kbAgentNote').textContent.includes('1'), 'applied count note');
+
+    // 另一块键盘的迟到回执不能覆盖当前预览。
+    world.FeelimeSettings().onEvent({
+        type: 'keyboardAgentReply', requestId: 'other', draftId: 'draft-2',
+        reply: '别处', applied: 9,
+        draft: { draftId: 'draft-2', rev: 9, name: { zh: '别的', en: 'Other' },
+            short: { zh: '别', en: 'O' }, versionCode: 1,
+            layout: { formatVersion: 2, rows } },
+    });
+    equal(world.$('kbAgentRev').textContent, '第 4 版', 'another draft never overwrites the preview');
+});
+
+test('AI keyboard agent: provider presets, save/clear/test, template creation, rename', {since: '3.74.7'}, () => {
+    const world = new SettingsWorld();
+    world.native.agentProvider = JSON.stringify({
+        baseUrl: '', endpoint: '', model: '', models: [],
+        contextSize: 8192, maxOutput: 1024, hasKey: false,
+        credentialState: 'missing',
+    });
+    world.native.agentDraftList = '[]';
+    world.native.agentTemplate = JSON.stringify({
+        layout: { formatVersion: 2, rows: [{ id: 'r1', keys: [
+            { id: 'k1', label: '1', tap: { type: 'text', text: '1' } },
+        ] }] },
+    });
+    world.sandbox.FeelimeDirectLayout = {
+        mount(root) {
+            const box = world.doc.createElement('div');
+            box.className = 'd2-root';
+            root.append(box);
+            return { destroy() {} };
+        },
+    };
+    world.$('kbAgentOpen').click();
+    assert(world.$('kbAgentDraftList').textContent.includes('还没有自定义键盘'),
+        'empty state explains how to start');
+    world.$('agentTabProvider').click();
+    equal(world.$('agentPanelProvider').hidden, false, 'provider tab visible');
+
+    // 用的是自绘下拉，不走原生 select：点按钮再点选项。
+    world.$('agentPresetButton').click();
+    const deepseek = [...world.$('agentPresetMenu').querySelectorAll('.agent-menu-item')]
+        .find(node => node.textContent === 'DeepSeek');
+    assert(deepseek, 'preset menu lists DeepSeek');
+    deepseek.click();
+    equal(world.$('agentBaseUrl').value, 'https://api.deepseek.com', 'preset fills the base URL');
+    equal(world.$('agentProviderName').value, 'deepseek',
+        'preset name defaults to its identifier');
+
+    world.$('agentModel').value = 'deepseek-v4-flash';
+    world.$('agentContext').value = '8192';
+    world.$('agentMaxOutput').value = '1024';
+    world.$('agentApiKey').value = 'sk-secret';
+    // 真实页面靠 input 事件绑定「输入时的 origin」；直接赋值不会触发，
+    // 补发事件才走用户实际路径。
+    world.$('agentApiKey').listeners
+        .filter(l => l.type === 'input')
+        .forEach(l => l.handler({ target: world.$('agentApiKey'), type: 'input' }));
+    world.$('agentProviderSave').click();
+    const saved = JSON.parse(world.lastCall('saveAgentProvider').args[0]);
+    equal(saved.keyMode, 'replace', 'typed key replaces the stored one');
+    equal(saved.apiKey, 'sk-secret', 'key travels only to native save');
+    equal(saved.keyOrigin, 'https://api.deepseek.com:443',
+        'key carries the origin it was typed under');
+    equal(saved.name, 'deepseek', 'save carries the provider name');
+    equal(saved.id, '', 'new provider starts without an id');
+    equal(saved.models.includes('deepseek-v4-flash'), true, 'model list is saved');
+
+    world.$('agentProviderTest').click();
+    const tested = JSON.parse(world.lastCall('testAgentProvider').args[0]);
+    equal(tested.model, 'deepseek-v4-flash', 'test uses the form model');
+    equal(tested.keyMode, 'replace', 'test uses the typed key');
+    world.FeelimeSettings().onEvent({
+        type: 'agentProviderTested', requestId: tested.requestId, ok: true,
+        model: 'deepseek-v4-flash', latencyMs: 620,
+    });
+    assert(world.$('agentProviderStatus').textContent.includes('可响应'),
+        'test result is visible');
+
+    world.$('agentKeyClear').click();
+    equal(world.$('kbConfirmModal').hidden, false, 'clear key asks for confirmation');
+    world.$('kbConfirmOk').click();
+    equal(JSON.parse(world.lastCall('saveAgentProvider').args[0]).keyMode, 'clear',
+        'clear button sends the clear mode');
+
+    world.$('agentTabChat').click();
+    world.$('kbAgentNew').click();
+    world.$('kbAgentTemplates').querySelector('[data-kind="t9"]').click();
+    assert(world.lastCall('getKeyboardTemplate').args[0] === 't9',
+        'template preview asks native for the real layout');
+    world.$('kbAgentNewName').value = '我的九宫格';
+    world.native.agentCreated = JSON.stringify({
+        draft: { draftId: 'draft-9', rev: 1, name: { zh: '我的九宫格', en: '我的九宫格' },
+            short: { zh: '我的', en: '我的' }, versionCode: 1,
+            packageId: 'org.feelime.custom.nine',
+            layout: { formatVersion: 2, rows: [{ id: 'r1', keys: [
+                { id: 'k1', label: '1', tap: { type: 'text', text: '1' } },
+            ] }] } },
+        session: { sessionId: 's-9', draftId: 'draft-9', summary: '', compacted: 0,
+            totals: { turns: 0, input: 0, output: 0, reportedCalls: 0, missingCalls: 0 },
+            messages: [] },
+        installed: null,
+    });
+    world.$('kbAgentCreateGo').click();
+    const created = JSON.parse(world.lastCall('createKeyboardDraft').args[0]);
+    equal(created.kind, 't9', 'create sends the selected template');
+    equal(created.name, '我的九宫格', 'create sends the typed name');
+    equal(world.$('kbAgentChatView').hidden, false, 'new keyboard opens the chat view');
+    equal(world.$('kbAgentKbName').textContent, '我的九宫格', 'new name is shown');
+    equal(world.$('kbAgentShortBadge').textContent, '我的', 'short badge shows the short label');
+    equal(world.$('kbAgentRevBadge').textContent, '第 1 版', 'revision badge is rendered on the same line');
+    equal(world.$('kbAgentInstallBadge').textContent, '未安装', 'install state is visible in the header');
+    equal(world.$('kbAgentSwitch').textContent.trim(), '返回', 'header starts with a back button');
+    const actions = [...world.$('kbAgentSend').parentElement.querySelectorAll('button')];
+    const order = actions.map(b => b.id);
+    assert(order.indexOf('kbAgentModelSelectButton') > order.indexOf('kbAgentExport') &&
+        order.indexOf('kbAgentModelSelectButton') < order.indexOf('kbAgentSend'),
+        'model picker sits between export and send');
+    assert(order.indexOf('kbAgentPreviewJump') === order.indexOf('kbAgentSend') - 1,
+        'preview button sits directly left of send');
+    assert(!world.$('kbAgentSwitch').parentElement.contains(world.$('kbAgentModelSelectButton')),
+        'model picker is no longer in the header');
+
+    world.$('kbAgentRename').click();
+    world.$('kbAgentNameInput').value = '改名后';
+    world.native.agentRenamed = JSON.stringify({
+        draftId: 'draft-9', rev: 2, name: { zh: '改名后', en: '改名后' },
+        short: { zh: '改名', en: '改名' }, versionCode: 1,
+        packageId: 'org.feelime.custom.nine',
+        layout: { formatVersion: 2, rows: [{ id: 'r1', keys: [
+            { id: 'k1', label: '1', tap: { type: 'text', text: '1' } },
+        ] }] },
+    });
+    world.$('kbAgentNameSave').click();
+    const renamed = JSON.parse(world.lastCall('renameKeyboardDraft').args[0]);
+    equal(renamed.draftId, 'draft-9', 'rename targets the open draft');
+    equal(renamed.name, '改名后', 'rename carries the new name');
+    equal(world.$('kbAgentKbName').textContent, '改名后', 'header follows the rename');
+});
+
+
+test('AI keyboard agent: multiple providers, masked key prefill, provider-qualified models', {since: '3.75.2'}, () => {
+    const world = new SettingsWorld();
+    const p1 = {
+        id: 'deepseek', name: 'deepseek', baseUrl: 'https://api.deepseek.com',
+        endpoint: 'https://api.deepseek.com/chat/completions',
+        model: 'deepseek-v4-flash', models: ['deepseek-v4-flash', 'deepseek-flash'],
+        contextSize: 8192, maxOutput: 1024, hasKey: true,
+        credentialState: 'usable', keyPreview: 'sk-a••••••z9',
+        protocol: 'openai',
+    };
+    const p2 = {
+        id: 'openai', name: 'openai', baseUrl: 'https://api.openai.com/v1',
+        endpoint: 'https://api.openai.com/v1/chat/completions',
+        model: 'gpt-6.1-sol', models: ['gpt-6.1-sol'],
+        contextSize: 128000, maxOutput: 4096, hasKey: true,
+        credentialState: 'usable', keyPreview: 'sk-b••••••y8',
+        protocol: 'openai',
+    };
+    world.native.agentProvider = JSON.stringify({ ...p1, providers: [p1, p2] });
+    world.$('kbAgentOpen').click();
+    world.$('agentTabProvider').click();
+    equal(world.$('agentProviderName').value, 'deepseek', 'active provider name is shown');
+    equal(world.$('agentApiKey').value, 'sk-a••••••z9',
+        'saved key is prefilled as a mask instead of a small hint');
+    equal(world.$('agentProviderDelete').hidden, false,
+        'existing provider can be deleted');
+
+    world.$('agentProviderSave').click();
+    const kept = JSON.parse(world.lastCall('saveAgentProvider').args[0]);
+    equal(kept.id, 'deepseek', 'save targets the edited provider');
+    equal(kept.keyMode, 'keep', 'untouched mask keeps the stored key');
+    equal(kept.apiKey, '', 'mask is never sent as a key');
+
+    world.$('agentProviderSelectButton').click();
+    const openaiItem = [...world.$('agentProviderSelectMenu').querySelectorAll('.agent-menu-item')]
+        .find(node => node.textContent === 'openai');
+    assert(openaiItem, 'provider menu lists every saved provider');
+    openaiItem.click();
+    equal(world.$('agentBaseUrl').value, 'https://api.openai.com/v1',
+        'switching provider loads its config');
+    equal(world.$('agentApiKey').value, 'sk-b••••••y8', 'its own key mask loads');
+
+    world.$('kbAgentModelSelectButton').click();
+    const modelItem = [...world.$('kbAgentModelSelectMenu').querySelectorAll('.agent-menu-item')]
+        .find(node => node.textContent === '[deepseek/deepseek-v4-flash]');
+    assert(modelItem, 'model menu labels entries as [provider/model]');
+    modelItem.click();
+    const picked = JSON.parse(world.lastCall('setAgentModel').args[0]);
+    equal(picked.providerId, 'deepseek', 'picking a model also picks its provider');
+    equal(picked.model, 'deepseek-v4-flash', 'picking a model sends the model');
+});
+
+test('AI keyboard agent: keyboard type comes first, then the base layout', {since: '3.75.3'}, () => {
+    const world = new SettingsWorld();
+    world.$('kbAgentOpen').click();
+    world.$('kbAgentNew').click();
+    const categories = [...world.$('kbAgentCategories').querySelectorAll('.agent-category')];
+    equal(categories.map(node => node.textContent).join(','), '直出,全拼,双拼',
+        'three keyboard types are offered before any template');
+    const directKinds = [...world.$('kbAgentTemplates').querySelectorAll('.agent-template')]
+        .map(node => node.dataset.kind);
+    equal(directKinds.join(','), 'blank,qwerty,t9',
+        'direct offers blank/26/T9 and no standalone 14-key template');
+    assert(!directKinds.includes('kb14'), 'the old standalone 14-key direct template is gone');
+
+    world.$('kbAgentCategories').querySelector('[data-mode="pinyin"]').click();
+    const pinyinKinds = [...world.$('kbAgentTemplates').querySelectorAll('.agent-template')]
+        .map(node => node.dataset.kind);
+    equal(pinyinKinds.join(','), 'pinyin26,pinyin14',
+        'pinyin offers 26/14 as base layouts');
+    world.$('kbAgentTemplates').querySelector('[data-kind="pinyin14"]').click();
+    world.$('kbAgentCreateGo').click();
+    const created = JSON.parse(world.lastCall('createKeyboardDraft').args[0]);
+    equal(created.kind, 'pinyin14', 'the chosen base layout is the created kind');
+});
+
+test('AI keyboard agent: pinyin template previews engine keys and creates a pinyin draft', {since: '3.75.2'}, () => {
+    const world = new SettingsWorld();
+    const engineLayout = {
+        formatVersion: 1,
+        rows: [
+            { keys: ['q', 'w', 'e', 'r', 't', 'y', 'u', 'i', 'o', 'p'] },
+            { keys: ['a', 's', 'd', 'f', 'g', 'h', 'j', 'k', 'l'], indent: true },
+            { keys: ['z', 'x', 'c', 'v', 'b', 'n', 'm'], shift: true, backspace: true },
+        ],
+    };
+    world.native.agentTemplate = JSON.stringify({ kind: 'pinyin26', layout: engineLayout });
+    world.$('kbAgentOpen').click();
+    world.$('kbAgentNew').click();
+    world.$('kbAgentCategories').querySelector('[data-mode="pinyin"]').click();
+    world.$('kbAgentTemplates').querySelector('[data-kind="pinyin26"]').click();
+    equal(world.lastCall('getKeyboardTemplate').args[0], 'pinyin26',
+        'pinyin template asks native for the engine layout');
+    equal(world.$('kbAgentTemplatePreview').querySelectorAll('.agent-engine-group').length, 26,
+        'engine template preview renders every letter key');
+
+    world.native.agentCreated = JSON.stringify({
+        draft: {
+            draftId: 'draft-p26', rev: 1,
+            name: { zh: '我的全拼', en: 'My Pinyin' },
+            short: { zh: '全拼', en: 'PY' }, versionCode: 1,
+            packageId: 'org.feelime.custom.p26', inputMode: 'pinyin',
+            layout: engineLayout,
+        },
+        session: { sessionId: 's-p26', draftId: 'draft-p26', summary: '', compacted: 0,
+            totals: { turns: 0, input: 0, output: 0, reportedCalls: 0, missingCalls: 0 },
+            messages: [] },
+        installed: null,
+    });
+    world.$('kbAgentCreateGo').click();
+    equal(JSON.parse(world.lastCall('createKeyboardDraft').args[0]).kind, 'pinyin26',
+        'create carries the pinyin template kind');
+    equal(world.$('kbAgentPreview').querySelectorAll('.agent-engine-group').length, 26,
+        'chat preview switches to the engine face');
+    world.$('kbAgentPreview').querySelector('.agent-engine-key').click();
+    const recorded = world.$('kbAgentInteractions').textContent;
+    assert(recorded.includes('q') && recorded.includes('tap'),
+        'engine key taps are recorded for the next turn');
+});
+
+test('AI keyboard agent: 14-key engine preview matches the installed uppercase face', {since: '3.75.2'}, () => {
+    const world = new SettingsWorld();
+    const layout = {
+        formatVersion: 1,
+        rows: [
+            { keys: ['qw', 'er', 'ty', 'ui', 'op'] },
+            { keys: ['as', 'df', 'gh', 'jk', 'l'], indent: true },
+            { keys: ['zx', 'cv', 'bn', 'm'], shift: true, backspace: true },
+        ],
+        alts: { q: '0', e: '1', t: '2', u: '3', o: '4', a: '5', d: '6', g: '7',
+            j: '8', l: '9', z: '！', c: '@', b: '-', m: '?' },
+    };
+    world.native.agentTemplate = JSON.stringify({ kind: 'pinyin14', layout: layout });
+    world.$('kbAgentOpen').click();
+    world.$('kbAgentNew').click();
+    world.$('kbAgentCategories').querySelector('[data-mode="pinyin"]').click();
+    world.$('kbAgentTemplates').querySelector('[data-kind="pinyin14"]').click();
+    const face = world.$('kbAgentTemplatePreview');
+    const groups = [...face.querySelectorAll('.agent-engine-group')];
+    equal(groups.length, 14, 'all 14 group keys render');
+    equal(groups[0].textContent, 'QW', 'group label is uppercase like the installed key face');
+    equal(face.querySelectorAll('.agent-engine-up').length, 0,
+        'no separate swipe-up letter: the whole key is one tap target');
+});
+
+test('AI keyboard agent: draft switching isolates input; provider keys are origin-bound', {since: '3.74.7'}, () => {
+    const world = new SettingsWorld();
+    const rowsA = [{ id: 'r1', keys: [{ id: 'a', label: '甲',
+        tap: { type: 'text', text: '甲' } }] }];
+    const rowsB = [{ id: 'r1', keys: [{ id: 'b', label: '乙',
+        tap: { type: 'text', text: '乙' } }] }];
+    const payload = (id, name, rows) => JSON.stringify({
+        draft: { draftId: id, rev: 1, name: { zh: name, en: name },
+            short: { zh: name.slice(0, 1), en: 'X' }, versionCode: 1,
+            packageId: 'org.feelime.custom.' + id,
+            layout: { formatVersion: 2, rows } },
+        session: { sessionId: 's-' + id, draftId: id, summary: '', compacted: 0,
+            totals: { turns: 0, input: 0, output: 0, reportedCalls: 0, missingCalls: 0 },
+            messages: [] },
+        installed: null,
+    });
+    world.native.agentProvider = JSON.stringify({
+        baseUrl: 'https://a.example.com/v1',
+        endpoint: 'https://a.example.com/v1/chat/completions',
+        model: 'model-a', models: ['model-a'], contextSize: 8192, maxOutput: 1024,
+        hasKey: true, credentialState: 'usable',
+    });
+    world.native.agentDraftList = JSON.stringify([
+        { draftId: 'A', name: { zh: '甲', en: 'A' }, rev: 1, exportVersion: 1,
+            updatedAt: 0, installed: null },
+        { draftId: 'B', name: { zh: '乙', en: 'B' }, rev: 1, exportVersion: 1,
+            updatedAt: 0, installed: null },
+    ]);
+    let current = payload('A', '甲', rowsA);
+    const originalOpen = world.native.openKeyboardDraftById.bind(world.native);
+    world.native.openKeyboardDraftById = (...args) => {
+        originalOpen(...args);
+        return current;
+    };
+    world.sandbox.FeelimeDirectLayout = {
+        mount(root) {
+            const box = world.doc.createElement('div');
+            root.append(box);
+            return { destroy() {} };
+        },
+    };
+    const fireInput = (el) => el.listeners
+        .filter(l => l.type === 'input')
+        .forEach(l => l.handler({ target: el, type: 'input' }));
+
+    world.$('kbAgentOpen').click();
+    world.$('kbAgentDraftList').querySelector('.agent-draft-main').click();
+    world.$('kbAgentInput').value = '给甲的要求';
+    world.$('kbAgentSwitch').click();
+    current = payload('B', '乙', rowsB);
+    const rows = [...world.$('kbAgentDraftList').querySelectorAll('.agent-draft-row')];
+    rows.find(r => r.textContent.includes('乙')).querySelector('.agent-draft-main').click();
+    equal(world.$('kbAgentKbName').textContent, '乙', 'switched to the second draft');
+    equal(world.$('kbAgentInput').value, '', 'unsent text does not follow to another draft');
+
+    world.$('kbAgentSwitch').click();
+    current = payload('A', '甲', rowsA);
+    const rows2 = [...world.$('kbAgentDraftList').querySelectorAll('.agent-draft-row')];
+    rows2.find(r => r.textContent.includes('甲')).querySelector('.agent-draft-main').click();
+    equal(world.$('kbAgentInput').value, '给甲的要求', 'unsent text is restored with its own draft');
+
+    world.$('agentTabProvider').click();
+    world.$('agentBaseUrl').value = 'https://a.example.com/v1';
+    fireInput(world.$('agentBaseUrl'));
+    world.$('agentApiKey').value = 'sk-secret';
+    fireInput(world.$('agentApiKey'));
+    world.$('agentBaseUrl').value = 'https://b.example.com/v1';
+    fireInput(world.$('agentBaseUrl'));
+    equal(world.$('agentApiKey').value, '', 'typed key is cleared when the origin changes');
+    assert(world.$('agentProviderNote').textContent.includes('重新输入'),
+        'user is told to re-enter the key for the new origin');
 });
 
 test('hidden pages still render from state pushes (R7: render does not follow the page)', () => {
@@ -2727,6 +3253,51 @@ const fire = (el, type) => {
 // 快捷设置拖拽共用），勾选只是集合。拖动把手保存全序作第 3 参
 // （验收二轮：箭头按钮已移除，拖动是唯一排序方式；落点按指针 y 直接
 // 映射目标位，不逐格步进）。
+test('addon rows: delete sits after the name and before the toggle', () => {
+    const world = new SettingsWorld();
+    world.push({ ...BASE_STATE, keyboards: {
+        menuModes: JSON.stringify(['direct', 'addon:org.example.kbtest']),
+        quickPair: JSON.stringify(['direct', 'addon:org.example.kbtest']),
+        modeOrder: JSON.stringify(['direct', 'addon:org.example.kbtest']),
+        currentId: 'direct',
+        items: [
+            { id: 'direct', addon: false, mode: 'direct', name: { zh: '英文 Direct', en: 'English Direct' },
+              short: { zh: 'En', en: 'En' }, schemes: [], unavailable: '' },
+            { id: 'addon:org.example.kbtest', addon: true, mode: 'pinyin',
+              name: { zh: '测试键盘', en: 'Test Keyboard' },
+              short: { zh: '测', en: 'T' }, schemes: ['pinyin'], unavailable: '',
+              versionName: '0.0.1', source: 'file', signature: 'none' },
+        ],
+    } });
+    const row = world.$('kbMode_addon:org.example.kbtest').closest('.row');
+    const buttons = [...row.querySelectorAll('button')];
+    assert(!buttons.some(b => b.textContent === 'Use' || b.textContent === '设为当前'),
+        'no set-current button');
+    const remove = buttons.find(b => b.textContent === '删除' || b.textContent === 'Remove');
+    assert(remove, 'addon row has a delete button');
+    const label = row.querySelector('label');
+    const parts = [...label.children];
+    assert(parts.indexOf(remove) > parts.indexOf(label.querySelector('.row-label')),
+        'delete button sits after the keyboard name');
+    assert(parts.indexOf(remove) < parts.indexOf(label.querySelector('input.toggle')),
+        'delete button sits before the toggle');
+    remove.click();
+    assert(!world.$('kbConfirmModal').hidden, 'in-page confirm modal opens (no native confirm)');
+    world.$('kbConfirmCancel').click();
+    equal(world.native.of('deleteKeyboardAddon').length, 0, 'cancel keeps the keyboard');
+    remove.click();
+    world.$('kbConfirmOk').click();
+    equal(world.native.of('deleteKeyboardAddon').length, 1, 'confirm deletes through the bridge');
+});
+
+test('install card restores bundled keyboards through the bridge', () => {
+    const world = new SettingsWorld();
+    world.push({ ...BASE_STATE });
+    world.$('kbAddonRestore').click();
+    equal(world.lastCall('restoreBundledKeyboards').args.length, 1,
+        'restore uses the token-only bridge');
+});
+
 test('keyboard rows render in modeOrder and drag reorder saves the full order', () => {
     const world = new SettingsWorld();
     world.push({ ...BASE_STATE, keyboards: {

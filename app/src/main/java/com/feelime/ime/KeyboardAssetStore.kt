@@ -1,5 +1,6 @@
 package com.feelime.ime
 
+import android.content.Context
 import android.webkit.WebResourceResponse
 import java.io.ByteArrayInputStream
 import java.io.File
@@ -59,6 +60,30 @@ class KeyboardAssetStore(private val root: File) {
         // keyboard.legacy.js（#90 旧 WebView 兼容带）随探针 document.write 请求，
         // 不在白名单会 404——探针跑通了也只剩静态骨架。
         private val SERVED_FILES = setOf("index.html", "keyboard.css", "keyboard.js", "keyboard.legacy.js", "VERSION")
+
+        /** v2 直出键面组件始终来自 APK，而不是当前（可能热更的）键盘
+         *  目录——设置页预览和 IME 必须加载同一份字节。只放行精确
+         *  两个路径，热更包无法覆盖。 */
+        private val SHARED_FILES = setOf(
+            "/addon-face/direct-layout-v2.js",
+            "/addon-face/direct-layout-v2.css",
+        )
+
+        fun sharedResponse(context: Context, path: String): WebResourceResponse? {
+            if (path !in SHARED_FILES) return null
+            val name = path.removePrefix("/")
+            val bytes = runCatching {
+                context.assets.open(name).use { it.readBytes() }
+            }.getOrNull() ?: return missing()
+            return WebResourceResponse(
+                if (name.endsWith(".css")) "text/css" else "application/javascript",
+                "UTF-8",
+                200,
+                "OK",
+                mapOf("Cache-Control" to "no-store"),
+                ByteArrayInputStream(bytes),
+            )
+        }
 
         private fun missing() = WebResourceResponse(
             "text/plain",

@@ -1,0 +1,96 @@
+/* 直出键盘（v2）共用键面：沿用 keyboard.css 的键帽变量与 .kb-key 基础
+ * 样式；设置页预览不加载完整 keyboard.css，所以这里补齐最小集。 */
+.d2-root {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+}
+
+.d2-root .d2-row {
+    display: flex;
+    gap: var(--kb-gap, 5px);
+    margin-bottom: 5px;
+}
+
+.d2-root .d2-row:last-child { margin-bottom: 0; }
+
+.d2-root .d2-key {
+    position: relative;
+    flex: 1 1 0%;
+    min-width: 0;
+    height: var(--kb-row-h, 44px);
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-key, 8px);
+    background: var(--key, #fff);
+    color: var(--key-ink, var(--text, #222));
+    font-family: inherit;
+    font-size: calc(13px * var(--keycap-font-scale, 1));
+    font-weight: 550;
+    touch-action: none;
+    overflow: hidden;
+}
+
+.d2-root .d2-key:active,
+.d2-root .d2-key.active-touch {
+    background: var(--pressed, rgba(0, 0, 0, .12));
+}
+
+.d2-root .d2-alt {
+    position: absolute;
+    top: var(--cap-top, 3px);
+    left: 0;
+    right: 0;
+    height: var(--cap-alt-size, 9px);
+    font-size: var(--cap-alt-size, 9px);
+    line-height: 1;
+    font-weight: 400;
+    color: var(--muted, #888);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.d2-root .d2-label {
+    position: absolute;
+    bottom: var(--cap-bottom, 4px);
+    left: 0;
+    right: 0;
+    height: var(--cap-main-size, 22px);
+    font-size: var(--cap-main-size, 22px);
+    line-height: 1;
+    font-weight: 400;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.d2-popup {
+    position: fixed;
+    z-index: 9999;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 2px;
+    padding: 4px;
+    border-radius: 10px;
+    background: var(--special, #fff);
+    box-shadow: 0 4px 18px rgba(0, 0, 0, .28);
+}
+
+.d2-popup-item {
+    min-width: 48px;
+    height: 44px;
+    padding: 0 6px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--key-ink, var(--text, #222));
+    font-family: inherit;
+    font-size: 14px;
+    white-space: nowrap;
+}
+
+.d2-popup-item.selected {
+    background: var(--pressed, rgba(0, 0, 0, .12));
+}

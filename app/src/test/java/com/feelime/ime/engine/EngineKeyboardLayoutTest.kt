@@ -1,0 +1,143 @@
+package com.feelime.ime.engine
+
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.fail
+import org.junit.Test
+
+class EngineKeyboardLayoutTest {
+
+    private fun row(vararg keys: String): JSONObject =
+        JSONObject().put("keys", JSONArray(keys))
+
+    private fun valid(): JSONObject = JSONObject()
+        .put("formatVersion", 1)
+        .put(
+            "rows",
+            JSONArray()
+                .put(row("q", "w", "e", "r", "t", "y", "u", "i", "o", "p"))
+                .put(row("a", "s", "d", "f", "g", "h", "j", "k", "l"))
+                .put(row("z", "x", "c", "v", "b", "n", "m")),
+        )
+
+    private fun rejected(layout: JSONObject, why: String) {
+        try {
+            EngineKeyboardLayout.validate(layout)
+            fail("expected rejection: $why")
+        } catch (_: AddonException) {
+        }
+    }
+
+    @Test
+    fun acceptsAThreeRowQwertyLayout() {
+        val out = EngineKeyboardLayout.validate(valid())
+        assertEquals(3, out.rows.length())
+        assertEquals(0, out.alts.length())
+    }
+
+    @Test
+    fun requiresEveryLetterExactlyOnce() {
+        val missing = valid()
+        missing.getJSONArray("rows").getJSONObject(2).getJSONArray("keys").remove(0)
+        rejected(missing, "z is missing")
+
+        val duplicate = valid()
+        duplicate.getJSONArray("rows").getJSONObject(2).getJSONArray("keys")
+            .put(0, "a")
+        rejected(duplicate, "a is duplicated")
+    }
+
+    @Test
+    fun groupsAreOneOrTwoLowercaseLetters() {
+        val layout = valid()
+        layout.getJSONArray("rows").getJSONObject(2).getJSONArray("keys")
+            .put(0, "zxc")
+        rejected(layout, "group of three")
+
+        val upper = valid()
+        upper.getJSONArray("rows").getJSONObject(0).getJSONArray("keys")
+            .put(0, "Q")
+        rejected(upper, "uppercase letter")
+    }
+
+    @Test
+    fun rowFlagsMustBeBooleans() {
+        val layout = valid()
+        layout.getJSONArray("rows").getJSONObject(1).put("indent", "yes")
+        rejected(layout, "string flag")
+    }
+
+    @Test
+    fun unknownFieldsAreRejected() {
+        val layout = valid()
+        layout.put("tap", JSONObject())
+        rejected(layout, "unknown layout field")
+
+        val row = valid()
+        row.getJSONArray("rows").getJSONObject(0).put("width", 3)
+        rejected(row, "unknown row field")
+    }
+
+    @Test
+    fun altsMustPointAtGroupRepresentatives() {
+        val group = JSONObject()
+            .put("formatVersion", 1)
+            .put(
+                "rows",
+                JSONArray()
+                    .put(row("qw", "er", "ty", "ui", "op"))
+                    .put(row("as", "df", "gh", "jk", "l"))
+                    .put(row("zx", "cv", "bn", "m")),
+            )
+            .put("alts", JSONObject().put("q", "0").put("w", "1"))
+        rejected(group, "alt on the second letter of a group")
+
+        group.put("alts", JSONObject().put("q", "0"))
+        val out = EngineKeyboardLayout.normalize(group)
+        assertEquals("0", out.getJSONObject("alts").getString("q"))
+    }
+
+    @Test
+    fun rowKeyLimitMatchesTheInstaller() {
+        val letters = "abcdefghijklmnopqrstuvwxyz".map { it.toString() }
+        val layout = JSONObject()
+            .put("formatVersion", 1)
+            .put(
+                "rows",
+                JSONArray()
+                    .put(JSONArray(letters.take(13)))
+                    .put(JSONArray(letters.drop(13))),
+            )
+        // 13 keys in a row would pass the old 13-limit but the package
+        // installer rejects anything above 12 - fail during editing instead.
+        rejected(layout, "13 keys in one row")
+    }
+
+    @Test
+    fun formatVersionAndRowCountAreEnforced() {
+        val version = valid()
+        version.put("formatVersion", 2)
+        rejected(version, "wrong version")
+
+        val empty = JSONObject().put("formatVersion", 1).put("rows", JSONArray())
+        rejected(empty, "no rows")
+    }
+
+    @Test
+    fun normalizationIsDeterministic() {
+        val layout = JSONObject()
+            .put("formatVersion", 1)
+            .put(
+                "rows",
+                JSONArray()
+                    .put(row("qw", "er", "ty", "ui", "op"))
+                    .put(row("as", "df", "gh", "jk", "l"))
+                    .put(row("zx", "cv", "bn", "m")),
+            )
+            .put("alts", JSONObject().put("m", "?").put("q", "0"))
+        val first = EngineKeyboardLayout.normalize(layout).toString()
+        val second = EngineKeyboardLayout.normalize(layout).toString()
+        assertEquals(first, second)
+    }
+}

@@ -324,7 +324,7 @@ class TextInputCoordinatorTest {
         return TextInputCoordinator(
             editor = editor,
             listener = { events.add(it) },
-            engineFactory = { fake },
+            engineFactory = { _, _ -> fake },
             asrGuard = { asrGuardCalls += 1 },
             delayPoster = { _, block ->
                 delayedBlocks.add(block)
@@ -368,7 +368,7 @@ class TextInputCoordinatorTest {
         for (literal in listOf(true, false)) {
             editor = RecordingEditor()
             val delays = mutableListOf<() -> Unit>()
-            val c = TextInputCoordinator(editor, {}, { DirectTextEngine() },
+            val c = TextInputCoordinator(editor, {}, { _, _ -> DirectTextEngine() },
                 delayPoster = { _, block ->
                     delays.add(block)
                     val cancel: () -> Unit = { delays.remove(block); Unit }
@@ -777,7 +777,7 @@ class TextInputCoordinatorTest {
     @Test
     fun quotesPairWithTheirClosingHalf() {
         editor = RecordingEditor()
-        val c = TextInputCoordinator(editor, {}, { DirectTextEngine() })
+        val c = TextInputCoordinator(editor, {}, { _, _ -> DirectTextEngine() })
         c.onEditorStarted(false)
         c.inputSymbol("“", isCurrent = { true }, canPair = { true })
         assertEquals("“”", editor.text)
@@ -788,7 +788,7 @@ class TextInputCoordinatorTest {
     @Test
     fun ownSelectionEchoRestoresTrustAfterUntrackedMutation() {
         editor = RecordingEditor()
-        val c = TextInputCoordinator(editor, {}, { DirectTextEngine() })
+        val c = TextInputCoordinator(editor, {}, { _, _ -> DirectTextEngine() })
         c.onEditorStarted(false)
         // 硬件键/滑删等不可预测编辑：位置不可信。
         c.onUntrackedEditorMutation()
@@ -807,7 +807,7 @@ class TextInputCoordinatorTest {
     @Test
     fun lateEchoFromBeforeAnUntrackedEditDoesNotRestoreTrust() {
         editor = RecordingEditor()
-        val c = TextInputCoordinator(editor, {}, { DirectTextEngine() })
+        val c = TextInputCoordinator(editor, {}, { _, _ -> DirectTextEngine() })
         c.onEditorStarted(false)
         c.key('a'.code)
         // 滑删把 a 删掉、光标回 0：位置不再可信。
@@ -825,7 +825,7 @@ class TextInputCoordinatorTest {
     @Test
     fun chinesePairingSurvivesEnglishRoundTrip() {
         editor = RecordingEditor()
-        val c = TextInputCoordinator(editor, {}, { DirectTextEngine() })
+        val c = TextInputCoordinator(editor, {}, { _, _ -> DirectTextEngine() })
         c.onEditorStarted(false)
         c.selectMode(InputMode.PINYIN)
         c.inputSymbol("（", isCurrent = { true }, canPair = { true })
@@ -879,7 +879,7 @@ class TextInputCoordinatorTest {
             val posted = ArrayDeque<() -> Unit>()
             val worker = ManualExecutor()
             val delays = mutableListOf<() -> Unit>()
-            val c = TextInputCoordinator(host, {}, { DirectTextEngine() },
+            val c = TextInputCoordinator(host, {}, { _, _ -> DirectTextEngine() },
                 mainPoster = { posted.addLast(it) }, background = worker,
                 delayPoster = { _, block ->
                     delays.add(block)
@@ -908,7 +908,7 @@ class TextInputCoordinatorTest {
     fun pairedSymbolRechecksRouteAfterQueueAndDropsStaleTarget() {
         val host = RecordingEditor()
         val posted = ArrayDeque<() -> Unit>()
-        val c = TextInputCoordinator(host, {}, { DirectTextEngine() }, mainPoster = { posted.addLast(it) })
+        val c = TextInputCoordinator(host, {}, { _, _ -> DirectTextEngine() }, mainPoster = { posted.addLast(it) })
         c.onEditorStarted(false)
         drain(posted)
         c.key('x'.code)
@@ -944,7 +944,7 @@ class TextInputCoordinatorTest {
             var finish: ((Boolean?) -> Unit)? = null
             host.deferPairedSymbolCheck = { finish = it }
             val delays = mutableListOf<() -> Unit>()
-            val c = TextInputCoordinator(host, {}, { DirectTextEngine() },
+            val c = TextInputCoordinator(host, {}, { _, _ -> DirectTextEngine() },
                 delayPoster = { _, block ->
                     delays.add(block)
                     val cancel: () -> Unit = { delays.remove(block); Unit }
@@ -973,7 +973,7 @@ class TextInputCoordinatorTest {
     fun pairDeleteWaitsForHostCaretBeforeReplayingQueuedInput() {
         val host = RecordingEditor()
         val delays = mutableListOf<() -> Unit>()
-        val c = TextInputCoordinator(host, {}, { DirectTextEngine() },
+        val c = TextInputCoordinator(host, {}, { _, _ -> DirectTextEngine() },
             delayPoster = { _, block -> delays.add(block); { delays.remove(block); Unit } })
         c.onEditorStarted(false)
         c.inputSymbol("(", isCurrent = { true }, canPair = { true })
@@ -997,7 +997,7 @@ class TextInputCoordinatorTest {
         host.text = "ab"
         host.caret = 1
         host.ignoreMoveCaret = true
-        val c = TextInputCoordinator(host, {}, { DirectTextEngine() },
+        val c = TextInputCoordinator(host, {}, { _, _ -> DirectTextEngine() },
             delayPoster = { _, block ->
                 delays.add(block)
                 val cancel: () -> Unit = { delays.remove(block); Unit }
@@ -1019,7 +1019,7 @@ class TextInputCoordinatorTest {
     fun pairDeleteTimeoutLeavesNoStaleSelectionExpectations() {
         val host = RecordingEditor()
         val delays = mutableListOf<() -> Unit>()
-        val c = TextInputCoordinator(host, {}, { DirectTextEngine() },
+        val c = TextInputCoordinator(host, {}, { _, _ -> DirectTextEngine() },
             delayPoster = { _, block ->
                 delays.add(block)
                 val cancel: () -> Unit = { delays.remove(block); Unit }
@@ -1755,7 +1755,7 @@ class TextInputCoordinatorTest {
         val c = TextInputCoordinator(
             editor = RecordingEditor().also { editor = it },
             listener = { events.add(it) },
-            engineFactory = { mode ->
+            engineFactory = { mode, _ ->
                 if (mode == InputMode.JAPANESE) slow else DirectTextEngine()
             },
             asrGuard = {},
@@ -1788,7 +1788,7 @@ class TextInputCoordinatorTest {
         val c = TextInputCoordinator(
             editor = RecordingEditor().also { editor = it },
             listener = { events.add(it) },
-            engineFactory = { mode ->
+            engineFactory = { mode, _ ->
                 if (mode == InputMode.JAPANESE) slow else DirectTextEngine()
             },
             background = executor,
@@ -1812,7 +1812,7 @@ class TextInputCoordinatorTest {
         val c = TextInputCoordinator(
             editor = RecordingEditor().also { editor = it },
             listener = { events.add(it) },
-            engineFactory = { mode ->
+            engineFactory = { mode, _ ->
                 if (mode == InputMode.JAPANESE) slow else DirectTextEngine()
             },
             background = executor,
@@ -1858,7 +1858,7 @@ class TextInputCoordinatorTest {
         val c1 = TextInputCoordinator(
             editor = RecordingEditor(),
             listener = { },
-            engineFactory = { FakeEngine() },
+            engineFactory = { _, _ -> FakeEngine() },
             modeStore = mapModeStore(store),
         )
         c1.onEditorStarted(sensitive = false)
@@ -1870,7 +1870,7 @@ class TextInputCoordinatorTest {
         val c2 = TextInputCoordinator(
             editor = RecordingEditor(),
             listener = { },
-            engineFactory = { fake2 },
+            engineFactory = { _, _ -> fake2 },
             modeStore = mapModeStore(store),
         )
         c2.onEditorStarted(sensitive = false)
@@ -1883,7 +1883,7 @@ class TextInputCoordinatorTest {
         val c = TextInputCoordinator(
             editor = RecordingEditor(),
             listener = { },
-            engineFactory = { FakeEngine() },
+            engineFactory = { _, _ -> FakeEngine() },
             modeStore = mapModeStore(store),
         )
         c.onEditorStarted(sensitive = false)
@@ -1906,7 +1906,7 @@ class TextInputCoordinatorTest {
         val c = TextInputCoordinator(
             editor = RecordingEditor(),
             listener = { },
-            engineFactory = { FakeEngine() },
+            engineFactory = { _, _ -> FakeEngine() },
             modeStore = mapModeStore(store),
         )
         c.onEditorStarted(sensitive = false)
@@ -1944,7 +1944,7 @@ class TextInputCoordinatorTest {
         val c = TextInputCoordinator(
             editor = editor,
             listener = { events.add(it) },
-            engineFactory = { if (it == InputMode.PINYIN) slow else DirectTextEngine() },
+            engineFactory = { mode, _ -> if (mode == InputMode.PINYIN) slow else DirectTextEngine() },
             background = executor,
         )
         c.onEditorStarted(sensitive = false)
@@ -1983,7 +1983,7 @@ class TextInputCoordinatorTest {
         val c = TextInputCoordinator(
             editor = editor,
             listener = { events.add(it) },
-            engineFactory = { fake },
+            engineFactory = { _, _ -> fake },
             ownAppEditor = { true },
         )
         c.onEditorStarted(sensitive = false)
@@ -2012,7 +2012,7 @@ class TextInputCoordinatorTest {
         val c = TextInputCoordinator(
             editor = editor,
             listener = { events.add(it) },
-            engineFactory = { if (it == InputMode.PINYIN) slow else DirectTextEngine() },
+            engineFactory = { mode, _ -> if (mode == InputMode.PINYIN) slow else DirectTextEngine() },
             background = executor,
         )
         c.onEditorStarted(sensitive = false)
@@ -2035,7 +2035,7 @@ class TextInputCoordinatorTest {
         val c = TextInputCoordinator(
             editor = editor,
             listener = { events.add(it) },
-            engineFactory = { if (it == InputMode.PINYIN) slow else DirectTextEngine() },
+            engineFactory = { mode, _ -> if (mode == InputMode.PINYIN) slow else DirectTextEngine() },
             background = executor,
         )
         c.onEditorStarted(sensitive = false)
@@ -2077,7 +2077,7 @@ class TextInputCoordinatorTest {
         val c = TextInputCoordinator(
             editor = editor,
             listener = { events.add(it) },
-            engineFactory = { if (it == InputMode.PINYIN) FakeEngine() else DirectTextEngine() },
+            engineFactory = { mode, _ -> if (mode == InputMode.PINYIN) FakeEngine() else DirectTextEngine() },
             background = executor,
         )
         c.onEditorStarted(sensitive = false)
@@ -2103,8 +2103,8 @@ class TextInputCoordinatorTest {
         val c = TextInputCoordinator(
             editor = editor,
             listener = { events.add(it) },
-            engineFactory = {
-                when (it) {
+            engineFactory = { mode, _ ->
+                when (mode) {
                     InputMode.JAPANESE -> japanese
                     InputMode.PINYIN -> pinyin
                     else -> DirectTextEngine()
@@ -2135,7 +2135,7 @@ class TextInputCoordinatorTest {
         val c = TextInputCoordinator(
             editor = editor,
             listener = { events.add(it) },
-            engineFactory = { if (it == InputMode.JAPANESE) slow else DirectTextEngine() },
+            engineFactory = { mode, _ -> if (mode == InputMode.JAPANESE) slow else DirectTextEngine() },
             background = executor,
         )
         c.onEditorStarted(sensitive = false)
@@ -2156,7 +2156,7 @@ class TextInputCoordinatorTest {
         val c = TextInputCoordinator(
             editor = editor,
             listener = { events.add(it) },
-            engineFactory = { if (it == InputMode.PINYIN) slow else DirectTextEngine() },
+            engineFactory = { mode, _ -> if (mode == InputMode.PINYIN) slow else DirectTextEngine() },
             background = executor,
         )
         c.onEditorStarted(sensitive = false)
@@ -2179,7 +2179,7 @@ class TextInputCoordinatorTest {
         val c = TextInputCoordinator(
             editor = editor,
             listener = { events.add(it) },
-            engineFactory = { FakeEngine() },
+            engineFactory = { _, _ -> FakeEngine() },
             background = executor,
         )
         c.onEditorStarted(sensitive = false)
@@ -2196,7 +2196,7 @@ class TextInputCoordinatorTest {
         val engine = FakeEngine()
         val executor = ManualExecutor()
         val posted = ArrayDeque<() -> Unit>()
-        val c = TextInputCoordinator(host, {}, { if (it == InputMode.FRENCH) engine else DirectTextEngine() },
+        val c = TextInputCoordinator(host, {}, { mode, _ -> if (mode == InputMode.FRENCH) engine else DirectTextEngine() },
             mainPoster = { posted.addLast(it) }, background = executor)
         fun drain() { while (posted.isNotEmpty()) posted.removeFirst()() }
         c.onEditorStarted(false)
@@ -2215,7 +2215,7 @@ class TextInputCoordinatorTest {
     fun postedReopenReplacesOldSpanBeforeLaterKeys() {
         val host = RecordingEditor()
         val posted = ArrayDeque<() -> Unit>()
-        val c = TextInputCoordinator(host, {}, { FakeEngine() }, mainPoster = { posted.addLast(it) })
+        val c = TextInputCoordinator(host, {}, { _, _ -> FakeEngine() }, mainPoster = { posted.addLast(it) })
         fun drain() { while (posted.isNotEmpty()) posted.removeFirst()() }
         c.onEditorStarted(false)
         drain()
@@ -2241,7 +2241,7 @@ class TextInputCoordinatorTest {
         val host = RecordingEditor()
         val executor = ManualExecutor()
         val posted = ArrayDeque<() -> Unit>()
-        val c = TextInputCoordinator(host, {}, { if (it == InputMode.FRENCH) FakeEngine() else DirectTextEngine() },
+        val c = TextInputCoordinator(host, {}, { mode, _ -> if (mode == InputMode.FRENCH) FakeEngine() else DirectTextEngine() },
             mainPoster = { posted.addLast(it) }, background = executor)
         fun drain() { while (posted.isNotEmpty()) posted.removeFirst()() }
         c.onEditorStarted(false)
@@ -2263,7 +2263,7 @@ class TextInputCoordinatorTest {
         for (action in listOf("mode", "accept", "enter", "paste")) {
             val host = RecordingEditor()
             val posted = ArrayDeque<() -> Unit>()
-            val c = TextInputCoordinator(host, {}, { FakeEngine() }, mainPoster = { posted.addLast(it) })
+            val c = TextInputCoordinator(host, {}, { _, _ -> FakeEngine() }, mainPoster = { posted.addLast(it) })
             fun drain() { while (posted.isNotEmpty()) posted.removeFirst()() }
             c.onEditorStarted(false)
             drain()
@@ -2288,7 +2288,7 @@ class TextInputCoordinatorTest {
         val host = RecordingEditor()
         val executor = ManualExecutor()
         val posted = ArrayDeque<() -> Unit>()
-        val c = TextInputCoordinator(host, {}, { FakeEngine() },
+        val c = TextInputCoordinator(host, {}, { _, _ -> FakeEngine() },
             mainPoster = { posted.addLast(it) }, background = executor)
         fun drain() { while (posted.isNotEmpty()) posted.removeFirst()() }
         c.onEditorStarted(false)
@@ -2310,7 +2310,7 @@ class TextInputCoordinatorTest {
         val host = RecordingEditor()
         val executor = ManualExecutor()
         val french = FakeEngine()
-        val c = TextInputCoordinator(host, {}, { mode ->
+        val c = TextInputCoordinator(host, {}, { mode, _ ->
             if (mode == InputMode.FRENCH) french else DirectTextEngine()
         }, background = executor)
         c.onEditorStarted(false)
@@ -2340,7 +2340,7 @@ class TextInputCoordinatorTest {
         val c = TextInputCoordinator(
             editor = host,
             listener = {},
-            engineFactory = { mode ->
+            engineFactory = { mode, _ ->
                 if (mode == InputMode.FRENCH) {
                     if (frenchStarts++ == 0) oldEngine else newEngine
                 } else {
@@ -2384,7 +2384,7 @@ class TextInputCoordinatorTest {
             override fun finishComposing() = target.finishComposing()
         }
         val posted = ArrayDeque<() -> Unit>()
-        val c = TextInputCoordinator(port, {}, { FakeEngine() }, mainPoster = { posted.addLast(it) })
+        val c = TextInputCoordinator(port, {}, { _, _ -> FakeEngine() }, mainPoster = { posted.addLast(it) })
         fun drain() { while (posted.isNotEmpty()) posted.removeFirst()() }
         c.onEditorStarted(false)
         drain()
@@ -2416,7 +2416,7 @@ class TextInputCoordinatorTest {
                 DispatchAck.Accepted
             } else fake.dispatch(request, emit)
         }
-        val c = TextInputCoordinator(host, {}, { if (it == InputMode.FRENCH) failing else DirectTextEngine() },
+        val c = TextInputCoordinator(host, {}, { mode, _ -> if (mode == InputMode.FRENCH) failing else DirectTextEngine() },
             mainPoster = { posted.addLast(it) })
         fun drain() { while (posted.isNotEmpty()) posted.removeFirst()() }
         c.onEditorStarted(false)
@@ -2437,7 +2437,7 @@ class TextInputCoordinatorTest {
     fun queuedCandidateThenBackspaceReopensBeforeNextLetter() {
         val host = RecordingEditor()
         val posted = ArrayDeque<() -> Unit>()
-        val c = TextInputCoordinator(host, {}, { FakeEngine() }, mainPoster = { posted.addLast(it) })
+        val c = TextInputCoordinator(host, {}, { _, _ -> FakeEngine() }, mainPoster = { posted.addLast(it) })
         fun drain() { while (posted.isNotEmpty()) posted.removeFirst()() }
         c.onEditorStarted(false)
         drain()
@@ -2462,7 +2462,7 @@ class TextInputCoordinatorTest {
         )) {
             val host = RecordingEditor()
             val posted = ArrayDeque<() -> Unit>()
-            val c = TextInputCoordinator(host, {}, { FakeEngine() }, mainPoster = { posted.addLast(it) })
+            val c = TextInputCoordinator(host, {}, { _, _ -> FakeEngine() }, mainPoster = { posted.addLast(it) })
             fun drain() { while (posted.isNotEmpty()) posted.removeFirst()() }
             c.onEditorStarted(false)
             drain()
@@ -2520,7 +2520,7 @@ class TextInputCoordinatorTest {
             val c = TextInputCoordinator(
                 editor = host,
                 listener = { events.add(it) },
-                engineFactory = { fake },
+                engineFactory = { _, _ -> fake },
             )
             c.onEditorStarted(false)
             c.selectMode(InputMode.FRENCH)
@@ -2552,7 +2552,7 @@ class TextInputCoordinatorTest {
     fun postedEnterFromPreviousEditorDoesNotRunNewEditorAction() {
         val host = RecordingEditor()
         val posted = ArrayDeque<() -> Unit>()
-        val c = TextInputCoordinator(host, {}, { DirectTextEngine() }, mainPoster = { posted.addLast(it) })
+        val c = TextInputCoordinator(host, {}, { _, _ -> DirectTextEngine() }, mainPoster = { posted.addLast(it) })
         c.onEditorStarted(false)
         while (posted.isNotEmpty()) posted.removeFirst()()
         c.enterRaw()
@@ -2565,7 +2565,7 @@ class TextInputCoordinatorTest {
     fun stalledWarmupTimeoutReplaysAcceptedKeysToDirect() {
         val host = RecordingEditor()
         val delays = mutableListOf<() -> Unit>()
-        val c = TextInputCoordinator(host, {}, { FakeEngine() }, background = ManualExecutor(),
+        val c = TextInputCoordinator(host, {}, { _, _ -> FakeEngine() }, background = ManualExecutor(),
             delayPoster = { _, block -> delays.add(block); { delays.remove(block); Unit } })
         c.onEditorStarted(false)
         c.selectMode(InputMode.FRENCH)
@@ -2579,7 +2579,7 @@ class TextInputCoordinatorTest {
     fun warmupTimeoutCancelledOnReadyReplacementAndClose() {
         val scheduled = mutableListOf<() -> Unit>()
         val executor = ManualExecutor()
-        val c = TextInputCoordinator(RecordingEditor(), {}, { FakeEngine() }, background = executor,
+        val c = TextInputCoordinator(RecordingEditor(), {}, { _, _ -> FakeEngine() }, background = executor,
             delayPoster = { _, block -> scheduled.add(block); { scheduled.remove(block); Unit } })
         c.onEditorStarted(false)
         c.selectMode(InputMode.FRENCH)
@@ -2604,7 +2604,7 @@ class TextInputCoordinatorTest {
         val c = TextInputCoordinator(
             editor = editor,
             listener = { events.add(it) },
-            engineFactory = { FakeEngine().also { created.add(it) } },
+            engineFactory = { _, _ -> FakeEngine().also { created.add(it) } },
         )
         repeat(100) { index ->
             c.onEditorStarted(sensitive = index % 2 == 0)
@@ -2953,7 +2953,7 @@ class TextInputCoordinatorTest {
         val c = TextInputCoordinator(
             editor = RecordingEditor().also { editor = it },
             listener = { events.add(it) },
-            engineFactory = { mode ->
+            engineFactory = { mode, _ ->
                 if (mode == InputMode.PINYIN) slow else DirectTextEngine()
             },
             asrGuard = {},
@@ -2985,7 +2985,7 @@ class TextInputCoordinatorTest {
         val c = TextInputCoordinator(
             editor = RecordingEditor().also { editor = it },
             listener = { events.add(it) },
-            engineFactory = { mode ->
+            engineFactory = { mode, _ ->
                 if (mode == InputMode.PINYIN && throwForPinyin) throw IllegalStateException("boom")
                 FakeEngine()
             },
@@ -3011,7 +3011,7 @@ class TextInputCoordinatorTest {
         val c = TextInputCoordinator(
             editor = RecordingEditor().also { editor = it },
             listener = { events.add(it) },
-            engineFactory = { mode ->
+            engineFactory = { mode, _ ->
                 if (mode == InputMode.PINYIN) throw IllegalStateException("boom")
                 DirectTextEngine()
             },
@@ -3036,7 +3036,7 @@ class TextInputCoordinatorTest {
         val c = TextInputCoordinator(
             editor = RecordingEditor().also { editor = it },
             listener = { events.add(it) },
-            engineFactory = { mode ->
+            engineFactory = { mode, _ ->
                 if (mode == InputMode.PINYIN) slow else DirectTextEngine()
             },
             asrGuard = {},
@@ -3061,7 +3061,7 @@ class TextInputCoordinatorTest {
         val c = TextInputCoordinator(
             editor = RecordingEditor().also { editor = it },
             listener = { events.add(it) },
-            engineFactory = { mode ->
+            engineFactory = { mode, _ ->
                 if (mode == InputMode.PINYIN) slow else DirectTextEngine()
             },
             asrGuard = {},
@@ -3083,7 +3083,7 @@ class TextInputCoordinatorTest {
         val c = TextInputCoordinator(
             editor = RecordingEditor().also { editor = it },
             listener = { events.add(it) },
-            engineFactory = { mode ->
+            engineFactory = { mode, _ ->
                 if (mode == InputMode.PINYIN) throw IllegalStateException("boom")
                 DirectTextEngine()
             },
@@ -3113,7 +3113,7 @@ class TextInputCoordinatorTest {
         return TextInputCoordinator(
             editor = RecordingEditor().also { editor = it },
             listener = { events.add(it) },
-            engineFactory = { mode ->
+            engineFactory = { mode, _ ->
                 if (mode == InputMode.PINYIN) slow else DirectTextEngine()
             },
             asrGuard = {},
@@ -3240,7 +3240,7 @@ class TextInputCoordinatorTest {
         val c = TextInputCoordinator(
             editor = RecordingEditor().also { editor = it },
             listener = { events.add(it) },
-            engineFactory = { DirectTextEngine() },
+            engineFactory = { _, _ -> DirectTextEngine() },
             asrGuard = {},
             background = java.util.concurrent.Executor { },
             mainPoster = { block -> queue.add(block) },
@@ -3263,7 +3263,7 @@ class TextInputCoordinatorTest {
         val c = TextInputCoordinator(
             editor = RecordingEditor().also { editor = it },
             listener = { events.add(it) },
-            engineFactory = { mode ->
+            engineFactory = { mode, _ ->
                 if (mode == InputMode.PINYIN) dying else DirectTextEngine()
             },
             asrGuard = {},
@@ -3341,7 +3341,7 @@ class TextInputCoordinatorTest {
         val c = TextInputCoordinator(
             editor = RecordingEditor().also { editor = it },
             listener = { events.add(it) },
-            engineFactory = { mode ->
+            engineFactory = { mode, _ ->
                 if (mode == InputMode.FRENCH) fr else DirectTextEngine()
             },
             asrGuard = {},
@@ -3377,7 +3377,7 @@ class TextInputCoordinatorTest {
         val c = TextInputCoordinator(
             editor = RecordingEditor().also { editor = it },
             listener = { events.add(it) },
-            engineFactory = { mode ->
+            engineFactory = { mode, _ ->
                 if (mode == InputMode.PINYIN) throw IllegalStateException("boom")
                 DirectTextEngine()
             },
@@ -3414,7 +3414,7 @@ class TextInputCoordinatorTest {
         val c = TextInputCoordinator(
             editor = RecordingEditor().also { editor = it },
             listener = { events.add(it) },
-            engineFactory = { mode ->
+            engineFactory = { mode, _ ->
                 if (mode == InputMode.PINYIN && throwForPinyin) throw IllegalStateException("boom")
                 FakeEngine()
             },

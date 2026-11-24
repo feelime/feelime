@@ -7,7 +7,18 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Feelime 设置</title>
-<link rel="stylesheet" href="settings.css">
+<!-- 资产版本（安装时间戳）由 SetupActivity 拼在入口 URL 上。子资源 URL
+     不继承父页面的 query，所以用内联引导脚本给每条本地 CSS/JS 补同一
+     个版本串：APK 升级后 WebView 缓存必换 key，不会继续跑旧 settings.js。 -->
+<script>
+(function () {
+  var m = /[?&]v=([^&]+)/.exec(location.search || "");
+  window.__feelimeAssetVersion = m ? decodeURIComponent(m[1]) : "";
+  var v = window.__feelimeAssetVersion ? "?v=" + encodeURIComponent(window.__feelimeAssetVersion) : "";
+  document.write('<link rel="stylesheet" href="settings.css' + v + '">');
+  document.write('<link rel="stylesheet" href="../addon-face/direct-layout-v2.css' + v + '">');
+})();
+</script>
 </head>
 <body>
 
@@ -541,21 +552,6 @@
     <section class="card" id="sec-clipboard"><div class="section-heading"><h2 data-i18n="experience.clipboardTitle">剪贴板</h2></div><label class="row switch-row" for="clipboardSuggestion"><span class="row-label"><span data-i18n="experience.clipboardSuggestion">顶栏显示新复制内容</span><small data-i18n="experience.clipboardSuggestionHint">复制后第一次唤起键盘可一键粘贴，再次唤起不重复提示。</small></span><input type="checkbox" id="clipboardSuggestion" class="toggle"></label><label class="row" for="clipboardMaxItems"><span class="row-label" data-i18n="experience.clipboardMaxItems">最多保留条数</span><select id="clipboardMaxItems"><option value="50">50</option><option value="200">200</option><option value="500">500</option><option value="1000">1000</option><option value="2000">2000</option></select></label><label class="row" for="clipboardBudgetMiB"><span class="row-label" data-i18n="experience.clipboardBudgetMiB">总文本容量</span><select id="clipboardBudgetMiB"><option value="1">1 MiB</option><option value="4">4 MiB</option><option value="8">8 MiB</option><option value="16">16 MiB</option></select></label><p class="hint" data-i18n="experience.clipboardBudgetHint">达到条数或总容量上限时，删除最旧记录；单次可完整粘贴最多 10 万字符。</p></section>
     <section class="card" id="sec-feel" aria-labelledby="feelTitle">
       <details class="setting-group"><summary class="settings-disclosure"><div class="section-heading"><h2 id="feelTitle" data-i18n="input.feel.title">键盘手感</h2><span class="eyebrow" data-i18n="input.feel.badge">微调</span></div><svg class="settings-chevron" viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg></summary>
-      <!-- 字母键盘布局（#36 全局化）：拼音/双拼/英文共用的形态参数，
-           从双拼卡上移（不再只对双拼生效）。
-           2026-09-30 整行隐藏（用户裁定）：现行 14 键贴合与讯飞原版
-           14 键方案不符，入口先收——已选 14 的用户不受影响（pref 保留，
-           键盘侧实现不动），待重做为讯飞口径后再放出。 -->
-      <div class="row language-row" hidden>
-        <span class="row-label">
-          <span data-i18n="input.feel.kbLayout">字母键盘布局</span>
-          <small data-i18n="input.feel.kbLayoutHint">拼音、双拼、英文键盘通用；14 键把相邻两字母合并成宽键帽，按键更大更不易误触。</small>
-        </span>
-        <select id="kbLayout" class="select" aria-label="字母键盘布局" data-i18n-aria="input.feel.kbLayout">
-          <option value="26" data-i18n="input.double.layout26">26 键</option>
-          <option value="14" data-i18n="input.double.layout14">14 键</option>
-        </select>
-      </div>
       <div class="row language-row">
         <span class="row-label">
           <span data-i18n="input.feel.hold">长按触发时长</span>
@@ -898,6 +894,259 @@
       <!-- 快捷切换策略（用户裁定 2026-11-05）：与物理键盘无关，从 hwkb 卡
            迁来与配对同场；默认固定配对（首个 option 即默认展示值）。 -->
       <span class="save-note" id="keyboardsNote" role="status" aria-live="polite"></span>
+    </section>
+
+    <!-- 独立键盘包（外挂键盘）：与内置键盘同一入口，只是来源不同。
+         安装即启用、不切换；随包 demo 生命周期与外部包完全一致。 -->
+    <section class="card" id="secKbAddon" aria-labelledby="kbAddonTitle">
+      <div class="section-heading"><h2 id="kbAddonTitle" data-keywords="安装键盘 键盘包 zip 下载 导入 addon" data-i18n="input.keyboards.install">安装键盘</h2><span class="eyebrow">ZIP</span></div>
+      <div class="row block">
+        <span class="row-label"><span data-i18n="input.keyboards.installHint">从 HTTPS 链接或本地 ZIP 安装独立键盘包；安装后自动启用，不切换当前键盘。</span></span>
+      </div>
+      <div class="row block">
+        <span class="row-label"><span data-i18n="input.keyboards.installUrl">从链接安装</span><small data-i18n="input.keyboards.installUrlHint">请输入以 https:// 开头的包地址</small></span>
+        <input id="kbAddonUrl" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://" aria-label="键盘包地址">
+        <div class="actions">
+          <button id="kbAddonInstall" class="btn primary small" type="button" data-i18n="input.keyboards.installUrl">从链接安装</button>
+        </div>
+      </div>
+      <div class="row">
+        <span class="row-label"><span data-i18n="input.keyboards.installFile">从文件安装</span><small data-i18n="input.keyboards.chooseFile">请选择键盘 ZIP 包</small></span>
+        <button id="kbAddonFile" class="btn small" type="button" data-i18n="input.keyboards.installFile">从文件安装</button>
+      </div>
+      <div class="row">
+        <span class="row-label"><span data-i18n="input.keyboards.restoreBundled">恢复随包键盘</span><small data-i18n="input.keyboards.restoreBundledHint">删除过的随包演示键盘可从这里装回（不会自动切换）。</small></span>
+        <button id="kbAddonRestore" class="btn small" type="button" data-i18n="input.keyboards.restoreBundled">恢复随包键盘</button>
+      </div>
+      <span class="save-note" id="kbAddonNote" role="status" aria-live="polite"></span>
+    </section>
+
+    <!-- AI 定制键盘（v2 直出包）：对话改布局、所见即所得试打、导出/安装。
+         首版只做一个草稿和一条 Provider 配置；API key 只在原生保存。 -->
+    <section class="card" id="secKbAgentEntry" aria-labelledby="kbAgentTitle">
+      <div class="section-heading"><h2 id="kbAgentTitle" data-i18n="input.agent.title">AI 定制键盘</h2><span class="eyebrow">AI</span></div>
+      <div class="rows">
+        <button class="row nav-row" id="kbAgentOpen" type="button" data-keywords="AI 定制键盘 生成键盘 对话">
+          <span class="row-label"><span data-i18n="input.agent.open">用 AI 制作直出键盘</span><small data-i18n="input.agent.openHint">描述键位、角标、上下滑和长按；预览里试按，再导出 ZIP 分享。</small></span>
+          <span class="chev" aria-hidden="true">›</span>
+        </button>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div class="page" data-page="kbagent" hidden>
+  <header class="page-head">
+    <button type="button" class="page-back" data-back="keyboards" aria-label="返回键盘选择" data-i18n-aria="nav.back">‹</button>
+    <h2 class="page-title" data-i18n="input.agent.title">AI 定制键盘</h2>
+  </header>
+  <main>
+    <!-- 两个 tab：对话（选键盘 → 聊需求 → 试打/安装）与模型服务。 -->
+    <div class="agent-tabs" role="tablist" aria-label="AI 定制键盘" data-i18n-aria="input.agent.title">
+      <button class="agent-tab" type="button" role="tab" id="agentTabChat"
+              data-agent-tab="chat" aria-selected="true" aria-controls="agentPanelChat"
+              data-i18n="input.agent.tabChat">对话</button>
+      <button class="agent-tab" type="button" role="tab" id="agentTabProvider"
+              data-agent-tab="provider" aria-selected="false" aria-controls="agentPanelProvider"
+              data-i18n="input.agent.tabProvider">模型服务</button>
+    </div>
+
+    <div id="kbAgentAlert" class="agent-alert" role="alert" hidden></div>
+
+    <section class="agent-panel" id="agentPanelChat" data-agent-panel="chat">
+
+      <!-- 第一步：选择要定制的键盘。没有选键盘时不显示对话输入框。 -->
+      <section class="card" id="kbAgentPicker">
+        <div class="section-heading">
+          <h2 data-i18n="input.agent.pickKeyboard">选择要定制的键盘</h2>
+          <button id="kbAgentNew" class="btn small primary" type="button"
+                  data-i18n="input.agent.newKeyboard">＋ 新建</button>
+        </div>
+        <p class="hint" data-i18n="input.agent.pickKeyboardHint">每块键盘有自己的草稿、对话和撤销记录；先选一块，再开始定制。</p>
+        <div id="kbAgentDraftList" class="agent-draft-list"></div>
+        <span class="save-note" id="kbAgentListNote" role="status" aria-live="polite"></span>
+      </section>
+
+      <!-- 新建：空白 / T9 / 26 键 / 14 键模板，或复制当前键盘。 -->
+      <section class="card" id="kbAgentCreate" hidden>
+        <div class="section-heading">
+          <h2 data-i18n="input.agent.createKeyboard">新建键盘</h2>
+          <button id="kbAgentCreateClose" class="btn small" type="button"
+                  data-i18n="common.cancel">取消</button>
+        </div>
+        <p class="hint" data-i18n="input.agent.templateHint">先选键盘类型，再选基础键位。直出：按键直接上屏文字；全拼/双拼：按键出字母，再从候选里选字。</p>
+        <div id="kbAgentCategories" class="agent-categories" role="tablist"></div>
+        <div id="kbAgentTemplates" class="agent-templates"></div>
+        <div id="kbAgentTemplatePreview" class="agent-template-preview"></div>
+        <div class="row stack">
+          <label class="row-label" for="kbAgentNewName"><span data-i18n="input.agent.name">名称</span></label>
+          <input id="kbAgentNewName" type="text" maxlength="24" autocomplete="off" spellcheck="false">
+        </div>
+        <div class="row stack">
+          <label class="row-label" for="kbAgentNewShort"><span data-i18n="input.agent.short">缩写</span>
+            <small data-i18n="input.agent.shortHint">显示在快捷切换键上，最多 4 个字符；留空取名称前两字。</small></label>
+          <input id="kbAgentNewShort" type="text" maxlength="4" autocomplete="off" spellcheck="false">
+        </div>
+        <div class="actions">
+          <button id="kbAgentCreateGo" class="btn primary" type="button"
+                  data-i18n="input.agent.createStart">创建并开始对话</button>
+          <button id="kbAgentCopyCurrent" class="btn small" type="button"
+                  data-i18n="input.agent.copyCurrent" hidden>复制当前键盘</button>
+        </div>
+        <span class="save-note" id="kbAgentCreateNote" role="status" aria-live="polite"></span>
+      </section>
+
+      <!-- 已选键盘：对话 + 预览试打。 -->
+      <section id="kbAgentChatView" hidden>
+        <section class="card agent-chat-head">
+          <button id="kbAgentSwitch" class="btn small" type="button"
+                  data-i18n="input.agent.back">返回</button>
+          <span id="kbAgentShortBadge" class="pill" hidden></span>
+          <span id="kbAgentKbName" class="agent-kb-full"></span>
+          <span id="kbAgentRevBadge" class="pill"></span>
+          <span id="kbAgentInstallBadge" class="pill"></span>
+          <button id="kbAgentRename" class="btn small" type="button"
+                  data-i18n="input.agent.rename">重命名</button>
+        </section>
+
+        <div class="row agent-rename-row" id="kbAgentRenameRow" hidden>
+          <input id="kbAgentNameInput" type="text" maxlength="24" autocomplete="off"
+                 placeholder="名称">
+          <input id="kbAgentShortInput" type="text" maxlength="4" autocomplete="off"
+                 placeholder="缩写（快捷切换键）">
+          <button id="kbAgentNameSave" class="btn primary small" type="button"
+                  data-i18n="input.agent.renameSave">保存名称</button>
+          <button id="kbAgentNameCancel" class="btn small" type="button"
+                  data-i18n="common.cancel">取消</button>
+        </div>
+
+        <div id="kbAgentLog" class="agent-log" role="log" aria-live="polite"></div>
+        <div id="kbAgentToolStatus" class="agent-tool-status" hidden role="status" aria-live="polite"></div>
+        <div id="kbAgentJumpLatest" class="agent-jump" hidden>
+          <button type="button" class="btn small" data-i18n="input.agent.jumpLatest">回到最新</button>
+        </div>
+
+        <div class="agent-composer">
+          <textarea id="kbAgentInput" rows="2" maxlength="2000"
+                    data-i18n-placeholder="input.agent.inputHint"
+                    placeholder="例如：做一个“谢谢/好的/收到”三个键的键盘"></textarea>
+          <div class="agent-composer-actions">
+            <button id="kbAgentInstall" class="btn small" type="button"
+                    data-i18n="input.agent.install">安装到本机</button>
+            <button id="kbAgentExport" class="btn small" type="button"
+                    data-i18n="input.agent.export">导出 ZIP</button>
+            <button id="kbAgentModelSelectButton" class="agent-pick small agent-model-select"
+                    type="button" aria-haspopup="listbox" aria-expanded="false">
+              <span data-i18n="input.agent.model">模型</span><span class="chev" aria-hidden="true">▾</span>
+            </button>
+            <div id="kbAgentModelSelectMenu" class="agent-menu" role="listbox" hidden></div>
+            <button id="kbAgentPreviewJump" class="btn small" type="button"
+                    data-i18n="input.agent.preview">预览</button>
+            <button id="kbAgentSend" class="btn primary" type="button"
+                    data-i18n="input.agent.send">发送</button>
+            <button id="kbAgentCancel" class="btn small" type="button" hidden
+                    data-i18n="input.agent.stop">停止</button>
+          </div>
+        </div>
+        <span class="save-note" id="kbAgentNote" role="status" aria-live="polite"></span>
+
+        <details class="card agent-preview-card" id="kbAgentPreviewCard" open>
+          <summary>
+            <span data-i18n="input.agent.preview">预览并试打</span>
+            <span id="kbAgentRev" class="pill"></span>
+          </summary>
+          <div id="kbAgentPreview" class="agent-preview"></div>
+          <div class="row">
+            <textarea id="kbAgentTrial" rows="2"
+                      data-i18n-placeholder="input.agent.trialHint"
+                      placeholder="在这里试打；试按操作会作为反馈附给下一轮"></textarea>
+          </div>
+          <p class="hint" data-i18n="input.agent.interactionHint">点击预览里的按键采集试按事件；事件会随下一轮发给 AI，也可以复制或清空。</p>
+          <div id="kbAgentInteractions" class="agent-interactions"></div>
+          <div class="actions agent-interactions-actions">
+            <button id="kbAgentInteractionsCopy" class="btn small" type="button"
+                    data-i18n="input.agent.interactionCopy">复制事件</button>
+            <button id="kbAgentInteractionsClear" class="btn small" type="button"
+                    data-i18n="input.agent.interactionClear">清空事件</button>
+          </div>
+          <div class="actions">
+            <button id="kbAgentUndo" class="btn small" type="button"
+                    data-i18n="input.agent.undo">撤销</button>
+          </div>
+          <span class="save-note" id="kbAgentPreviewNote" role="status" aria-live="polite"></span>
+        </details>
+      </section>
+    </section>
+
+    <section class="agent-panel" id="agentPanelProvider" data-agent-panel="provider" hidden>
+      <section class="card">
+        <div class="section-heading"><h2 data-i18n="input.agent.provider">模型服务</h2></div>
+        <div class="row stack">
+          <label class="row-label" for="agentProviderSelect"><span data-i18n="input.agent.configured">已配置的服务商</span><small data-i18n="input.agent.configuredHint">可保存多个服务商；切换后编辑对应配置。</small></label>
+          <button id="agentProviderSelectButton" class="agent-pick" type="button"
+                  aria-haspopup="listbox" aria-expanded="false">
+            <span id="agentProviderSelectLabel"></span><span class="chev" aria-hidden="true">▾</span>
+          </button>
+          <div id="agentProviderSelectMenu" class="agent-menu" role="listbox" hidden></div>
+        </div>
+        <div class="row stack">
+          <label class="row-label" for="agentProviderName"><span data-i18n="input.agent.providerName">名称</span><small data-i18n="input.agent.providerNameHint">预设服务商默认填 identifier；自定义服务商请手动填写。</small></label>
+          <input id="agentProviderName" type="text" maxlength="64" autocomplete="off" spellcheck="false">
+        </div>
+        <div class="row stack">
+          <label class="row-label" for="agentPreset"><span data-i18n="input.agent.preset">服务商</span><small data-i18n="input.agent.presetHint">选择后自动填入名称、地址与常用模型，仍可手动修改。</small></label>
+          <button id="agentPresetButton" class="agent-pick" type="button"
+                  aria-haspopup="listbox" aria-expanded="false">
+            <span id="agentPresetLabel"></span><span class="chev" aria-hidden="true">▾</span>
+          </button>
+          <div id="agentPresetMenu" class="agent-menu" role="listbox" hidden></div>
+        </div>
+        <div class="row stack">
+          <label class="row-label" for="agentProtocolButton"><span data-i18n="input.agent.protocol">协议</span><small data-i18n="input.agent.protocolHint">OpenAI 兼容走 /chat/completions；Anthropic 走 /v1/messages。</small></label>
+          <button id="agentProtocolButton" class="agent-pick" type="button"
+                  aria-haspopup="listbox" aria-expanded="false">
+            <span id="agentProtocolLabel"></span><span class="chev" aria-hidden="true">▾</span>
+          </button>
+          <div id="agentProtocolMenu" class="agent-menu" role="listbox" hidden></div>
+        </div>
+        <div class="row stack">
+          <label class="row-label" for="agentBaseUrl"><span>API Base URL</span><small data-i18n="input.agent.baseUrlHint">HTTPS 根路径，例如 https://api.openai.com/v1；请求会追加 /chat/completions。</small></label>
+          <input id="agentBaseUrl" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://">
+        </div>
+        <div class="row stack">
+          <label class="row-label" for="agentModelAdd"><span data-i18n="input.agent.model">模型</span><small data-i18n="input.agent.modelHint">每行一个模型名，可增删；对话输入区的「模型」按钮切换当前模型。</small></label>
+          <div id="agentModelList" class="agent-model-list"></div>
+          <button id="agentModelAdd" class="btn small" type="button"
+                  data-i18n="input.agent.modelAdd">＋ 添加模型</button>
+          <input id="agentModel" type="hidden">
+        </div>
+        <div class="row stack">
+          <label class="row-label" for="agentApiKey"><span>API Key</span><small id="agentKeyHint" data-i18n="input.agent.keyHint">已保存的密钥会以首尾各 4 位预填；改动后按新密钥保存</small></label>
+          <input id="agentApiKey" type="text" autocomplete="off" spellcheck="false" placeholder="sk-…">
+        </div>
+        <div class="row stack">
+          <label class="row-label" for="agentContext"><span data-i18n="input.agent.context">上下文大小</span><small data-i18n="input.agent.contextHint">输入与输出合计预算（token）</small></label>
+          <input id="agentContext" type="number" inputmode="numeric" min="1" step="256">
+        </div>
+        <div class="row stack">
+          <label class="row-label" for="agentMaxOutput"><span data-i18n="input.agent.maxOutput">单次输出上限</span></label>
+          <input id="agentMaxOutput" type="number" inputmode="numeric" min="1" step="64">
+        </div>
+        <div class="row stack">
+          <span class="row-label"><span id="agentEndpoint" class="agent-endpoint"></span></span>
+          <div class="actions">
+            <button id="agentProviderTest" class="btn small" type="button" data-i18n="input.agent.test">测试连接</button>
+            <button id="agentProviderSave" class="btn primary small" type="button" data-i18n="input.agent.saveProvider">保存</button>
+            <button id="agentKeyClear" class="btn small" type="button" data-i18n="input.agent.clearKey">清除密钥</button>
+            <button id="agentProviderDelete" class="btn small" type="button" data-i18n="input.agent.deleteProvider">删除服务商</button>
+          </div>
+        </div>
+        <span class="save-note" id="agentProviderNote" role="status" aria-live="polite"></span>
+      </section>
+      <section class="card">
+        <div class="section-heading"><h2 data-i18n="input.agent.connStatus">连接状态</h2></div>
+        <p class="hint" id="agentProviderStatus"></p>
+      </section>
     </section>
   </main>
 </div>
@@ -1515,7 +1764,7 @@
     <section class="card">
       <p class="hint" data-i18n="ck.t9.hintT9">九宫格键盘空闲时左列的常用符号，拖动 ≡ 调整顺序，点 ✕ 删除；打字中该列临时显示拼音音节，与符号栏互不影响。</p>
       <div class="strip-list" id="ckt9List"></div>
-      <div class="row">
+      <div class="row stack">
         <span class="row-label"><span data-i18n="ck.t9.addLabel">添加符号</span><small id="ckt9Count"></small></span>
         <span class="ck-row2-ctl" style="display:flex;gap:8px;">
           <input type="text" id="ckt9AddInput" maxlength="3" data-i18n-placeholder="ck.t9.addPlaceholder" placeholder="符号" style="flex:1;min-width:0;">
@@ -1536,7 +1785,7 @@
     <section class="card">
       <p class="hint" data-i18n="ck.t9.hintStroke">笔画键盘左列的常用符号，拖动 ≡ 调整顺序，点 ✕ 删除。</p>
       <div class="strip-list" id="ckstrokeList"></div>
-      <div class="row">
+      <div class="row stack">
         <span class="row-label"><span data-i18n="ck.t9.addLabel">添加符号</span><small id="ckstrokeCount"></small></span>
         <span class="ck-row2-ctl" style="display:flex;gap:8px;">
           <input type="text" id="ckstrokeAddInput" maxlength="3" data-i18n-placeholder="ck.t9.addPlaceholder" placeholder="符号" style="flex:1;min-width:0;">
@@ -1557,7 +1806,7 @@
     <section class="card">
       <p class="hint" data-i18n="ck.t9.hintInk">手写键盘右侧滚动符号列，拖动 ≡ 调整顺序，点 ✕ 删除。</p>
       <div class="strip-list" id="ckinkList"></div>
-      <div class="row">
+      <div class="row stack">
         <span class="row-label"><span data-i18n="ck.t9.addLabel">添加符号</span><small id="ckinkCount"></small></span>
         <span class="ck-row2-ctl" style="display:flex;gap:8px;">
           <input type="text" id="ckinkAddInput" maxlength="3" data-i18n-placeholder="ck.t9.addPlaceholder" placeholder="符号" style="flex:1;min-width:0;">
@@ -1578,7 +1827,7 @@
     <section class="card">
       <p class="hint" data-i18n="ck.t9.hintNumpad">数字九宫格（长按 123 进入）左侧符号列，拖动 ≡ 调整顺序，点 ✕ 删除。</p>
       <div class="strip-list" id="cknumpadList"></div>
-      <div class="row">
+      <div class="row stack">
         <span class="row-label"><span data-i18n="ck.t9.addLabel">添加符号</span><small id="cknumpadCount"></small></span>
         <span class="ck-row2-ctl" style="display:flex;gap:8px;">
           <input type="text" id="cknumpadAddInput" maxlength="3" data-i18n-placeholder="ck.t9.addPlaceholder" placeholder="符号" style="flex:1;min-width:0;">
@@ -1725,6 +1974,20 @@
 
     <!-- 编辑 popup（bottom sheet）：点已有键/「＋」都从这里改，apply
          后关闭、列表与预览当场刷新（每个动作的变化必须在当前屏可见）。 -->
+    <!-- 通用确认框（用户裁定 2026-11-22：禁止原生 confirm/alert；
+         删除键盘、签名警告等一律用本页自绘弹层）。 -->
+    <div id="kbConfirmModal" class="ck-modal" hidden>
+      <div class="ck-modal-mask" id="kbConfirmMask"></div>
+      <div class="ck-modal-sheet" role="dialog" aria-modal="true" aria-labelledby="kbConfirmTitle">
+        <div class="ck-modal-head"><span id="kbConfirmTitle"></span></div>
+        <p class="hint block" id="kbConfirmMessage" style="margin:12px 16px;"></p>
+        <div class="ck-modal-foot">
+          <button class="btn" id="kbConfirmCancel" type="button"></button>
+          <button class="btn danger" id="kbConfirmOk" type="button"></button>
+        </div>
+      </div>
+    </div>
+
     <div id="ckModal" class="ck-modal" hidden>
       <div class="ck-modal-mask" id="ckModalMask"></div>
       <div class="ck-modal-sheet" role="dialog" aria-modal="true" aria-labelledby="ckModalTitle">
@@ -1750,14 +2013,23 @@
   </section>
 </div>
 <script>window.__feelimeES = 0;</script>
-<script src="dp-data.js"></script>
-<script src="settings.js"></script>
+<!-- 同一条版本串覆盖全部本地脚本（见文件头的说明）。 -->
+<script>
+(function () {
+  var v = window.__feelimeAssetVersion ? "?v=" + encodeURIComponent(window.__feelimeAssetVersion) : "";
+  document.write('<script src="dp-data.js' + v + '"><\/script>');
+  document.write('<script src="../addon-face/direct-layout-v2.js' + v + '"><\/script>');
+  document.write('<script src="settings.js' + v + '"><\/script>');
+})();
+</script>
 <!-- #90 旧 WebView 同 keyboard/index.html 的探针：settings.js 解析失败
      （ES2020 语法被拒）时改载 esbuild chrome66 转译副本（见
      scripts/generate-legacy-web.sh）。dp-data.js 是生成数据，语法恒旧。 -->
 <script>
     if (!window.__feelimeES) {
-        document.write('<script src="settings.legacy.js"><\/script>');
+        var v = window.__feelimeAssetVersion
+            ? "?v=" + encodeURIComponent(window.__feelimeAssetVersion) : "";
+        document.write('<script src="settings.legacy.js' + v + '"><\/script>');
     }
 </script>
 </body>

@@ -72,7 +72,7 @@ class AssociationSelectionIntegrationTest(private val own: Boolean, private val 
             coordinator = TextInputCoordinator(port, { event ->
                 eventGeneration++
                 event.state.commit?.let { request(it) }
-            }, { engine }, mainPoster = { main.addLast(it) }, ownAppEditor = { own })
+            }, { _, _ -> engine }, mainPoster = { main.addLast(it) }, ownAppEditor = { own })
             coordinator.onEditorStarted(false)
             drain()
             coordinator.selectMode(mode)

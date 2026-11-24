@@ -219,20 +219,6 @@ fun readSpaceHoldText(context: Context): String {
     return value
 }
 
-/** #36→全局 字母键盘布局（拼音/双拼/英文生效）："26"（默认）|"14"。
- *  旧键 dp_layout 是双拼专属，读到非默认值迁移沿用。 */
-const val PREF_KB_LAYOUT = "kb_layout"
-private const val PREF_KB_LAYOUT_LEGACY = "dp_layout"
-
-fun readKbLayout(context: Context): String {
-    val prefs = context.getSharedPreferences(KEYBOARD_PREFS_FILE, Context.MODE_PRIVATE)
-    // 错类型 pref（坏备份）会让 getString 抛异常；服务启动与每次广播都读，
-    // 一律按默认 26 键处理。
-    val value = runCatching {
-        prefs.getString(PREF_KB_LAYOUT, null) ?: prefs.getString(PREF_KB_LAYOUT_LEGACY, null)
-    }.getOrNull() ?: "26"
-    return if (value == "14") "14" else "26"
-}
 
 /** 键帽不透明度（0-100，默认 100）：背景图开启时键帽可半透。 */
 const val PREF_KEY_OPACITY = "key_opacity"
@@ -365,13 +351,20 @@ private val QUICK_RETURN_MODES = setOf(
     "french", "russian", "japanese",
 )
 
+private fun quickReturnValid(context: Context, mode: String): Boolean =
+    mode in QUICK_RETURN_MODES ||
+        (mode.startsWith("addon:") &&
+            com.feelime.ime.engine.KeyboardAddonStore.find(
+                context, mode.removePrefix("addon:"),
+            ) != null)
+
 fun readQuickReturnMode(context: Context): String =
     context.getSharedPreferences(KEYBOARD_PREFS_FILE, Context.MODE_PRIVATE)
         .getString(PREF_QUICK_RETURN_MODE, "pinyin")
-        ?.let { if (it in QUICK_RETURN_MODES) it else "pinyin" } ?: "pinyin"
+        ?.takeIf { quickReturnValid(context, it) } ?: "pinyin"
 
 fun writeQuickReturnMode(context: Context, mode: String): Boolean {
-    if (mode !in QUICK_RETURN_MODES) return false
+    if (!quickReturnValid(context, mode)) return false
     return context.getSharedPreferences(KEYBOARD_PREFS_FILE, Context.MODE_PRIVATE)
         .edit().putString(PREF_QUICK_RETURN_MODE, mode).commit()
 }
@@ -712,6 +705,8 @@ class SettingsBridge(
         fun openModelDocument(modelId: String)
         /** Launch ACTION_OPEN_DOCUMENT for a local keyboard ZIP package. */
         fun openKeyboardDocument() = Unit
+        /** Launch ACTION_OPEN_DOCUMENT for a loadable keyboard package. */
+        fun openKeyboardAddonDocument() = Unit
         /** Launch ACTION_OPEN_DOCUMENT for a rime .dict.yaml lexicon import. */
         fun openDictDocument() = Unit
         /** Launch ACTION_OPEN_DOCUMENT for a custom key sound file (#30-2). */
@@ -724,6 +719,10 @@ class SettingsBridge(
         fun openFlypyDocument() = Unit
         /** Launch ACTION_CREATE_DOCUMENT for the userdata backup (userdata.md §1). */
         fun createBackupDocument() = Unit
+        /** Launch ACTION_CREATE_DOCUMENT for an exported AI keyboard ZIP.
+         *  operationId 由 Activity 保存并在回调时带回，防止进程重建后
+         *  旧选择器写入另一块键盘的导出。 */
+        fun createKeyboardDraftDocument(name: String, operationId: String) = Unit
         /** Launch ACTION_OPEN_DOCUMENT for a userdata backup file. */
         fun openBackupDocument() = Unit
         fun addImeShortcut() = Unit
@@ -812,6 +811,15 @@ class SettingsBridge(
         }
     }
 
+    /** 随包键盘 seed / 其他入口改了键盘列表：设置页开着时要重推
+     *  state，否则安装卡/列表停在旧快照（外挂行不出现）。 */
+    private val keyboardPrefsListener = object : android.content.BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: android.content.Intent?) {
+            if (intent?.action != ACTION_KEYBOARD_PREFS_CHANGED || closed) return
+            pushState()
+        }
+    }
+
     init {
         uiPreferences.registerOnSharedPreferenceChangeListener(uiLanguageListener)
         asrPrefs().registerOnSharedPreferenceChangeListener(asrStateListener)
@@ -819,6 +827,12 @@ class SettingsBridge(
             context,
             customPhrasesListener,
             android.content.IntentFilter(ACTION_CUSTOM_PHRASES_CHANGED),
+            androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
+        androidx.core.content.ContextCompat.registerReceiver(
+            context,
+            keyboardPrefsListener,
+            android.content.IntentFilter(ACTION_KEYBOARD_PREFS_CHANGED),
             androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED,
         )
     }
@@ -878,10 +892,26 @@ class SettingsBridge(
     fun release() = synchronized(lifecycleLock) {
         if (closed) return
         backgroundImages.close()
-        closed = true
+        // 关门与占槽同一临界区：release 先到则新请求得到明确终态，
+        // 请求先到则被这里取消；不会留下没人释放的在途槽。
+        synchronized(agentCommitLock) {
+            closed = true
+            // 只取消本桥发起的请求；Activity 重建后新桥的在途请求不能被旧桥误杀。
+            agentOwnedRequest?.let { owned ->
+                agentCancelled[owned] = true
+                agentCommitted.remove(owned)
+                val current = agentInFlight.get()
+                if (current == owned) agentInFlight.compareAndSet(current, null)
+                agentConnection.get()?.takeIf { it.requestId == owned }?.let {
+                    if (agentConnection.compareAndSet(it, null)) it.conn.disconnect()
+                }
+                agentOwnedRequest = null
+            }
+        }
         uiPreferences.unregisterOnSharedPreferenceChangeListener(uiLanguageListener)
         asrPrefs().unregisterOnSharedPreferenceChangeListener(asrStateListener)
         runCatching { context.unregisterReceiver(customPhrasesListener) }
+        runCatching { context.unregisterReceiver(keyboardPrefsListener) }
         modelDownloadGate.cancelPending()
         invalidatePendingInstall()
         modelDownloadNetwork?.close()
@@ -971,7 +1001,6 @@ class SettingsBridge(
                 put("total", total)
             })
             .put("dpScheme", com.feelime.ime.engine.DoublePinyinScheme.resolve(context))
-            .put("kbLayout", readKbLayout(context))
             .put("spaceHoldTap", readSpaceHoldTap(context))
             .put("spaceHoldText", readSpaceHoldText(context))
             .put("voiceOnSpace", readVoiceOnSpace(context))
@@ -1632,6 +1661,28 @@ class SettingsBridge(
      * IME 在当前双拼会话上换 schema 重建；hello 会把新方案推给键盘。 */
     @JavascriptInterface
     fun setDoublePinyinScheme(value: String, token: String) = guarded(token) {
+        // 当前键盘是双拼外挂时，方案必须落在它声明的 variants 里；否则
+        // 广播后会话重建会 SCHEME_UNSUPPORTED 并降级英文（用户看起来
+        // 是「改个方案输入法坏了」）。拒绝并保留原方案。
+        val currentId = readCurrentKeyboardId(context)
+        val currentAddon = com.feelime.ime.engine.KeyboardCatalog.addonId(currentId)
+            ?.let { com.feelime.ime.engine.KeyboardAddonStore.find(context, it) }
+        if (currentAddon != null && currentAddon.inputMode == com.feelime.ime.engine.InputMode.DOUBLE_PINYIN &&
+            value !in currentAddon.variants
+        ) {
+            pushEvent(
+                JSONObject()
+                    .put("type", "dpSchemeError")
+                    .put("code", "SCHEME_UNSUPPORTED")
+                    .put("message", t(
+                        context,
+                        "当前键盘不支持该双拼方案：${currentAddon.variants.keys.joinToString("、")}",
+                        "This keyboard supports only: ${currentAddon.variants.keys.joinToString(", ")}",
+                    )),
+            )
+            pushState()
+            return@guarded
+        }
         if (!com.feelime.ime.engine.DoublePinyinScheme.set(context, value)) {
             pushEvent(
                 JSONObject()
@@ -1724,18 +1775,6 @@ class SettingsBridge(
         pushState()
     }
 
-    /** 字母键盘布局（"26"|"14"，拼音/双拼/英文生效）：设置页唯一入口。
-     *  写 pref + 广播让键盘 hello 回流重渲染。 */
-    @JavascriptInterface
-    fun setKbLayout(value: String, token: String) = guarded(token) {
-        if (value !in listOf("26", "14")) return@guarded
-        context.getSharedPreferences(KEYBOARD_PREFS_FILE, Context.MODE_PRIVATE)
-            .edit().putString(PREF_KB_LAYOUT, value).commit()
-        context.sendBroadcast(
-            Intent(ACTION_KEYBOARD_PREFS_CHANGED).setPackage(context.packageName),
-        )
-        pushState()
-    }
 
     /** 全拼模糊音分组开关（issue #2）：位掩码落盘并广播，IME 在当前全拼
      * 会话上按新掩码物化 prism 换 schema 重建。掩码由设置页按组合成。 */
@@ -1800,7 +1839,7 @@ class SettingsBridge(
      *  的引擎成功落地点维护，JS 不再写）。 */
     @JavascriptInterface
     fun setQuickReturnMode(mode: String, token: String) = guarded(token) {
-        if (mode !in QUICK_RETURN_MODES) return@guarded
+        if (!quickReturnValid(context, mode)) return@guarded
         writeQuickReturnMode(context, mode)
     }
 
@@ -3152,6 +3191,344 @@ class SettingsBridge(
         host.openKeyboardDocument()
     }
 
+    // ---- loadable keyboards (独立键盘包) --------------------------------
+
+    private class PendingAddonInstall(
+        val zip: File,
+        val id: String,
+        val source: String,
+        val kind: String = "signature",
+        val oldVersion: String = "",
+        val newVersion: String = "",
+    )
+
+    private var pendingAddonInstall: PendingAddonInstall? = null
+
+    private fun pushAddonError(code: String, detail: String) {
+        pushEvent(
+            JSONObject()
+                .put("type", "keyboardAddonError")
+                .put("code", code)
+                .put("message", detail),
+        )
+    }
+
+    /** 选中键盘（内置 id 或 `addon:<pkgId>`）。只写偏好并广播；运行中的
+     *  IME 通过配置对比重建会话，设置页自己刷新状态。 */
+    @JavascriptInterface
+    fun selectKeyboard(id: String, token: String) = guarded(token) {
+        val descriptor = com.feelime.ime.engine.KeyboardCatalog.find(context, id)
+        if (descriptor == null) {
+            pushAddonError("UNKNOWN_KEYBOARD", id)
+            return@guarded
+        }
+        if (descriptor.unavailable != null) {
+            pushAddonError("KEYBOARD_UNAVAILABLE", descriptor.unavailable)
+            return@guarded
+        }
+        if (descriptor.addon &&
+            descriptor.inputMode == com.feelime.ime.engine.InputMode.DOUBLE_PINYIN
+        ) {
+            val addon = descriptor.addonData ?: return@guarded
+            val scheme = com.feelime.ime.engine.DoublePinyinScheme.resolve(context)
+            if (scheme !in addon.variants) {
+                val only = com.feelime.ime.engine.KeyboardCatalog.onlyScheme(addon)
+                if (only == null) {
+                    pushAddonError(
+                        "SCHEME_UNSUPPORTED",
+                        addon.variants.keys.joinToString(","),
+                    )
+                    return@guarded
+                }
+                com.feelime.ime.engine.DoublePinyinScheme.set(context, only)
+                context.sendBroadcast(
+                    Intent(ACTION_DP_SCHEME_CHANGED).setPackage(context.packageName),
+                )
+            }
+        }
+        writeCurrentKeyboardId(context, id)
+        // 模式与键盘 id 同源落盘：设置页换键盘可能同时换模式
+        // （Direct ⇄ 14 键全拼），只写 id 会让冷启动读到旧模式。
+        context.getSharedPreferences(
+            com.feelime.ime.engine.DoublePinyinScheme.PREF_FILE, Context.MODE_PRIVATE,
+        ).edit().putString("selected_input_mode", descriptor.inputMode.name).commit()
+        context.sendBroadcast(
+            Intent(ACTION_KEYBOARD_PREFS_CHANGED).setPackage(context.packageName),
+        )
+        pushState()
+    }
+
+    @JavascriptInterface
+    fun deleteKeyboardAddon(id: String, token: String) = guarded(token) {
+        val addon = com.feelime.ime.engine.KeyboardAddonStore.find(context, id)
+        if (addon == null) {
+            pushAddonError("NOT_INSTALLED", id)
+            return@guarded
+        }
+        val addonKeyboardId = "addon:$id"
+        if (readCurrentKeyboardId(context) == addonKeyboardId) {
+            writeCurrentKeyboardId(context, addon.inputMode.wireName)
+        }
+        KeyboardSelectionStore.remove(context, addonKeyboardId)
+        com.feelime.ime.engine.KeyboardAddonStore.delete(context, id)
+        context.sendBroadcast(
+            Intent(ACTION_KEYBOARD_PREFS_CHANGED).setPackage(context.packageName),
+        )
+        pushEvent(
+            JSONObject()
+                .put("type", "keyboardAddonDeleted")
+                .put("id", addonKeyboardId),
+        )
+        pushState()
+    }
+
+    @JavascriptInterface
+    fun installKeyboardAddonFromUrl(url: String, token: String) = guarded(token) {
+        val trimmed = url.trim()
+        if (trimmed.isEmpty() || trimmed.length > 2048) {
+            pushAddonError("BAD_URL", "empty or too long")
+            return@guarded
+        }
+        worker.execute {
+            val tmp = File(context.cacheDir, "kb-addon-url-${System.nanoTime()}.zip")
+            try {
+                downloadAddon(trimmed, tmp)
+                installAddonFile(tmp, "url")
+            } catch (error: Throwable) {
+                tmp.delete()
+                val code = (error as? com.feelime.ime.engine.AddonException)?.code
+                    ?: "INSTALL_FAILED"
+                pushAddonError(code, error.message ?: error.javaClass.simpleName)
+            }
+        }
+    }
+
+    @JavascriptInterface
+    fun openKeyboardAddonDocument(token: String) = guarded(token) {
+        host.openKeyboardAddonDocument()
+    }
+
+    /** SetupActivity 的 SAF 回调：立即复制为私有临时文件，后续不依赖 URI。 */
+    fun installKeyboardAddonFromUri(uri: Uri) {
+        if (closed) return
+        worker.execute {
+            val tmp = File(context.cacheDir, "kb-addon-file-${System.nanoTime()}.zip")
+            try {
+                val stream = context.contentResolver.openInputStream(uri)
+                    ?: throw com.feelime.ime.engine.AddonException(
+                        "IO_ERROR", "selected document has no readable stream")
+                stream.use { input ->
+                    tmp.outputStream().use { output ->
+                        val buffer = ByteArray(64 * 1024)
+                        var total = 0L
+                        while (true) {
+                            val n = input.read(buffer)
+                            if (n < 0) break
+                            total += n
+                            if (total > 32L * 1024 * 1024) {
+                                throw com.feelime.ime.engine.AddonException(
+                                    "TOO_LARGE", "package exceeds the size limit")
+                            }
+                            output.write(buffer, 0, n)
+                        }
+                    }
+                }
+                installAddonFile(tmp, "file")
+            } catch (error: Throwable) {
+                tmp.delete()
+                val code = (error as? com.feelime.ime.engine.AddonException)?.code
+                    ?: "INSTALL_FAILED"
+                pushAddonError(code, error.message ?: error.javaClass.simpleName)
+            }
+        }
+    }
+
+    @JavascriptInterface
+    fun restoreBundledKeyboards(token: String) = guarded(token) {
+        worker.execute {
+            val added = runCatching {
+                com.feelime.ime.engine.KeyboardAddonStore.restoreBundled(context)
+            }.getOrElse {
+                pushAddonError("RESTORE_FAILED", it.message ?: it.javaClass.simpleName)
+                return@execute
+            }
+            context.sendBroadcast(
+                Intent(ACTION_KEYBOARD_PREFS_CHANGED).setPackage(context.packageName),
+            )
+            pushEvent(
+                JSONObject()
+                    .put("type", "keyboardAddonRestored")
+                    .put("count", added.size),
+            )
+            pushState()
+        }
+    }
+
+    @JavascriptInterface
+    fun confirmKeyboardAddonInstall(accept: Boolean, token: String) = guarded(token) {
+        val pending = pendingAddonInstall ?: return@guarded
+        pendingAddonInstall = null
+        if (!accept) {
+            pending.zip.delete()
+            return@guarded
+        }
+        worker.execute {
+            try {
+                installAddonFile(
+                    pending.zip, pending.source,
+                    acceptInvalidSignature = true, allowOverwrite = true,
+                )
+            } catch (error: Throwable) {
+                pending.zip.delete()
+                val code = (error as? com.feelime.ime.engine.AddonException)?.code
+                    ?: "INSTALL_FAILED"
+                pushAddonError(code, error.message ?: error.javaClass.simpleName)
+            }
+        }
+    }
+
+    @JavascriptInterface
+    fun confirmKeyboardAddonOverwrite(accept: Boolean, token: String) = guarded(token) {
+        val pending = pendingAddonInstall ?: return@guarded
+        if (pending.kind != "overwrite") return@guarded
+        pendingAddonInstall = null
+        if (!accept) {
+            pending.zip.delete()
+            return@guarded
+        }
+        worker.execute {
+            installAddonFile(pending.zip, pending.source, allowOverwrite = true)
+        }
+    }
+
+    private fun installAddonFile(
+        zip: File,
+        source: String,
+        acceptInvalidSignature: Boolean = false,
+        allowOverwrite: Boolean = false,
+    ) {
+        if (!allowOverwrite) {
+            // A new user-initiated install supersedes any pending prompt;
+            // the old temp file must not be confirmable later.
+            pendingAddonInstall?.zip?.delete()
+            pendingAddonInstall = null
+        }
+        try {
+            val peekId = com.feelime.ime.engine.KeyboardAddonStore.peekId(zip).orEmpty()
+            val previous = if (peekId.isEmpty()) null
+                else com.feelime.ime.engine.KeyboardAddonStore.find(context, peekId)
+            if (!allowOverwrite && previous != null) {
+                pendingAddonInstall = PendingAddonInstall(
+                    zip, peekId, source, "overwrite",
+                    previous.versionName,
+                    com.feelime.ime.engine.KeyboardAddonStore.peekVersionName(zip),
+                )
+                pushEvent(
+                    JSONObject()
+                        .put("type", "keyboardAddonOverwrite")
+                        .put("id", peekId)
+                        .put("name", previous.nameZh)
+                        .put("oldVersion", previous.versionName)
+                        .put("newVersion", pendingAddonInstall?.newVersion ?: ""),
+                )
+                return
+            }
+            val addon = com.feelime.ime.engine.KeyboardAddonStore.install(
+                context, zip, source, acceptInvalidSignature,
+            )
+            // 用户拍板：安装即启用、不切换当前键盘。
+            KeyboardSelectionStore.appendEnabled(context, "addon:${addon.id}")
+            context.sendBroadcast(
+                Intent(ACTION_KEYBOARD_PREFS_CHANGED).setPackage(context.packageName),
+            )
+            pushEvent(
+                JSONObject()
+                    .put("type", "keyboardAddonInstalled")
+                    .put("id", "addon:${addon.id}")
+                    .put("name", addon.nameZh)
+                    .put("versionCode", addon.versionCode)
+                    .put("versionName", addon.versionName)
+                    .put("signature", addon.signature),
+            )
+            pushState()
+        } catch (error: com.feelime.ime.engine.AddonException) {
+            if (error.code == "SIGNATURE_INVALID") {
+                pendingAddonInstall = PendingAddonInstall(
+                    zip, com.feelime.ime.engine.KeyboardAddonStore.peekId(zip).orEmpty(), source,
+                )
+                pushEvent(
+                    JSONObject()
+                        .put("type", "keyboardAddonSignature")
+                        .put("id", pendingAddonInstall?.id ?: "")
+                        .put("message", error.message),
+                )
+                return
+            }
+            zip.delete()
+            pushAddonError(error.code, error.message ?: "install failed")
+        } catch (error: Throwable) {
+            zip.delete()
+            pushAddonError("INSTALL_FAILED", error.message ?: error.javaClass.simpleName)
+        }
+        zip.delete()
+    }
+
+    private fun downloadAddon(urlText: String, target: File) {
+        val uri = URI(urlText)
+        if (uri.scheme?.lowercase() != "https") {
+            throw com.feelime.ime.engine.AddonException("BAD_URL", "only https URLs are allowed")
+        }
+        val connection = (uri.toURL().openConnection() as java.net.HttpURLConnection).apply {
+            connectTimeout = 15_000
+            readTimeout = 30_000
+            instanceFollowRedirects = true
+            setRequestProperty("User-Agent", "Feelime-Keyboard-Addon/1")
+        }
+        try {
+            val code = connection.responseCode
+            if (code !in 200..299) {
+                throw com.feelime.ime.engine.AddonException("HTTP_$code", "download failed")
+            }
+            if (connection.url.protocol?.lowercase() != "https") {
+                throw com.feelime.ime.engine.AddonException("BAD_URL", "redirected to a non-https URL")
+            }
+            val total = connection.contentLengthLong
+            if (total > 32L * 1024 * 1024) {
+                throw com.feelime.ime.engine.AddonException("TOO_LARGE", "package exceeds the size limit")
+            }
+            var written = 0L
+            var lastPercent = -1
+            connection.inputStream.use { input ->
+                target.outputStream().use { output ->
+                    val buffer = ByteArray(64 * 1024)
+                    while (true) {
+                        val n = input.read(buffer)
+                        if (n < 0) break
+                        written += n
+                        if (written > 32L * 1024 * 1024) {
+                            throw com.feelime.ime.engine.AddonException(
+                                "TOO_LARGE", "package exceeds the size limit")
+                        }
+                        output.write(buffer, 0, n)
+                        if (total > 0) {
+                            val percent = ((written * 100) / total).toInt()
+                            if (percent != lastPercent) {
+                                lastPercent = percent
+                                pushEvent(
+                                    JSONObject()
+                                        .put("type", "keyboardAddonProgress")
+                                        .put("percent", percent),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        } finally {
+            connection.disconnect()
+        }
+    }
+
     @JavascriptInterface
     fun addImeShortcut(token: String) = guarded(token) { host.addImeShortcut() }
 
@@ -3861,25 +4238,11 @@ class SettingsBridge(
             )
             return@guarded
         }
-        val values = JSONObject()
-            .put("feelime_menu_modes", menuJson)
-            .put("feelime_quick_pair", pairJson)
-        if (orderJson.isNotEmpty()) values.put("feelime_mode_order", orderJson)
-        // 读-合并-写整段上锁（与键盘侧 pushStores 串行，P2-6）：不锁的话
-        // 键盘握手全量重推与这里的写交错会互相丢键。
-        synchronized(StoreMirrorLock) {
-            val mirror = storesMirror()
-            val merged = mirror.optJSONObject("values") ?: JSONObject()
-            for (key in values.keys()) merged.put(key, values.get(key))
-            com.feelime.ime.backup.AndroidPrefs(context).put(
-                com.feelime.ime.backup.UserdataBackup.WEBVIEW_PREFS,
-                com.feelime.ime.backup.UserdataBackup.WEBVIEW_KEY,
-                JSONObject()
-                    .put("rev", mirror.optInt("rev", 0) + 1)
-                    .put("values", merged)
-                    .toString(),
-            )
-        }
+        // 与安装/删除共用同一份原生镜像（KeyboardSelectionStore 内部
+        // 串行），避免设置页写与键盘握手全量重推交错丢键。
+        KeyboardSelectionStore.replaceValues(
+            context, menuJson, pairJson, orderJson.ifEmpty { null },
+        )
         context.sendBroadcast(
             Intent(ACTION_KEYBOARD_PREFS_CHANGED).setPackage(context.packageName),
         )
@@ -3887,11 +4250,17 @@ class SettingsBridge(
     }
 
     private fun keyboardsState(): JSONObject {
-        val values = storesMirror().optJSONObject("values") ?: JSONObject()
+        val values = KeyboardSelectionStore.values(context)
+        val current = readCurrentKeyboardId(context)
         return JSONObject()
             .put("menuModes", values.optString("feelime_menu_modes", ""))
             .put("quickPair", values.optString("feelime_quick_pair", ""))
             .put("modeOrder", values.optString("feelime_mode_order", ""))
+            .put("currentId", current)
+            .put(
+                "items",
+                com.feelime.ime.engine.KeyboardCatalog.catalogJson(context, current),
+            )
     }
 
     /** webview stores 原生镜像（与 ImeBridge.pushStores 同一存储）。 */
@@ -4228,6 +4597,1041 @@ class SettingsBridge(
 
     // ---- plumbing --------------------------------------------------------
 
+    // ---- AI 键盘设计 Agent ----
+
+    /** 本桥发起的请求号：Activity 销毁只取消自己的在途请求。 */
+    private var agentOwnedRequest: String? = null
+
+    private fun tokenOk(token: String): Boolean =
+        !closed && pageToken.isNotEmpty() && token == pageToken
+
+    @JavascriptInterface
+    fun getAgentProvider(token: String): String {
+        if (!tokenOk(token)) return ""
+        val active = com.feelime.ime.agent.AgentProviderStore.read(context)
+        val providers = com.feelime.ime.agent.AgentProviderStore.providers(context)
+        return providerJson(active).apply {
+            put("providers", JSONArray().apply {
+                providers.forEach { put(providerJson(it)) }
+            })
+        }.toString()
+    }
+
+    private fun providerJson(
+        provider: com.feelime.ime.agent.AgentProvider,
+    ): JSONObject = JSONObject()
+        .put("id", provider.id)
+        .put("name", provider.label)
+        .put("baseUrl", provider.baseUrl)
+        .put("endpoint", provider.endpoint)
+        .put("model", provider.model)
+        .put("protocol", provider.protocol)
+        .put("models", JSONArray().apply { provider.models.forEach { put(it) } })
+        .put("contextSize", provider.contextSize)
+        .put("maxOutput", provider.maxOutput)
+        .put("hasKey", provider.hasKey)
+        .put(
+            "credentialState",
+            com.feelime.ime.agent.AgentProviderStore.credentialState(
+                context, provider.id, provider.baseUrl,
+            ),
+        )
+        .put(
+            "keyPreview",
+            com.feelime.ime.agent.AgentProviderStore.keyPreview(
+                context, provider.id, provider.baseUrl,
+            ),
+        )
+
+    @JavascriptInterface
+    fun saveAgentProvider(payload: String, token: String) = guarded(token) {
+        try {
+            val obj = JSONObject(payload)
+            val models = ArrayList<String>()
+            obj.optJSONArray("models")?.let { arr ->
+                for (i in 0 until arr.length()) {
+                    arr.optString(i).trim().takeIf { it.isNotEmpty() }?.let { models.add(it) }
+                }
+            }
+            val provider = com.feelime.ime.agent.AgentProviderStore.save(
+                context,
+                obj.optString("id"),
+                obj.optString("name"),
+                obj.optString("baseUrl"),
+                obj.optString("model"),
+                obj.optInt("contextSize", 8192),
+                obj.optInt("maxOutput", 1024),
+                obj.optString("keyMode", "keep"),
+                obj.optString("apiKey"),
+                models,
+                obj.optString("keyOrigin"),
+                obj.optString("protocol", "openai"),
+            )
+            pushEvent(
+                JSONObject().put("type", "agentProviderSaved")
+                    .put("id", provider.id)
+                    .put("name", provider.label)
+                    .put("hasKey", provider.hasKey)
+                    .put("endpoint", provider.endpoint)
+                    .put("model", provider.model)
+                    .put("models", JSONArray().apply { provider.models.forEach { put(it) } }),
+            )
+        } catch (error: IllegalArgumentException) {
+            pushEvent(
+                JSONObject().put("type", "agentError")
+                    .put("code", error.message ?: "BAD_PROVIDER")
+                    .put("message", "provider settings are invalid"),
+            )
+        } catch (error: IllegalStateException) {
+            pushEvent(
+                JSONObject().put("type", "agentError")
+                    .put("code", "PROVIDER_UNSAVED")
+                    .put("message", error.message ?: "provider settings were not saved"),
+            )
+        }
+    }
+
+    @JavascriptInterface
+    fun deleteAgentProvider(id: String, token: String) = guarded(token) {
+        try {
+            val deleted = com.feelime.ime.agent.AgentProviderStore.delete(context, id)
+            pushEvent(
+                JSONObject().put("type", "agentProviderDeleted")
+                    .put("id", id).put("deleted", deleted),
+            )
+        } catch (error: IllegalStateException) {
+            pushEvent(
+                JSONObject().put("type", "agentError")
+                    .put("code", "PROVIDER_UNSAVED")
+                    .put("message", error.message ?: "provider was not deleted"),
+            )
+        }
+    }
+
+    @JavascriptInterface
+    fun setAgentModel(payload: String, token: String) = guarded(token) {
+        try {
+            val obj = JSONObject(payload)
+            val provider = com.feelime.ime.agent.AgentProviderStore.setModel(
+                context, obj.optString("providerId"), obj.optString("model"),
+            )
+            pushEvent(
+                JSONObject().put("type", "agentModelChanged")
+                    .put("providerId", provider.id)
+                    .put("providerName", provider.label)
+                    .put("model", provider.model)
+                    .put("models", JSONArray().apply { provider.models.forEach { put(it) } }),
+            )
+        } catch (error: IllegalArgumentException) {
+            pushEvent(
+                JSONObject().put("type", "agentError")
+                    .put("code", error.message ?: "BAD_MODEL")
+                    .put("message", "model is invalid"),
+            )
+        }
+    }
+
+    /** 连通性测试只读表单：不保存配置，也不带键面、历史或试打记录。 */
+    @JavascriptInterface
+    fun testAgentProvider(payload: String, token: String) = guarded(token) {
+        val obj = runCatching { JSONObject(payload) }.getOrNull() ?: return@guarded
+        val requestId = obj.optString("requestId").take(64)
+        val providerId = obj.optString("id")
+        val baseUrl = obj.optString("baseUrl")
+        val model = obj.optString("model").trim()
+        val contextSize = obj.optInt("contextSize", 8192)
+        val maxOutput = obj.optInt("maxOutput", 1024)
+        val keyMode = obj.optString("keyMode", "keep")
+        val typedKey = obj.optString("apiKey").trim()
+        val provider = try {
+            val normalized = com.feelime.ime.agent.AgentProviderStore.normalizeBaseUrl(baseUrl)
+            if (model.isEmpty() || model.length > 128) {
+                throw IllegalArgumentException("BAD_MODEL")
+            }
+            val protocol = obj.optString("protocol", "openai")
+            if (protocol !in setOf("openai", "anthropic")) {
+                throw IllegalArgumentException("BAD_PROTOCOL")
+            }
+            if (keyMode !in setOf("keep", "replace")) {
+                throw IllegalArgumentException("BAD_KEY_MODE")
+            }
+            val typedOrigin = obj.optString("keyOrigin").trim()
+            if (keyMode == "replace" &&
+                (typedOrigin.isEmpty() ||
+                    com.feelime.ime.agent.AgentProviderStore.originOf(typedOrigin) !=
+                    com.feelime.ime.agent.AgentProviderStore.originOf(normalized))
+            ) {
+                throw IllegalArgumentException("KEY_REBIND")
+            }
+            if (contextSize <= 0) throw IllegalArgumentException("BAD_CONTEXT")
+            if (maxOutput <= 0 || maxOutput >= contextSize) {
+                throw IllegalArgumentException("BAD_MAX_OUTPUT")
+            }
+            com.feelime.ime.agent.AgentProvider(
+                baseUrl = normalized,
+                model = model,
+                contextSize = contextSize,
+                maxOutput = maxOutput,
+                hasKey = true,
+                protocol = protocol,
+            )
+        } catch (error: IllegalArgumentException) {
+            pushEvent(
+                JSONObject().put("type", "agentProviderTested")
+                    .put("requestId", requestId).put("ok", false)
+                    .put("code", error.message ?: "BAD_PROVIDER"),
+            )
+            return@guarded
+        }
+        if (keyMode == "replace" && typedKey.length > 512) {
+            pushEvent(
+                JSONObject().put("type", "agentProviderTested")
+                    .put("requestId", requestId).put("ok", false).put("code", "BAD_KEY"),
+            )
+            return@guarded
+        }
+        val key = when (keyMode) {
+            "replace" -> typedKey.takeIf { it.isNotEmpty() }
+            else -> com.feelime.ime.agent.AgentProviderStore.apiKey(
+                context, providerId, expectedOrigin = provider.baseUrl,
+            )
+        }
+        if (key.isNullOrEmpty()) {
+            val hasAny = providerId.isNotEmpty() && com.feelime.ime.agent.AgentProviderStore
+                .find(context, providerId)?.hasKey == true
+            pushEvent(
+                JSONObject().put("type", "agentProviderTested")
+                    .put("requestId", requestId).put("ok", false)
+                    .put("code", if (hasAny) "KEY_REBIND" else "NO_KEY"),
+            )
+            return@guarded
+        }
+        agentWorker.execute {
+            if (closed) return@execute
+            try {
+                val latency = com.feelime.ime.agent.KeyboardAgent.probeProvider(provider, key)
+                pushEvent(
+                    JSONObject().put("type", "agentProviderTested")
+                        .put("requestId", requestId).put("ok", true)
+                        .put("latencyMs", latency).put("model", provider.model),
+                )
+            } catch (error: com.feelime.ime.agent.AgentException) {
+                pushEvent(
+                    JSONObject().put("type", "agentProviderTested")
+                        .put("requestId", requestId).put("ok", false)
+                        .put("code", error.code).put("message", error.message ?: error.code),
+                )
+            } catch (error: Throwable) {
+                pushEvent(
+                    JSONObject().put("type", "agentProviderTested")
+                        .put("requestId", requestId).put("ok", false)
+                        .put("code", "NETWORK")
+                        .put("message", error.javaClass.simpleName),
+                )
+            }
+        }
+    }
+
+    // ---- 草稿（多键盘） ----
+
+    @JavascriptInterface
+    fun listKeyboardDrafts(token: String): String {
+        if (!tokenOk(token)) return "[]"
+        return runCatching {
+            JSONArray().apply {
+                com.feelime.ime.agent.KeyboardDraftStore.list(context).forEach {
+                    put(draftSummary(it))
+                }
+            }.toString()
+        }.getOrElse { "[]" }
+    }
+
+    @JavascriptInterface
+    fun getKeyboardTemplate(kind: String, token: String): String {
+        if (!tokenOk(token)) return ""
+        return runCatching {
+            JSONObject()
+                .put("kind", kind)
+                .put(
+                    "layout",
+                    com.feelime.ime.agent.KeyboardTemplates.layout(kind),
+                )
+                .toString()
+        }.getOrElse { "" }
+    }
+
+    @JavascriptInterface
+    fun openKeyboardDraftById(draftId: String, token: String): String {
+        if (!tokenOk(token)) return ""
+        // 与 worker 的「写日志→提交→写会话」同一把事务锁：恢复不会在
+        // 中间插队，避免同一轮被补写两次或删掉在途日志。锁内重读草稿，
+        // 不用锁外快照判断 rev（worker 可能刚提交完）。
+        val draft = synchronized(agentCommitLock) {
+            val current = com.feelime.ime.agent.KeyboardDraftStore.load(context, draftId)
+                ?: return ""
+            com.feelime.ime.agent.AgentTurnJournal.recover(context, current)
+            current
+        }
+        val session = com.feelime.ime.agent.KeyboardAgentSessionStore.load(context, draftId)
+        com.feelime.ime.agent.KeyboardDraftStore.markOpened(context, draftId)
+        return JSONObject()
+            .put("draft", draft.toJson().put("packageId", draft.packageId))
+            .put("session", session.toJson())
+            .put("installed", installedJson(draft) ?: JSONObject.NULL)
+            .toString()
+    }
+
+    @JavascriptInterface
+    fun createKeyboardDraft(payload: String, token: String): String {
+        if (!tokenOk(token)) return ""
+        return try {
+            val obj = JSONObject(payload)
+            val kind = obj.optString("kind", com.feelime.ime.agent.KeyboardTemplates.BLANK)
+            val parentId = obj.optString("parentId")
+            val source = obj.optString("source", kind)
+            val copy = kind == com.feelime.ime.agent.KeyboardTemplates.COPY
+            val parent = if (copy) {
+                com.feelime.ime.agent.KeyboardDraftStore.load(context, parentId)
+                    ?: throw com.feelime.ime.agent.AgentException(
+                        "NOT_FOUND", "the source keyboard no longer exists",
+                    )
+            } else null
+            val fallback = if (parent != null) {
+                val zh = com.feelime.ime.agent.KeyboardDraftStore.cleanName(parent.nameZh)
+                val en = com.feelime.ime.agent.KeyboardDraftStore.cleanName(parent.nameEn)
+                (zh.ifEmpty { "AI 键盘" }) to (en.ifEmpty { "AI Keyboard" })
+            } else {
+                com.feelime.ime.agent.KeyboardTemplates.defaultName(kind)
+            }
+            val typed = com.feelime.ime.agent.KeyboardDraftStore.cleanName(
+                obj.optString("name"),
+            )
+            val nameZh = typed.ifEmpty { fallback.first }
+            val nameEn = typed.ifEmpty { fallback.second }
+            val typedShort = com.feelime.ime.agent.KeyboardDraftStore.cleanShort(
+                obj.optString("short"),
+            )
+            val shortZh = typedShort.ifEmpty {
+                com.feelime.ime.agent.KeyboardDraftStore.shortForm(nameZh)
+            }
+            val shortEn = typedShort.ifEmpty {
+                com.feelime.ime.agent.KeyboardDraftStore.shortForm(nameEn)
+            }
+            val now = System.currentTimeMillis()
+            val layout = parent?.layout
+                ?: com.feelime.ime.agent.KeyboardTemplates.layout(kind)
+            val inputMode = parent?.inputMode
+                ?: com.feelime.ime.agent.KeyboardTemplates.inputMode(kind)
+            val engineBase = parent?.engineBase
+                ?: com.feelime.ime.agent.KeyboardTemplates.engineBase(kind)
+            val draft = com.feelime.ime.agent.KeyboardDraft(
+                draftId = java.util.UUID.randomUUID().toString(),
+                rev = 1,
+                nameZh = nameZh,
+                nameEn = nameEn,
+                shortZh = shortZh,
+                shortEn = shortEn,
+                versionCode = 1,
+                layout = layout,
+                undo = null,
+                createdAt = now,
+                updatedAt = now,
+                sourceKind = if (source.isNotEmpty()) source else kind,
+                parentDraftId = parent?.draftId,
+                inputMode = inputMode,
+                engineBase = engineBase,
+                engineGroups = parent?.engineGroups
+                    ?: if (engineBase.isNotEmpty()) {
+                        com.feelime.ime.agent.KeyboardTemplates.engineGroups(layout)
+                    } else {
+                        emptyList()
+                    },
+            )
+            com.feelime.ime.agent.KeyboardDraftStore.create(context, draft)
+            val session = com.feelime.ime.agent.KeyboardAgentSessionStore.load(
+                context, draft.draftId,
+            )
+            com.feelime.ime.agent.KeyboardDraftStore.markOpened(context, draft.draftId)
+            pushEvent(
+                JSONObject().put("type", "keyboardDraftCreated")
+                    .put("summary", draftSummary(draft)),
+            )
+            JSONObject()
+                .put("draft", draft.toJson().put("packageId", draft.packageId))
+                .put("session", session.toJson())
+                .put("installed", JSONObject.NULL)
+                .toString()
+        } catch (error: com.feelime.ime.agent.AgentException) {
+            pushEvent(
+                JSONObject().put("type", "agentError")
+                    .put("code", error.code).put("message", error.message ?: error.code),
+            )
+            ""
+        } catch (error: Throwable) {
+            pushEvent(
+                JSONObject().put("type", "agentError")
+                    .put("code", "DRAFT_FAILED")
+                    .put("message", error.javaClass.simpleName),
+            )
+            ""
+        }
+    }
+
+    @JavascriptInterface
+    fun renameKeyboardDraft(payload: String, token: String): String {
+        if (!tokenOk(token)) return ""
+        return try {
+            val obj = JSONObject(payload)
+            val draft = com.feelime.ime.agent.KeyboardDraftStore.rename(
+                context,
+                obj.optString("draftId"),
+                obj.optInt("baseRev", 0),
+                obj.optString("name"),
+                obj.optString("short"),
+            ) ?: throw com.feelime.ime.agent.AgentException(
+                "STALE_REV", "the draft changed before the rename",
+            )
+            pushEvent(
+                JSONObject().put("type", "keyboardDraftChanged")
+                    .put("draft", draft.toJson().put("packageId", draft.packageId))
+                    .put("renamed", true),
+            )
+            draft.toJson().put("packageId", draft.packageId).toString()
+        } catch (error: com.feelime.ime.agent.AgentException) {
+            pushEvent(
+                JSONObject().put("type", "agentError")
+                    .put("code", error.code).put("message", error.message ?: error.code),
+            )
+            ""
+        } catch (error: Throwable) {
+            pushEvent(
+                JSONObject().put("type", "agentError")
+                    .put("code", "RENAME_FAILED")
+                    .put("message", error.javaClass.simpleName),
+            )
+            ""
+        }
+    }
+
+    @JavascriptInterface
+    fun deleteKeyboardDraftById(payload: String, token: String) = guarded(token) {
+        val obj = runCatching { JSONObject(payload) }.getOrNull() ?: return@guarded
+        val draftId = obj.optString("draftId")
+        val draft = com.feelime.ime.agent.KeyboardDraftStore.load(context, draftId)
+        val packageId = draft?.packageId
+        if (com.feelime.ime.agent.KeyboardDraftStore.delete(context, draftId)) {
+            pushEvent(
+                JSONObject().put("type", "keyboardDraftDeleted")
+                    .put("draftId", draftId)
+                    .put("packageId", packageId ?: ""),
+            )
+        }
+    }
+
+    @JavascriptInterface
+    fun undoKeyboardDraftById(payload: String, token: String) = guarded(token) {
+        val obj = runCatching { JSONObject(payload) }.getOrNull() ?: return@guarded
+        val draftId = obj.optString("draftId")
+        val restored = com.feelime.ime.agent.KeyboardDraftStore.undo(
+            context, draftId, obj.optInt("baseRev", 0),
+        )
+        if (restored == null) {
+            pushEvent(
+                JSONObject().put("type", "keyboardAgentError")
+                    .put("draftId", draftId)
+                    .put("code", "NO_UNDO").put("message", "nothing to undo"),
+            )
+            return@guarded
+        }
+        pushEvent(
+            JSONObject().put("type", "keyboardDraftChanged")
+                .put("draft", restored.toJson().put("packageId", restored.packageId)),
+        )
+    }
+
+    private fun draftSummary(
+        draft: com.feelime.ime.agent.KeyboardDraft,
+    ): JSONObject = JSONObject()
+        .put("draftId", draft.draftId)
+        .put(
+            "name",
+            JSONObject().put("zh", draft.nameZh).put("en", draft.nameEn),
+        )
+        .put("rev", draft.rev)
+        .put("versionCode", draft.versionCode)
+        .put("exportVersion", draft.exportVersion)
+        .put("createdAt", draft.createdAt)
+        .put("updatedAt", draft.updatedAt)
+        .put("sourceKind", draft.sourceKind)
+        .put("packageId", draft.packageId)
+        .put("installed", installedJson(draft) ?: JSONObject.NULL)
+
+    private fun installedJson(
+        draft: com.feelime.ime.agent.KeyboardDraft,
+    ): JSONObject? = com.feelime.ime.engine.KeyboardAddonStore.find(context, draft.packageId)
+        ?.let {
+            JSONObject()
+                .put("versionCode", it.versionCode)
+                .put("versionName", it.versionName)
+                .put("current", it.versionCode == draft.exportVersion)
+        }
+
+    // ---- 对话 ----
+
+    @JavascriptInterface
+    fun sendKeyboardAgentTurn(payload: String, token: String) = guarded(token) {
+        val obj = runCatching { JSONObject(payload) }.getOrNull() ?: run {
+            pushEvent(
+                JSONObject().put("type", "agentError").put("code", "BAD_REQUEST")
+                    .put("message", "request payload is invalid"),
+            )
+            return@guarded
+        }
+        val requestId = obj.optString("requestId").take(64)
+        if (requestId.isEmpty()) return@guarded
+        val draftId = obj.optString("draftId")
+        val draft = com.feelime.ime.agent.KeyboardDraftStore.load(context, draftId) ?: run {
+            pushEvent(
+                JSONObject().put("type", "keyboardAgentError")
+                    .put("requestId", requestId).put("draftId", draftId)
+                    .put("code", "NOT_FOUND").put("message", "keyboard draft not found"),
+            )
+            return@guarded
+        }
+        val baseRev = obj.optInt("baseRev", -1)
+        val session = com.feelime.ime.agent.KeyboardAgentSessionStore.load(context, draftId)
+        val requestedSession = obj.optString("sessionId")
+        if (baseRev != draft.rev ||
+            (requestedSession.isNotEmpty() && requestedSession != session.sessionId)
+        ) {
+            pushEvent(
+                JSONObject().put("type", "keyboardAgentError")
+                    .put("requestId", requestId).put("draftId", draftId)
+                    .put("code", "STALE_REV")
+                    .put("message", "the draft changed before the request"),
+            )
+            return@guarded
+        }
+        // 占槽与 release 的 closed 标记共用同一临界区：要么请求被受理
+        // 并由 release 取消，要么 release 先关门、这里回一个明确的终态。
+        synchronized(agentCommitLock) {
+            if (closed) return@guarded
+            if (!agentInFlight.compareAndSet(null, requestId)) {
+                pushEvent(
+                    JSONObject().put("type", "keyboardAgentError")
+                        .put("requestId", requestId).put("draftId", draftId)
+                        .put("code", "BUSY")
+                        .put("message", "another request is still running"),
+                )
+                return@guarded
+            }
+            agentOwnedRequest = requestId
+            agentCancelled.remove(requestId)
+        }
+        val requestedModel = obj.optString("model").trim()
+        if (requestedModel.length > 128) {
+            clearAgentInFlight(requestId)
+            pushEvent(
+                JSONObject().put("type", "keyboardAgentError")
+                    .put("requestId", requestId).put("draftId", draftId)
+                    .put("code", "BAD_MODEL").put("message", "model is invalid"),
+            )
+            return@guarded
+        }
+        val userText = obj.optString("text").take(2000)
+        val interactions = obj.optJSONArray("interactions")
+        val submitted = runCatching {
+            agentWorker.execute {
+            try {
+                if (closed) return@execute
+                // 锁内重读草稿再恢复/取会话：锁外快照可能已被刚完成的
+                // 一轮提交超越；旧快照恢复会误删唯一的补写日志。
+                val pair = synchronized(agentCommitLock) {
+                    val fresh = com.feelime.ime.agent.KeyboardDraftStore.load(
+                        context, draftId,
+                    ) ?: throw com.feelime.ime.agent.AgentException(
+                        "NOT_FOUND", "keyboard draft not found",
+                    )
+                    if (fresh.rev != baseRev) {
+                        throw com.feelime.ime.agent.AgentException(
+                            "STALE_REV", "the draft changed before the request",
+                        )
+                    }
+                    com.feelime.ime.agent.AgentTurnJournal.recover(context, fresh)
+                    if (com.feelime.ime.agent.KeyboardDraftStore.pendingTurnFile(
+                            context, draftId,
+                        ).isFile
+                    ) {
+                        // 上一轮草稿已提交但会话没写成功；覆盖日志会丢
+                        // 掉唯一的补写依据，本轮必须等它恢复。
+                        throw com.feelime.ime.agent.AgentException(
+                            "SESSION_UNSAVED", "the previous turn is not saved yet",
+                        )
+                    }
+                    val loaded = com.feelime.ime.agent.KeyboardAgentSessionStore.load(
+                        context, draftId,
+                    )
+                    if (requestedSession.isNotEmpty() &&
+                        requestedSession != loaded.sessionId
+                    ) {
+                        throw com.feelime.ime.agent.AgentException(
+                            "STALE_REV", "the session changed before the request",
+                        )
+                    }
+                    fresh to loaded
+                }
+                val fresh = pair.first
+                val session = pair.second
+                // endpoint 与 key 在同一时刻取快照；key 还带 origin 校验——
+                // 请求期间重新保存配置不会把旧 key 发到新地址。
+                val providerBase = com.feelime.ime.agent.AgentProviderStore.read(context)
+                val provider = if (requestedModel.isNotEmpty()) {
+                    providerBase.withModel(requestedModel)
+                } else providerBase
+                val apiKey = com.feelime.ime.agent.AgentProviderStore.apiKey(
+                    context, provider.id, provider.baseUrl,
+                )
+                val turn = com.feelime.ime.agent.KeyboardAgent.runTurn(
+                    provider, apiKey, fresh, userText, session, interactions,
+                    isCancelled = {
+                        closed || agentCancelled.containsKey(requestId)
+                    },
+                    onConnection = { conn ->
+                        if (conn == null) {
+                            agentConnection.get()
+                                ?.takeIf { it.requestId == requestId }
+                                ?.let { agentConnection.compareAndSet(it, null) }
+                        } else {
+                            agentConnection.set(RequestConnection(requestId, conn))
+                            if (closed || agentCancelled.containsKey(requestId)) {
+                                conn.disconnect()
+                            }
+                        }
+                    },
+                    onProgress = { progress ->
+                        if (!closed) {
+                            pushEvent(
+                                JSONObject().put("type", "keyboardAgentProgress")
+                                    .put("requestId", requestId)
+                                    .put("draftId", draftId)
+                                    .put("event", progress),
+                            )
+                        }
+                    },
+                )
+                if (closed) return@execute
+                if (agentCancelled.remove(requestId) != null) return@execute
+                val finishedAt = System.currentTimeMillis()
+                // 恢复日志、草稿提交、会话追加、清日志共用同一个事务边界：
+                // 另一个桥/下一次打开不会在中间插入恢复，造成重复入账或
+                // 提前删掉唯一的恢复日志。
+                val outcome = synchronized(agentCommitLock) {
+                    runCatching {
+                        com.feelime.ime.agent.AgentTurnJournal.write(
+                            context, fresh, turn.draft, userText, turn.reply,
+                            requestId = requestId,
+                            sessionId = session.sessionId,
+                            at = finishedAt,
+                            durationMs = turn.durationMs,
+                            usage = turn.usage,
+                            toolCount = turn.tools.length(),
+                        )
+                    }.onFailure {
+                        throw com.feelime.ime.agent.AgentException(
+                            "SESSION_UNSAVED", "cannot persist the pending turn",
+                        )
+                    }
+                    val saved = com.feelime.ime.agent.KeyboardDraftStore.commit(
+                        context,
+                        draftId = draftId,
+                        baseRev = baseRev,
+                        candidate = turn.draft,
+                        isValid = {
+                            !closed && !agentCancelled.containsKey(requestId)
+                        },
+                    )
+                    if (saved == null) {
+                        com.feelime.ime.agent.AgentTurnJournal.clear(context, draftId)
+                        if (agentCancelled.containsKey(requestId)) return@execute
+                        runCatching {
+                            com.feelime.ime.agent.KeyboardAgentSessionStore.append(
+                                context, session, "user", userText, at = finishedAt,
+                            )
+                        }
+                        pushEvent(
+                            JSONObject().put("type", "keyboardAgentError")
+                                .put("requestId", requestId).put("draftId", draftId)
+                                .put("code", "STALE_REV")
+                                .put("message", "draft changed while the request was running"),
+                        )
+                        return@execute
+                    }
+                    // 停止晚到时用来区分「已提交」和「真取消」：页面据此
+                    // 决定试打记录是收回待发还是算已消费。
+                    agentCommitted.add(requestId)
+                    val withReply = try {
+                        com.feelime.ime.agent.KeyboardAgentSessionStore.appendTurn(
+                            context, session, userText, turn.reply,
+                            usage = turn.usage,
+                            durationMs = turn.durationMs,
+                            at = finishedAt,
+                            turnId = requestId,
+                            toolCount = turn.tools.length(),
+                        ).also { com.feelime.ime.agent.AgentTurnJournal.clear(context, draftId) }
+                    } catch (error: Throwable) {
+                        // 草稿已提交但会话写失败：通过 sessionSaved=false
+                        // 告知页面，不能假装历史已经保存。
+                        session
+                    }
+                    saved to withReply
+                }
+                val saved = outcome.first
+                val withReply = outcome.second
+                val sessionSaved = withReply !== session
+                val compacted = runCatching {
+                    val budget = com.feelime.ime.agent.KeyboardAgent.historyBudget(
+                        provider, saved, userText, interactions,
+                    )
+                    com.feelime.ime.agent.KeyboardAgentSessionStore.compact(
+                        context, withReply, budget,
+                    )
+                }.getOrDefault(withReply)
+                pushEvent(
+                    JSONObject().put("type", "keyboardAgentReply")
+                        .put("requestId", requestId)
+                        .put("draftId", draftId)
+                        .put("sessionId", compacted.sessionId)
+                        .put("baseRev", baseRev)
+                        .put("resultRev", saved.rev)
+                        .put("model", provider.model)
+                        .put("reply", turn.reply)
+                        .put("applied", turn.applied)
+                        .put("durationMs", turn.durationMs)
+                        .put("usage", JSONObject()
+                            .put("input", turn.usage.input)
+                            .put("output", turn.usage.output)
+                            .put("reportedCalls", turn.usage.reportedCalls)
+                            .put("missingCalls", turn.usage.missingCalls))
+                        .put("tools", turn.tools)
+                        .put("sessionSaved", sessionSaved)
+                        .put("draft", saved.toJson().put("packageId", saved.packageId))
+                        .put("session", compacted.toJson())
+                        .put("installed", installedJson(saved) ?: JSONObject.NULL),
+                )
+            } catch (error: com.feelime.ime.agent.AgentException) {
+                if (agentCancelled.remove(requestId) != null) return@execute
+                runCatching {
+                    com.feelime.ime.agent.KeyboardAgentSessionStore.append(
+                        context,
+                        com.feelime.ime.agent.KeyboardAgentSessionStore.load(
+                            context, draftId,
+                        ),
+                        "user", userText,
+                    )
+                }
+                pushEvent(
+                    JSONObject().put("type", "keyboardAgentError")
+                        .put("requestId", requestId).put("draftId", draftId)
+                        .put("code", error.code)
+                        .put("message", error.message ?: error.code),
+                )
+            } catch (error: Throwable) {
+                if (agentCancelled.remove(requestId) != null) return@execute
+                pushEvent(
+                    JSONObject().put("type", "keyboardAgentError")
+                        .put("requestId", requestId).put("draftId", draftId)
+                        .put("code", "AGENT_FAILED")
+                        .put("message", error.javaClass.simpleName),
+                )
+            } finally {
+                agentCommitted.remove(requestId)
+                clearAgentInFlight(requestId)
+            }
+            }
+        }.onFailure {
+            // executor 拒绝/提交前异常：占槽必须在这里收尾，否则桥会
+            // 永久 BUSY（worker 的 finally 还没机会运行）。
+            clearAgentInFlight(requestId)
+            pushEvent(
+                JSONObject().put("type", "keyboardAgentError")
+                    .put("requestId", requestId).put("draftId", draftId)
+                    .put("code", "AGENT_FAILED")
+                    .put("message", it.javaClass.simpleName),
+            )
+        }
+    }
+
+    /** 按值匹配并清在途标记：AtomicReference 的 CAS 比的是对象身份，
+     *  两次桥调用传进来的同值字符串不能直接当比较目标。 */
+    private fun clearAgentInFlight(requestId: String) {
+        val current = agentInFlight.get()
+        if (current != null && current == requestId) {
+            agentInFlight.compareAndSet(current, null)
+        }
+        if (agentOwnedRequest == requestId) agentOwnedRequest = null
+    }
+
+    @JavascriptInterface
+    fun stopKeyboardAgentTurn(requestId: String, token: String) = guarded(token) {
+        val id = requestId.take(64)
+        val committed = synchronized(agentCommitLock) {
+            val already = agentCommitted.remove(id)
+            agentCancelled[id] = true
+            already
+        }
+        clearAgentInFlight(id)
+        agentConnection.get()?.takeIf { it.requestId == id }?.let {
+            if (agentConnection.compareAndSet(it, null)) it.conn.disconnect()
+        }
+        pushEvent(
+            JSONObject().put("type", "keyboardAgentStopped")
+                .put("requestId", id)
+                .put("committed", committed),
+        )
+    }
+
+    @JavascriptInterface
+    fun compactKeyboardAgentSession(payload: String, token: String) = guarded(token) {
+        val obj = runCatching { JSONObject(payload) }.getOrNull() ?: return@guarded
+        val draftId = obj.optString("draftId")
+        val session = com.feelime.ime.agent.KeyboardAgentSessionStore.load(context, draftId)
+        val before = com.feelime.ime.agent.AgentCompaction.estimate(
+            session.summary, session.messages,
+        )
+        val compacted = try {
+            com.feelime.ime.agent.KeyboardAgentSessionStore.compact(
+                context, session, maxChars = 1200,
+            )
+        } catch (error: Throwable) {
+            pushEvent(
+                JSONObject().put("type", "agentError")
+                    .put("code", "COMPACT_FAILED")
+                    .put("message", error.javaClass.simpleName),
+            )
+            return@guarded
+        }
+        val after = com.feelime.ime.agent.AgentCompaction.estimate(
+            compacted.summary, compacted.messages,
+        )
+        pushEvent(
+            JSONObject().put("type", "keyboardAgentCompacted")
+                .put("draftId", draftId)
+                .put("session", compacted.toJson())
+                .put("removed", (session.messages.size - compacted.messages.size)
+                    .coerceAtLeast(0))
+                .put("beforeChars", before)
+                .put("afterChars", after),
+        )
+    }
+
+    @JavascriptInterface
+    fun installKeyboardDraftById(payload: String, token: String) = guarded(token) {
+        val obj = runCatching { JSONObject(payload) }.getOrNull() ?: return@guarded
+        val draftId = obj.optString("draftId")
+        val expectedRev = obj.optInt("rev", -1)
+        worker.execute {
+            try {
+                val draft = com.feelime.ime.agent.KeyboardDraftStore.load(context, draftId)
+                    ?: throw com.feelime.ime.agent.AgentException(
+                        "NOT_FOUND", "keyboard draft not found",
+                    )
+                if (expectedRev > 0 && draft.rev != expectedRev) {
+                    throw com.feelime.ime.agent.AgentException(
+                        "STALE_REV", "the draft changed before the install",
+                    )
+                }
+                val result = com.feelime.ime.agent.KeyboardDraftExporter.build(context, draft)
+                installAddonFile(result.zip, "agent")
+            } catch (error: com.feelime.ime.agent.AgentException) {
+                pushEvent(
+                    JSONObject().put("type", "keyboardAgentError")
+                        .put("draftId", draftId)
+                        .put("code", error.code).put("message", error.message),
+                )
+            } catch (error: Throwable) {
+                val code = (error as? com.feelime.ime.engine.AddonException)?.code
+                    ?: "INSTALL_FAILED"
+                pushEvent(
+                    JSONObject().put("type", "keyboardAgentError")
+                        .put("draftId", draftId)
+                        .put("code", code).put("message", error.message ?: code),
+                )
+            }
+        }
+    }
+
+    @JavascriptInterface
+    fun exportKeyboardDraftById(payload: String, token: String) = guarded(token) {
+        val obj = runCatching { JSONObject(payload) }.getOrNull() ?: return@guarded
+        val draftId = obj.optString("draftId")
+        val expectedRev = obj.optInt("rev", -1)
+        worker.execute {
+            try {
+                val draft = com.feelime.ime.agent.KeyboardDraftStore.load(context, draftId)
+                    ?: throw com.feelime.ime.agent.AgentException(
+                        "NOT_FOUND", "keyboard draft not found",
+                    )
+                if (expectedRev > 0 && draft.rev != expectedRev) {
+                    throw com.feelime.ime.agent.AgentException(
+                        "STALE_REV", "the draft changed before the export",
+                    )
+                }
+                val result = com.feelime.ime.agent.KeyboardDraftExporter.build(context, draft)
+                // 分享模式：不再走 SAF 建文件，而是落一份私有 cache 后
+                // 由系统分享面板让用户选择保存到文件或其他应用。
+                val dir = java.io.File(context.cacheDir, "exports").apply { mkdirs() }
+                dir.listFiles { file ->
+                    file.name.startsWith("feelime-keyboard-") && file.name.endsWith(".zip")
+                }?.forEach { stale ->
+                    // 只清理旧导出；正在分享的最近一份由系统立即消费。
+                    if (System.currentTimeMillis() - stale.lastModified() > 10 * 60_000L) {
+                        stale.delete()
+                    }
+                }
+                val stamp = System.currentTimeMillis()
+                val target = java.io.File(dir, "feelime-keyboard-$stamp-${result.fileName}")
+                result.zip.inputStream().use { input ->
+                    target.outputStream().use { output -> input.copyTo(output) }
+                }
+                result.zip.delete()
+                android.os.Handler(android.os.Looper.getMainLooper()).post {
+                    runCatching {
+                        val uri = FileProvider.getUriForFile(
+                            context, "${context.packageName}.files", target,
+                        )
+                        val send = Intent(Intent.ACTION_SEND).apply {
+                            type = "application/zip"
+                            putExtra(Intent.EXTRA_STREAM, uri)
+                            putExtra(Intent.EXTRA_SUBJECT, result.fileName)
+                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        }
+                        context.startActivity(
+                            Intent.createChooser(send, result.fileName)
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                        )
+                    }.onFailure { Log.w(TAG, "keyboard draft share failed", it) }
+                }
+                pushEvent(
+                    JSONObject().put("type", "keyboardDraftExported")
+                        .put("draftId", draftId)
+                        .put("fileName", result.fileName)
+                        .put("packageId", result.packageId)
+                        .put("sha256", result.bytesSha256),
+                )
+            } catch (error: com.feelime.ime.agent.AgentException) {
+                pushEvent(
+                    JSONObject().put("type", "keyboardAgentError")
+                        .put("draftId", draftId)
+                        .put("code", error.code).put("message", error.message),
+                )
+            } catch (error: Throwable) {
+                pushEvent(
+                    JSONObject().put("type", "keyboardAgentError")
+                        .put("draftId", draftId)
+                        .put("code", "EXPORT_FAILED")
+                        .put("message", error.message ?: "export failed"),
+                )
+            }
+        }
+    }
+
+    /** 用户在 CreateDocument 里取消：临时包立即回收并结束导出提示。
+     *  operationId 匹配才回收；迟到的旧回调用另一个导出的槽不能误删。 */
+    fun discardPendingDraftExport(operationId: String = "") {
+        val draftId: String
+        synchronized(exportLock) {
+            val ownerOp = pendingExportOperation.get() ?: loadPendingOperation(context)
+            // 缺失/过期 ID 对当前槽零影响：不能先清占位再核对归属，
+            // 否则迟到的旧回调能破坏正在等待的导出。
+            if (ownerOp.isEmpty() || operationId.isEmpty() || operationId != ownerOp) {
+                return
+            }
+            draftId = pendingDraftExporter.get()?.draftId
+                ?: loadPendingExport(context)?.draftId.orEmpty()
+            pendingDraftExporter.getAndSet(null)?.zip?.delete()
+            clearPendingExport(context)
+        }
+        pushEvent(
+            JSONObject().put("type", "keyboardDraftExportCancelled")
+                .put("operationId", operationId)
+                .put("draftId", draftId),
+        )
+    }
+
+    /** Activity 的 CreateDocument 回调（不经页面 token，与备份导出同语义）。 */
+    fun writeKeyboardDraftToUri(uri: Uri, operationId: String = "") {
+        val pending: com.feelime.ime.agent.KeyboardDraftExporter.Result
+        synchronized(exportLock) {
+            // 进程在选择器打开期间被回收时，companion 已丢；用落盘副本
+            // 收尾，但必须持有与当前槽严格相等的非空 operationId。
+            val ownerOp = pendingExportOperation.get() ?: loadPendingOperation(context)
+            if (ownerOp.isEmpty() || operationId.isEmpty() || operationId != ownerOp) {
+                pushEvent(
+                    JSONObject().put("type", "keyboardAgentError")
+                        .put("code", "EXPORT_STALE")
+                        .put("message", "this export is no longer active"),
+                )
+                return
+            }
+            pending = pendingDraftExporter.get() ?: loadPendingExport(context) ?: run {
+                clearPendingExport(context)
+                return
+            }
+            // 写入期间继续占着槽：下一次导出不能把它当孤儿清掉。
+            pendingDraftExporter.set(pending)
+            pendingExportOperation.set(operationId)
+        }
+        val submitted = runCatching {
+            worker.execute {
+            try {
+                context.contentResolver.openOutputStream(uri, "wt")?.use { output ->
+                    output.write(pending.bytes)
+                } ?: throw java.io.IOException("no output stream")
+                pushEvent(
+                    JSONObject().put("type", "keyboardDraftExported")
+                        .put("fileName", pending.fileName)
+                        .put("packageId", pending.packageId)
+                        .put("draftId", pending.draftId)
+                        .put("sha256", pending.bytesSha256),
+                )
+            } catch (error: Throwable) {
+                val code = (error as? com.feelime.ime.agent.AgentException)?.code
+                    ?: "EXPORT_FAILED"
+                pushEvent(
+                    JSONObject().put("type", "keyboardAgentError")
+                        .put("draftId", pending.draftId)
+                        .put("code", code)
+                        .put("message", error.message ?: "export failed"),
+                )
+            } finally {
+                synchronized(exportLock) {
+                    // 只清理仍属于本次 operation 的槽；同字节的新一轮
+                    // 导出不能被旧回调按 sha 误删。
+                    val owner = pendingExportOperation.get()
+                        ?: loadPendingOperation(context)
+                    if (owner == operationId) {
+                        pending.zip.delete()
+                        pendingDraftExporter.set(null)
+                        clearPendingExport(context)
+                    }
+                }
+            }
+            }
+        }.onFailure {
+            synchronized(exportLock) {
+                if ((pendingExportOperation.get() ?: loadPendingOperation(context)) ==
+                    operationId
+                ) {
+                    pending.zip.delete()
+                    pendingDraftExporter.set(null)
+                    clearPendingExport(context)
+                }
+            }
+        }
+        submitted.getOrNull()
+    }
+
+
     private fun guarded(token: String, body: () -> Unit) {
         if (closed) return
         if (pageToken.isEmpty() || token != pageToken) {
@@ -4237,7 +5641,139 @@ class SettingsBridge(
         body()
     }
 
+    /** 在途 HTTP 连接：取消/释放时直接断开，下一轮不必等旧请求 60s 读超时。 */
+    private data class RequestConnection(
+        val requestId: String,
+        val conn: java.net.HttpURLConnection,
+    )
+
     private companion object {
+        /** Agent 单飞与提交裁决放进程级：Activity 重建后新旧桥不会同时
+         *  写草稿/会话；worker 也常驻，旧桥销毁不杀新桥的请求。 */
+        val agentInFlight = java.util.concurrent.atomic.AtomicReference<String?>(null)
+        val agentCancelled = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
+        val agentCommitted = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+        val agentWorker: java.util.concurrent.ExecutorService =
+            java.util.concurrent.Executors.newSingleThreadExecutor { task ->
+                Thread(task, "feelime-kb-agent")
+            }
+        val agentConnection =
+            java.util.concurrent.atomic.AtomicReference<RequestConnection?>(null)
+        val agentCommitLock = Any()
+
+        /** Activity 重建后新桥仍要能完成已经打开的 CreateDocument：
+         *  待写结果放进程级静态，而不是某个 bridge 实例。 */
+        val pendingDraftExporter =
+            java.util.concurrent.atomic.AtomicReference<com.feelime.ime.agent.KeyboardDraftExporter.Result?>()
+        val pendingExportOperation =
+            java.util.concurrent.atomic.AtomicReference<String?>()
+        const val EXPORT_PREFS = "feelime_agent"
+        const val EXPORT_FILE = "export-pending.zip"
+
+        private fun exportPendingFile(context: android.content.Context): java.io.File =
+            java.io.File(
+                java.io.File(context.noBackupFilesDir, "keyboard-agent"),
+                EXPORT_FILE,
+            ).apply { parentFile?.mkdirs() }
+
+        val exportLock = Any()
+
+        /** 原子占用唯一的导出槽，并把待写字节落到私有目录。 */
+        private fun claimPendingExport(
+            context: android.content.Context,
+            result: com.feelime.ime.agent.KeyboardDraftExporter.Result,
+            operationId: String,
+        ): com.feelime.ime.agent.KeyboardDraftExporter.Result = synchronized(exportLock) {
+            if (pendingDraftExporter.get() != null || pendingExportOperation.get() != null) {
+                throw com.feelime.ime.agent.AgentException(
+                    "EXPORT_BUSY", "another export is still pending",
+                )
+            }
+            // 只有磁盘副本、没有内存占位 = 启动选择器前进程就退出了，
+            // 不可能还有回调；清掉孤儿，别让导出槽永久占用。
+            if (loadPendingExport(context) != null) {
+                clearPendingExport(context)
+            }
+            val target = try {
+                persistPendingExport(context, result, operationId)
+            } catch (error: Throwable) {
+                clearPendingExport(context)
+                throw error
+            }
+            // 落盘副本就绪后，cacheDir 里的临时包可以删；后续读写
+            // 都只认私有目录的副本。
+            result.zip.delete()
+            val pending = result.copy(zip = target)
+            pendingDraftExporter.set(pending)
+            pendingExportOperation.set(operationId)
+            pending
+        }
+
+        /** 落盘一份待写字节 + 元数据：选择器打开期间进程被杀也能收尾。 */
+        private fun persistPendingExport(
+            context: android.content.Context,
+            result: com.feelime.ime.agent.KeyboardDraftExporter.Result,
+            operationId: String,
+        ): java.io.File {
+            val target = exportPendingFile(context)
+            val tmp = java.io.File(target.parentFile, "$EXPORT_FILE.tmp")
+            tmp.outputStream().use { it.write(result.bytes) }
+            if (!tmp.renameTo(target)) {
+                tmp.delete()
+                throw java.io.IOException("cannot persist the pending export")
+            }
+            val saved = context.getSharedPreferences(EXPORT_PREFS, android.content.Context.MODE_PRIVATE)
+                .edit()
+                .putString("export_name", result.fileName)
+                .putString("export_package", result.packageId)
+                .putString("export_sha256", result.bytesSha256)
+                .putString("export_operation", operationId)
+                .putString("export_draft", result.draftId)
+                .commit()
+            if (!saved) throw java.io.IOException("cannot persist the export metadata")
+            return target
+        }
+
+        private fun loadPendingExport(
+            context: android.content.Context,
+        ): com.feelime.ime.agent.KeyboardDraftExporter.Result? {
+            val file = exportPendingFile(context)
+            if (!file.isFile) return null
+            val bytes = runCatching { file.readBytes() }.getOrNull() ?: return null
+            val prefs = context.getSharedPreferences(EXPORT_PREFS, android.content.Context.MODE_PRIVATE)
+            val sha = prefs.getString("export_sha256", "").orEmpty()
+            val actual = java.security.MessageDigest.getInstance("SHA-256")
+                .digest(bytes).joinToString("") { "%02x".format(it) }
+            if (sha.isEmpty() || sha != actual) {
+                clearPendingExport(context)
+                return null
+            }
+            return com.feelime.ime.agent.KeyboardDraftExporter.Result(
+                zip = file,
+                fileName = prefs.getString("export_name", "").orEmpty().ifEmpty { "keyboard.zip" },
+                packageId = prefs.getString("export_package", "").orEmpty(),
+                bytesSha256 = sha,
+                bytes = bytes,
+                draftId = prefs.getString("export_draft", "").orEmpty(),
+            )
+        }
+
+        private fun loadPendingOperation(context: android.content.Context): String =
+            context.getSharedPreferences(EXPORT_PREFS, android.content.Context.MODE_PRIVATE)
+                .getString("export_operation", "").orEmpty()
+
+        private fun clearPendingExport(context: android.content.Context) {
+            exportPendingFile(context).delete()
+            pendingExportOperation.set(null)
+            context.getSharedPreferences(EXPORT_PREFS, android.content.Context.MODE_PRIVATE)
+                .edit()
+                .remove("export_name")
+                .remove("export_package")
+                .remove("export_sha256")
+                .remove("export_operation")
+                .remove("export_draft")
+                .apply()
+        }
         const val TAG = "FeelimeSettings"
         const val DEFAULT_GITHUB_SOURCE = "https://github.com/feelime/feelime"
         const val STATE_AUTO_CHECK_ENABLED = "update_auto_check_enabled"

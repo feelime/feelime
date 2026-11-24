@@ -420,12 +420,214 @@ const I18N = {
     "input.double.badge": "\u8F93\u5165",
     "input.double.scheme": "\u65B9\u6848",
     "input.double.hint": "\u952E\u76D8\u5207\u5230\u300C\u53CC\u62FC\u300D\u6A21\u5F0F\u540E\u6309\u6240\u9009\u65B9\u6848\u51FA\u5B57\u3002",
-    "input.double.layout": "\u952E\u76D8\u5E03\u5C40",
-    "input.double.layoutHint": "14 \u952E\u628A\u76F8\u90BB\u4E24\u5B57\u6BCD\u5408\u5E76\u6210\u4E00\u4E2A\u952E\uFF0C\u6309\u4E0B\u53D1\u7EC4\u9996\u4EE3\u8868\u7801\uFF0C\u7531\u5F53\u524D\u53CC\u62FC\u65B9\u6848\u8FD8\u539F\u7EC4\u5185\u5B57\u6BCD\u3002",
-    "input.double.layout26": "26 \u952E",
-    "input.feel.kbLayout": "\u5B57\u6BCD\u952E\u76D8\u5E03\u5C40",
-    "input.feel.kbLayoutHint": "\u4F5C\u7528\u4E8E\u5168\u62FC\u4E0E\u53CC\u62FC\uFF1B14 \u952E\u628A\u76F8\u90BB\u4E24\u5B57\u6BCD\u5408\u5E76\u6210\u4E00\u4E2A\u952E\uFF0C\u6309\u4E0B\u53D1\u7EC4\u9996\u4EE3\u8868\u7801\uFF0C\u7531\u5F53\u524D\u65B9\u6848\u8FD8\u539F\u7EC4\u5185\u5B57\u6BCD\uFF08\u82F1\u6587\u7EF4\u6301 26 \u952E\uFF09\u3002",
-    "input.double.layout14": "14 \u952E",
+    "input.keyboards.install": "\u5B89\u88C5\u952E\u76D8",
+    "input.keyboards.restoreBundled": "\u6062\u590D\u968F\u5305\u952E\u76D8",
+    "input.keyboards.restoreBundledHint": "\u5220\u9664\u8FC7\u7684\u968F\u5305\u6F14\u793A\u952E\u76D8\u53EF\u4ECE\u8FD9\u91CC\u88C5\u56DE\uFF08\u4E0D\u4F1A\u81EA\u52A8\u5207\u6362\uFF09\u3002",
+    "input.keyboards.restoring": "\u6B63\u5728\u6062\u590D\u968F\u5305\u952E\u76D8\u2026",
+    "input.keyboards.restored": "\u968F\u5305\u952E\u76D8\u5DF2\u6062\u590D",
+    "input.keyboards.restoredCount": "\u5DF2\u6062\u590D {count} \u4E2A\u968F\u5305\u952E\u76D8",
+    "input.keyboards.restoredNone": "\u6CA1\u6709\u9700\u8981\u6062\u590D\u7684\u968F\u5305\u952E\u76D8",
+    "input.agent.title": "AI \u5B9A\u5236\u952E\u76D8",
+    "input.agent.open": "\u7528 AI \u5236\u4F5C\u952E\u76D8",
+    "input.agent.openHint": "\u76F4\u51FA\u3001\u5168\u62FC\u3001\u53CC\u62FC\u4E09\u79CD\u952E\u76D8\uFF1B\u63CF\u8FF0\u952E\u4F4D\u548C\u89D2\u6807\uFF0C\u9884\u89C8\u91CC\u8BD5\u6309\uFF0C\u518D\u5B89\u88C5\u6216\u5BFC\u51FA\u5206\u4EAB\u3002",
+    "input.agent.provider": "\u6A21\u578B\u670D\u52A1",
+    "input.agent.providerBadge": "OpenAI \u517C\u5BB9",
+    "input.agent.configured": "\u5DF2\u914D\u7F6E\u7684\u670D\u52A1\u5546",
+    "input.agent.configuredHint": "\u53EF\u4FDD\u5B58\u591A\u4E2A\u670D\u52A1\u5546\uFF1B\u5207\u6362\u540E\u7F16\u8F91\u5BF9\u5E94\u914D\u7F6E\u3002",
+    "input.agent.providerName": "\u540D\u79F0",
+    "input.agent.providerNameHint": "\u9884\u8BBE\u670D\u52A1\u5546\u9ED8\u8BA4\u586B identifier\uFF1B\u81EA\u5B9A\u4E49\u670D\u52A1\u5546\u8BF7\u624B\u52A8\u586B\u5199\u3002",
+    "input.agent.newProvider": "\uFF0B \u65B0\u5EFA\u670D\u52A1\u5546",
+    "input.agent.deleteProvider": "\u5220\u9664\u670D\u52A1\u5546",
+    "input.agent.deleteProviderConfirm": "\u5220\u9664\u8FD9\u4E2A\u670D\u52A1\u5546\u53CA\u5176\u5BC6\u94A5\uFF1F",
+    "input.agent.baseUrlHint": "HTTPS \u6839\u8DEF\u5F84\uFF0C\u4F8B\u5982 https://api.openai.com/v1\uFF1B\u8BF7\u6C42\u4F1A\u8FFD\u52A0 /chat/completions\u3002",
+    "input.agent.model": "\u6A21\u578B",
+    "input.agent.context": "\u4E0A\u4E0B\u6587\u5927\u5C0F",
+    "input.agent.contextHint": "\u8F93\u5165\u4E0E\u8F93\u51FA\u5408\u8BA1\u9884\u7B97\uFF08token\uFF09",
+    "input.agent.maxOutput": "\u5355\u6B21\u8F93\u51FA\u4E0A\u9650",
+    "input.agent.keyHint": "\u5DF2\u4FDD\u5B58\u7684\u5BC6\u94A5\u4F1A\u4EE5\u9996\u5C3E\u5404 4 \u4F4D\u9884\u586B\uFF1B\u6539\u52A8\u540E\u6309\u65B0\u5BC6\u94A5\u4FDD\u5B58",
+    "input.agent.endpoint": "\u8BF7\u6C42\u5730\u5740\uFF1A{url}",
+    "input.agent.keySaved": "\u5DF2\u4FDD\u5B58\u5BC6\u94A5\uFF1B\u7559\u7A7A\u4FDD\u6301\u4E0D\u53D8",
+    "input.agent.saveProvider": "\u4FDD\u5B58",
+    "input.agent.clearKey": "\u6E05\u9664\u5BC6\u94A5",
+    "input.agent.saved": "\u6A21\u578B\u670D\u52A1\u5DF2\u4FDD\u5B58",
+    "input.agent.providerDeleted": "\u670D\u52A1\u5546\u5DF2\u5220\u9664",
+    "input.agent.chat": "\u5BF9\u8BDD",
+    "input.agent.chatBadge": "\u8BBE\u8BA1",
+    "input.agent.inputHint": "\u4F8B\u5982\uFF1A\u505A\u4E00\u4E2A\u201C\u8C22\u8C22/\u597D\u7684/\u6536\u5230\u201D\u4E09\u4E2A\u952E\u7684\u952E\u76D8",
+    "input.agent.send": "\u53D1\u9001",
+    "input.agent.cancel": "\u53D6\u6D88",
+    "input.agent.thinking": "\u6B63\u5728\u751F\u6210\u2026",
+    "input.agent.undo": "\u64A4\u9500",
+    "input.agent.back": "\u8FD4\u56DE",
+    "input.agent.model": "\u6A21\u578B",
+    "input.agent.install": "\u5B89\u88C5",
+    "input.agent.export": "\u5BFC\u51FA",
+    "input.agent.preview": "\u9884\u89C8",
+    "input.agent.trialHint": "\u5728\u8FD9\u91CC\u8BD5\u6253\uFF1B\u8BD5\u6309\u64CD\u4F5C\u4F1A\u4F5C\u4E3A\u53CD\u9988\u9644\u7ED9\u4E0B\u4E00\u8F6E",
+    "input.agent.rev": "\u7B2C {rev} \u7248",
+    "input.agent.applied": "\u5DF2\u5E94\u7528 {count} \u5904\u4FEE\u6539",
+    "input.agent.sessionUnsaved": "\u952E\u76D8\u5DF2\u66F4\u65B0\uFF0C\u4F46\u5BF9\u8BDD\u5386\u53F2\u4FDD\u5B58\u5931\u8D25\uFF1B\u672C\u6B21\u56DE\u590D\u91CD\u542F\u540E\u53EF\u80FD\u770B\u4E0D\u5230\u3002",
+    "input.agent.installed": "\u5DF2\u5B89\u88C5\u5230\u672C\u673A\uFF0C\u53EF\u5728\u952E\u76D8\u9009\u62E9\u91CC\u542F\u7528",
+    "input.agent.exported": "\u5DF2\u5BFC\u51FA {name}",
+    "input.agent.exporting": "\u6B63\u5728\u5BFC\u51FA\u2026",
+    "input.agent.noProvider": "\u8BF7\u5148\u586B\u5199\u5E76\u4FDD\u5B58\u6A21\u578B\u670D\u52A1",
+    "input.agent.emptyDraft": "\u8FD8\u6CA1\u6709\u952E\u76D8\u8349\u7A3F",
+    "input.agent.tabChat": "\u5BF9\u8BDD",
+    "input.agent.tabProvider": "\u6A21\u578B\u670D\u52A1",
+    "input.agent.pickKeyboard": "\u9009\u62E9\u8981\u5B9A\u5236\u7684\u952E\u76D8",
+    "input.agent.pickKeyboardHint": "\u6BCF\u5757\u952E\u76D8\u6709\u81EA\u5DF1\u7684\u8349\u7A3F\u3001\u5BF9\u8BDD\u548C\u64A4\u9500\u8BB0\u5F55\uFF1B\u5148\u9009\u4E00\u5757\uFF0C\u518D\u5F00\u59CB\u5B9A\u5236\u3002",
+    "input.agent.newKeyboard": "\uFF0B \u65B0\u5EFA",
+    "input.agent.createKeyboard": "\u65B0\u5EFA\u952E\u76D8",
+    "input.agent.templateHint": "\u5148\u9009\u952E\u76D8\u7C7B\u578B\uFF0C\u518D\u9009\u57FA\u7840\u952E\u4F4D\u3002\u76F4\u51FA\uFF1A\u6309\u952E\u76F4\u63A5\u4E0A\u5C4F\u6587\u5B57\uFF1B\u5168\u62FC/\u53CC\u62FC\uFF1A\u6309\u952E\u51FA\u5B57\u6BCD\uFF0C\u518D\u4ECE\u5019\u9009\u91CC\u9009\u5B57\u3002",
+    "input.agent.categoryDirect": "\u76F4\u51FA",
+    "input.agent.categoryPinyin": "\u5168\u62FC",
+    "input.agent.categoryDouble": "\u53CC\u62FC",
+    "input.agent.templateBlank": "\u7A7A\u767D",
+    "input.agent.templateBlankHint": "\u4ECE\u96F6\u5F00\u59CB\uFF0C\u81EA\u5DF1\u5B89\u6392\u6309\u952E\u52A8\u4F5C",
+    "input.agent.templateT9": "T9 \u4E5D\u5BAB\u683C",
+    "input.agent.templateT9Hint": "\u70B9\u6309\u8F93\u5165\u6570\u5B57\uFF0C\u957F\u6309\u9009\u5B57\u6BCD",
+    "input.agent.templateQwerty": "26 \u952E",
+    "input.agent.templateQwertyHint": "\u70B9\u6309\u5C0F\u5199\uFF0C\u4E0A\u6ED1\u5927\u5199",
+    "input.agent.templatePinyin26": "26 \u952E",
+    "input.agent.templatePinyin26Hint": "26 \u4E2A\u5B57\u6BCD\u952E\uFF0C\u5019\u9009\u7531\u5168\u62FC\u5F15\u64CE\u63D0\u4F9B",
+    "input.agent.templatePinyin14": "14 \u952E",
+    "input.agent.templatePinyin14Hint": "\u7D27\u51D1\u952E\u4F4D\uFF0C\u5019\u9009\u7531\u5168\u62FC\u5F15\u64CE\u63D0\u4F9B",
+    "input.agent.templateDp26": "26 \u952E",
+    "input.agent.templateDp26Hint": "\u6309\u5F53\u524D\u53CC\u62FC\u65B9\u6848\u51FA\u5019\u9009",
+    "input.agent.templateDp14": "14 \u952E",
+    "input.agent.templateDp14Hint": "\u7D27\u51D1\u952E\u4F4D\uFF0C\u6309\u5F53\u524D\u53CC\u62FC\u65B9\u6848\u51FA\u5019\u9009",
+    "input.agent.name": "\u540D\u79F0",
+    "input.agent.short": "\u7F29\u5199",
+    "input.agent.shortHint": "\u663E\u793A\u5728\u5FEB\u6377\u5207\u6362\u952E\u4E0A\uFF0C\u6700\u591A 4 \u4E2A\u5B57\u7B26\uFF1B\u7559\u7A7A\u53D6\u540D\u79F0\u524D\u4E24\u5B57\u3002",
+    "input.agent.shortBadge": "\u7F29\u5199 {short}",
+    "input.agent.modelRemove": "\u5220\u9664",
+    "input.agent.modelEmpty": "\u8FD8\u6CA1\u6709\u6A21\u578B\uFF0C\u70B9\u300C\u6DFB\u52A0\u6A21\u578B\u300D\u65B0\u589E\u4E00\u884C\u3002",
+    "input.agent.keySavedPreview": "\u5BC6\u94A5\u5DF2\u4FDD\u5B58\uFF08\u8F93\u5165\u6846\u5185\u4E3A\u9996\u5C3E\u5404 4 \u4F4D\u7684\u63A9\u7801\uFF0C\u4FDD\u6301\u4E0D\u52A8\u5373\u4E0D\u4FEE\u6539\uFF09",
+    "input.agent.modelRequired": "\u81F3\u5C11\u586B\u5199\u4E00\u4E2A\u6A21\u578B\u540D",
+    "input.agent.providerNameRequired": "\u8BF7\u586B\u5199\u670D\u52A1\u5546\u540D\u79F0",
+    "input.agent.keyIncomplete": "\u63A9\u7801\u4E0D\u662F\u5BC6\u94A5\uFF0C\u8BF7\u5B8C\u6574\u7C98\u8D34\u65B0\u7684 API Key",
+    "input.agent.alertTestFailed": "\u8FDE\u63A5\u6D4B\u8BD5\u5931\u8D25\uFF1A{error}",
+    "input.agent.err.BAD_CONTEXT": "\u4E0A\u4E0B\u6587\u5927\u5C0F\u5FC5\u987B\u5927\u4E8E 0",
+    "input.agent.err.BAD_MAX_OUTPUT": "\u5355\u6B21\u8F93\u51FA\u4E0A\u9650\u5FC5\u987B\u5927\u4E8E 0 \u4E14\u5C0F\u4E8E\u4E0A\u4E0B\u6587\u5927\u5C0F",
+    "input.agent.err.BAD_URL": "\u670D\u52A1\u5730\u5740\u5FC5\u987B\u662F HTTPS \u6839\u8DEF\u5F84",
+    "input.agent.err.BAD_MODEL": "\u6A21\u578B\u540D\u4E0D\u5408\u6CD5",
+    "input.agent.err.BAD_KEY": "API \u5BC6\u94A5\u4E0D\u5408\u6CD5",
+    "input.agent.err.BAD_PROTOCOL": "\u534F\u8BAE\u4E0D\u5408\u6CD5",
+    "input.agent.err.KEY_REBIND": "\u670D\u52A1\u5730\u5740\u5DF2\u66F4\u6362\uFF0C\u8BF7\u91CD\u65B0\u8F93\u5165\u5BC6\u94A5",
+    "input.agent.err.NO_KEY": "\u8FD8\u6CA1\u6709\u4FDD\u5B58 API \u5BC6\u94A5",
+    "input.agent.err.AUTH": "\u670D\u52A1\u5546\u62D2\u7EDD\u4E86\u8FD9\u628A\u5BC6\u94A5\uFF08401/403\uFF09",
+    "input.agent.err.NOT_FOUND": "\u6A21\u578B\u6216\u63A5\u53E3\u4E0D\u5B58\u5728\uFF08404\uFF09",
+    "input.agent.err.RESPONSE_INVALID": "\u670D\u52A1\u8FD4\u56DE\u7684\u5185\u5BB9\u4E0D\u7B26\u5408\u6240\u9009\u534F\u8BAE",
+    "input.agent.err.TIMEOUT": "\u8BF7\u6C42\u8D85\u65F6",
+    "input.agent.err.NETWORK": "\u7F51\u7EDC\u8BF7\u6C42\u5931\u8D25",
+    "input.agent.err.RATE_LIMIT": "\u670D\u52A1\u5546\u9650\u6D41\uFF08429\uFF09",
+    "input.agent.err.CONTEXT_TOO_LONG": "\u4E0A\u4E0B\u6587\u8D85\u51FA\u6A21\u578B\u9650\u5236",
+    "input.agent.err.TOOL_LOOP": "\u5DE5\u5177\u8C03\u7528\u6B21\u6570\u8FC7\u591A",
+    "input.agent.err.SESSION_UNSAVED": "\u4E0A\u4E00\u8F6E\u5BF9\u8BDD\u8FD8\u6CA1\u4FDD\u5B58\u6210\u529F",
+    "input.agent.err.NO_PROVIDER": "\u8FD8\u6CA1\u6709\u914D\u7F6E\u6A21\u578B\u670D\u52A1",
+    "input.agent.err.PROVIDER_UNSAVED": "\u914D\u7F6E\u6CA1\u6709\u6210\u529F\u4FDD\u5B58",
+    "input.agent.inputRequired": "\u8BF7\u5148\u8F93\u5165\u8981 AI \u600E\u4E48\u6539\u952E\u76D8",
+    "input.agent.protocol": "\u534F\u8BAE",
+    "input.agent.protocolHint": "OpenAI \u517C\u5BB9\u8D70 /chat/completions\uFF1BAnthropic \u8D70 /v1/messages\u3002",
+    "input.agent.protocolOpenai": "OpenAI \u517C\u5BB9",
+    "input.agent.protocolAnthropic": "Anthropic \u517C\u5BB9",
+    "input.agent.interactionHint": "\u70B9\u51FB\u9884\u89C8\u91CC\u7684\u6309\u952E\u91C7\u96C6\u8BD5\u6309\u4E8B\u4EF6\uFF1B\u4E8B\u4EF6\u4F1A\u968F\u4E0B\u4E00\u8F6E\u53D1\u7ED9 AI\uFF0C\u4E5F\u53EF\u4EE5\u590D\u5236\u6216\u6E05\u7A7A\u3002",
+    "input.agent.interactionEmpty": "\u8FD8\u6CA1\u6709\u91C7\u96C6\u5230\u8BD5\u6309\u4E8B\u4EF6\u3002",
+    "input.agent.interactionCopy": "\u590D\u5236\u4E8B\u4EF6",
+    "input.agent.interactionClear": "\u6E05\u7A7A\u4E8B\u4EF6",
+    "input.agent.interactionCopied": "\u8BD5\u6309\u4E8B\u4EF6\u5DF2\u590D\u5236",
+    "input.agent.interactionCleared": "\u8BD5\u6309\u4E8B\u4EF6\u5DF2\u6E05\u7A7A",
+    "input.agent.createStart": "\u521B\u5EFA\u5E76\u5F00\u59CB\u5BF9\u8BDD",
+    "input.agent.copyCurrent": "\u590D\u5236\u5F53\u524D\u952E\u76D8",
+    "input.agent.copySuffix": "\u526F\u672C",
+    "input.agent.duplicate": "\u590D\u5236",
+    "input.agent.deleteDraft": "\u5220\u9664\u8349\u7A3F",
+    "input.agent.deleteDraftConfirm": "\u5220\u9664\u952E\u76D8\u300C{name}\u300D\uFF1F\u5DF2\u5B89\u88C5\u5230\u672C\u673A\u7684\u952E\u76D8\u4F1A\u4FDD\u7559\u3002",
+    "input.agent.noDrafts": "\u8FD8\u6CA1\u6709\u81EA\u5B9A\u4E49\u952E\u76D8\u3002\u70B9\u300C\u65B0\u5EFA\u300D\u4ECE\u7A7A\u767D\u6216\u6807\u51C6\u952E\u4F4D\u5F00\u59CB\u3002",
+    "input.agent.untitled": "\u672A\u547D\u540D",
+    "input.agent.updatedAt": "\u66F4\u65B0\u4E8E {time}",
+    "input.agent.installedBadge": "\u5DF2\u5B89\u88C5",
+    "input.agent.notInstalledBadge": "\u672A\u5B89\u88C5",
+    "input.agent.openFailed": "\u6253\u5F00\u952E\u76D8\u5931\u8D25\uFF0C\u8BF7\u91CD\u8BD5",
+    "input.agent.createFailed": "\u521B\u5EFA\u952E\u76D8\u5931\u8D25",
+    "input.agent.created": "\u5DF2\u521B\u5EFA\u300C{name}\u300D\uFF0C\u5F00\u59CB\u63CF\u8FF0\u4F60\u60F3\u600E\u4E48\u6539",
+    "input.agent.stopFirst": "\u6B63\u5728\u751F\u6210\uFF0C\u5148\u505C\u6B62\u518D\u5207\u6362\u952E\u76D8",
+    "input.agent.summary": "\u8F83\u65E9\u5BF9\u8BDD\u5DF2\u6574\u7406\uFF08{count} \u6761\uFF09",
+    "input.agent.toolCount": "\u952E\u4F4D\u64CD\u4F5C {count} \u6B21",
+    "input.agent.usage": "\u8F93\u5165 {input} / \u8F93\u51FA {output}",
+    "input.agent.usageMissing": "\u53E6 {count} \u6B21\u672A\u62A5\u544A\u7528\u91CF",
+    "input.agent.statsEmpty": "\u6682\u65E0\u5BF9\u8BDD\u7EDF\u8BA1",
+    "input.agent.statsTurns": "\u7D2F\u8BA1 {count} \u8F6E",
+    "input.agent.statsUsage": "\u8F93\u5165 {input} / \u8F93\u51FA {output}",
+    "input.agent.statsUnavailable": "\u670D\u52A1\u672A\u8FD4\u56DE\u7528\u91CF",
+    "input.agent.ms": "{n} \u6BEB\u79D2",
+    "input.agent.seconds": "{n} \u79D2",
+    "input.agent.waiting": "\u6B63\u5728\u7B49\u5F85\u6A21\u578B\u2026",
+    "input.agent.phaseWaiting": "\u6B63\u5728\u7B49\u5F85\u6A21\u578B\u2026",
+    "input.agent.phaseTool": "\u6B63\u5728\u4FEE\u6539\u952E\u4F4D\uFF08{tool}\uFF09\u2026",
+    "input.agent.phaseRepair": "\u6B63\u5728\u4FEE\u6B63\u8F93\u51FA\u2026",
+    "input.agent.toolRead": "\u8BFB\u53D6\u952E\u4F4D",
+    "input.agent.toolReplace": "\u66FF\u6362\u5E03\u5C40",
+    "input.agent.toolApply": "\u4FEE\u6539\u6309\u952E",
+    "input.agent.stop": "\u505C\u6B62",
+    "input.agent.stopped": "\u5DF2\u505C\u6B62\u672C\u8F6E\u751F\u6210",
+    "input.agent.alreadyCommitted": "\u8FD9\u4E00\u8F6E\u5DF2\u5B8C\u6210\u5E76\u4FDD\u5B58\uFF0C\u65E0\u6CD5\u518D\u505C\u6B62",
+    "input.agent.jumpLatest": "\u56DE\u5230\u6700\u65B0\u6D88\u606F",
+    "input.agent.rename": "\u91CD\u547D\u540D",
+    "input.agent.renameSave": "\u4FDD\u5B58\u540D\u79F0",
+    "input.agent.renamed": "\u5DF2\u91CD\u547D\u540D\u4E3A\u300C{name}\u300D",
+    "input.agent.compact": "\u6574\u7406\u4E0A\u4E0B\u6587",
+    "input.agent.compacting": "\u6B63\u5728\u6574\u7406\u8F83\u65E9\u5BF9\u8BDD\u2026",
+    "input.agent.compacted": "\u5DF2\u6574\u7406 {count} \u6761\u8F83\u65E9\u6D88\u606F",
+    "input.agent.compactNothing": "\u6682\u65E0\u9700\u8981\u6574\u7406\u7684\u5BF9\u8BDD",
+    "input.agent.preset": "\u670D\u52A1\u5546",
+    "input.agent.presetHint": "\u9009\u62E9\u540E\u81EA\u52A8\u586B\u5165\u5730\u5740\u4E0E\u5E38\u7528\u6A21\u578B\uFF0C\u4ECD\u53EF\u624B\u52A8\u4FEE\u6539\u3002",
+    "input.agent.presetCustom": "\u81EA\u5B9A\u4E49",
+    "input.agent.modelHint": "\u6BCF\u884C\u4E00\u4E2A\u6A21\u578B\u540D\uFF0C\u53EF\u589E\u5220\uFF1B\u5BF9\u8BDD\u9875\u9876\u90E8\u5207\u6362\u5F53\u524D\u6A21\u578B\u3002",
+    "input.agent.modelAdd": "\uFF0B \u65B0\u589E\u6A21\u578B",
+    "input.agent.test": "\u6D4B\u8BD5\u8FDE\u63A5",
+    "input.agent.testing": "\u6D4B\u8BD5\u4E2D\u2026",
+    "input.agent.testOk": "{model} \u53EF\u54CD\u5E94 \xB7 {ms} \u6BEB\u79D2",
+    "input.agent.testFailed": "\u6D4B\u8BD5\u5931\u8D25\uFF1A{code}",
+    "input.agent.connStatus": "\u8FDE\u63A5\u72B6\u6001",
+    "input.agent.statusUnconfigured": "\u5C1A\u672A\u914D\u7F6E\u6A21\u578B\u670D\u52A1\u3002",
+    "input.agent.statusUsable": "\u5DF2\u4FDD\u5B58\u5BC6\u94A5\uFF0C\u7ED1\u5B9A {host}\u3002",
+    "input.agent.statusRebind": "\u5730\u5740\u5DF2\u6362\u6210 {host}\uFF1B\u4FDD\u5B58\u524D\u5FC5\u987B\u91CD\u65B0\u8F93\u5165\u5BC6\u94A5\u3002",
+    "input.agent.statusMissingKey": "\u672A\u4FDD\u5B58\u5BC6\u94A5\uFF08{host}\uFF09\u3002",
+    "input.agent.keyRebind": "\u5730\u5740\u5DF2\u66F4\u6362\uFF0C\u8BF7\u91CD\u65B0\u8F93\u5165\u5BC6\u94A5",
+    "input.agent.keyNeedsUrl": "\u8BF7\u5148\u586B\u5199\u670D\u52A1\u5730\u5740\uFF0C\u518D\u8F93\u5165\u5BC6\u94A5",
+    "input.agent.noKey": "\u8BF7\u5148\u5728\u300C\u6A21\u578B\u670D\u52A1\u300D\u91CC\u4FDD\u5B58 API \u5BC6\u94A5",
+    "input.agent.noSelection": "\u8BF7\u5148\u9009\u62E9\u8981\u5B9A\u5236\u7684\u952E\u76D8",
+    "input.agent.clearKeyConfirm": "\u6E05\u9664\u5DF2\u4FDD\u5B58\u7684 API \u5BC6\u94A5\uFF1F",
+    "input.keyboards.confirmTitle": "\u8BF7\u786E\u8BA4",
+    "common.cancel": "\u53D6\u6D88",
+    "common.confirm": "\u786E\u5B9A",
+    "input.keyboards.installHint": "\u4ECE HTTPS \u94FE\u63A5\u6216\u672C\u5730 ZIP \u5B89\u88C5\u72EC\u7ACB\u952E\u76D8\u5305\uFF1B\u5B89\u88C5\u540E\u81EA\u52A8\u542F\u7528\uFF0C\u4E0D\u5207\u6362\u5F53\u524D\u952E\u76D8\u3002",
+    "input.keyboards.installUrl": "\u4ECE\u94FE\u63A5\u5B89\u88C5",
+    "input.keyboards.installUrlHint": "\u8BF7\u8F93\u5165\u4EE5 https:// \u5F00\u5934\u7684\u5305\u5730\u5740",
+    "input.keyboards.installFile": "\u4ECE\u6587\u4EF6\u5B89\u88C5",
+    "input.keyboards.chooseFile": "\u8BF7\u9009\u62E9\u952E\u76D8 ZIP \u5305",
+    "input.keyboards.installing": "\u6B63\u5728\u4E0B\u8F7D\u5E76\u5B89\u88C5\u2026",
+    "input.keyboards.installed": "\u952E\u76D8\u5DF2\u5B89\u88C5\u5E76\u542F\u7528",
+    "input.keyboards.installFailed": "\u952E\u76D8\u5B89\u88C5\u5931\u8D25",
+    "input.keyboards.signatureWarning": "\u7B7E\u540D\u6821\u9A8C\u5931\u8D25\u3002\u4ECD\u7136\u5B89\u88C5\uFF1F",
+    "input.keyboards.overwrite": "\u8986\u76D6\u5B89\u88C5",
+    "input.keyboards.overwriteConfirm": "\u952E\u76D8\u300C{name}\u300D\u5DF2\u5B89\u88C5\uFF08{oldVersion}\uFF09\u3002\u7528\u65B0\u5305\uFF08{newVersion}\uFF09\u8986\u76D6\uFF1F",
+    "input.keyboards.sourceBundled": "\u968F\u5305",
+    "input.keyboards.sourceExternal": "\u5916\u90E8",
+    "input.keyboards.signed": "\u5DF2\u7B7E\u540D",
+    "input.keyboards.sigInvalid": "\u7B7E\u540D\u5F02\u5E38",
+    "input.keyboards.use": "\u8BBE\u4E3A\u5F53\u524D",
+    "input.keyboards.current": "\u5F53\u524D",
+    "input.keyboards.remove": "\u5220\u9664",
+    "input.keyboards.removeConfirm": "\u5220\u9664\u952E\u76D8\u300C{name}\u300D\uFF1F",
+    "input.keyboards.removed": "\u5DF2\u5220\u9664",
+    "input.keyboards.switched": "\u5DF2\u5207\u6362\u5230 {name}",
+    "input.keyboards.unavailable.hardware": "\u7269\u7406\u952E\u76D8\u63A5\u7BA1\u4E2D",
+    "input.keyboards.unavailable.custom-base": "\u81EA\u5B9A\u4E49\u8BCD\u5E93\u4E0D\u517C\u5BB9",
+    "input.keyboards.unavailable.mode": "\u5F53\u524D\u7248\u672C\u4E0D\u652F\u6301\u8BE5\u6A21\u5F0F",
+    "input.keyboards.unavailable.table": "\u4E0E\u5F53\u524D\u8BCD\u5E93\u7248\u672C\u4E0D\u5339\u914D\uFF0C\u8BF7\u91CD\u88C5\u8BE5\u952E\u76D8",
+    "input.keyboards.unavailable.default": "\u5F53\u524D\u4E0D\u53EF\u7528",
     "input.double.ziranma": "\u81EA\u7136\u7801",
     "input.double.flypy": "\u5C0F\u9E64\u53CC\u62FC",
     "input.double.sogou": "\u641C\u72D7 / \u5FAE\u8F6F\u53CC\u62FC",
@@ -1329,12 +1531,214 @@ const I18N = {
     "input.double.badge": "Input",
     "input.double.scheme": "Scheme",
     "input.double.hint": "Takes effect when the keyboard is in Double Pinyin mode.",
-    "input.double.layout": "Key layout",
-    "input.double.layoutHint": "14-key merges neighbouring letters into one key that emits the group's first letter; the active scheme resolves the rest.",
-    "input.double.layout26": "26 keys",
-    "input.feel.kbLayout": "Letter layout",
-    "input.feel.kbLayoutHint": "Applies to pinyin and double-pinyin; 14-key merges neighbouring letters into one key that emits the group's first letter, resolved by the active scheme (English stays 26-key).",
-    "input.double.layout14": "14 keys",
+    "input.keyboards.install": "Install keyboard",
+    "input.keyboards.restoreBundled": "Restore bundled keyboards",
+    "input.keyboards.restoreBundledHint": "Reinstall the bundled demo keyboards you deleted (the current keyboard is not switched).",
+    "input.keyboards.restoring": "Restoring bundled keyboards\u2026",
+    "input.keyboards.restored": "Bundled keyboards restored",
+    "input.keyboards.restoredCount": "Restored {count} bundled keyboard(s)",
+    "input.keyboards.restoredNone": "No bundled keyboards needed restoring",
+    "input.agent.title": "AI keyboard designer",
+    "input.agent.open": "Design a keyboard with AI",
+    "input.agent.openHint": "Direct, pinyin or double-pinyin; describe keys and corner labels, try them in the preview, then install or export to share.",
+    "input.agent.provider": "Model provider",
+    "input.agent.providerBadge": "OpenAI compatible",
+    "input.agent.configured": "Configured providers",
+    "input.agent.configuredHint": "Save multiple providers; switch to edit each one.",
+    "input.agent.providerName": "Name",
+    "input.agent.providerNameHint": "Presets default to their identifier; custom providers need a name.",
+    "input.agent.newProvider": "\uFF0B New provider",
+    "input.agent.deleteProvider": "Delete provider",
+    "input.agent.deleteProviderConfirm": "Delete this provider and its key?",
+    "input.agent.baseUrlHint": "HTTPS API root, e.g. https://api.openai.com/v1; /chat/completions is appended.",
+    "input.agent.model": "Model",
+    "input.agent.context": "Context size",
+    "input.agent.contextHint": "Combined input and output budget (tokens)",
+    "input.agent.maxOutput": "Max output",
+    "input.agent.keyHint": "Saved keys are prefilled as first/last 4 characters; edit to replace",
+    "input.agent.endpoint": "Endpoint: {url}",
+    "input.agent.keySaved": "A key is saved; leave blank to keep it",
+    "input.agent.saveProvider": "Save",
+    "input.agent.clearKey": "Clear key",
+    "input.agent.saved": "Provider saved",
+    "input.agent.providerDeleted": "Provider deleted",
+    "input.agent.chat": "Chat",
+    "input.agent.chatBadge": "Design",
+    "input.agent.inputHint": "e.g. make a keyboard with Thanks / OK / Got it keys",
+    "input.agent.send": "Send",
+    "input.agent.cancel": "Cancel",
+    "input.agent.thinking": "Generating\u2026",
+    "input.agent.undo": "Undo",
+    "input.agent.back": "Back",
+    "input.agent.model": "Model",
+    "input.agent.install": "Install",
+    "input.agent.export": "Export",
+    "input.agent.preview": "Preview",
+    "input.agent.trialHint": "Type here; your taps are recorded and sent with the next message",
+    "input.agent.rev": "Revision {rev}",
+    "input.agent.applied": "Applied {count} change(s)",
+    "input.agent.sessionUnsaved": "The keyboard was updated, but the conversation history could not be saved.",
+    "input.agent.installed": "Installed on this device; enable it in the keyboard list",
+    "input.agent.exported": "Exported {name}",
+    "input.agent.exporting": "Exporting\u2026",
+    "input.agent.noProvider": "Configure and save the model provider first",
+    "input.agent.emptyDraft": "No keyboard draft yet",
+    "input.agent.tabChat": "Chat",
+    "input.agent.tabProvider": "Model service",
+    "input.agent.pickKeyboard": "Choose a keyboard to customize",
+    "input.agent.pickKeyboardHint": "Each keyboard keeps its own draft, conversation and undo history. Pick one first.",
+    "input.agent.newKeyboard": "+ New",
+    "input.agent.createKeyboard": "New keyboard",
+    "input.agent.templateHint": "Pick a keyboard type, then a base layout. Direct keys commit literal text; pinyin/double-pinyin keys feed letters to the engine and you pick from candidates.",
+    "input.agent.categoryDirect": "Direct",
+    "input.agent.categoryPinyin": "Pinyin",
+    "input.agent.categoryDouble": "Double Pinyin",
+    "input.agent.templateBlank": "Blank",
+    "input.agent.templateBlankHint": "Start from scratch and arrange every action",
+    "input.agent.templateT9": "T9 grid",
+    "input.agent.templateT9Hint": "Tap a digit, hold for letters",
+    "input.agent.templateQwerty": "26-key",
+    "input.agent.templateQwertyHint": "Tap lowercase, swipe up for uppercase",
+    "input.agent.templatePinyin26": "26-key",
+    "input.agent.templatePinyin26Hint": "26 letter keys; candidates come from the pinyin engine",
+    "input.agent.templatePinyin14": "14-key",
+    "input.agent.templatePinyin14Hint": "Compact layout; candidates come from the pinyin engine",
+    "input.agent.templateDp26": "26-key",
+    "input.agent.templateDp26Hint": "Candidates follow the current double-pinyin scheme",
+    "input.agent.templateDp14": "14-key",
+    "input.agent.templateDp14Hint": "Compact layout; candidates follow the current scheme",
+    "input.agent.name": "Name",
+    "input.agent.short": "Short label",
+    "input.agent.shortHint": "Shown on the quick-switch key, up to 4 characters; blank uses the first two.",
+    "input.agent.shortBadge": "Short label {short}",
+    "input.agent.modelRemove": "Remove",
+    "input.agent.modelEmpty": "No models yet; tap Add model to add a row.",
+    "input.agent.keySavedPreview": "Key saved (the field shows first/last 4 characters; leave it unchanged to keep)",
+    "input.agent.modelRequired": "Add at least one model name",
+    "input.agent.providerNameRequired": "Enter a provider name",
+    "input.agent.keyIncomplete": "The mask is not a key; paste the full new API key",
+    "input.agent.alertTestFailed": "Connection test failed: {error}",
+    "input.agent.err.BAD_CONTEXT": "Context size must be greater than 0",
+    "input.agent.err.BAD_MAX_OUTPUT": "Max output must be greater than 0 and smaller than the context size",
+    "input.agent.err.BAD_URL": "The service address must be an HTTPS root URL",
+    "input.agent.err.BAD_MODEL": "Invalid model name",
+    "input.agent.err.BAD_KEY": "Invalid API key",
+    "input.agent.err.BAD_PROTOCOL": "Invalid protocol",
+    "input.agent.err.KEY_REBIND": "The address changed; re-enter the key",
+    "input.agent.err.NO_KEY": "No API key is saved",
+    "input.agent.err.AUTH": "The provider rejected the key (401/403)",
+    "input.agent.err.NOT_FOUND": "Model or endpoint not found (404)",
+    "input.agent.err.RESPONSE_INVALID": "The response does not match the selected protocol",
+    "input.agent.err.TIMEOUT": "Request timed out",
+    "input.agent.err.NETWORK": "Network request failed",
+    "input.agent.err.RATE_LIMIT": "Provider rate limit (429)",
+    "input.agent.err.CONTEXT_TOO_LONG": "Context exceeds the model limit",
+    "input.agent.err.TOOL_LOOP": "Too many tool calls",
+    "input.agent.err.SESSION_UNSAVED": "The previous turn was not saved",
+    "input.agent.err.NO_PROVIDER": "Model service is not configured",
+    "input.agent.err.PROVIDER_UNSAVED": "The settings were not saved",
+    "input.agent.inputRequired": "Type what the AI should change first",
+    "input.agent.protocol": "Protocol",
+    "input.agent.protocolHint": "OpenAI-compatible uses /chat/completions; Anthropic uses /v1/messages.",
+    "input.agent.protocolOpenai": "OpenAI-compatible",
+    "input.agent.protocolAnthropic": "Anthropic-compatible",
+    "input.agent.interactionHint": "Tap keys in the preview to record trial events; they are sent with the next turn and can be copied or cleared.",
+    "input.agent.interactionEmpty": "No trial events recorded yet.",
+    "input.agent.interactionCopy": "Copy events",
+    "input.agent.interactionClear": "Clear events",
+    "input.agent.interactionCopied": "Trial events copied",
+    "input.agent.interactionCleared": "Trial events cleared",
+    "input.agent.createStart": "Create and start chatting",
+    "input.agent.copyCurrent": "Duplicate current keyboard",
+    "input.agent.copySuffix": "copy",
+    "input.agent.duplicate": "Duplicate",
+    "input.agent.deleteDraft": "Delete draft",
+    "input.agent.deleteDraftConfirm": 'Delete keyboard "{name}"? An installed keyboard on this device is kept.',
+    "input.agent.noDrafts": "No custom keyboards yet. Tap New to start from blank or a standard layout.",
+    "input.agent.untitled": "Untitled",
+    "input.agent.updatedAt": "updated {time}",
+    "input.agent.installedBadge": "Installed",
+    "input.agent.notInstalledBadge": "Not installed",
+    "input.agent.openFailed": "Could not open the keyboard; try again",
+    "input.agent.createFailed": "Could not create the keyboard",
+    "input.agent.created": 'Created "{name}" \u2014 describe what to change',
+    "input.agent.stopFirst": "A reply is still running; stop it before switching keyboards",
+    "input.agent.summary": "Earlier conversation compacted ({count} messages)",
+    "input.agent.toolCount": "{count} key edit(s)",
+    "input.agent.usage": "in {input} / out {output}",
+    "input.agent.usageMissing": "{count} call(s) reported no usage",
+    "input.agent.statsEmpty": "No conversation stats yet",
+    "input.agent.statsTurns": "{count} turn(s)",
+    "input.agent.statsUsage": "total in {input} / out {output}",
+    "input.agent.statsUnavailable": "provider reported no usage",
+    "input.agent.ms": "{n} ms",
+    "input.agent.seconds": "{n} s",
+    "input.agent.waiting": "Waiting for the model\u2026",
+    "input.agent.phaseWaiting": "Waiting for the model\u2026",
+    "input.agent.phaseTool": "Editing keys ({tool})\u2026",
+    "input.agent.phaseRepair": "Fixing the model output\u2026",
+    "input.agent.toolRead": "read layout",
+    "input.agent.toolReplace": "replace layout",
+    "input.agent.toolApply": "edit keys",
+    "input.agent.stop": "Stop",
+    "input.agent.stopped": "Stopped this turn",
+    "input.agent.alreadyCommitted": "This turn already finished and was saved",
+    "input.agent.jumpLatest": "Jump to latest message",
+    "input.agent.rename": "Rename",
+    "input.agent.renameSave": "Save name",
+    "input.agent.renamed": 'Renamed to "{name}"',
+    "input.agent.compact": "Compact context",
+    "input.agent.compacting": "Compacting earlier messages\u2026",
+    "input.agent.compacted": "Compacted {count} earlier message(s)",
+    "input.agent.compactNothing": "Nothing to compact yet",
+    "input.agent.preset": "Provider",
+    "input.agent.presetHint": "Picks a base URL and common models; everything stays editable.",
+    "input.agent.presetCustom": "Custom",
+    "input.agent.modelHint": "One model name per row; switch the current model at the top of the chat tab.",
+    "input.agent.modelAdd": "\uFF0B New model",
+    "input.agent.test": "Test connection",
+    "input.agent.testing": "Testing\u2026",
+    "input.agent.testOk": "{model} responded \xB7 {ms} ms",
+    "input.agent.testFailed": "Test failed: {code}",
+    "input.agent.connStatus": "Connection",
+    "input.agent.statusUnconfigured": "No model service configured yet.",
+    "input.agent.statusUsable": "Key saved for {host}.",
+    "input.agent.statusRebind": "Address changed to {host}; re-enter the key before saving.",
+    "input.agent.statusMissingKey": "No key saved ({host}).",
+    "input.agent.keyRebind": "The address changed; re-enter the key",
+    "input.agent.keyNeedsUrl": "Enter the service address before the key",
+    "input.agent.noKey": "Save an API key in Model service first",
+    "input.agent.noSelection": "Choose a keyboard to customize first",
+    "input.agent.clearKeyConfirm": "Clear the saved API key?",
+    "input.keyboards.confirmTitle": "Please confirm",
+    "common.cancel": "Cancel",
+    "common.confirm": "OK",
+    "input.keyboards.installHint": "Install a standalone keyboard package from an HTTPS URL or a local ZIP. It is enabled automatically and does not switch the current keyboard.",
+    "input.keyboards.installUrl": "Install from URL",
+    "input.keyboards.installUrlHint": "Enter a package URL starting with https://",
+    "input.keyboards.installFile": "Install from file",
+    "input.keyboards.chooseFile": "Choose a keyboard ZIP",
+    "input.keyboards.installing": "Downloading and installing\u2026",
+    "input.keyboards.installed": "Keyboard installed and enabled",
+    "input.keyboards.installFailed": "Keyboard install failed",
+    "input.keyboards.signatureWarning": "Signature check failed. Install anyway?",
+    "input.keyboards.overwrite": "Replace",
+    "input.keyboards.overwriteConfirm": "\u201C{name}\u201D is installed ({oldVersion}). Replace it with {newVersion}?",
+    "input.keyboards.sourceBundled": "Bundled",
+    "input.keyboards.sourceExternal": "External",
+    "input.keyboards.signed": "Signed",
+    "input.keyboards.sigInvalid": "Bad signature",
+    "input.keyboards.use": "Use",
+    "input.keyboards.current": "Current",
+    "input.keyboards.remove": "Remove",
+    "input.keyboards.removeConfirm": 'Remove keyboard "{name}"?',
+    "input.keyboards.removed": "Removed",
+    "input.keyboards.switched": "Switched to {name}",
+    "input.keyboards.unavailable.hardware": "Hardware keyboard is active",
+    "input.keyboards.unavailable.custom-base": "Custom dictionary is incompatible",
+    "input.keyboards.unavailable.mode": "This mode is not supported yet",
+    "input.keyboards.unavailable.table": "Incompatible with the current dictionary; reinstall this keyboard",
+    "input.keyboards.unavailable.default": "Unavailable",
     "input.double.ziranma": "Ziranma",
     "input.double.flypy": "Flypy (\u5C0F\u9E64)",
     "input.double.sogou": "Sogou / MSPY",
@@ -2261,7 +2665,7 @@ Object.assign(I18N.en, {
   "entry.voice.subtitle": "Recognition mode \xB7 Hotwords",
   "hero.tag": "Input method settings"
 });
-const PAGES = ["home", "appearance", "skin", "input", "pairs", "fuzzy", "landscape", "keyboards", "dict", "phrases", "userwords", "voice", "modelsources", "update", "backup", "about", "customkeys", "ckcommon", "cksymbol", "cklang", "ckt9strip", "ckstrokestrip", "ckinkstrip", "cknumpadstrip", "licenses", "test"];
+const PAGES = ["home", "appearance", "skin", "input", "pairs", "fuzzy", "landscape", "keyboards", "kbagent", "dict", "phrases", "userwords", "voice", "modelsources", "update", "backup", "about", "customkeys", "ckcommon", "cksymbol", "cklang", "ckt9strip", "ckstrokestrip", "ckinkstrip", "cknumpadstrip", "licenses", "test"];
 const ERROR_KEYS = new Set(Object.keys(I18N.zh).filter((key) => key.startsWith("error.")));
 const progressPercent = {};
 const progressMember = {};
@@ -2449,6 +2853,10 @@ window.FeelimeSettings = {
       webdavFormInit = true;
       webdavFillConfig();
     }
+    if (currentPage === "kbagent") {
+      agentRefreshProvider(false);
+      if (!agentDraft) agentRefreshList();
+    }
   },
   onEvent(event) {
     if (!event || !event.type) return;
@@ -2498,6 +2906,188 @@ window.FeelimeSettings = {
         break;
       case "keyboardsError":
         setNote("keyboardsNote", eventText(event, "error.BAD_KEYBOARD_SELECTION"));
+        break;
+      case "keyboardAddonProgress":
+        setNote("kbAddonNote", event.percent != null ? String(event.percent) + "%" : t("input.keyboards.installing"));
+        break;
+      case "keyboardAddonInstalled":
+        setNote("kbAddonNote", t("input.keyboards.installed"));
+        if (agentDraft && event.id === "addon:" + agentDraft.packageId) {
+          const installedVersion = Number(event.versionCode) || 0;
+          agentInstalled = {
+            versionCode: installedVersion || agentDraft.exportVersion,
+            versionName: event.versionName || "",
+            current: !installedVersion || installedVersion === Number(agentDraft.exportVersion)
+          };
+          if (agentInstalled.current) {
+            setNote("kbAgentPreviewNote", t("input.agent.installed"));
+          }
+          agentRenderHeader();
+          agentRefreshList();
+        }
+        break;
+      case "keyboardAddonRestored": {
+        const count = Number(event.count) || 0;
+        setNote("kbAddonNote", count > 0 ? t("input.keyboards.restoredCount", { count }) : t("input.keyboards.restoredNone"));
+        break;
+      }
+      case "keyboardAddonDeleted":
+        setNote("keyboardsNote", t("input.keyboards.removed"));
+        break;
+      case "keyboardAddonError":
+        setNote("kbAddonNote", (event.code ? event.code + " " : "") + (event.message || t("input.keyboards.installFailed")));
+        break;
+      case "agentProviderSaved":
+        agentHideAlert();
+        if (event.id) agentEditingProviderId = event.id;
+        agentRefreshProvider(true);
+        setNote("agentProviderNote", t("input.agent.saved"));
+        break;
+      case "agentProviderDeleted":
+        agentEditingProviderId = "";
+        agentProviderDirty = false;
+        agentRefreshProvider(true);
+        setNote("agentProviderNote", event.deleted ? t("input.agent.providerDeleted") : t("input.agent.modelRequired"));
+        break;
+      case "agentModelChanged":
+        if (agentProvider) {
+          agentProvider.id = event.providerId || agentProvider.id;
+          agentProvider.name = event.providerName || agentProvider.name;
+          agentProvider.model = event.model || agentProvider.model;
+          if (Array.isArray(event.models)) agentProvider.models = event.models;
+        }
+        {
+          const hit = agentProviders.find((item) => item.id === event.providerId);
+          if (hit) {
+            hit.model = event.model || hit.model;
+            if (Array.isArray(event.models)) hit.models = event.models;
+          }
+        }
+        agentRenderModelSelect();
+        agentRenderModelPick();
+        break;
+      case "agentProviderTested":
+        if (agentProviderTest && event.requestId && event.requestId !== agentProviderTest) break;
+        agentProviderTest = null;
+        if ($("agentProviderTest")) $("agentProviderTest").disabled = false;
+        agentTestResult = event.ok ? t("input.agent.testOk", {
+          model: event.model || "",
+          ms: Number(event.latencyMs) || 0
+        }) : t("input.agent.testFailed", {
+          code: agentErrorText(event.code || "ERROR")
+        });
+        if (event.ok) agentHideAlert();
+        else agentShowAlert(t("input.agent.alertTestFailed", {
+          error: agentErrorText(event.code || "ERROR")
+        }));
+        agentRenderProviderStatus();
+        break;
+      case "agentError": {
+        const note = agentTab === "chat" ? "kbAgentNote" : "agentProviderNote";
+        const text = agentErrorText(event.code || "ERROR");
+        setNote(note, text + (event.message ? " " + event.message : ""));
+        agentShowAlert(text);
+        break;
+      }
+      case "keyboardAgentReply":
+        agentHandleReply(event);
+        break;
+      case "keyboardAgentError":
+        agentHandleError(event);
+        break;
+      case "keyboardAgentProgress":
+        agentHandleProgress(event);
+        break;
+      case "keyboardAgentStopped": {
+        const rid = String(event.requestId || "");
+        if (agentPending && rid && rid === agentPending.requestId) {
+          agentPending = null;
+          agentSetBusy(false);
+        }
+        if (event.committed) {
+          agentSentInteractions = null;
+          setNote("kbAgentNote", t("input.agent.alreadyCommitted"));
+        } else if (agentSentInteractions) {
+          agentInteractions = agentSentInteractions.concat(agentInteractions).slice(-32);
+          agentSentInteractions = null;
+          agentRenderInteractions();
+          setNote("kbAgentNote", t("input.agent.stopped"));
+        } else {
+          setNote("kbAgentNote", t("input.agent.stopped"));
+        }
+        break;
+      }
+      case "keyboardAgentCompacted":
+        if (agentDraft && event.draftId && event.draftId !== agentDraft.draftId) break;
+        if (event.session && Array.isArray(event.session.messages)) {
+          agentSession = event.session;
+          agentRenderLog();
+        }
+        setNote("kbAgentNote", Number(event.removed) > 0 ? t("input.agent.compacted", { count: Number(event.removed) }) : t("input.agent.compactNothing"));
+        break;
+      case "keyboardDraftCreated":
+        agentRefreshList();
+        break;
+      case "keyboardDraftDeleted":
+        delete agentInputByDraft[event.draftId];
+        if (agentDraft && event.draftId === agentDraft.draftId) {
+          if (agentPending) {
+            const rid = agentPending.requestId;
+            if (typeof BRIDGE.stopKeyboardAgentTurn === "function") {
+              BRIDGE.stopKeyboardAgentTurn(rid, token);
+            }
+            agentCancelledIds.add(rid);
+            agentPending = null;
+            agentSentInteractions = null;
+            agentSetBusy(false);
+          }
+          agentDraft = null;
+          agentSession = null;
+          agentInstalled = null;
+          agentShowPicker();
+        } else {
+          agentRefreshList();
+        }
+        break;
+      case "keyboardDraftExportCancelled":
+        if (agentDraft && event.draftId && event.draftId !== agentDraft.draftId) break;
+        setNote("kbAgentPreviewNote", "");
+        break;
+      case "keyboardDraftChanged":
+        if (event.draft) {
+          if (agentDraft && event.draft.draftId === agentDraft.draftId) {
+            agentDraft = event.draft;
+            agentRenderHeader();
+            agentRenderPreview();
+          }
+          agentRefreshList();
+        }
+        break;
+      case "keyboardDraftExported":
+        if (agentDraft && event.draftId && event.draftId !== agentDraft.draftId) break;
+        setNote("kbAgentPreviewNote", t("input.agent.exported", {
+          name: event.fileName || ""
+        }));
+        break;
+      case "keyboardAddonOverwrite":
+        showKbConfirm(
+          t("input.keyboards.overwriteConfirm", {
+            name: event.name || event.id || "",
+            oldVersion: event.oldVersion || "",
+            newVersion: event.newVersion || ""
+          }),
+          () => call("confirmKeyboardAddonOverwrite", true),
+          t("input.keyboards.overwrite"),
+          () => call("confirmKeyboardAddonOverwrite", false)
+        );
+        break;
+      case "keyboardAddonSignature":
+        showKbConfirm(
+          (event.message || "") + "\n" + t("input.keyboards.signatureWarning"),
+          () => call("confirmKeyboardAddonInstall", true),
+          t("input.keyboards.install"),
+          () => call("confirmKeyboardAddonInstall", false)
+        );
         break;
       case "dictImported":
         setNote("dictImportNote", event.message || "");
@@ -2586,6 +3176,10 @@ const pageScrolls = {};
 function showPage(name) {
   var _a;
   dismissSettingsOverlay(false);
+  if (typeof closeKbConfirm === "function") {
+    const kbModal = $("kbConfirmModal");
+    if (kbModal && !kbModal.hidden) closeKbConfirm(false);
+  }
   if (typeof cancelStripDrag === "function") cancelStripDrag();
   if (!PAGES.includes(name)) return;
   const CK_FAMILY = ["customkeys", "ckcommon", "cksymbol", "cklang", "ckt9strip", "ckstrokestrip", "ckinkstrip", "cknumpadstrip"];
@@ -3116,7 +3710,6 @@ function renderFeel(state) {
     sel.value = src === "custom" ? "custom" : src;
   });
   setSelect("holdMs", (_o = state.holdMs) != null ? _o : 350, ["200", "300", "350", "450", "600"]);
-  setSelect("kbLayout", state.kbLayout === "14" ? "14" : "26", ["26", "14"]);
   setSelect("scrubSpeed", (_p = state.scrubSpeed) != null ? _p : 3, ["1", "2", "3", "4", "5"]);
   const flickSwap = $("flickSwap");
   if (flickSwap) flickSwap.checked = state.flickSwap === true;
@@ -3968,6 +4561,1940 @@ function decorateSettingsNavigation() {
 __name(decorateSettingsNavigation, "decorateSettingsNavigation");
 decorateSettingsNavigation();
 $("settingsSearch").addEventListener("input", (event) => runSettingsSearch(event.target.value));
+const kbAddonInstallBtn = $("kbAddonInstall");
+if (kbAddonInstallBtn) {
+  kbAddonInstallBtn.addEventListener("click", () => {
+    const input = $("kbAddonUrl");
+    const url = input ? input.value.trim() : "";
+    if (!/^https:\/\//i.test(url)) {
+      setNote("kbAddonNote", t("input.keyboards.installUrlHint"));
+      return;
+    }
+    setNote("kbAddonNote", t("input.keyboards.installing"));
+    call("installKeyboardAddonFromUrl", url);
+  });
+}
+const kbAddonFileBtn = $("kbAddonFile");
+if (kbAddonFileBtn) {
+  kbAddonFileBtn.addEventListener("click", () => {
+    setNote("kbAddonNote", t("input.keyboards.chooseFile"));
+    call("openKeyboardAddonDocument");
+  });
+}
+const AGENT_CATEGORIES = [
+  { mode: "direct", labelKey: "input.agent.categoryDirect" },
+  { mode: "pinyin", labelKey: "input.agent.categoryPinyin" },
+  { mode: "double-pinyin", labelKey: "input.agent.categoryDouble" }
+];
+const AGENT_TEMPLATES = [
+  {
+    kind: "blank",
+    mode: "direct",
+    labelKey: "input.agent.templateBlank",
+    hintKey: "input.agent.templateBlankHint",
+    name: "\u65B0\u952E\u76D8"
+  },
+  {
+    kind: "qwerty",
+    mode: "direct",
+    labelKey: "input.agent.templateQwerty",
+    hintKey: "input.agent.templateQwertyHint",
+    name: "26 \u952E\u76F4\u51FA"
+  },
+  {
+    kind: "t9",
+    mode: "direct",
+    labelKey: "input.agent.templateT9",
+    hintKey: "input.agent.templateT9Hint",
+    name: "\u4E5D\u5BAB\u683C\u76F4\u51FA"
+  },
+  {
+    kind: "pinyin26",
+    mode: "pinyin",
+    labelKey: "input.agent.templatePinyin26",
+    hintKey: "input.agent.templatePinyin26Hint",
+    name: "26 \u952E\u5168\u62FC"
+  },
+  {
+    kind: "pinyin14",
+    mode: "pinyin",
+    labelKey: "input.agent.templatePinyin14",
+    hintKey: "input.agent.templatePinyin14Hint",
+    name: "14 \u952E\u5168\u62FC"
+  },
+  {
+    kind: "dp26",
+    mode: "double-pinyin",
+    labelKey: "input.agent.templateDp26",
+    hintKey: "input.agent.templateDp26Hint",
+    name: "26 \u952E\u53CC\u62FC"
+  },
+  {
+    kind: "dp14",
+    mode: "double-pinyin",
+    labelKey: "input.agent.templateDp14",
+    hintKey: "input.agent.templateDp14Hint",
+    name: "14 \u952E\u53CC\u62FC"
+  }
+];
+function agentTemplatesFor(mode) {
+  return AGENT_TEMPLATES.filter((item) => item.mode === mode);
+}
+__name(agentTemplatesFor, "agentTemplatesFor");
+const AGENT_PROVIDER_PRESETS = [
+  // 与 podic 的 providerPresets.ts 同步；只收 OpenAI 兼容协议
+  // （Anthropic 协议需要不同的请求体，本客户端暂不支持）。
+  {
+    id: "openai",
+    label: "OpenAI",
+    baseUrl: "https://api.openai.com/v1",
+    models: ["gpt-6.1-sol", "gpt-6-sol"]
+  },
+  {
+    id: "anthropic",
+    label: "Anthropic Claude",
+    protocol: "anthropic",
+    baseUrl: "https://api.anthropic.com",
+    models: ["claude-sonnet-5-5", "claude-haiku-5-5"]
+  },
+  {
+    id: "gemini",
+    label: "Google Gemini",
+    baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai",
+    models: ["gemini-3.8-flash", "gemini-flash-latest"]
+  },
+  {
+    id: "grok",
+    label: "xAI Grok",
+    baseUrl: "https://api.x.ai/v1",
+    models: ["grok-4.7", "grok-4.6"]
+  },
+  {
+    id: "mistral",
+    label: "Mistral",
+    baseUrl: "https://api.mistral.ai/v1",
+    models: ["mistral-large-latest"]
+  },
+  {
+    id: "groq",
+    label: "Groq",
+    baseUrl: "https://api.groq.com/openai/v1",
+    models: ["llama-3.3-70b-versatile"]
+  },
+  {
+    id: "openrouter",
+    label: "OpenRouter",
+    baseUrl: "https://openrouter.ai/api/v1",
+    models: ["openai/gpt-6.1-sol", "anthropic/claude-sonnet-5-5"]
+  },
+  {
+    id: "perplexity",
+    label: "Perplexity",
+    baseUrl: "https://api.perplexity.ai",
+    models: ["sonar-pro"]
+  },
+  {
+    id: "together",
+    label: "Together",
+    baseUrl: "https://api.together.xyz/v1",
+    models: ["meta-llama/Llama-4-Maverick-17B-128E-Instruct-FP8"]
+  },
+  {
+    id: "fireworks",
+    label: "Fireworks",
+    baseUrl: "https://api.fireworks.ai/inference/v1",
+    models: ["accounts/fireworks/models/kimi-k2-instruct"]
+  },
+  {
+    id: "deepseek",
+    label: "DeepSeek",
+    baseUrl: "https://api.deepseek.com",
+    models: ["deepseek-v4-flash", "deepseek-flash"]
+  },
+  {
+    id: "zhipu",
+    label: "\u667A\u8C31\uFF08bigmodel.cn\uFF09",
+    baseUrl: "https://open.bigmodel.cn/api/paas/v4",
+    models: ["glm-5.3-flashx", "glm-5.3-flash"]
+  },
+  {
+    id: "zhipu-coding",
+    label: "\u667A\u8C31 Coding Plan\uFF08bigmodel.cn\uFF09",
+    baseUrl: "https://open.bigmodel.cn/api/coding/paas/v4",
+    models: ["glm-5.3-flash", "glm-5.3-highspeed"]
+  },
+  {
+    id: "zai",
+    label: "z.ai\uFF08API \u6309\u91CF\uFF09",
+    baseUrl: "https://api.z.ai/api/paas/v4",
+    models: ["glm-5.3-flashx", "glm-5.3-flash"]
+  },
+  {
+    id: "zai-coding",
+    label: "z.ai\uFF08Coding Plan\uFF09",
+    baseUrl: "https://api.z.ai/api/coding/paas/v4",
+    models: ["glm-5.3-flash", "glm-5.3-highspeed"]
+  },
+  {
+    id: "kimi",
+    label: "Kimi\uFF08Moonshot\uFF09",
+    baseUrl: "https://api.moonshot.cn/v1",
+    models: ["kimi-k3", "kimi-k2.7-code-highspeed"]
+  },
+  {
+    id: "kimi-coding",
+    label: "Kimi Coding\uFF08kimi.com\uFF09",
+    baseUrl: "https://api.kimi.com/coding/v1",
+    models: ["kimi-for-coding", "k3-256k"]
+  },
+  {
+    id: "minimax",
+    label: "MiniMax",
+    protocol: "anthropic",
+    baseUrl: "https://api.minimax.cn/anthropic/v1",
+    models: ["MiniMax-M3", "MiniMax-M2.7-highspeed"]
+  },
+  {
+    id: "dashscope",
+    label: "\u963F\u91CC\u4E91\u767E\u70BC",
+    baseUrl: "https://dashscope.aliyuncs.com/compatible-mode/v1",
+    models: ["qwen3.8-flash", "qwen3.7-plus"]
+  },
+  {
+    id: "dashscope-coding",
+    label: "\u963F\u91CC\u4E91\u767E\u70BC\uFF08Coding Plan\uFF09",
+    baseUrl: "https://coding.dashscope.aliyuncs.com/v1",
+    models: ["qwen3.7-plus", "qwen3.6-plus"]
+  },
+  {
+    id: "tencent-tokenhub",
+    label: "\u817E\u8BAF\u4E91 TokenHub",
+    baseUrl: "https://tokenhub.tencentmaas.com/v1",
+    models: ["hy4-preview", "hy3"]
+  },
+  {
+    id: "tencent-coding",
+    label: "\u817E\u8BAF\u4E91 Coding Plan",
+    baseUrl: "https://api.lkeap.cloud.tencent.com/coding/v3",
+    models: ["tc-code-latest", "hunyuan-turbos"]
+  },
+  {
+    id: "volc",
+    label: "\u5B57\u8282\u706B\u5C71\u65B9\u821F",
+    baseUrl: "https://ark.cn-beijing.volces.com/api/v3",
+    models: ["doubao-seed-1-6", "deepseek-v3-1-terminus"]
+  },
+  {
+    id: "volc-coding",
+    label: "\u5B57\u8282\u706B\u5C71\u65B9\u821F\uFF08Coding Plan\uFF09",
+    baseUrl: "https://ark.cn-beijing.volces.com/api/coding/v3",
+    models: ["doubao-seed-code-1-6", "klm-r-11b"]
+  },
+  {
+    id: "mimo",
+    label: "\u5C0F\u7C73 MiMo",
+    baseUrl: "https://api.xiaomimimo.com/v1",
+    models: ["mimo-v2.6-pro", "mimo-v2.6-flash"]
+  },
+  {
+    id: "mimo-token",
+    label: "\u5C0F\u7C73 MiMo\uFF08Token Plan\uFF09",
+    baseUrl: "https://token-plan-cn.xiaomimimo.com/v1",
+    models: ["mimo-v2.6-pro", "mimo-v2.6-flash"]
+  },
+  {
+    id: "siliconflow",
+    label: "SiliconFlow \u7845\u57FA\u6D41\u52A8",
+    baseUrl: "https://api.siliconflow.cn/v1",
+    models: ["zai-org/GLM-5.2", "deepseek-ai/DeepSeek-V4-Pro"]
+  },
+  {
+    id: "stepfun",
+    label: "\u9636\u8DC3\u661F\u8FB0 StepFun",
+    baseUrl: "https://api.stepfun.com/v1",
+    models: ["step-5-preview", "step-3.7-flash"]
+  },
+  {
+    id: "sensenova",
+    label: "\u8BAF\u98DE\u661F\u706B SenseNova",
+    baseUrl: "https://token.sensenova.cn/v1",
+    models: ["sensenova-6.8-flash-lite", "deepseek-v4-pro"]
+  },
+  {
+    id: "modelscope",
+    label: "\u9B54\u642D ModelScope",
+    baseUrl: "https://api-inference.modelscope.cn/v1",
+    models: ["ZhipuAI/GLM-4.6", "Qwen/Qwen3-Coder-30B-A3B-Instruct"]
+  }
+];
+let agentTab = "chat";
+let agentProvider = null;
+let agentProviders = [];
+let agentEditingProviderId = "";
+let agentKeyPreview = "";
+let agentProviderModels = [];
+let agentProviderProtocol = "openai";
+let agentProviderDirty = false;
+let agentProviderTest = null;
+let agentTestResult = "";
+let agentDraftList = [];
+let agentDraft = null;
+let agentSession = null;
+let agentInstalled = null;
+let agentPending = null;
+let agentClock = null;
+let agentCancelledIds = /* @__PURE__ */ new Set();
+let agentInteractions = [];
+let agentSentInteractions = null;
+let agentCreateKind = "blank";
+let agentCreateMode = "direct";
+let agentCreateFace = null;
+let agentFace = null;
+let agentInputByDraft = {};
+let agentKeyTypedOrigin = "";
+let agentRenameTarget = null;
+let agentTemplateLayouts = {};
+let agentAutoScroll = true;
+function agentParseJson(text) {
+  if (!text) return null;
+  try {
+    return JSON.parse(text);
+  } catch (_error) {
+    return null;
+  }
+}
+__name(agentParseJson, "agentParseJson");
+function agentLocalized(name) {
+  if (!name) return "";
+  return uiLocale === "en" ? name.en || name.zh || "" : name.zh || name.en || "";
+}
+__name(agentLocalized, "agentLocalized");
+function agentFormatTokens(value) {
+  const n = Number(value) || 0;
+  if (n >= 1e9) return (n / 1e9).toFixed(1).replace(/\.0$/, "") + "B";
+  if (n >= 1e6) return (n / 1e6).toFixed(1).replace(/\.0$/, "") + "M";
+  if (n >= 1e3) return (n / 1e3).toFixed(1).replace(/\.0$/, "") + "k";
+  return String(n);
+}
+__name(agentFormatTokens, "agentFormatTokens");
+function agentFormatDuration(ms) {
+  const value = Number(ms) || 0;
+  if (!value) return "";
+  if (value < 1e3) return t("input.agent.ms", { n: value });
+  return t("input.agent.seconds", { n: (value / 1e3).toFixed(1) });
+}
+__name(agentFormatDuration, "agentFormatDuration");
+function agentFormatTime(at) {
+  if (!at) return "";
+  try {
+    return new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  } catch (_error) {
+    return "";
+  }
+}
+__name(agentFormatTime, "agentFormatTime");
+function agentHostOf(url) {
+  try {
+    return new URL(url).host;
+  } catch (_error) {
+    return String(url || "").replace(/^https?:\/\//, "").split("/")[0];
+  }
+}
+__name(agentHostOf, "agentHostOf");
+function agentOriginOf(url) {
+  const text = String(url || "").trim();
+  if (!text) return "";
+  const match = /^(https?):\/\/([^/:?#\s]+)(?::(\d+))?/i.exec(text);
+  if (!match) return "";
+  const scheme = match[1].toLowerCase();
+  const port = match[3] || (scheme === "https" ? "443" : "80");
+  return scheme + "://" + match[2].toLowerCase() + ":" + port;
+}
+__name(agentOriginOf, "agentOriginOf");
+function agentRememberInput() {
+  if (!agentDraft) return;
+  const input = $("kbAgentInput");
+  if (input) agentInputByDraft[agentDraft.draftId] = input.value;
+}
+__name(agentRememberInput, "agentRememberInput");
+function agentRestoreInput() {
+  const input = $("kbAgentInput");
+  if (!input) return;
+  input.value = agentDraft ? agentInputByDraft[agentDraft.draftId] || "" : "";
+}
+__name(agentRestoreInput, "agentRestoreInput");
+function agentNearBottom() {
+  if (typeof window === "undefined" || typeof document === "undefined") return true;
+  const log = $("kbAgentLog");
+  if (log && Number(log.scrollHeight) > Number(log.clientHeight) + 1) {
+    return Number(log.scrollTop) + Number(log.clientHeight) >= Number(log.scrollHeight) - 32;
+  }
+  const root = document.documentElement;
+  if (!root) return true;
+  const height = Number(root.scrollHeight) || 0;
+  if (!height) return true;
+  const y = Number(window.scrollY) || 0;
+  const view = Number(window.innerHeight) || 0;
+  return y + view >= height - 120;
+}
+__name(agentNearBottom, "agentNearBottom");
+function agentScrollToLatest(force) {
+  if (!force && !agentAutoScroll) return;
+  const log = $("kbAgentLog");
+  if (log) {
+    log.scrollTop = log.scrollHeight;
+    return;
+  }
+  if (typeof window !== "undefined" && typeof window.scrollTo === "function") {
+    window.scrollTo(0, document.documentElement && document.documentElement.scrollHeight || 0);
+  }
+}
+__name(agentScrollToLatest, "agentScrollToLatest");
+function agentJumpToPreview() {
+  const card = $("kbAgentPreviewCard");
+  if (!card) return;
+  if ("open" in card) card.open = true;
+  if (typeof card.scrollIntoView === "function") {
+    card.scrollIntoView({ block: "start", behavior: "smooth" });
+  }
+}
+__name(agentJumpToPreview, "agentJumpToPreview");
+function agentShowTab(tab) {
+  agentTab = tab === "provider" ? "provider" : "chat";
+  document.querySelectorAll(".agent-tab").forEach((node) => {
+    const active = node.dataset.agentTab === agentTab;
+    node.classList.toggle("active", active);
+    node.setAttribute("aria-selected", active ? "true" : "false");
+  });
+  const chat = $("agentPanelChat");
+  const provider = $("agentPanelProvider");
+  if (chat) chat.hidden = agentTab !== "chat";
+  if (provider) provider.hidden = agentTab !== "provider";
+  if (agentTab === "provider") agentRefreshProvider(false);
+}
+__name(agentShowTab, "agentShowTab");
+function agentOpenPage() {
+  showPage("kbagent");
+  agentShowTab("chat");
+  agentRefreshProvider(false);
+  agentShowPicker();
+}
+__name(agentOpenPage, "agentOpenPage");
+function agentShowPicker() {
+  agentRememberInput();
+  agentCancelRename();
+  const picker = $("kbAgentPicker");
+  const create = $("kbAgentCreate");
+  const chat = $("kbAgentChatView");
+  if (picker) picker.hidden = false;
+  if (create) create.hidden = true;
+  if (chat) chat.hidden = true;
+  agentDestroyCreateFace();
+  agentDestroyPreview();
+  agentRefreshList();
+}
+__name(agentShowPicker, "agentShowPicker");
+function agentShowCreate() {
+  if (agentPending) {
+    setNote("kbAgentListNote", t("input.agent.stopFirst"));
+    return;
+  }
+  const picker = $("kbAgentPicker");
+  const create = $("kbAgentCreate");
+  const chat = $("kbAgentChatView");
+  if (picker) picker.hidden = true;
+  if (chat) chat.hidden = true;
+  if (create) create.hidden = false;
+  agentCreateKind = "blank";
+  agentCreateMode = "direct";
+  agentRenderCategories();
+  agentRenderTemplates();
+  agentSelectTemplate("blank");
+  const copy = $("kbAgentCopyCurrent");
+  if (copy) copy.hidden = !agentDraft;
+}
+__name(agentShowCreate, "agentShowCreate");
+function agentShowChat() {
+  const picker = $("kbAgentPicker");
+  const create = $("kbAgentCreate");
+  const chat = $("kbAgentChatView");
+  if (picker) picker.hidden = true;
+  if (create) create.hidden = true;
+  if (chat) chat.hidden = false;
+  agentDestroyCreateFace();
+}
+__name(agentShowChat, "agentShowChat");
+function agentRefreshList() {
+  const host = $("kbAgentDraftList");
+  if (!host) return;
+  const raw = typeof BRIDGE.listKeyboardDrafts === "function" ? BRIDGE.listKeyboardDrafts(token) : "";
+  const parsed = agentParseJson(raw);
+  agentDraftList = Array.isArray(parsed) ? parsed : [];
+  host.replaceChildren();
+  if (!agentDraftList.length) {
+    const empty = document.createElement("p");
+    empty.className = "hint";
+    empty.textContent = t("input.agent.noDrafts");
+    host.append(empty);
+    return;
+  }
+  agentDraftList.forEach((item) => {
+    const row = document.createElement("div");
+    row.className = "agent-draft-row";
+    const main = document.createElement("button");
+    main.type = "button";
+    main.className = "agent-draft-main";
+    const name = document.createElement("span");
+    name.className = "agent-draft-name";
+    name.textContent = agentLocalized(item.name) || t("input.agent.untitled");
+    const meta = document.createElement("small");
+    const bits = [t("input.agent.rev", { rev: item.rev || 1 })];
+    const at = agentFormatTime(item.updatedAt);
+    if (at) bits.push(t("input.agent.updatedAt", { time: at }));
+    bits.push(item.installed && item.installed.current ? t("input.agent.installedBadge") : t("input.agent.notInstalledBadge"));
+    meta.textContent = bits.join(" \xB7 ");
+    main.append(name, meta);
+    main.addEventListener("click", () => agentOpenDraft(item.draftId));
+    const actions = document.createElement("div");
+    actions.className = "agent-draft-actions";
+    const copy = document.createElement("button");
+    copy.type = "button";
+    copy.className = "btn small";
+    copy.textContent = t("input.agent.duplicate");
+    copy.addEventListener("click", () => agentCopyDraft(item));
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "btn small danger agent-draft-remove";
+    remove.textContent = t("input.keyboards.remove");
+    remove.addEventListener("click", () => {
+      showKbConfirm(
+        t("input.agent.deleteDraftConfirm", {
+          name: agentLocalized(item.name) || t("input.agent.untitled")
+        }),
+        () => call("deleteKeyboardDraftById", JSON.stringify({ draftId: item.draftId })),
+        t("input.keyboards.remove")
+      );
+    });
+    actions.append(copy, remove);
+    row.append(main, actions);
+    host.append(row);
+  });
+}
+__name(agentRefreshList, "agentRefreshList");
+function agentCopyDraft(item) {
+  const name = (agentLocalized(item.name) || t("input.agent.untitled")) + " " + t("input.agent.copySuffix");
+  agentCreateDraft({
+    kind: "copy",
+    source: "copy",
+    parentId: item.draftId,
+    name
+  }, "kbAgentListNote");
+}
+__name(agentCopyDraft, "agentCopyDraft");
+function agentOpenDraft(draftId) {
+  if (agentPending) {
+    setNote("kbAgentListNote", t("input.agent.stopFirst"));
+    return;
+  }
+  if (agentDraft && agentDraft.draftId !== draftId) {
+    agentRememberInput();
+    agentCancelRename();
+    const trial = $("kbAgentTrial");
+    if (trial) trial.value = "";
+  }
+  const raw = typeof BRIDGE.openKeyboardDraftById === "function" ? BRIDGE.openKeyboardDraftById(draftId, token) : "";
+  const data = agentParseJson(raw);
+  if (!data || !data.draft) {
+    setNote("kbAgentListNote", t("input.agent.openFailed"));
+    agentRefreshList();
+    return;
+  }
+  agentDraft = data.draft;
+  agentSession = data.session || { summary: "", messages: [], totals: {} };
+  agentInstalled = data.installed || null;
+  agentInteractions = [];
+  agentSentInteractions = null;
+  agentRenderInteractions();
+  agentRestoreInput();
+  agentCancelRename();
+  agentShowChat();
+  agentRenderHeader();
+  agentRenderLog();
+  agentRenderPreview();
+  agentRenderModelSelect();
+  agentSetBusy(false);
+  agentShowStatus("");
+  setNote("kbAgentNote", "");
+}
+__name(agentOpenDraft, "agentOpenDraft");
+function agentRenderCategories() {
+  const host = $("kbAgentCategories");
+  if (!host) return;
+  host.replaceChildren();
+  AGENT_CATEGORIES.forEach((category) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "agent-category" + (category.mode === agentCreateMode ? " active" : "");
+    button.dataset.mode = category.mode;
+    button.textContent = t(category.labelKey);
+    button.addEventListener("click", () => agentSelectCategory(category.mode));
+    host.append(button);
+  });
+}
+__name(agentRenderCategories, "agentRenderCategories");
+function agentSelectCategory(mode) {
+  agentCreateMode = mode;
+  const items = agentTemplatesFor(mode);
+  const name = $("kbAgentNewName");
+  const wasDefault = !name || !name.value.trim() || AGENT_TEMPLATES.some((item) => item.name === name.value.trim());
+  if (!items.some((item) => item.kind === agentCreateKind)) {
+    agentCreateKind = items[0].kind;
+  }
+  if (wasDefault && name) {
+    const item = items.find((entry) => entry.kind === agentCreateKind) || items[0];
+    name.value = item.name;
+  }
+  agentRenderCategories();
+  agentRenderTemplates();
+  agentSelectTemplate(agentCreateKind);
+}
+__name(agentSelectCategory, "agentSelectCategory");
+function agentRenderTemplates() {
+  const host = $("kbAgentTemplates");
+  if (!host) return;
+  host.replaceChildren();
+  agentTemplatesFor(agentCreateMode).forEach((item) => {
+    const card = document.createElement("button");
+    card.type = "button";
+    card.className = "agent-template" + (item.kind === agentCreateKind ? " active" : "");
+    card.dataset.kind = item.kind;
+    const title = document.createElement("span");
+    title.className = "agent-template-title";
+    title.textContent = t(item.labelKey);
+    const hint = document.createElement("small");
+    hint.textContent = t(item.hintKey);
+    card.append(title, hint);
+    card.addEventListener("click", () => agentSelectTemplate(item.kind));
+    host.append(card);
+  });
+}
+__name(agentRenderTemplates, "agentRenderTemplates");
+function agentSelectTemplate(kind) {
+  agentCreateKind = kind;
+  document.querySelectorAll(".agent-template").forEach((node) => {
+    node.classList.toggle("active", node.dataset.kind === kind);
+  });
+  const item = AGENT_TEMPLATES.find((x) => x.kind === kind) || AGENT_TEMPLATES[0];
+  const name = $("kbAgentNewName");
+  if (name && !name.value.trim()) name.value = item.name;
+  agentRenderTemplatePreview(kind);
+}
+__name(agentSelectTemplate, "agentSelectTemplate");
+function agentRenderTemplatePreview(kind) {
+  const host = $("kbAgentTemplatePreview");
+  if (!host) return;
+  agentDestroyCreateFace();
+  const raw = typeof BRIDGE.getKeyboardTemplate === "function" ? BRIDGE.getKeyboardTemplate(kind, token) : "";
+  const data = agentParseJson(raw);
+  const rows = data && data.layout && data.layout.rows;
+  if (!Array.isArray(rows)) return;
+  agentTemplateLayouts[kind] = rows;
+  const item = AGENT_TEMPLATES.find((x) => x.kind === kind);
+  const engine = item && item.mode !== "direct";
+  if (engine) {
+    agentCreateFace = agentMountEngineFace(host, data.layout, {
+      onRecord: /* @__PURE__ */ __name(() => {
+      }, "onRecord")
+    });
+    return;
+  }
+  if (!window.FeelimeDirectLayout) return;
+  agentCreateFace = window.FeelimeDirectLayout.mount(host, rows, {
+    holdMs: Number(lastState && lastState.holdMs) || 350,
+    onRecord: /* @__PURE__ */ __name(() => {
+    }, "onRecord")
+  }, () => ({ status: "unbound" }));
+}
+__name(agentRenderTemplatePreview, "agentRenderTemplatePreview");
+function agentDestroyCreateFace() {
+  if (agentCreateFace) {
+    agentCreateFace.destroy();
+    agentCreateFace = null;
+  }
+  const host = $("kbAgentTemplatePreview");
+  if (host) host.replaceChildren();
+}
+__name(agentDestroyCreateFace, "agentDestroyCreateFace");
+function agentCreateDraft(payload, noteId) {
+  if (typeof BRIDGE.createKeyboardDraft !== "function") return;
+  if (agentPending) {
+    if (noteId) setNote(noteId, t("input.agent.stopFirst"));
+    return;
+  }
+  agentRememberInput();
+  agentCancelRename();
+  const raw = BRIDGE.createKeyboardDraft(JSON.stringify(payload), token);
+  const data = agentParseJson(raw);
+  if (!data || !data.draft) {
+    if (noteId) setNote(noteId, t("input.agent.createFailed"));
+    return;
+  }
+  agentDraft = data.draft;
+  agentSession = data.session || { summary: "", messages: [], totals: {} };
+  agentInstalled = data.installed || null;
+  agentInteractions = [];
+  agentSentInteractions = null;
+  agentRenderInteractions();
+  agentRestoreInput();
+  agentCancelRename();
+  const trial = $("kbAgentTrial");
+  if (trial) trial.value = "";
+  agentShowChat();
+  agentRenderHeader();
+  agentRenderLog();
+  agentRenderPreview();
+  agentRenderModelSelect();
+  setNote("kbAgentNote", t("input.agent.created", {
+    name: agentLocalized(agentDraft.name) || t("input.agent.untitled")
+  }));
+  agentRefreshList();
+}
+__name(agentCreateDraft, "agentCreateDraft");
+function agentCreateFromTemplate() {
+  const name = $("kbAgentNewName") ? $("kbAgentNewName").value.trim() : "";
+  const short = $("kbAgentNewShort") ? $("kbAgentNewShort").value.trim() : "";
+  agentCreateDraft({
+    kind: agentCreateKind,
+    source: agentCreateKind,
+    name,
+    short
+  }, "kbAgentCreateNote");
+}
+__name(agentCreateFromTemplate, "agentCreateFromTemplate");
+function agentCopyCurrent() {
+  if (!agentDraft) return;
+  const name = (agentLocalized(agentDraft.name) || t("input.agent.untitled")) + " " + t("input.agent.copySuffix");
+  agentCreateDraft({
+    kind: "copy",
+    source: "copy",
+    parentId: agentDraft.draftId,
+    name,
+    short: agentLocalized(agentDraft.short) || ""
+  }, "kbAgentCreateNote");
+}
+__name(agentCopyCurrent, "agentCopyCurrent");
+function agentRenderHeader() {
+  if (!agentDraft) return;
+  if ($("kbAgentKbName")) {
+    $("kbAgentKbName").textContent = agentLocalized(agentDraft.name) || t("input.agent.untitled");
+  }
+  const short = agentLocalized(agentDraft.short);
+  if ($("kbAgentShortBadge")) {
+    $("kbAgentShortBadge").textContent = short;
+    $("kbAgentShortBadge").hidden = !short;
+  }
+  if ($("kbAgentRevBadge")) {
+    $("kbAgentRevBadge").textContent = t("input.agent.rev", { rev: agentDraft.rev || 1 });
+  }
+  if ($("kbAgentInstallBadge")) {
+    $("kbAgentInstallBadge").textContent = agentInstalled && agentInstalled.current ? t("input.agent.installedBadge") : t("input.agent.notInstalledBadge");
+  }
+}
+__name(agentRenderHeader, "agentRenderHeader");
+function agentMessageNode(message) {
+  const row = document.createElement("div");
+  row.className = "agent-msg-row agent-" + (message.role === "user" ? "user" : "assistant");
+  const bubble = document.createElement("div");
+  bubble.className = "agent-msg agent-" + (message.role === "user" ? "user" : "assistant");
+  bubble.textContent = message.text || "";
+  row.append(bubble);
+  if (message.role === "user") {
+    const at2 = agentFormatTime(message.at);
+    if (at2) {
+      const meta = document.createElement("div");
+      meta.className = "agent-meta";
+      meta.textContent = at2;
+      row.append(meta);
+    }
+    return row;
+  }
+  const bits = [];
+  const at = agentFormatTime(message.at);
+  if (at) bits.push(at);
+  const duration = agentFormatDuration(message.durationMs);
+  if (duration) bits.push(duration);
+  if (message.toolCount > 0) {
+    bits.push(t("input.agent.toolCount", { count: message.toolCount }));
+  }
+  const usage = message.usage || {};
+  if (usage.reportedCalls > 0) {
+    bits.push(t("input.agent.usage", {
+      input: agentFormatTokens(usage.input),
+      output: agentFormatTokens(usage.output)
+    }));
+  }
+  if (usage.missingCalls > 0) {
+    bits.push(t("input.agent.usageMissing", { count: usage.missingCalls }));
+  }
+  if (bits.length) {
+    const meta = document.createElement("div");
+    meta.className = "agent-meta";
+    meta.textContent = bits.join(" \xB7 ");
+    row.append(meta);
+  }
+  return row;
+}
+__name(agentMessageNode, "agentMessageNode");
+function agentRenderLog() {
+  const log = $("kbAgentLog");
+  if (!log) return;
+  log.replaceChildren();
+  if (agentSession && agentSession.summary) {
+    const details = document.createElement("details");
+    details.className = "agent-summary";
+    const summary = document.createElement("summary");
+    summary.textContent = t("input.agent.summary", {
+      count: Number(agentSession.compacted) || 0
+    });
+    const body = document.createElement("div");
+    body.className = "agent-summary-body";
+    body.textContent = agentSession.summary;
+    details.append(summary, body);
+    log.append(details);
+  }
+  const messages = agentSession && Array.isArray(agentSession.messages) ? agentSession.messages : [];
+  messages.forEach((item) => {
+    if (item && (item.role === "user" || item.role === "assistant") && item.text) {
+      log.append(agentMessageNode(item));
+    }
+  });
+  agentScrollToLatest(false);
+}
+__name(agentRenderLog, "agentRenderLog");
+function agentAppendMessage(role, text, extra) {
+  const log = $("kbAgentLog");
+  if (!log) return;
+  const message = Object.assign({
+    role,
+    text,
+    at: Date.now(),
+    durationMs: 0,
+    toolCount: 0,
+    usage: null
+  }, extra || {});
+  log.append(agentMessageNode(message));
+  agentScrollToLatest(false);
+}
+__name(agentAppendMessage, "agentAppendMessage");
+function agentPickerFill(buttonId, labelId, menuId, items, current, onPick) {
+  const button = $(buttonId);
+  const menu = $(menuId);
+  const label = $(labelId);
+  if (!button || !menu) return;
+  const value = current || (items[0] ? items[0].value : "");
+  const chosen = items.find((item) => item.value === value);
+  if (label) label.textContent = chosen ? chosen.label : items[0] ? items[0].label : "";
+  button.disabled = !items.length;
+  menu.replaceChildren();
+  items.forEach((item) => {
+    const option = document.createElement("button");
+    option.type = "button";
+    option.className = "agent-menu-item" + (item.value === value ? " active" : "");
+    option.setAttribute("role", "option");
+    option.setAttribute("aria-selected", item.value === value ? "true" : "false");
+    option.textContent = item.label;
+    option.addEventListener("click", () => {
+      menu.hidden = true;
+      button.setAttribute("aria-expanded", "false");
+      onPick(item.value);
+    });
+    menu.append(option);
+  });
+}
+__name(agentPickerFill, "agentPickerFill");
+function agentPickerToggle(buttonId, menuId) {
+  const button = $(buttonId);
+  const menu = $(menuId);
+  if (!button || !menu || button.disabled) return;
+  const open = menu.hidden;
+  document.querySelectorAll(".agent-menu").forEach((node) => {
+    node.hidden = true;
+  });
+  document.querySelectorAll(".agent-pick").forEach((node) => node.setAttribute("aria-expanded", "false"));
+  menu.hidden = !open;
+  button.setAttribute("aria-expanded", open ? "true" : "false");
+}
+__name(agentPickerToggle, "agentPickerToggle");
+function agentRenderModelSelect() {
+  const providers = agentProviders.length ? agentProviders : agentProvider ? [agentProvider] : [];
+  const items = [];
+  providers.forEach((provider) => {
+    const models = Array.isArray(provider.models) ? provider.models.slice() : [];
+    if (provider.model && !models.includes(provider.model)) models.unshift(provider.model);
+    models.forEach((model) => {
+      items.push({
+        value: JSON.stringify({ providerId: provider.id, model }),
+        label: "[" + (provider.name || provider.id) + "/" + model + "]"
+      });
+    });
+  });
+  const active = agentProvider || {};
+  const currentValue = active.model ? JSON.stringify({ providerId: active.id || "", model: active.model }) : items[0] ? items[0].value : "";
+  agentPickerFill(
+    "kbAgentModelSelectButton",
+    "",
+    "kbAgentModelSelectMenu",
+    items,
+    currentValue,
+    (value) => {
+      if (!value || typeof BRIDGE.setAgentModel !== "function") return;
+      const picked = agentParseJson(value);
+      if (!picked || !picked.model) return;
+      BRIDGE.setAgentModel(JSON.stringify({
+        providerId: picked.providerId || "",
+        model: picked.model
+      }), token);
+    }
+  );
+  const button = $("kbAgentModelSelectButton");
+  if (button && active.model) {
+    const label = "[" + (active.name || active.id || "") + "/" + active.model + "]";
+    button.title = label;
+    button.setAttribute("aria-label", label);
+  }
+}
+__name(agentRenderModelSelect, "agentRenderModelSelect");
+function agentErrorText(code) {
+  const key = "input.agent.err." + code;
+  const text = t(key);
+  return text === key ? code : text;
+}
+__name(agentErrorText, "agentErrorText");
+function agentShowAlert(text) {
+  const box = $("kbAgentAlert");
+  if (!box) return;
+  box.textContent = text;
+  box.hidden = false;
+  if (box.scrollIntoView) box.scrollIntoView({ block: "nearest" });
+}
+__name(agentShowAlert, "agentShowAlert");
+function agentHideAlert() {
+  const box = $("kbAgentAlert");
+  if (box) box.hidden = true;
+}
+__name(agentHideAlert, "agentHideAlert");
+function agentSetBusy(busy) {
+  if ($("kbAgentSend")) {
+    $("kbAgentSend").disabled = busy;
+    $("kbAgentSend").hidden = busy;
+  }
+  if ($("kbAgentCancel")) $("kbAgentCancel").hidden = !busy;
+  if (busy) agentStartClock();
+  else {
+    agentStopClock();
+    agentShowStatus("");
+  }
+}
+__name(agentSetBusy, "agentSetBusy");
+function agentStartClock() {
+  agentStopClock();
+  if (!agentPending) return;
+  agentPending.startedAt = Date.now();
+  const tick = /* @__PURE__ */ __name(() => {
+    if (!agentPending) return;
+    const seconds = ((Date.now() - agentPending.startedAt) / 1e3).toFixed(1);
+    const label = agentPending.phaseText || t("input.agent.waiting");
+    agentShowStatus(label + " \xB7 " + seconds + "s");
+  }, "tick");
+  tick();
+  if (typeof setInterval === "function") agentClock = setInterval(tick, 500);
+}
+__name(agentStartClock, "agentStartClock");
+function agentStopClock() {
+  if (agentClock && typeof clearInterval === "function") clearInterval(agentClock);
+  agentClock = null;
+}
+__name(agentStopClock, "agentStopClock");
+function agentShowStatus(text) {
+  const status = $("kbAgentToolStatus");
+  if (!status) return;
+  status.hidden = !text;
+  status.textContent = text || "";
+}
+__name(agentShowStatus, "agentShowStatus");
+function agentPhaseText(event) {
+  const phase = event && event.phase;
+  if (phase === "tool") {
+    const name = event.name;
+    const label = name === "get_layout" ? t("input.agent.toolRead") : name === "replace_layout" ? t("input.agent.toolReplace") : t("input.agent.toolApply");
+    return t("input.agent.phaseTool", { tool: label });
+  }
+  if (phase === "repair") return t("input.agent.phaseRepair");
+  return t("input.agent.phaseWaiting");
+}
+__name(agentPhaseText, "agentPhaseText");
+function agentSend() {
+  if (!agentDraft) {
+    setNote("kbAgentNote", t("input.agent.noSelection"));
+    agentShowAlert(t("input.agent.noSelection"));
+    return;
+  }
+  if (agentPending) return;
+  if (!agentProvider || !agentProvider.baseUrl || !agentProvider.model) {
+    setNote("kbAgentNote", t("input.agent.noProvider"));
+    agentShowAlert(t("input.agent.noProvider"));
+    return;
+  }
+  if (!agentProvider.hasKey || agentProvider.credentialState === "missing" || agentProvider.credentialState === "rebindRequired") {
+    const message = agentProvider.credentialState === "rebindRequired" ? t("input.agent.keyRebind") : t("input.agent.noKey");
+    setNote("kbAgentNote", message);
+    agentShowAlert(message);
+    return;
+  }
+  const input = $("kbAgentInput");
+  const text = input ? input.value.trim() : "";
+  if (!text) {
+    setNote("kbAgentNote", t("input.agent.inputRequired"));
+    agentShowAlert(t("input.agent.inputRequired"));
+    return;
+  }
+  const requestId = "r" + Date.now() + "-" + Math.random().toString(36).slice(2, 8);
+  agentSentInteractions = agentInteractions.slice();
+  agentInteractions = [];
+  agentRenderInteractions();
+  agentPending = {
+    requestId,
+    draftId: agentDraft.draftId,
+    baseRev: agentDraft.rev,
+    phaseText: t("input.agent.phaseWaiting")
+  };
+  if (input) input.value = "";
+  agentAppendMessage("user", text);
+  agentSetBusy(true);
+  agentShowStatus(t("input.agent.phaseWaiting"));
+  if (typeof BRIDGE.sendKeyboardAgentTurn !== "function") return;
+  BRIDGE.sendKeyboardAgentTurn(JSON.stringify({
+    requestId,
+    draftId: agentDraft.draftId,
+    sessionId: agentSession ? agentSession.sessionId : "",
+    baseRev: agentDraft.rev,
+    model: agentProvider.model,
+    text,
+    interactions: agentSentInteractions
+  }), token);
+}
+__name(agentSend, "agentSend");
+function agentStop() {
+  if (!agentPending) return;
+  const requestId = agentPending.requestId;
+  if (typeof BRIDGE.stopKeyboardAgentTurn === "function") {
+    BRIDGE.stopKeyboardAgentTurn(requestId, token);
+  }
+  agentCancelledIds.add(requestId);
+  agentPending = null;
+  agentSetBusy(false);
+}
+__name(agentStop, "agentStop");
+function agentRenderInteractions() {
+  const box = $("kbAgentInteractions");
+  if (!box) return;
+  box.replaceChildren();
+  if (!agentInteractions.length) {
+    const empty = document.createElement("div");
+    empty.className = "agent-interaction empty";
+    empty.textContent = t("input.agent.interactionEmpty");
+    box.append(empty);
+  }
+  const copy = $("kbAgentInteractionsCopy");
+  const clear = $("kbAgentInteractionsClear");
+  if (copy) copy.disabled = !agentInteractions.length;
+  if (clear) clear.disabled = !agentInteractions.length;
+  agentInteractions.slice(-6).forEach((item) => {
+    const line = document.createElement("div");
+    line.className = "agent-interaction";
+    const effect = item.effect || {};
+    const bits = [item.keyId + " \xB7 " + item.gesture];
+    if (item.choiceId) bits.push(item.choiceId);
+    bits.push(item.status || "");
+    if (effect.inserted) bits.push("+" + effect.inserted);
+    if (Number(effect.deletedCount) > 0) bits.push("-" + effect.deletedCount);
+    line.textContent = bits.join(" ");
+    box.append(line);
+  });
+}
+__name(agentRenderInteractions, "agentRenderInteractions");
+function agentRecord(item) {
+  agentInteractions.push(item);
+  if (agentInteractions.length > 32) agentInteractions = agentInteractions.slice(-32);
+  agentRenderInteractions();
+}
+__name(agentRecord, "agentRecord");
+function agentTrialSink(action) {
+  const trial = $("kbAgentTrial");
+  if (!trial) return { status: "unbound" };
+  const start = typeof trial.selectionStart === "number" ? trial.selectionStart : trial.value.length;
+  const end = typeof trial.selectionEnd === "number" ? trial.selectionEnd : start;
+  if (action.type === "text") {
+    const text = String(action.text || "");
+    if (!text) return { status: "noChange" };
+    trial.setRangeText(text, start, end, "end");
+    return { status: "applied", effect: { inserted: text, deletedCount: 0 } };
+  }
+  if (action.type === "edit" && action.name === "backspace") {
+    if (start === end && start > 0) {
+      let from = start - 1;
+      if (from > 0) {
+        const prev = trial.value.charCodeAt(from);
+        const before = trial.value.charCodeAt(from - 1);
+        if (prev >= 56320 && prev <= 57343 && before >= 55296 && before <= 56319) from -= 1;
+      }
+      const pairText = trial.value.slice(from, start);
+      trial.setRangeText("", from, start, "end");
+      return {
+        status: "applied",
+        effect: { deletedCount: Array.from(pairText).length }
+      };
+    }
+    const count = end - start;
+    const removed = count > 0 ? trial.value.slice(start, end) : "";
+    if (count > 0) trial.setRangeText("", start, end, "end");
+    return {
+      status: count > 0 ? "applied" : "noChange",
+      effect: { deletedCount: Array.from(removed).length }
+    };
+  }
+  if (action.type === "edit" && action.name === "enter") {
+    trial.setRangeText("\n", start, end, "end");
+    return { status: "applied" };
+  }
+  return { status: "unbound" };
+}
+__name(agentTrialSink, "agentTrialSink");
+function agentDestroyPreview() {
+  if (agentFace) {
+    agentFace.destroy();
+    agentFace = null;
+  }
+}
+__name(agentDestroyPreview, "agentDestroyPreview");
+function agentMountEngineFace(host, layout, opts) {
+  host.replaceChildren();
+  const face = document.createElement("div");
+  face.className = "agent-engine-face";
+  const alts = layout && layout.alts || {};
+  const rows = Array.isArray(layout && layout.rows) ? layout.rows : [];
+  const send = /* @__PURE__ */ __name((group) => {
+    const letter = group[0] || "";
+    const record = {
+      keyId: group,
+      gesture: "tap",
+      status: "applied",
+      effect: { inserted: letter }
+    };
+    if (opts && typeof opts.onRecord === "function") opts.onRecord(record);
+  }, "send");
+  rows.forEach((row) => {
+    const rowEl = document.createElement("div");
+    rowEl.className = "agent-engine-row" + (row && row.indent ? " indent" : "") + (row && row.shift ? " shift" : "");
+    const keys = Array.isArray(row && row.keys) ? row.keys : [];
+    if (row && row.shift) rowEl.append(agentEngineSpecial("\u21E7"));
+    keys.forEach((group) => {
+      const key = document.createElement("button");
+      key.type = "button";
+      key.className = "agent-engine-key";
+      const main = document.createElement("span");
+      main.className = "agent-engine-group";
+      main.textContent = group.toUpperCase();
+      key.append(main);
+      const alt = alts[group[0]];
+      if (alt) {
+        const corner = document.createElement("span");
+        corner.className = "agent-engine-alt";
+        corner.textContent = alt;
+        key.append(corner);
+      }
+      key.addEventListener("click", () => send(group));
+      rowEl.append(key);
+    });
+    if (row && row.backspace) rowEl.append(agentEngineSpecial("\u232B"));
+    face.append(rowEl);
+  });
+  host.append(face);
+  return { destroy() {
+    host.replaceChildren();
+  } };
+}
+__name(agentMountEngineFace, "agentMountEngineFace");
+function agentEngineSpecial(label) {
+  const key = document.createElement("span");
+  key.className = "agent-engine-key special";
+  key.textContent = label;
+  return key;
+}
+__name(agentEngineSpecial, "agentEngineSpecial");
+function agentRenderPreview() {
+  if (!agentDraft) return;
+  if ($("kbAgentRev")) {
+    $("kbAgentRev").textContent = t("input.agent.rev", { rev: agentDraft.rev || 1 });
+  }
+  agentDestroyPreview();
+  const host = $("kbAgentPreview");
+  if (!host) return;
+  const layout = agentDraft.layout || {};
+  const rows = layout.rows;
+  if (!Array.isArray(rows)) return;
+  if (agentDraft.inputMode === "pinyin" || agentDraft.inputMode === "double-pinyin" || layout.formatVersion === 1) {
+    agentFace = agentMountEngineFace(host, layout, {
+      onRecord: agentRecord
+    });
+    setNote("kbAgentPreviewNote", "");
+    return;
+  }
+  if (!window.FeelimeDirectLayout) return;
+  agentFace = window.FeelimeDirectLayout.mount(
+    host,
+    rows,
+    {
+      holdMs: Number(lastState && lastState.holdMs) || 350,
+      onRecord: agentRecord
+    },
+    agentTrialSink
+  );
+  setNote("kbAgentPreviewNote", "");
+}
+__name(agentRenderPreview, "agentRenderPreview");
+function agentBeginRename() {
+  if (!agentDraft) return;
+  const row = $("kbAgentRenameRow");
+  const input = $("kbAgentNameInput");
+  if (!row || !input) return;
+  agentRenameTarget = { draftId: agentDraft.draftId, baseRev: agentDraft.rev };
+  input.value = agentLocalized(agentDraft.name) || "";
+  if ($("kbAgentShortInput")) {
+    $("kbAgentShortInput").value = agentLocalized(agentDraft.short) || "";
+  }
+  row.hidden = false;
+  input.focus();
+}
+__name(agentBeginRename, "agentBeginRename");
+function agentCancelRename() {
+  agentRenameTarget = null;
+  const row = $("kbAgentRenameRow");
+  if (row) row.hidden = true;
+}
+__name(agentCancelRename, "agentCancelRename");
+function agentSaveRename() {
+  if (!agentDraft) return;
+  const target = agentRenameTarget || {
+    draftId: agentDraft.draftId,
+    baseRev: agentDraft.rev
+  };
+  const input = $("kbAgentNameInput");
+  const name = input ? input.value.trim() : "";
+  if (!name) return;
+  if (typeof BRIDGE.renameKeyboardDraft !== "function") return;
+  const raw = BRIDGE.renameKeyboardDraft(JSON.stringify({
+    draftId: target.draftId,
+    baseRev: target.baseRev,
+    name,
+    short: $("kbAgentShortInput") ? $("kbAgentShortInput").value.trim() : ""
+  }), token);
+  const draft = agentParseJson(raw);
+  if (!draft) return;
+  if (agentDraft && agentDraft.draftId === target.draftId) {
+    agentDraft = draft;
+    agentRenderHeader();
+    agentRenderPreview();
+  }
+  agentCancelRename();
+  setNote("kbAgentNote", t("input.agent.renamed", { name }));
+  agentRefreshList();
+}
+__name(agentSaveRename, "agentSaveRename");
+function agentRefreshProvider(force) {
+  if (!token || typeof BRIDGE.getAgentProvider !== "function") return;
+  if (!force && agentProviderDirty) return;
+  const data = agentParseJson(BRIDGE.getAgentProvider(token));
+  if (!data) return;
+  agentProvider = data;
+  agentProviders = Array.isArray(data.providers) ? data.providers : [data];
+  agentProviderDirty = false;
+  const editing = agentEditingProviderId ? agentProviders.find((item) => item.id === agentEditingProviderId) : null;
+  if (editing) {
+    agentLoadProviderForm(editing);
+  } else if (agentEditingProviderId) {
+    agentEditingProviderId = data.id || "";
+    agentLoadProviderForm(agentProviders.find((item) => item.id === data.id) || null);
+  } else {
+    agentEditingProviderId = data.id || "";
+    agentLoadProviderForm(agentProviders.find((item) => item.id === data.id) || null);
+  }
+  agentRenderModelSelect();
+}
+__name(agentRefreshProvider, "agentRefreshProvider");
+function agentLoadProviderForm(data) {
+  if (!data) {
+    agentNewProviderForm();
+    return;
+  }
+  agentEditingProviderId = data.id || "";
+  agentProviderDirty = false;
+  agentProviderProtocol = data.protocol === "anthropic" ? "anthropic" : "openai";
+  agentProviderModels = Array.isArray(data.models) ? data.models.slice() : [];
+  if (data.model && !agentProviderModels.includes(data.model)) {
+    agentProviderModels.unshift(data.model);
+  }
+  agentKeyTypedOrigin = "";
+  agentKeyPreview = data.keyPreview || "";
+  if ($("agentProviderName")) $("agentProviderName").value = data.name || data.id || "";
+  if ($("agentBaseUrl")) $("agentBaseUrl").value = data.baseUrl || "";
+  if ($("agentModel")) $("agentModel").value = data.model || "";
+  if ($("agentContext")) $("agentContext").value = Number(data.contextSize) || 8192;
+  if ($("agentMaxOutput")) $("agentMaxOutput").value = Number(data.maxOutput) || 1024;
+  if ($("agentApiKey")) $("agentApiKey").value = data.keyPreview || "";
+  agentRenderKeyHint(data);
+  agentRenderModelPick();
+  agentRenderProviderPresets();
+  agentRenderProtocolPicker();
+  agentRenderProviderSelector();
+  agentRenderProviderDelete(data);
+  if ($("agentEndpoint")) {
+    $("agentEndpoint").textContent = data.endpoint ? t("input.agent.endpoint", { url: data.endpoint }) : "";
+  }
+  agentRenderProviderStatus();
+}
+__name(agentLoadProviderForm, "agentLoadProviderForm");
+function agentNewProviderForm() {
+  agentEditingProviderId = "";
+  agentProviderProtocol = "openai";
+  agentProviderModels = [""];
+  agentKeyTypedOrigin = "";
+  agentKeyPreview = "";
+  agentProviderDirty = false;
+  if ($("agentProviderName")) $("agentProviderName").value = "";
+  if ($("agentBaseUrl")) $("agentBaseUrl").value = "";
+  if ($("agentModel")) $("agentModel").value = "";
+  if ($("agentContext")) $("agentContext").value = 8192;
+  if ($("agentMaxOutput")) $("agentMaxOutput").value = 1024;
+  if ($("agentApiKey")) $("agentApiKey").value = "";
+  agentRenderKeyHint(null);
+  agentRenderModelPick();
+  agentRenderProviderPresets();
+  agentRenderProtocolPicker();
+  agentRenderProviderSelector();
+  agentRenderProviderDelete(null);
+  if ($("agentEndpoint")) $("agentEndpoint").textContent = "";
+  agentRenderProviderStatus();
+}
+__name(agentNewProviderForm, "agentNewProviderForm");
+function agentRenderProviderSelector() {
+  const items = [{
+    value: "",
+    label: t("input.agent.newProvider")
+  }].concat(agentProviders.map((item) => ({
+    value: item.id,
+    label: item.name || item.id
+  })));
+  const current = agentEditingProviderId || "";
+  agentPickerFill(
+    "agentProviderSelectButton",
+    "agentProviderSelectLabel",
+    "agentProviderSelectMenu",
+    items,
+    current,
+    (value) => {
+      if (!value) {
+        agentNewProviderForm();
+        return;
+      }
+      const found = agentProviders.find((item) => item.id === value);
+      if (found) agentLoadProviderForm(found);
+    }
+  );
+}
+__name(agentRenderProviderSelector, "agentRenderProviderSelector");
+function agentRenderProviderDelete(data) {
+  if ($("agentProviderDelete")) $("agentProviderDelete").hidden = !(data && data.id);
+}
+__name(agentRenderProviderDelete, "agentRenderProviderDelete");
+function agentRenderKeyHint(data) {
+  if (!$("agentKeyHint")) return;
+  const state = data && data.credentialState;
+  const preview = data && data.keyPreview;
+  $("agentKeyHint").textContent = state === "usable" ? preview ? t("input.agent.keySavedPreview", { preview }) : t("input.agent.keySaved") : state === "rebindRequired" ? t("input.agent.keyRebind") : t("input.agent.keyHint");
+}
+__name(agentRenderKeyHint, "agentRenderKeyHint");
+function agentRenderModelPick() {
+  const host = $("agentModelList");
+  if (!host) return;
+  host.replaceChildren();
+  agentProviderModels.forEach((model, index) => {
+    const row = document.createElement("div");
+    row.className = "agent-model-item";
+    const input = document.createElement("input");
+    input.type = "text";
+    input.autocomplete = "off";
+    input.spellcheck = false;
+    input.placeholder = "gpt-4o-mini";
+    input.value = model;
+    input.addEventListener("input", () => {
+      agentProviderModels[index] = input.value;
+      agentMarkDirty();
+    });
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "btn small danger agent-model-remove";
+    remove.textContent = "\xD7";
+    remove.setAttribute("aria-label", t("input.agent.modelRemove"));
+    remove.addEventListener("click", () => {
+      const removed = agentProviderModels[index];
+      agentProviderModels.splice(index, 1);
+      if ($("agentModel") && $("agentModel").value.trim() === removed.trim()) {
+        $("agentModel").value = agentProviderModels[0] || "";
+      }
+      agentRenderModelPick();
+      agentMarkDirty();
+    });
+    row.append(input, remove);
+    host.append(row);
+  });
+  if (!agentProviderModels.length) {
+    const empty = document.createElement("p");
+    empty.className = "hint";
+    empty.textContent = t("input.agent.modelEmpty");
+    host.append(empty);
+  }
+  if ($("agentModel")) {
+    const values = agentProviderModels.map((item) => item.trim()).filter(Boolean);
+    if (!values.includes($("agentModel").value.trim())) {
+      $("agentModel").value = values[0] || "";
+    }
+  }
+}
+__name(agentRenderModelPick, "agentRenderModelPick");
+function agentReadModelList() {
+  const host = $("agentModelList");
+  if (!host) return agentProviderModels.slice();
+  return [...host.querySelectorAll("input")].map((input) => input.value.trim());
+}
+__name(agentReadModelList, "agentReadModelList");
+function agentRenderProviderPresets() {
+  const items = [{
+    value: "",
+    label: t("input.agent.presetCustom")
+  }].concat(AGENT_PROVIDER_PRESETS.map((preset) => ({
+    value: preset.id,
+    label: preset.label
+  })));
+  const url = $("agentBaseUrl") ? $("agentBaseUrl").value.trim() : "";
+  let matched = "";
+  AGENT_PROVIDER_PRESETS.forEach((preset) => {
+    if (url && preset.baseUrl === url) matched = preset.id;
+  });
+  agentPickerFill(
+    "agentPresetButton",
+    "agentPresetLabel",
+    "agentPresetMenu",
+    items,
+    matched,
+    (value) => {
+      if (value) {
+        agentApplyPreset(value);
+      } else if (!agentEditingProviderId && $("agentProviderName")) {
+        $("agentProviderName").value = "";
+      }
+    }
+  );
+}
+__name(agentRenderProviderPresets, "agentRenderProviderPresets");
+function agentRenderProtocolPicker() {
+  agentPickerFill(
+    "agentProtocolButton",
+    "agentProtocolLabel",
+    "agentProtocolMenu",
+    [
+      { value: "openai", label: t("input.agent.protocolOpenai") },
+      { value: "anthropic", label: t("input.agent.protocolAnthropic") }
+    ],
+    agentProviderProtocol,
+    (value) => {
+      agentProviderProtocol = value === "anthropic" ? "anthropic" : "openai";
+      agentRenderProtocolPicker();
+      agentMarkDirty();
+    }
+  );
+}
+__name(agentRenderProtocolPicker, "agentRenderProtocolPicker");
+function agentApplyPreset(id) {
+  const preset = AGENT_PROVIDER_PRESETS.find((item) => item.id === id);
+  if (!preset) return;
+  if ($("agentProviderName")) $("agentProviderName").value = preset.id;
+  if ($("agentBaseUrl")) $("agentBaseUrl").value = preset.baseUrl;
+  agentProviderProtocol = preset.protocol === "anthropic" ? "anthropic" : "openai";
+  agentSyncKeyOrigin();
+  agentProviderModels = preset.models.slice();
+  if ($("agentModel") && !preset.models.includes($("agentModel").value)) {
+    $("agentModel").value = preset.models[0] || "";
+  }
+  agentRenderModelPick();
+  agentRenderProviderPresets();
+  agentRenderProtocolPicker();
+  agentMarkDirty();
+}
+__name(agentApplyPreset, "agentApplyPreset");
+function agentSyncKeyOrigin() {
+  const key = $("agentApiKey") ? $("agentApiKey").value.trim() : "";
+  if (!key) {
+    agentKeyTypedOrigin = "";
+    return;
+  }
+  const origin = agentOriginOf($("agentBaseUrl") ? $("agentBaseUrl").value : "");
+  if (agentKeyTypedOrigin !== origin) {
+    if ($("agentApiKey")) $("agentApiKey").value = "";
+    agentKeyTypedOrigin = "";
+    setNote("agentProviderNote", origin ? t("input.agent.keyRebind") : t("input.agent.keyNeedsUrl"));
+  }
+}
+__name(agentSyncKeyOrigin, "agentSyncKeyOrigin");
+function agentTypedKeyOriginOk() {
+  const key = $("agentApiKey") ? $("agentApiKey").value.trim() : "";
+  if (!key || key === agentKeyPreview) return true;
+  const origin = agentOriginOf($("agentBaseUrl") ? $("agentBaseUrl").value : "");
+  return origin !== "" && agentKeyTypedOrigin !== "" && agentKeyTypedOrigin === origin;
+}
+__name(agentTypedKeyOriginOk, "agentTypedKeyOriginOk");
+function agentMarkDirty() {
+  agentProviderDirty = true;
+  if (agentTestResult) {
+    agentTestResult = "";
+    agentRenderProviderStatus();
+  }
+}
+__name(agentMarkDirty, "agentMarkDirty");
+function agentProviderStatusText() {
+  const current = agentProviders.find((item) => item.id === agentEditingProviderId) || agentProvider;
+  if (!current || !current.baseUrl) return t("input.agent.statusUnconfigured");
+  const state = current.credentialState;
+  const host = agentHostOf(current.baseUrl);
+  if (state === "usable") return t("input.agent.statusUsable", { host });
+  if (state === "rebindRequired") return t("input.agent.statusRebind", { host });
+  return t("input.agent.statusMissingKey", { host });
+}
+__name(agentProviderStatusText, "agentProviderStatusText");
+function agentRenderProviderStatus() {
+  const host = $("agentProviderStatus");
+  if (!host) return;
+  const bits = [agentProviderStatusText()];
+  if (agentTestResult) bits.push(agentTestResult);
+  host.textContent = bits.join(" ");
+}
+__name(agentRenderProviderStatus, "agentRenderProviderStatus");
+function agentSaveProvider(keyMode, keyValue) {
+  if (!token || typeof BRIDGE.saveAgentProvider !== "function") return;
+  if (keyMode === "replace" && keyValue.includes("\u2022")) {
+    setNote("agentProviderNote", t("input.agent.keyIncomplete"));
+    agentShowAlert(t("input.agent.keyIncomplete"));
+    return;
+  }
+  if (keyMode === "replace" && !agentTypedKeyOriginOk()) {
+    setNote("agentProviderNote", t("input.agent.keyRebind"));
+    agentShowAlert(t("input.agent.keyRebind"));
+    return;
+  }
+  const name = $("agentProviderName") ? $("agentProviderName").value.trim() : "";
+  if (!name) {
+    setNote("agentProviderNote", t("input.agent.providerNameRequired"));
+    agentShowAlert(t("input.agent.providerNameRequired"));
+    return;
+  }
+  const models = agentReadModelList().filter(Boolean);
+  const current = $("agentModel") ? $("agentModel").value.trim() : "";
+  const model = models.includes(current) ? current : models[0] || "";
+  if (!model) {
+    setNote("agentProviderNote", t("input.agent.modelRequired"));
+    agentShowAlert(t("input.agent.modelRequired"));
+    return;
+  }
+  agentProviderModels = models.slice();
+  if ($("agentModel")) $("agentModel").value = model;
+  const fallback = agentProvider || {};
+  const payload = {
+    id: agentEditingProviderId || "",
+    name,
+    baseUrl: $("agentBaseUrl") ? $("agentBaseUrl").value.trim() : "",
+    model,
+    models: models.slice(),
+    contextSize: Number($("agentContext") ? $("agentContext").value : 0) || Number(fallback.contextSize) || 8192,
+    maxOutput: Number($("agentMaxOutput") ? $("agentMaxOutput").value : 0) || Number(fallback.maxOutput) || 1024,
+    keyMode,
+    apiKey: keyValue || "",
+    keyOrigin: keyMode === "replace" ? agentKeyTypedOrigin : "",
+    protocol: agentProviderProtocol
+  };
+  BRIDGE.saveAgentProvider(JSON.stringify(payload), token);
+}
+__name(agentSaveProvider, "agentSaveProvider");
+function agentTestProvider() {
+  if (!token || typeof BRIDGE.testAgentProvider !== "function") return;
+  const typedCheck = $("agentApiKey") ? $("agentApiKey").value.trim() : "";
+  if (typedCheck && typedCheck !== agentKeyPreview && typedCheck.includes("\u2022")) {
+    setNote("agentProviderNote", t("input.agent.keyIncomplete"));
+    agentShowAlert(t("input.agent.keyIncomplete"));
+    return;
+  }
+  if (!agentTypedKeyOriginOk()) {
+    setNote("agentProviderNote", t("input.agent.keyRebind"));
+    agentShowAlert(t("input.agent.keyRebind"));
+    return;
+  }
+  const requestId = "t" + Date.now() + "-" + Math.random().toString(36).slice(2, 8);
+  agentProviderTest = requestId;
+  agentTestResult = t("input.agent.testing");
+  agentRenderProviderStatus();
+  if ($("agentProviderTest")) $("agentProviderTest").disabled = true;
+  const typed = $("agentApiKey") ? $("agentApiKey").value.trim() : "";
+  const models = agentReadModelList().filter(Boolean);
+  const current = $("agentModel") ? $("agentModel").value.trim() : "";
+  const model = models.includes(current) ? current : models[0] || "";
+  if (!model) {
+    agentTestResult = "";
+    setNote("agentProviderNote", t("input.agent.modelRequired"));
+    agentShowAlert(t("input.agent.modelRequired"));
+    return;
+  }
+  agentProviderModels = models.slice();
+  if ($("agentModel")) $("agentModel").value = model;
+  const fallback = agentProvider || {};
+  const keyChanged = typed !== "" && typed !== agentKeyPreview;
+  BRIDGE.testAgentProvider(JSON.stringify({
+    requestId,
+    id: agentEditingProviderId || "",
+    baseUrl: $("agentBaseUrl") ? $("agentBaseUrl").value.trim() : "",
+    model,
+    contextSize: Number($("agentContext") ? $("agentContext").value : 0) || Number(fallback.contextSize) || 8192,
+    maxOutput: Number($("agentMaxOutput") ? $("agentMaxOutput").value : 0) || Number(fallback.maxOutput) || 1024,
+    keyMode: keyChanged ? "replace" : "keep",
+    apiKey: keyChanged ? typed : "",
+    keyOrigin: keyChanged ? agentKeyTypedOrigin : "",
+    protocol: agentProviderProtocol
+  }), token);
+}
+__name(agentTestProvider, "agentTestProvider");
+function agentHandleReply(event) {
+  const requestId = String(event.requestId || "");
+  if (!agentDraft) {
+    if (requestId) agentCancelledIds.delete(requestId);
+    return;
+  }
+  const cancelled = requestId && agentCancelledIds.delete(requestId);
+  if (event.draftId && event.draftId !== agentDraft.draftId) return;
+  if (cancelled) {
+    agentSentInteractions = null;
+    const staleDraft = event.draft && Number(event.resultRev || 0) > 0 && Number(agentDraft.rev) > Number(event.resultRev);
+    if (event.draft && !staleDraft) {
+      agentDraft = event.draft;
+      agentRenderHeader();
+      agentRenderPreview();
+    }
+    if (event.session && Array.isArray(event.session.messages)) {
+      agentSession = event.session;
+      agentRenderLog();
+    }
+    return;
+  }
+  if (!agentPending || requestId !== agentPending.requestId) return;
+  agentPending = null;
+  agentSentInteractions = null;
+  agentHideAlert();
+  agentSetBusy(false);
+  if (event.draft) {
+    agentDraft = event.draft;
+    agentRenderHeader();
+    agentRenderPreview();
+  }
+  agentInstalled = event.installed || agentInstalled;
+  if (event.sessionSaved === false) {
+    if (event.session && Array.isArray(event.session.messages)) agentSession = event.session;
+    if (event.reply) {
+      agentAppendMessage("assistant", event.reply, {
+        durationMs: Number(event.durationMs) || 0,
+        usage: event.usage || null,
+        toolCount: Array.isArray(event.tools) ? event.tools.length : 0
+      });
+    }
+    setNote("kbAgentNote", t("input.agent.sessionUnsaved"));
+  } else if (event.session && Array.isArray(event.session.messages)) {
+    agentSession = event.session;
+    agentRenderLog();
+    setNote("kbAgentNote", t("input.agent.applied", {
+      count: Number(event.applied) || 0
+    }));
+  } else if (event.reply) {
+    agentAppendMessage("assistant", event.reply);
+    setNote("kbAgentNote", t("input.agent.applied", {
+      count: Number(event.applied) || 0
+    }));
+  }
+  agentRenderHeader();
+  agentRefreshList();
+}
+__name(agentHandleReply, "agentHandleReply");
+function agentHandleError(event) {
+  const requestId = String(event.requestId || "");
+  const text = (event.code ? event.code + " " : "") + (event.message || "");
+  if (!requestId) {
+    if (!event.draftId || !agentDraft || event.draftId === agentDraft.draftId) {
+      setNote("kbAgentPreviewNote", text);
+      agentShowAlert(agentErrorText(event.code || "ERROR"));
+    }
+    return;
+  }
+  if (event.draftId && agentDraft && event.draftId !== agentDraft.draftId) return;
+  if (agentCancelledIds.delete(requestId)) return;
+  agentShowAlert(agentErrorText(event.code || "ERROR"));
+  if (!agentPending || requestId !== agentPending.requestId) return;
+  agentPending = null;
+  agentSetBusy(false);
+  if (agentSentInteractions) {
+    agentInteractions = agentSentInteractions.concat(agentInteractions).slice(-32);
+    agentSentInteractions = null;
+    agentRenderInteractions();
+  }
+  setNote("kbAgentNote", text);
+}
+__name(agentHandleError, "agentHandleError");
+function agentHandleProgress(event) {
+  const requestId = String(event.requestId || "");
+  if (event.draftId && agentDraft && event.draftId !== agentDraft.draftId) return;
+  if (!agentPending || requestId !== agentPending.requestId) return;
+  const progress = event.event || {};
+  const text = agentPhaseText(progress);
+  agentPending.phaseText = text;
+  agentShowStatus(text);
+}
+__name(agentHandleProgress, "agentHandleProgress");
+if ($("kbAgentAlert")) {
+  $("kbAgentAlert").addEventListener("click", agentHideAlert);
+}
+if ($("kbAgentOpen")) {
+  $("kbAgentOpen").addEventListener("click", agentOpenPage);
+}
+document.querySelectorAll(".agent-tab").forEach((node) => {
+  node.addEventListener("click", () => agentShowTab(node.dataset.agentTab));
+});
+if ($("kbAgentNew")) $("kbAgentNew").addEventListener("click", agentShowCreate);
+if ($("kbAgentCreateClose")) $("kbAgentCreateClose").addEventListener("click", agentShowPicker);
+if ($("kbAgentCreateGo")) $("kbAgentCreateGo").addEventListener("click", agentCreateFromTemplate);
+if ($("kbAgentCopyCurrent")) $("kbAgentCopyCurrent").addEventListener("click", agentCopyCurrent);
+if ($("kbAgentSwitch")) {
+  $("kbAgentSwitch").addEventListener("click", () => {
+    if (agentPending) {
+      setNote("kbAgentNote", t("input.agent.stopFirst"));
+      return;
+    }
+    agentShowPicker();
+  });
+}
+if ($("kbAgentRename")) $("kbAgentRename").addEventListener("click", agentBeginRename);
+if ($("kbAgentNameSave")) $("kbAgentNameSave").addEventListener("click", agentSaveRename);
+if ($("kbAgentNameCancel")) $("kbAgentNameCancel").addEventListener("click", agentCancelRename);
+if ($("kbAgentSend")) $("kbAgentSend").addEventListener("click", agentSend);
+if ($("kbAgentCancel")) $("kbAgentCancel").addEventListener("click", agentStop);
+if ($("kbAgentPreviewJump")) {
+  $("kbAgentPreviewJump").addEventListener("click", agentJumpToPreview);
+}
+if ($("kbAgentInteractionsCopy")) {
+  $("kbAgentInteractionsCopy").addEventListener("click", () => {
+    if (!agentInteractions.length) return;
+    call("copyText", JSON.stringify(agentInteractions, null, 2));
+    setNote("kbAgentPreviewNote", t("input.agent.interactionCopied"));
+  });
+}
+if ($("kbAgentInteractionsClear")) {
+  $("kbAgentInteractionsClear").addEventListener("click", () => {
+    agentInteractions = [];
+    agentSentInteractions = null;
+    agentRenderInteractions();
+    setNote("kbAgentPreviewNote", t("input.agent.interactionCleared"));
+  });
+}
+if ($("kbAgentCompact")) {
+  $("kbAgentCompact").addEventListener("click", () => {
+    if (!agentDraft || agentPending) return;
+    setNote("kbAgentNote", t("input.agent.compacting"));
+    call("compactKeyboardAgentSession", JSON.stringify({ draftId: agentDraft.draftId }));
+  });
+}
+if ($("kbAgentUndo")) {
+  $("kbAgentUndo").addEventListener("click", () => {
+    if (!agentDraft) return;
+    call("undoKeyboardDraftById", JSON.stringify({
+      draftId: agentDraft.draftId,
+      baseRev: agentDraft.rev
+    }));
+  });
+}
+if ($("kbAgentInstall")) {
+  $("kbAgentInstall").addEventListener("click", () => {
+    if (!agentDraft) return;
+    setNote("kbAgentPreviewNote", t("input.agent.thinking"));
+    call("installKeyboardDraftById", JSON.stringify({
+      draftId: agentDraft.draftId,
+      rev: agentDraft.rev
+    }));
+  });
+}
+if ($("kbAgentExport")) {
+  $("kbAgentExport").addEventListener("click", () => {
+    if (!agentDraft) return;
+    setNote("kbAgentPreviewNote", t("input.agent.exporting"));
+    call("exportKeyboardDraftById", JSON.stringify({
+      draftId: agentDraft.draftId,
+      rev: agentDraft.rev
+    }));
+  });
+}
+if ($("kbAgentInput")) {
+  $("kbAgentInput").addEventListener("keydown", (event) => {
+    if ((event.ctrlKey || event.metaKey) && event.key === "Enter" && !event.isComposing) {
+      event.preventDefault();
+      agentSend();
+    }
+  });
+}
+if ($("kbAgentJumpLatest")) {
+  const jump = $("kbAgentJumpLatest").querySelector("button");
+  if (jump) jump.addEventListener("click", () => {
+    agentAutoScroll = true;
+    agentScrollToLatest(true);
+    $("kbAgentJumpLatest").hidden = true;
+  });
+}
+function agentTrackScroll() {
+  if (!$("kbAgentLog") || !agentDraft) return;
+  const near = agentNearBottom();
+  agentAutoScroll = near;
+  if ($("kbAgentJumpLatest")) $("kbAgentJumpLatest").hidden = near;
+}
+__name(agentTrackScroll, "agentTrackScroll");
+if ($("kbAgentLog")) $("kbAgentLog").addEventListener("scroll", agentTrackScroll, { passive: true });
+if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+  window.addEventListener("scroll", agentTrackScroll, { passive: true });
+}
+if ($("agentProviderSave")) {
+  $("agentProviderSave").addEventListener("click", () => {
+    const typed = $("agentApiKey") ? $("agentApiKey").value.trim() : "";
+    const key = typed === agentKeyPreview ? "" : typed;
+    agentSaveProvider(key ? "replace" : "keep", key);
+  });
+}
+if ($("agentProviderSelectButton")) {
+  $("agentProviderSelectButton").addEventListener("click", () => agentPickerToggle("agentProviderSelectButton", "agentProviderSelectMenu"));
+}
+if ($("agentProviderDelete")) {
+  $("agentProviderDelete").addEventListener("click", () => {
+    const id = agentEditingProviderId;
+    if (!id) return;
+    showKbConfirm(t("input.agent.deleteProviderConfirm"), () => {
+      if (typeof BRIDGE.deleteAgentProvider === "function") {
+        BRIDGE.deleteAgentProvider(id, token);
+      }
+    }, t("input.agent.deleteProvider"));
+  });
+}
+if ($("agentKeyClear")) {
+  $("agentKeyClear").addEventListener("click", () => {
+    showKbConfirm(t("input.agent.clearKeyConfirm"), () => {
+      agentSaveProvider("clear", "");
+      if ($("agentApiKey")) $("agentApiKey").value = "";
+    }, t("input.agent.clearKey"));
+  });
+}
+if ($("agentProviderTest")) {
+  $("agentProviderTest").addEventListener("click", agentTestProvider);
+}
+if ($("agentApiKey")) {
+  $("agentApiKey").addEventListener("focus", () => {
+    if ($("agentApiKey").value === agentKeyPreview) $("agentApiKey").select();
+  });
+}
+if ($("agentPresetButton")) {
+  $("agentPresetButton").addEventListener("click", () => agentPickerToggle("agentPresetButton", "agentPresetMenu"));
+}
+if ($("agentProtocolButton")) {
+  $("agentProtocolButton").addEventListener("click", () => agentPickerToggle("agentProtocolButton", "agentProtocolMenu"));
+}
+if ($("agentModelPickButton")) {
+  $("agentModelPickButton").addEventListener("click", () => agentPickerToggle("agentModelPickButton", "agentModelPickMenu"));
+}
+if ($("agentModelAdd")) {
+  $("agentModelAdd").addEventListener("click", () => {
+    agentProviderModels.push("");
+    agentRenderModelPick();
+    const inputs = document.querySelectorAll("#agentModelList input");
+    const last = inputs[inputs.length - 1];
+    if (last && last.focus) last.focus();
+    agentMarkDirty();
+  });
+}
+["agentBaseUrl", "agentContext", "agentMaxOutput", "agentApiKey", "agentProviderName"].forEach((id) => {
+  const el = $(id);
+  if (el) el.addEventListener("input", () => {
+    agentMarkDirty();
+    if (id === "agentBaseUrl") {
+      agentSyncKeyOrigin();
+      agentRenderProviderPresets();
+    }
+    if (id === "agentApiKey") {
+      const value = $("agentApiKey") ? $("agentApiKey").value.trim() : "";
+      agentKeyTypedOrigin = value ? agentOriginOf($("agentBaseUrl") ? $("agentBaseUrl").value : "") : "";
+    }
+  });
+});
+if ($("kbAgentModelSelectButton")) {
+  $("kbAgentModelSelectButton").addEventListener("click", () => agentPickerToggle("kbAgentModelSelectButton", "kbAgentModelSelectMenu"));
+}
+document.addEventListener("click", (event) => {
+  const target = event.target;
+  if (target && target.closest && target.closest(".agent-pick, .agent-menu")) return;
+  document.querySelectorAll(".agent-menu").forEach((node) => {
+    node.hidden = true;
+  });
+  document.querySelectorAll(".agent-pick").forEach((node) => node.setAttribute("aria-expanded", "false"));
+});
+let kbConfirmOkAction = null;
+let kbConfirmCancelAction = null;
+function showKbConfirm(message, onOk, okLabel, onCancel) {
+  const modal = $("kbConfirmModal");
+  if (!modal) return;
+  $("kbConfirmTitle").textContent = t("input.keyboards.confirmTitle");
+  $("kbConfirmMessage").textContent = message;
+  $("kbConfirmOk").textContent = okLabel || t("common.confirm");
+  $("kbConfirmCancel").textContent = t("common.cancel");
+  kbConfirmOkAction = onOk || null;
+  kbConfirmCancelAction = onCancel || null;
+  modal.hidden = false;
+}
+__name(showKbConfirm, "showKbConfirm");
+function closeKbConfirm(runAction) {
+  const action = runAction ? kbConfirmOkAction : kbConfirmCancelAction;
+  kbConfirmOkAction = null;
+  kbConfirmCancelAction = null;
+  const modal = $("kbConfirmModal");
+  if (modal) modal.hidden = true;
+  if (action) action();
+}
+__name(closeKbConfirm, "closeKbConfirm");
+$("kbConfirmOk").addEventListener("click", () => closeKbConfirm(true));
+$("kbConfirmCancel").addEventListener("click", () => closeKbConfirm(false));
+$("kbConfirmMask").addEventListener("click", () => closeKbConfirm(false));
+const kbAddonRestoreBtn = $("kbAddonRestore");
+if (kbAddonRestoreBtn) {
+  kbAddonRestoreBtn.addEventListener("click", () => {
+    setNote("kbAddonNote", t("input.keyboards.restoring"));
+    call("restoreBundledKeyboards");
+  });
+}
 function selectedMenuModes(state) {
   const raw = state.keyboards && state.keyboards.menuModes || "";
   try {
@@ -3975,7 +6502,11 @@ function selectedMenuModes(state) {
     if (Array.isArray(parsed) && parsed.length) return parsed.filter((x) => typeof x === "string");
   } catch (_) {
   }
-  return DEFAULT_MENU_MODES.slice();
+  const base = DEFAULT_MENU_MODES.slice();
+  keyboardCatalog(state).forEach((kb) => {
+    if (kb.addon && !kb.unavailable && !base.includes(kb.id)) base.push(kb.id);
+  });
+  return base;
 }
 __name(selectedMenuModes, "selectedMenuModes");
 function selectedQuickPair(state) {
@@ -3988,14 +6519,42 @@ function selectedQuickPair(state) {
   return ["pinyin", "direct"];
 }
 __name(selectedQuickPair, "selectedQuickPair");
+function keyboardCatalog(state) {
+  const items = state && state.keyboards && Array.isArray(state.keyboards.items) ? state.keyboards.items.filter((k) => k && typeof k.id === "string") : [];
+  if (items.length) return items;
+  return KEYBOARD_MODES.map(([id, label]) => ({
+    id,
+    addon: false,
+    mode: id,
+    name: { zh: label, en: label },
+    short: { zh: label, en: label },
+    schemes: [],
+    unavailable: ""
+  }));
+}
+__name(keyboardCatalog, "keyboardCatalog");
+function keyboardName(kb) {
+  const name = kb.name || {};
+  return (uiLocale === "en" ? name.en : name.zh) || kb.id;
+}
+__name(keyboardName, "keyboardName");
+function keyboardDetail(kb) {
+  if (!kb.addon) return "";
+  const version = kb.versionName || (kb.versionCode ? "v" + kb.versionCode : "");
+  const source = kb.source === "bundled" ? t("input.keyboards.sourceBundled") : t("input.keyboards.sourceExternal");
+  const sig = kb.signature === "valid" ? t("input.keyboards.signed") : kb.signature === "invalid" ? t("input.keyboards.sigInvalid") : "";
+  return [version, source, sig].filter(Boolean).join(" \xB7 ");
+}
+__name(keyboardDetail, "keyboardDetail");
 function selectedModeOrder(state) {
   const raw = state.keyboards && state.keyboards.modeOrder || "";
   try {
     const parsed = JSON.parse(raw);
     if (Array.isArray(parsed) && parsed.length) {
-      const known = parsed.filter((id) => KEYBOARD_MODES.some(([m]) => m === id));
-      KEYBOARD_MODES.forEach(([id]) => {
-        if (!known.includes(id)) known.push(id);
+      const catalog = keyboardCatalog(state);
+      const known = parsed.filter((id) => catalog.some((k) => k.id === id));
+      catalog.forEach((k) => {
+        if (!known.includes(k.id)) known.push(k.id);
       });
       return known;
     }
@@ -4013,12 +6572,14 @@ function renderKeyboards(state) {
   }
   const host = $("kbModeList");
   if (!host) return;
+  const catalog = keyboardCatalog(state);
   const selected = selectedMenuModes(state);
+  const currentId = state.keyboards && state.keyboards.currentId || "";
   host.textContent = "";
-  const ordered = selectedModeOrder(state) || KEYBOARD_MODES.map(([id]) => id);
+  const ordered = selectedModeOrder(state) || catalog.map((k) => k.id);
   ordered.forEach((id) => {
-    const found = KEYBOARD_MODES.find(([modeId]) => modeId === id);
-    const label = found ? found[1] : id;
+    const kb = catalog.find((k) => k.id === id);
+    if (!kb) return;
     const row = document.createElement("div");
     row.className = "row switch-row keyboard-choice-row";
     const btns = document.createElement("span");
@@ -4036,23 +6597,56 @@ function renderKeyboards(state) {
     const text = document.createElement("span");
     text.className = "row-label";
     const main = document.createElement("span");
-    main.textContent = label;
+    main.textContent = keyboardName(kb);
     text.append(main);
+    const detail = keyboardDetail(kb);
+    if (detail) {
+      const small = document.createElement("small");
+      small.textContent = detail;
+      text.append(small);
+    }
+    if (kb.unavailable) {
+      const small = document.createElement("small");
+      small.className = "warn";
+      small.textContent = t("input.keyboards.unavailable." + kb.unavailable) || t("input.keyboards.unavailable.default");
+      text.append(small);
+    }
+    row.append(btns);
+    let remove = null;
+    if (kb.addon) {
+      remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "btn small danger";
+      remove.textContent = t("input.keyboards.remove");
+      remove.addEventListener("click", () => {
+        showKbConfirm(
+          t("input.keyboards.removeConfirm", { name: keyboardName(kb) }),
+          () => {
+            call("deleteKeyboardAddon", kb.id.substring(kb.id.indexOf(":") + 1));
+            setNote("keyboardsNote", t("input.keyboards.removed"));
+          },
+          t("input.keyboards.remove")
+        );
+      });
+    }
     const box = document.createElement("input");
     box.type = "checkbox";
     box.id = "kbMode_" + id;
     box.className = "toggle";
     box.dataset.kbMode = id;
-    box.checked = selected.includes(id);
+    box.checked = selected.includes(id) || id === currentId;
+    box.disabled = id === currentId;
     box.addEventListener("change", () => saveKeyboardSelectionFromUi());
     const avatar = document.createElement("span");
     avatar.className = "keyboard-avatar";
     avatar.setAttribute("aria-hidden", "true");
-    avatar.textContent = { direct: "En", pinyin: "\u62FC", "double-pinyin": "\u53CC", t9: "\u4E5D", stroke: "\u7B14", flypy: "\u5F62", handwriting: "\u624B", french: "Fr", russian: "\u0420\u0443", japanese: "\u3042" }[id] || label.slice(0, 1);
-    lab.append(avatar, text, box);
+    avatar.textContent = { direct: "En", pinyin: "\u62FC", "double-pinyin": "\u53CC", t9: "\u4E5D", stroke: "\u7B14", flypy: "\u5F62", handwriting: "\u624B", french: "Fr", russian: "\u0420\u0443", japanese: "\u3042" }[id] || keyboardName(kb).slice(0, 1);
+    lab.append(avatar, text);
+    if (remove) lab.append(remove);
+    lab.append(box);
     row.classList.toggle("enabled", box.checked);
     box.addEventListener("change", () => row.classList.toggle("enabled", box.checked));
-    row.append(lab, btns);
+    row.append(lab);
     host.append(row);
   });
   if ($("keyboardEnabledCount")) $("keyboardEnabledCount").textContent = String(selected.length);
@@ -4113,20 +6707,24 @@ function beginKbRowDrag(e, row, handle) {
 }
 __name(beginKbRowDrag, "beginKbRowDrag");
 function renderQuickPairSelects(state) {
+  const catalog = keyboardCatalog(state);
   const selected = selectedMenuModes(state);
   const pair = selectedQuickPair(state);
+  const enabled = catalog.filter((k) => selected.includes(k.id));
   [$("quickPairA"), $("quickPairB")].forEach((sel, slot) => {
     if (!sel) return;
     sel.textContent = "";
-    KEYBOARD_MODES.forEach(([id, label]) => {
-      if (!selected.includes(id)) return;
+    enabled.forEach((kb) => {
       const option = document.createElement("option");
-      option.value = id;
-      option.textContent = label;
+      option.value = kb.id;
+      option.textContent = keyboardName(kb);
       sel.append(option);
     });
-    if (!selected.includes(pair[slot])) sel.value = selected[0] || "";
-    else sel.value = pair[slot];
+    if (!enabled.some((kb) => kb.id === pair[slot])) {
+      sel.value = enabled[0] ? enabled[0].id : "";
+    } else {
+      sel.value = pair[slot];
+    }
     if (sel.dataset.bound !== "1") {
       sel.dataset.bound = "1";
       sel.addEventListener("change", () => saveKeyboardSelectionFromUi());
@@ -4147,7 +6745,6 @@ function saveKeyboardSelectionFromUi() {
   while (pair.length < 2) pair.push(modes.find((m) => !pair.includes(m)) || modes[0]);
   if ($("keyboardEnabledCount")) $("keyboardEnabledCount").textContent = String(modes.length);
   call("saveKeyboardSelection", JSON.stringify(modes), JSON.stringify(pair.slice(0, 2)), JSON.stringify(order));
-  renderQuickPairSelects({ keyboards: { menuModes: JSON.stringify(modes), quickPair: JSON.stringify(pair.slice(0, 2)), modeOrder: JSON.stringify(order) } });
   setNote("keyboardsNote", t("input.keyboards.saved"));
 }
 __name(saveKeyboardSelectionFromUi, "saveKeyboardSelectionFromUi");
@@ -4770,7 +7367,6 @@ $("btnAddTile").addEventListener("click", () => call("addImeTile"));
 $("btnMic").addEventListener("click", () => call("requestMic"));
 $("uiLanguage").addEventListener("change", (event) => setUiLanguage(event.target.value));
 $("dpScheme").addEventListener("change", (event) => call("setDoublePinyinScheme", event.target.value));
-$("kbLayout").addEventListener("change", (event) => call("setKbLayout", event.target.value));
 (() => {
   const ta = $("testInput");
   if (!ta) return;

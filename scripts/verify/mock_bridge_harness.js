@@ -867,6 +867,9 @@ class MockNative {
     setComposition(keys, token) {
         this._record('setComposition', [keys, token]);
     }
+    commitCompositionPrefix(prefix, keys, token) {
+        this._record('commitCompositionPrefix', [prefix, keys, token]);
+    }
     space(token) {
         this._record('space', [token]);
     }

@@ -44,14 +44,11 @@ object EngineDataStore {
         val root = readyRoot(context) ?: return false
         return when (mode) {
             InputMode.DIRECT -> true
-            // 可加载键位策略：外挂 schema 由核心里物化，就绪只看外挂本身
-            // （基底兼容 + layout/manifest 可解析），不要求 26 键 schema 在场。
-            InputMode.PINYIN ->
-                KeyboardAddonStore.schemaId(context, mode, null) != null ||
-                    File(root, "rime/luna_pinyin.schema.yaml").isFile
+            // 外挂键盘是独立菜单项，就绪由键盘目录的 available 字段判定；
+            // 内置 26 键只认自己的 schema，不被外挂安装状态影响。
+            InputMode.PINYIN -> File(root, "rime/luna_pinyin.schema.yaml").isFile
             InputMode.DOUBLE_PINYIN ->
-                KeyboardAddonStore.schemaId(context, mode, DoublePinyinScheme.resolve(context)) != null ||
-                    File(root, "rime/${DoublePinyinScheme.schemaId(context)}.schema.yaml").isFile
+                File(root, "rime/${DoublePinyinScheme.schemaId(context)}.schema.yaml").isFile
             // #35：基底自定义时 T9 就绪看 staging 产物（大词库跳编 T9 后
             // 模式自动隐藏；shared 的 t9 prism 是按内置 table 编的，
             // 配自定义 table 会错位候选，不能拿来用）。

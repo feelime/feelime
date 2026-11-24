@@ -361,10 +361,6 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
         "选择": "Select",
         "光标到行首": "Line start",
         "光标到行尾": "Line end",
-        // #36 双拼 14 键布局。
-        "双拼14键": "Dp 14-key",
-        "14键": "14",
-        "26键": "26",
         "光标左移": "Move cursor left",
         "光标右移": "Move cursor right",
         "光标上移": "Move cursor up",
@@ -518,7 +514,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
         });
     }
 
-    const KEYBOARD_VERSION = '3.74.6';
+    const KEYBOARD_VERSION = '3.75.4';
     const PAIR_OPEN_SYMBOLS = new Set(['(', '（', '[', '【', '{', '《', '「', '『']);
     // #39-12 收口：整屏级互斥视图注册表（单一事实源）。统计浮层、
     // 定制面板两轮同款叠层事故的根因是互关调用散装在各个 toggle 里，
@@ -763,7 +759,6 @@ const PREEDIT_SCRUB_MODES = new Set(['pinyin', 'double-pinyin']);
 /** #95 中英快捷切换的「中」侧集合（能打中文的模式）：回退目标只从
  *  这里挑——orderedModeNames 是用户拖拽全序，法/俄/日可能排最前，
  *  但快捷对的语义是中英切换，不能落到外文键盘上。 */
-const CHINESE_INPUT_MODES = new Set(['pinyin', 'double-pinyin', 't9', 'stroke', 'flypy']);
 
 const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites', 'mic'] };
     const MIN_NATIVE_API = 1;
@@ -949,7 +944,6 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
         snap: 'M12 8a2 2 0 110 4 2 2 0 010-4zM2 11h5v2H2v-2zm15 0h5v2h-5v-2zM11 3h2v5h-2V3zm0 13h2v5h-2v-5z',
         menu: 'M5 4h3v3H5V4zm5.5 0h3v3h-3V4zM16 4h3v3h-3V4zM5 10.5h3v3H5v-3zm5.5 0h3v3h-3v-3zm5.5 0h3v3h-3v-3zM5 17h3v3H5v-3zm5.5 0h3v3h-3v-3zm5.5 0h3v3h-3v-3z',
         keyboard: 'M3 6h18a1 1 0 011 1v10a1 1 0 01-1 1H3a1 1 0 01-1-1V7a1 1 0 011-1zm1 2v8h16V8H4zm2 1.5h2v2H6v-2zm3.5 0h2v2h-2v-2zm3.5 0h2v2h-2v-2zM6 13h8v1.5H6V13zm9.5 0H17v1.5h-1.5V13z',
-        dp: 'M8 3.5L3 12l5 8.5 5-8.5-5-8.5zm8 0l-5 8.5 5 8.5 5-8.5-5-8.5z',
         // #39-10 编辑工具条：衬线 I（编辑语义）+ 左右小箭头（选区/光标
         // 可向两侧移动；2026-09-30 用户参照图定稿）。
         edit: 'M9 4h6v2H9V4zM11 6h2v12h-2V6zM9 18h6v2H9v-2zM6 10L2.5 12 6 14zM18 10L21.5 12 18 14z',
@@ -1651,7 +1645,8 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
     // BEGIN GENERATED SCHEMA_MAP
     // schema-sha256: ziranma=28aff12e9cf73d96 flypy=7850588e9495b50d sogou=e278729922814390 ziguang=6a139f79776718dd
     const DP_INITIAL_FINALS = {"ziranma":{"a":"ahijklno","b":"acdfghijklmnouxyz","c":"abefghijkloprsuvz","d":"abcefghijklmopqrsuvwxyz","e":"efginrz","f":"abcfghjosuz","g":"abdefghjkloprsuvwyz","h":"abdefghjkloprsuvwyz","i":"abdefghijkloprsuvwy","j":"cdimnpqrstuvwxy","k":"abdefghjkloprsuvwyz","l":"abcdeghijklmnopqrstuvwxyz","m":"abcefghijklmnoquxyz","n":"abcdefghijklmnopqrstuvwxyz","o":"abefghjkloruz","p":"abcfghijklmnouwxyz","q":"cdimnpqrstuvwxy","r":"befghijkoprsuvw","s":"abefghijkloprsuvz","t":"abceghijklmoprsuvxyz","u":"abdefghijklopruvwyz","v":"abdefghijkloprsuvwyz","w":"afghjlosuz","x":"cdimnpqrstuvwxy","y":"abehijklnoprstuvy","z":"abefghijkloprsuvz"},"flypy":{"a":"acdhijno","b":"abcdfghijklmnopuw","c":"acdefghijorsuvwyz","d":"acdefghijkmnopqrsuvwxyz","e":"efghinrw","f":"afghjnosuwz","g":"acdefghjklorsuvwxyz","h":"acdefghjklorsuvwxyz","i":"acdefghijklorsuvxyz","j":"biklmnpqrstuvxy","k":"acdefghjklorsuvwxyz","l":"abcdeghijklmnopqrstuvwxyz","m":"abcdefghijkmnopquwz","n":"abcdefghijklmnopqrstuvwxyz","o":"ouz","p":"abcdfghijkmnopuwxz","q":"biklmnpqrstuvxy","r":"cefghijorsuvxyz","s":"acdefghijorsuvwyz","t":"acdeghijkmnoprsuvwyz","u":"acdefghijkloruvwxyz","v":"acdefghijklorsuvwxyz","w":"adfghjosuw","x":"biklmnpqrstuvxy","y":"abcdehijkorstuvyz","z":"acdefghijorsuvwyz"},"sogou":{"a":"ahjkl","b":";acdfghijklmnouxz","c":"abefghijkloprsuvz","d":";abcefghijklmopqrsuvwxz","e":"efgrz","f":"abcfghjosuz","g":"abdefghjkloprsuvwyz","h":"abdefghjkloprsuvwyz","i":"abdefghijkloprsuvwy","j":";cdimnpqrstuwxy","k":"abdefghjkloprsuvwyz","l":";abcdeghijklmnopqrstuwxyz","m":";abcefghijklmnoquxz","n":";abcdefghijklmnopqrstuwxyz","o":"abefghjkloruz","p":";abcfghijklmnouwxz","q":";cdimnpqrstuwxy","r":"befghijkoprsuvw","s":"abefghijkloprsuvz","t":";abceghijklmoprsuvxz","u":"abdefghijklopruvwyz","v":"abdefghijkloprsuvwyz","w":"afghjlosuz","x":";cdimnpqrstuwxy","y":";abehijklnoprstuy","z":"abefghijkloprsuvz"},"ziguang":{"a":"aeghilmnopqrstuwxyz","b":";abdfgikopqrstuwy","c":"aehiklmnopqrstuwz","d":";abdefhijklmnopqrstuwxz","f":"abhkorstuwz","g":"aeghklmnopqrstuwxyz","h":"aeghklmnopqrstuwxyz","i":"aegiklmnopqrstuwxyz","j":";bdfghijlmnuvxy","k":"aeghklmnopqrstuwxyz","l":";abdefghijklmnopqrstuvxyz","m":";abdefijkopqrstuwyz","n":";abdefghijklmnopqrstuvwxyz","o":"aejkopqrstwz","p":";abdfikopqrstuwxyz","q":";bdfghijlmnuvxy","r":"ehilmnoqrstuwxz","s":"aehiklmnopqrstuwz","t":";abdefhiklmnopqrstuz","u":"aeghiklmnopqrstuwxyz","w":"ahkoprstuw","x":";bdfghijlmnuvxy","y":";aehilmnopqrsuvyz","z":"aehiklmnopqrstuwz"}};
-    const DP_KEYMAP = {"ziranma":{"q":"iu","w":"ua/ia","e":null,"r":"uan/er","t":"ue/ve","y":"ing/uai","u":"sh","i":"ch","o":"uo","p":"un","a":null,"s":"ong/iong","d":"iang/uang","f":"en","g":"eng","h":"ang","j":"an","k":"ao","l":"ai","z":"ei","x":"ie","c":"iao","v":"zh/ui ü","b":"ou","n":"in","m":"ian"},"flypy":{"q":"iu","w":"ei","e":null,"r":"uan/er","t":"ue/ve","y":"un","u":"sh","i":"ch","o":"uo","p":"ie","a":null,"s":"ong/iong","d":"ai","f":"en","g":"eng","h":"ang","j":"an","k":"ing/uai","l":"iang/uang","z":"ou","x":"ua/ia","c":"ao","v":"zh/ui ü","b":"in","n":"iao","m":"ian"},"sogou":{"q":"iu","w":"ua/ia","e":null,"r":"uan/er","t":"ue/ve","y":"uai","u":"sh","i":"ch","o":"uo","p":"un","a":null,"s":"ong/iong","d":"iang/uang","f":"en","g":"eng","h":"ang","j":"an","k":"ao","l":"ai","z":"ei","x":"ie","c":"iao","v":"zh/ui","b":"ou","n":"in","m":"ian"},"ziguang":{"q":"ao","w":"en","e":null,"r":"an","t":"eng","y":"uai/in","u":"zh","i":"sh","o":"uo","p":"ai","a":"ch","s":"ang","d":"ie","f":"ian","g":"iang/uang","h":"ong/iong","j":"iu/er","k":"ei","l":"uan","z":"ou","x":"ua/ia","v":null,"b":"iao","n":"ui üe","m":"un"}};
+    const DP_SYLLABLE_CODES = {"ziranma":{"a":"aa","ang":"ah","ai":"ai","an":"aj","ao":"ak","ou":"b","ba":"ba","biao":"bc","biang":"bd","ben":"bf","beng":"bg","bang":"bh","bi":"bi","ban":"bj","bao":"bk","bai":"bl","bian":"bm","bin":"bn","bo":"bo","bu":"bu","bie":"bx","bing":"by","bei":"bz","ca":"ca","cou":"cb","ce":"ce","cen":"cf","ceng":"cg","cang":"ch","ci":"ci","can":"cj","cao":"ck","cai":"cl","cuo":"co","cun":"cp","cuan":"cr","cong":"cs","cu":"cu","cui":"cv","cei":"cz","da":"da","dou":"db","diao":"dc","de":"de","den":"df","deng":"dg","dang":"dh","di":"di","dan":"dj","dao":"dk","dai":"dl","dian":"dm","duo":"do","dun":"dp","diu":"dq","duan":"dr","dong":"ds","du":"du","dui":"dv","dia":"dw","die":"dx","ding":"dy","dei":"dz","e":"ee","eh":"eeh","er":"eer","en":"ef","eng":"eg","ei":"ei","fa":"fa","fou":"fb","fiao":"fc","fen":"ff","feng":"fg","fang":"fh","fan":"fj","fo":"fo","fong":"fs","fu":"fu","fei":"fz","ga":"ga","gou":"gb","guang":"gd","ge":"ge","gen":"gf","geng":"gg","gang":"gh","gan":"gj","gao":"gk","gai":"gl","guo":"go","gun":"gp","guan":"gr","gong":"gs","gu":"gu","gui":"gv","gua":"gw","guai":"gy","gei":"gz","ha":"ha","hou":"hb","huang":"hd","he":"he","hen":"hf","heng":"hg","hang":"hh","han":"hj","hao":"hk","hai":"hl","huo":"ho","hun":"hp","huan":"hr","hong":"hs","hu":"hu","hui":"hv","hua":"hw","huai":"hy","hei":"hz","cha":"ia","chou":"ib","chuang":"id","che":"ie","chen":"if","cheng":"ig","chang":"ih","chi":"ii","chan":"ij","chao":"ik","chai":"il","chuo":"io","chun":"ip","chuan":"ir","chong":"is","chu":"iu","chui":"iv","chua":"iw","chuai":"iy","jiao":"jc","jiang":"jd","ji":"ji","jian":"jm","jin":"jn","jun":"jp","jiu":"jq","juan":"jr","jiong":"js","jue":"jt","ju":"ju","junding":"jundy","jia":"jw","jie":"jx","jing":"jy","ka":"ka","kou":"kb","kuang":"kd","ke":"ke","ken":"kf","keng":"kg","kang":"kh","kan":"kj","kao":"kk","kai":"kl","kuo":"ko","kun":"kp","kuan":"kr","kong":"ks","ku":"ku","kui":"kv","kua":"kw","kuai":"ky","kei":"kz","la":"la","lou":"lb","liao":"lc","liang":"ld","le":"le","leng":"lg","lang":"lh","li":"li","lan":"lj","lao":"lk","lai":"ll","lian":"lm","lin":"ln","luo":"lo","lun":"lp","liu":"lq","luan":"lr","long":"ls","lve":"lt","lu":"lu","lv":"lv","lvan":"lvj","lia":"lw","lie":"lx","ling":"ly","lei":"lz","ma":"ma","mou":"mb","miao":"mc","me":"me","men":"mf","meng":"mg","mang":"mh","mi":"mi","man":"mj","mao":"mk","mai":"ml","mian":"mm","min":"mn","mo":"mo","miu":"mq","mu":"mu","mie":"mx","ming":"my","mei":"mz","na":"na","nou":"nb","niao":"nc","niang":"nd","ne":"ne","nen":"nf","neng":"ng","nang":"nh","ni":"ni","nan":"nj","nao":"nk","nai":"nl","nian":"nm","nin":"nn","nuo":"no","nun":"np","niu":"nq","nuan":"nr","nong":"ns","nve":"nt","nu":"nu","nv":"nv","nia":"nw","nie":"nx","ning":"ny","nei":"nz","o":"oo","pa":"pa","pou":"pb","piao":"pc","pen":"pf","peng":"pg","pang":"ph","pi":"pi","pan":"pj","pao":"pk","pai":"pl","pian":"pm","pin":"pn","po":"po","pu":"pu","pia":"pw","pie":"px","ping":"py","pei":"pz","qiao":"qc","qiang":"qd","qi":"qi","qian":"qm","qin":"qn","qun":"qp","qiu":"qq","quan":"qr","qiong":"qs","que":"qt","qu":"qu","qia":"qw","qie":"qx","qing":"qy","rou":"rb","re":"re","ren":"rf","reng":"rg","rang":"rh","ri":"ri","ran":"rj","rao":"rk","ruo":"ro","run":"rp","ruan":"rr","rong":"rs","ru":"ru","rui":"rv","rua":"rw","sa":"sa","sou":"sb","se":"se","sen":"sf","seng":"sg","sang":"sh","si":"si","san":"sj","sao":"sk","sai":"sl","suo":"so","sun":"sp","suan":"sr","song":"ss","su":"su","sui":"sv","sei":"sz","ta":"ta","tou":"tb","tiao":"tc","te":"te","teng":"tg","tang":"th","ti":"ti","tan":"tj","tao":"tk","tai":"tl","tian":"tm","tuo":"to","tun":"tp","tuan":"tr","tong":"ts","tu":"tu","tui":"tv","tie":"tx","ting":"ty","tei":"tz","sha":"ua","shou":"ub","shuang":"ud","she":"ue","shen":"uf","sheng":"ug","shang":"uh","shi":"ui","shan":"uj","shao":"uk","shai":"ul","shuo":"uo","shun":"up","shuan":"ur","shu":"uu","shui":"uv","shua":"uw","shuai":"uy","shei":"uz","zha":"va","zhou":"vb","zhuang":"vd","zhe":"ve","zhen":"vf","zheng":"vg","zhang":"vh","zhi":"vi","zhan":"vj","zhao":"vk","zhai":"vl","zhuo":"vo","zhun":"vp","zhuan":"vr","zhong":"vs","zhu":"vu","zhui":"vv","zhua":"vw","zhuai":"vy","zhei":"vz","wa":"wa","wen":"wf","weng":"wg","wang":"wh","wan":"wj","wai":"wl","wo":"wo","wong":"ws","wu":"wu","wei":"wz","xiao":"xc","xiang":"xd","xi":"xi","xian":"xm","xin":"xn","xun":"xp","xiu":"xq","xuan":"xr","xiong":"xs","xue":"xt","xu":"xu","xia":"xw","xie":"xx","xing":"xy","ya":"ya","you":"yb","ye":"ye","yang":"yh","yi":"yi","yan":"yj","yao":"yk","yai":"yl","yin":"yn","yo":"yo","yun":"yp","yuan":"yr","yong":"ys","yue":"yt","yu":"yu","ying":"yy","za":"za","zou":"zb","ze":"ze","zen":"zf","zeng":"zg","zang":"zh","zi":"zi","zan":"zj","zao":"zk","zai":"zl","zuo":"zo","zun":"zp","zuan":"zr","zong":"zs","zu":"zu","zui":"zv","zei":"zz"},"flypy":{"a":"aa","ao":"ac","ai":"ad","ang":"ah","an":"aj","ba":"ba","bin":"bb","bao":"bc","bai":"bd","ben":"bf","beng":"bg","bang":"bh","bi":"bi","ban":"bj","bing":"bk","biang":"bl","bian":"bm","biao":"bn","bo":"bo","bie":"bp","bu":"bu","bei":"bw","ca":"ca","cao":"cc","cai":"cd","ce":"ce","cen":"cf","ceng":"cg","cang":"ch","ci":"ci","can":"cj","cuo":"co","cuan":"cr","cong":"cs","cu":"cu","cui":"cv","cei":"cw","cun":"cy","cou":"cz","da":"da","dao":"dc","dai":"dd","de":"de","den":"df","deng":"dg","dang":"dh","di":"di","dan":"dj","ding":"dk","dian":"dm","diao":"dn","duo":"do","die":"dp","diu":"dq","duan":"dr","dong":"ds","du":"du","dui":"dv","dei":"dw","dia":"dx","dun":"dy","dou":"dz","e":"ee","en":"ef","eng":"eg","eh":"eh","ei":"ei","er":"er","fa":"fa","fen":"ff","feng":"fg","fang":"fh","fan":"fj","fiao":"fn","fo":"fo","fong":"fs","fu":"fu","fei":"fw","fou":"fz","ga":"ga","gao":"gc","gai":"gd","ge":"ge","gen":"gf","geng":"gg","gang":"gh","gan":"gj","guai":"gk","guang":"gl","guo":"go","guan":"gr","gong":"gs","gu":"gu","gui":"gv","gei":"gw","gua":"gx","gun":"gy","gou":"gz","ha":"ha","hao":"hc","hai":"hd","he":"he","hen":"hf","heng":"hg","hang":"hh","han":"hj","huai":"hk","huang":"hl","huo":"ho","huan":"hr","hong":"hs","hu":"hu","hui":"hv","hei":"hw","hua":"hx","hun":"hy","hou":"hz","cha":"ia","chao":"ic","chai":"id","che":"ie","chen":"if","cheng":"ig","chang":"ih","chi":"ii","chan":"ij","chuai":"ik","chuang":"il","chuo":"io","chuan":"ir","chong":"is","chu":"iu","chui":"iv","chua":"ix","chun":"iy","chou":"iz","jin":"jb","ji":"ji","jing":"jk","jiang":"jl","jian":"jm","jiao":"jn","jie":"jp","jiu":"jq","juan":"jr","jiong":"js","jue":"jt","ju":"ju","junding":"jundk","jia":"jx","jun":"jy","ka":"ka","kao":"kc","kai":"kd","ke":"ke","ken":"kf","keng":"kg","kang":"kh","kan":"kj","kuai":"kk","kuang":"kl","kuo":"ko","kuan":"kr","kong":"ks","ku":"ku","kui":"kv","kei":"kw","kua":"kx","kun":"ky","kou":"kz","la":"la","lin":"lb","lao":"lc","lai":"ld","le":"le","leng":"lg","lang":"lh","li":"li","lan":"lj","ling":"lk","liang":"ll","lian":"lm","liao":"ln","luo":"lo","lie":"lp","liu":"lq","luan":"lr","long":"ls","lve":"lt","lu":"lu","lv":"lv","lvan":"lvj","lei":"lw","lia":"lx","lun":"ly","lou":"lz","ma":"ma","min":"mb","mao":"mc","mai":"md","me":"me","men":"mf","meng":"mg","mang":"mh","mi":"mi","man":"mj","ming":"mk","mian":"mm","miao":"mn","mo":"mo","mie":"mp","miu":"mq","mu":"mu","mei":"mw","mou":"mz","na":"na","nin":"nb","nao":"nc","nai":"nd","ne":"ne","nen":"nf","neng":"ng","nang":"nh","ni":"ni","nan":"nj","ning":"nk","niang":"nl","nian":"nm","niao":"nn","nuo":"no","nie":"np","niu":"nq","nuan":"nr","nong":"ns","nve":"nt","nu":"nu","nv":"nv","nei":"nw","nia":"nx","nun":"ny","nou":"nz","o":"oo","ou":"ou","pa":"pa","pin":"pb","pao":"pc","pai":"pd","pen":"pf","peng":"pg","pang":"ph","pi":"pi","pan":"pj","ping":"pk","pian":"pm","piao":"pn","po":"po","pie":"pp","pu":"pu","pei":"pw","pia":"px","pou":"pz","qin":"qb","qi":"qi","qing":"qk","qiang":"ql","qian":"qm","qiao":"qn","qie":"qp","qiu":"qq","quan":"qr","qiong":"qs","que":"qt","qu":"qu","qia":"qx","qun":"qy","rao":"rc","re":"re","ren":"rf","reng":"rg","rang":"rh","ri":"ri","ran":"rj","ruo":"ro","ruan":"rr","rong":"rs","ru":"ru","rui":"rv","rua":"rx","run":"ry","rou":"rz","sa":"sa","sao":"sc","sai":"sd","se":"se","sen":"sf","seng":"sg","sang":"sh","si":"si","san":"sj","suo":"so","suan":"sr","song":"ss","su":"su","sui":"sv","sei":"sw","sun":"sy","sou":"sz","ta":"ta","tao":"tc","tai":"td","te":"te","teng":"tg","tang":"th","ti":"ti","tan":"tj","ting":"tk","tian":"tm","tiao":"tn","tuo":"to","tie":"tp","tuan":"tr","tong":"ts","tu":"tu","tui":"tv","tei":"tw","tun":"ty","tou":"tz","sha":"ua","shao":"uc","shai":"ud","she":"ue","shen":"uf","sheng":"ug","shang":"uh","shi":"ui","shan":"uj","shuai":"uk","shuang":"ul","shuo":"uo","shuan":"ur","shu":"uu","shui":"uv","shei":"uw","shua":"ux","shun":"uy","shou":"uz","zha":"va","zhao":"vc","zhai":"vd","zhe":"ve","zhen":"vf","zheng":"vg","zhang":"vh","zhi":"vi","zhan":"vj","zhuai":"vk","zhuang":"vl","zhuo":"vo","zhuan":"vr","zhong":"vs","zhu":"vu","zhui":"vv","zhei":"vw","zhua":"vx","zhun":"vy","zhou":"vz","wa":"wa","wai":"wd","wen":"wf","weng":"wg","wang":"wh","wan":"wj","wo":"wo","wong":"ws","wu":"wu","wei":"ww","xin":"xb","xi":"xi","xing":"xk","xiang":"xl","xian":"xm","xiao":"xn","xie":"xp","xiu":"xq","xuan":"xr","xiong":"xs","xue":"xt","xu":"xu","xia":"xx","xun":"xy","ya":"ya","yin":"yb","yao":"yc","yai":"yd","ye":"ye","yang":"yh","yi":"yi","yan":"yj","ying":"yk","yo":"yo","yuan":"yr","yong":"ys","yue":"yt","yu":"yu","yun":"yy","you":"yz","za":"za","zao":"zc","zai":"zd","ze":"ze","zen":"zf","zeng":"zg","zang":"zh","zi":"zi","zan":"zj","zuo":"zo","zuan":"zr","zong":"zs","zu":"zu","zui":"zv","zei":"zw","zun":"zy","zou":"zz"},"sogou":{"a":"aa","ang":"ah","an":"aj","ao":"ak","ai":"al","bing":"b;","ba":"ba","biao":"bc","biang":"bd","ben":"bf","beng":"bg","bang":"bh","bi":"bi","ban":"bj","bao":"bk","bai":"bl","bian":"bm","bin":"bn","bo":"bo","bu":"bu","bie":"bx","bei":"bz","ca":"ca","cou":"cb","ce":"ce","cen":"cf","ceng":"cg","cang":"ch","ci":"ci","can":"cj","cao":"ck","cai":"cl","cuo":"co","cun":"cp","cuan":"cr","cong":"cs","cu":"cu","cui":"cv","cei":"cz","ding":"d;","da":"da","dou":"db","diao":"dc","de":"de","den":"df","deng":"dg","dang":"dh","di":"di","dan":"dj","dao":"dk","dai":"dl","dian":"dm","duo":"do","dun":"dp","diu":"dq","duan":"dr","dong":"ds","du":"du","dui":"dv","dia":"dw","die":"dx","dei":"dz","e":"ee","eh":"eeh","en":"ef","eng":"eg","er":"er","ei":"ez","fa":"fa","fou":"fb","fiao":"fc","fen":"ff","feng":"fg","fang":"fh","fan":"fj","fo":"fo","fong":"fs","fu":"fu","fei":"fz","ga":"ga","gou":"gb","guang":"gd","ge":"ge","gen":"gf","geng":"gg","gang":"gh","gan":"gj","gao":"gk","gai":"gl","guo":"go","gun":"gp","guan":"gr","gong":"gs","gu":"gu","gui":"gv","gua":"gw","guai":"gy","gei":"gz","ha":"ha","hou":"hb","huang":"hd","he":"he","hen":"hf","heng":"hg","hang":"hh","han":"hj","hao":"hk","hai":"hl","huo":"ho","hun":"hp","huan":"hr","hong":"hs","hu":"hu","hui":"hv","hua":"hw","huai":"hy","hei":"hz","cha":"ia","chou":"ib","chuang":"id","che":"ie","chen":"if","cheng":"ig","chang":"ih","chi":"ii","chan":"ij","chao":"ik","chai":"il","chuo":"io","chun":"ip","chuan":"ir","chong":"is","chu":"iu","chui":"iv","chua":"iw","chuai":"iy","jing":"j;","jiao":"jc","jiang":"jd","ji":"ji","jian":"jm","jin":"jn","jun":"jp","jiu":"jq","juan":"jr","jiong":"js","jue":"jt","ju":"ju","junding":"jund;","jia":"jw","jie":"jx","ka":"ka","kou":"kb","kuang":"kd","ke":"ke","ken":"kf","keng":"kg","kang":"kh","kan":"kj","kao":"kk","kai":"kl","kuo":"ko","kun":"kp","kuan":"kr","kong":"ks","ku":"ku","kui":"kv","kua":"kw","kuai":"ky","kei":"kz","ling":"l;","la":"la","lou":"lb","liao":"lc","liang":"ld","le":"le","leng":"lg","lang":"lh","li":"li","lan":"lj","lao":"lk","lai":"ll","lian":"lm","lin":"ln","luo":"lo","lun":"lp","liu":"lq","luan":"lr","long":"ls","lve":"lt","lu":"lu","lia":"lw","lie":"lx","lv":"ly","lei":"lz","ming":"m;","ma":"ma","mou":"mb","miao":"mc","me":"me","men":"mf","meng":"mg","mang":"mh","mi":"mi","man":"mj","mao":"mk","mai":"ml","mian":"mm","min":"mn","mo":"mo","miu":"mq","mu":"mu","mie":"mx","mei":"mz","ning":"n;","na":"na","nou":"nb","niao":"nc","niang":"nd","ne":"ne","nen":"nf","neng":"ng","nang":"nh","ni":"ni","nan":"nj","nao":"nk","nai":"nl","nian":"nm","nin":"nn","nuo":"no","nun":"np","niu":"nq","nuan":"nr","nong":"ns","nve":"nt","nu":"nu","nia":"nw","nie":"nx","nv":"ny","nei":"nz","o":"o","ou":"ob","ping":"p;","pa":"pa","pou":"pb","piao":"pc","pen":"pf","peng":"pg","pang":"ph","pi":"pi","pan":"pj","pao":"pk","pai":"pl","pian":"pm","pin":"pn","po":"po","pu":"pu","pia":"pw","pie":"px","pei":"pz","qing":"q;","qiao":"qc","qiang":"qd","qi":"qi","qian":"qm","qin":"qn","qun":"qp","qiu":"qq","quan":"qr","qiong":"qs","que":"qt","qu":"qu","qia":"qw","qie":"qx","rou":"rb","re":"re","ren":"rf","reng":"rg","rang":"rh","ri":"ri","ran":"rj","rao":"rk","ruo":"ro","run":"rp","ruan":"rr","rong":"rs","ru":"ru","rui":"rv","rua":"rw","sa":"sa","sou":"sb","se":"se","sen":"sf","seng":"sg","sang":"sh","si":"si","san":"sj","sao":"sk","sai":"sl","suo":"so","sun":"sp","suan":"sr","song":"ss","su":"su","sui":"sv","sei":"sz","ting":"t;","ta":"ta","tou":"tb","tiao":"tc","te":"te","teng":"tg","tang":"th","ti":"ti","tan":"tj","tao":"tk","tai":"tl","tian":"tm","tuo":"to","tun":"tp","tuan":"tr","tong":"ts","tu":"tu","tui":"tv","tie":"tx","tei":"tz","sha":"ua","shou":"ub","shuang":"ud","she":"ue","shen":"uf","sheng":"ug","shang":"uh","shi":"ui","shan":"uj","shao":"uk","shai":"ul","shuo":"uo","shun":"up","shuan":"ur","shu":"uu","shui":"uv","shua":"uw","shuai":"uy","shei":"uz","zha":"va","zhou":"vb","zhuang":"vd","zhe":"ve","zhen":"vf","zheng":"vg","zhang":"vh","zhi":"vi","zhan":"vj","zhao":"vk","zhai":"vl","zhuo":"vo","zhun":"vp","zhuan":"vr","zhong":"vs","zhu":"vu","zhui":"vv","zhua":"vw","zhuai":"vy","zhei":"vz","wa":"wa","wen":"wf","weng":"wg","wang":"wh","wan":"wj","wai":"wl","wo":"wo","wong":"ws","wu":"wu","wei":"wz","xing":"x;","xiao":"xc","xiang":"xd","xi":"xi","xian":"xm","xin":"xn","xun":"xp","xiu":"xq","xuan":"xr","xiong":"xs","xue":"xt","xu":"xu","xia":"xw","xie":"xx","ying":"y;","ya":"ya","you":"yb","ye":"ye","yang":"yh","yi":"yi","yan":"yj","yao":"yk","yai":"yl","yin":"yn","yo":"yo","yun":"yp","yuan":"yr","yong":"ys","yue":"yt","yu":"yu","za":"za","zou":"zb","ze":"ze","zen":"zf","zeng":"zg","zang":"zh","zi":"zi","zan":"zj","zao":"zk","zai":"zl","zuo":"zo","zun":"zp","zuan":"zr","zong":"zs","zu":"zu","zui":"zv","zei":"zz"},"ziguang":{"cha":"aa","che":"ae","chuang":"ag","chong":"ah","chi":"ai","chuan":"al","chun":"am","chui":"an","chuo":"ao","chai":"ap","chao":"aq","chan":"ar","chang":"as","cheng":"at","chu":"au","chen":"aw","chua":"ax","chuai":"ay","chou":"az","bing":"b;","ba":"ba","biao":"bb","bie":"bd","bian":"bf","biang":"bg","bi":"bi","bei":"bk","bo":"bo","bai":"bp","bao":"bq","ban":"br","bang":"bs","beng":"bt","bu":"bu","ben":"bw","bin":"by","ca":"ca","ce":"ce","cong":"ch","ci":"ci","cei":"ck","cuan":"cl","cun":"cm","cui":"cn","cuo":"co","cai":"cp","cao":"cq","can":"cr","cang":"cs","ceng":"ct","cu":"cu","cen":"cw","cou":"cz","ding":"d;","da":"da","diao":"db","die":"dd","de":"de","dian":"df","dong":"dh","di":"di","diu":"dj","dei":"dk","duan":"dl","dun":"dm","dui":"dn","duo":"do","dai":"dp","dao":"dq","dan":"dr","dang":"ds","deng":"dt","du":"du","den":"dw","dia":"dx","dou":"dz","fa":"fa","fiao":"fb","fong":"fh","fei":"fk","fo":"fo","fan":"fr","fang":"fs","feng":"ft","fu":"fu","fen":"fw","fou":"fz","ga":"ga","ge":"ge","guang":"gg","gong":"gh","gei":"gk","guan":"gl","gun":"gm","gui":"gn","guo":"go","gai":"gp","gao":"gq","gan":"gr","gang":"gs","geng":"gt","gu":"gu","gen":"gw","gua":"gx","guai":"gy","gou":"gz","ha":"ha","he":"he","huang":"hg","hong":"hh","hei":"hk","huan":"hl","hun":"hm","hui":"hn","huo":"ho","hai":"hp","hao":"hq","han":"hr","hang":"hs","heng":"ht","hu":"hu","hen":"hw","hua":"hx","huai":"hy","hou":"hz","sha":"ia","she":"ie","shuang":"ig","shi":"ii","shei":"ik","shuan":"il","shun":"im","shui":"in","shuo":"io","shai":"ip","shao":"iq","shan":"ir","shang":"is","sheng":"it","shu":"iu","shen":"iw","shua":"ix","shuai":"iy","shou":"iz","jing":"j;","jiao":"jb","jie":"jd","jian":"jf","jiang":"jg","jiong":"jh","ji":"ji","jiu":"jj","juan":"jl","jun":"jm","jue":"jn","ju":"ju","junding":"jund;","jia":"jx","jin":"jy","ka":"ka","ke":"ke","kuang":"kg","kong":"kh","kei":"kk","kuan":"kl","kun":"km","kui":"kn","kuo":"ko","kai":"kp","kao":"kq","kan":"kr","kang":"ks","keng":"kt","ku":"ku","ken":"kw","kua":"kx","kuai":"ky","kou":"kz","ling":"l;","la":"la","liao":"lb","lie":"ld","le":"le","lian":"lf","liang":"lg","long":"lh","li":"li","liu":"lj","lei":"lk","luan":"ll","lun":"lm","lve":"ln","luo":"lo","lai":"lp","lao":"lq","lan":"lr","lang":"ls","leng":"lt","lu":"lu","lv":"lv","lvan":"lvr","lia":"lx","lin":"ly","lou":"lz","ming":"m;","ma":"ma","miao":"mb","mie":"md","me":"me","mian":"mf","mi":"mi","miu":"mj","mei":"mk","mo":"mo","mai":"mp","mao":"mq","man":"mr","mang":"ms","meng":"mt","mu":"mu","men":"mw","min":"my","mou":"mz","ning":"n;","na":"na","niao":"nb","nie":"nd","ne":"ne","nian":"nf","niang":"ng","nong":"nh","ni":"ni","niu":"nj","nei":"nk","nuan":"nl","nun":"nm","nve":"nn","nuo":"no","nai":"np","nao":"nq","nan":"nr","nang":"ns","neng":"nt","nu":"nu","nv":"nv","nen":"nw","nia":"nx","nin":"ny","nou":"nz","a":"oa","e":"oe","eh":"oeh","er":"oj","ei":"ok","o":"oo","ai":"op","ao":"oq","an":"or","ang":"os","eng":"ot","en":"ow","ou":"oz","ping":"p;","pa":"pa","piao":"pb","pie":"pd","pian":"pf","pi":"pi","pei":"pk","po":"po","pai":"pp","pao":"pq","pan":"pr","pang":"ps","peng":"pt","pu":"pu","pen":"pw","pia":"px","pin":"py","pou":"pz","qing":"q;","qiao":"qb","qie":"qd","qian":"qf","qiang":"qg","qiong":"qh","qi":"qi","qiu":"qj","quan":"ql","qun":"qm","que":"qn","qu":"qu","qia":"qx","qin":"qy","re":"re","rong":"rh","ri":"ri","ruan":"rl","run":"rm","rui":"rn","ruo":"ro","rao":"rq","ran":"rr","rang":"rs","reng":"rt","ru":"ru","ren":"rw","rua":"rx","rou":"rz","sa":"sa","se":"se","song":"sh","si":"si","sei":"sk","suan":"sl","sun":"sm","sui":"sn","suo":"so","sai":"sp","sao":"sq","san":"sr","sang":"ss","seng":"st","su":"su","sen":"sw","sou":"sz","ting":"t;","ta":"ta","tiao":"tb","tie":"td","te":"te","tian":"tf","tong":"th","ti":"ti","tei":"tk","tuan":"tl","tun":"tm","tui":"tn","tuo":"to","tai":"tp","tao":"tq","tan":"tr","tang":"ts","teng":"tt","tu":"tu","tou":"tz","zha":"ua","zhe":"ue","zhuang":"ug","zhong":"uh","zhi":"ui","zhei":"uk","zhuan":"ul","zhun":"um","zhui":"un","zhuo":"uo","zhai":"up","zhao":"uq","zhan":"ur","zhang":"us","zheng":"ut","zhu":"uu","zhen":"uw","zhua":"ux","zhuai":"uy","zhou":"uz","wa":"wa","wong":"wh","wei":"wk","wo":"wo","wai":"wp","wan":"wr","wang":"ws","weng":"wt","wu":"wu","wen":"ww","xing":"x;","xiao":"xb","xie":"xd","xian":"xf","xiang":"xg","xiong":"xh","xi":"xi","xiu":"xj","xuan":"xl","xun":"xm","xue":"xn","xu":"xu","xia":"xx","xin":"xy","ying":"y;","ya":"ya","ye":"ye","yong":"yh","yi":"yi","yuan":"yl","yun":"ym","yue":"yn","yo":"yo","yai":"yp","yao":"yq","yan":"yr","yang":"ys","yu":"yu","yin":"yy","you":"yz","za":"za","ze":"ze","zong":"zh","zi":"zi","zei":"zk","zuan":"zl","zun":"zm","zui":"zn","zuo":"zo","zai":"zp","zao":"zq","zan":"zr","zang":"zs","zeng":"zt","zu":"zu","zen":"zw","zou":"zz"}};
+    const PRISM_EDGES = {"luna":{"a":["a","ai","an","ang","ao"],"agn":["ang"],"ai":["ai"],"an":["an"],"ang":["ang"],"ao":["ao"],"b":["ba","bai","ban","bang","bao","bei","ben","beng","bi","bian","biang","biao","bie","bin","bing","bo","bu"],"ba":["ba"],"bagn":["bang"],"bai":["bai"],"bain":["bian"],"baing":["biang"],"baio":["biao"],"ban":["ban"],"bang":["bang"],"bao":["bao"],"begn":["beng"],"bei":["bei"],"ben":["ben"],"beng":["beng"],"bi":["bi"],"biagn":["biang"],"bian":["bian"],"biang":["biang"],"biao":["biao"],"bie":["bie"],"bign":["bing"],"bin":["bin"],"bing":["bing"],"bioa":["biao"],"bo":["bo"],"boa":["bao"],"bu":["bu"],"c":["ca","cai","can","cang","cao","ce","cei","cen","ceng","cha","chai","chan","chang","chao","che","chen","cheng","chi","chong","chou","chu","chua","chuai","chuan","chuang","chui","chun","chuo","ci","cong","cou","cu","cuan","cui","cun","cuo"],"ca":["ca"],"cagn":["cang"],"cai":["cai"],"can":["can"],"cang":["cang"],"cao":["cao"],"caun":["cuan"],"ce":["ce"],"cegn":["ceng"],"cei":["cei"],"cen":["cen"],"ceng":["ceng"],"ch":["cha","chai","chan","chang","chao","che","chen","cheng","chi","chong","chou","chu","chua","chuai","chuan","chuang","chui","chun","chuo"],"cha":["cha"],"chagn":["chang"],"chai":["chai"],"chan":["chan"],"chang":["chang"],"chao":["chao"],"chaun":["chuan"],"chaung":["chuang"],"che":["che"],"chegn":["cheng"],"chen":["chen"],"cheng":["cheng"],"chi":["chi"],"cho":["chong","chou"],"choa":["chao"],"chogn":["chong"],"chon":["chong"],"chong":["chong"],"chou":["chou"],"chu":["chu"],"chua":["chua"],"chuagn":["chuang"],"chuai":["chuai"],"chuan":["chuan"],"chuang":["chuang"],"chuei":["chui"],"chuen":["chun"],"chui":["chui"],"chun":["chun"],"chuo":["chuo"],"ci":["ci"],"co":["cong","cou"],"coa":["cao"],"cogn":["cong"],"con":["cong"],"cong":["cong"],"cou":["cou"],"cu":["cu"],"cuan":["cuan"],"cuei":["cui"],"cuen":["cun"],"cui":["cui"],"cun":["cun"],"cuo":["cuo"],"d":["da","dai","dan","dang","dao","de","dei","den","deng","di","dia","dian","diao","die","ding","diu","dong","dou","du","duan","dui","dun","duo"],"da":["da"],"dagn":["dang"],"dai":["dai"],"dain":["dian"],"daio":["diao"],"dan":["dan"],"dang":["dang"],"dao":["dao"],"daun":["duan"],"de":["de"],"degn":["deng"],"dei":["dei"],"den":["den"],"deng":["deng"],"di":["di"],"dia":["dia"],"dian":["dian"],"diao":["diao"],"die":["die"],"dign":["ding"],"ding":["ding"],"dioa":["diao"],"diou":["diu"],"diu":["diu"],"do":["dong","dou"],"doa":["dao"],"dogn":["dong"],"don":["dong"],"dong":["dong"],"dou":["dou"],"du":["du"],"duan":["duan"],"duei":["dui"],"duen":["dun"],"dui":["dui"],"dun":["dun"],"duo":["duo"],"e":["e","eh","ei","en","eng","er"],"egn":["eng"],"eh":["eh"],"ei":["ei"],"en":["en"],"eng":["eng"],"er":["er"],"f":["fa","fan","fang","fei","fen","feng","fiao","fo","fong","fou","fu"],"fa":["fa"],"fagn":["fang"],"faio":["fiao"],"fan":["fan"],"fang":["fang"],"fegn":["feng"],"fei":["fei"],"fen":["fen"],"feng":["feng"],"fiao":["fiao"],"fioa":["fiao"],"fo":["fo"],"fogn":["fong"],"fon":["fong"],"fong":["fong"],"fou":["fou"],"fu":["fu"],"g":["ga","gai","gan","gang","gao","ge","gei","gen","geng","gong","gou","gu","gua","guai","guan","guang","gui","gun","guo"],"ga":["ga"],"gagn":["gang"],"gai":["gai"],"gan":["gan"],"gang":["gang"],"gao":["gao"],"gaun":["guan"],"gaung":["guang"],"ge":["ge"],"gegn":["geng"],"gei":["gei"],"gen":["gen"],"geng":["geng"],"go":["gong","gou"],"goa":["gao"],"gogn":["gong"],"gon":["gong"],"gong":["gong"],"gou":["gou"],"gu":["gu"],"gua":["gua"],"guagn":["guang"],"guai":["guai"],"guan":["guan"],"guang":["guang"],"guei":["gui"],"guen":["gun"],"gui":["gui"],"gun":["gun"],"guo":["guo"],"h":["ha","hai","han","hang","hao","he","hei","hen","heng","hong","hou","hu","hua","huai","huan","huang","hui","hun","huo"],"ha":["ha"],"hagn":["hang"],"hai":["hai"],"han":["han"],"hang":["hang"],"hao":["hao"],"haun":["huan"],"haung":["huang"],"he":["he"],"hegn":["heng"],"hei":["hei"],"hen":["hen"],"heng":["heng"],"ho":["hong","hou"],"hoa":["hao"],"hogn":["hong"],"hon":["hong"],"hong":["hong"],"hou":["hou"],"hu":["hu"],"hua":["hua"],"huagn":["huang"],"huai":["huai"],"huan":["huan"],"huang":["huang"],"huei":["hui"],"huen":["hun"],"hui":["hui"],"hun":["hun"],"huo":["huo"],"j":["ji","jia","jian","jiang","jiao","jie","jin","jing","jiong","jiu","ju","juan","jue","jun","junding"],"jain":["jian"],"jaing":["jiang"],"jaio":["jiao"],"jaun":["juan"],"ji":["ji"],"jia":["jia"],"jiagn":["jiang"],"jian":["jian"],"jiang":["jiang"],"jiao":["jiao"],"jie":["jie"],"jign":["jing"],"jin":["jin"],"jing":["jing"],"jioa":["jiao"],"jiogn":["jiong"],"jion":["jiong"],"jiong":["jiong"],"jiou":["jiu"],"jiu":["jiu"],"ju":["ju"],"juan":["juan"],"jue":["jue"],"juen":["jun"],"jun":["jun"],"jundign":["junding"],"junding":["junding"],"jv":["ju"],"jvan":["juan"],"jve":["jue"],"jvn":["jun"],"jvndign":["junding"],"jvnding":["junding"],"k":["ka","kai","kan","kang","kao","ke","kei","ken","keng","kong","kou","ku","kua","kuai","kuan","kuang","kui","kun","kuo"],"ka":["ka"],"kagn":["kang"],"kai":["kai"],"kan":["kan"],"kang":["kang"],"kao":["kao"],"kaun":["kuan"],"kaung":["kuang"],"ke":["ke"],"kegn":["keng"],"kei":["kei"],"ken":["ken"],"keng":["keng"],"ko":["kong","kou"],"koa":["kao"],"kogn":["kong"],"kon":["kong"],"kong":["kong"],"kou":["kou"],"ku":["ku"],"kua":["kua"],"kuagn":["kuang"],"kuai":["kuai"],"kuan":["kuan"],"kuang":["kuang"],"kuei":["kui"],"kuen":["kun"],"kui":["kui"],"kun":["kun"],"kuo":["kuo"],"l":["la","lai","lan","lang","lao","le","lei","leng","li","lia","lian","liang","liao","lie","lin","ling","liu","lo","long","lou","lu","luan","lun","luo","lv","lvan","lve"],"la":["la"],"lagn":["lang"],"lai":["lai"],"lain":["lian"],"laing":["liang"],"laio":["liao"],"lan":["lan"],"lang":["lang"],"lao":["lao"],"laun":["luan"],"le":["le"],"legn":["leng"],"lei":["lei"],"leng":["leng"],"li":["li"],"lia":["lia"],"liagn":["liang"],"lian":["lian"],"liang":["liang"],"liao":["liao"],"lie":["lie"],"lign":["ling"],"lin":["lin"],"ling":["ling"],"lioa":["liao"],"liou":["liu"],"liu":["liu"],"lo":["lo"],"loa":["lao"],"logn":["long"],"lon":["long"],"long":["long"],"lou":["lou"],"lu":["lu"],"luan":["luan"],"lue":["lve"],"luen":["lun"],"lun":["lun"],"luo":["luo"],"lv":["lv"],"lvan":["lvan"],"lve":["lve"],"m":["ma","mai","man","mang","mao","me","mei","men","meng","mi","mian","miao","mie","min","ming","miu","mo","mou","mu"],"ma":["ma"],"magn":["mang"],"mai":["mai"],"main":["mian"],"maio":["miao"],"man":["man"],"mang":["mang"],"mao":["mao"],"me":["me"],"megn":["meng"],"mei":["mei"],"men":["men"],"meng":["meng"],"mi":["mi"],"mian":["mian"],"miao":["miao"],"mie":["mie"],"mign":["ming"],"min":["min"],"ming":["ming"],"mioa":["miao"],"miou":["miu"],"miu":["miu"],"mo":["mo"],"moa":["mao"],"mou":["mou"],"mu":["mu"],"n":["na","nai","nan","nang","nao","ne","nei","nen","neng","ni","nia","nian","niang","niao","nie","nin","ning","niu","nong","nou","nu","nuan","nun","nuo","nv","nve"],"na":["na"],"nagn":["nang"],"nai":["nai"],"nain":["nian"],"naing":["niang"],"naio":["niao"],"nan":["nan"],"nang":["nang"],"nao":["nao"],"naun":["nuan"],"ne":["ne"],"negn":["neng"],"nei":["nei"],"nen":["nen"],"neng":["neng"],"ni":["ni"],"nia":["nia"],"niagn":["niang"],"nian":["nian"],"niang":["niang"],"niao":["niao"],"nie":["nie"],"nign":["ning"],"nin":["nin"],"ning":["ning"],"nioa":["niao"],"niou":["niu"],"niu":["niu"],"no":["nong","nou"],"noa":["nao"],"nogn":["nong"],"non":["nong"],"nong":["nong"],"nou":["nou"],"nu":["nu"],"nuan":["nuan"],"nue":["nve"],"nuen":["nun"],"nun":["nun"],"nuo":["nuo"],"nv":["nv"],"nve":["nve"],"o":["o","ou"],"oa":["ao"],"ou":["ou"],"p":["pa","pai","pan","pang","pao","pei","pen","peng","pi","pia","pian","piao","pie","pin","ping","po","pou","pu"],"pa":["pa"],"pagn":["pang"],"pai":["pai"],"pain":["pian"],"paio":["piao"],"pan":["pan"],"pang":["pang"],"pao":["pao"],"pegn":["peng"],"pei":["pei"],"pen":["pen"],"peng":["peng"],"pi":["pi"],"pia":["pia"],"pian":["pian"],"piao":["piao"],"pie":["pie"],"pign":["ping"],"pin":["pin"],"ping":["ping"],"pioa":["piao"],"po":["po"],"poa":["pao"],"pou":["pou"],"pu":["pu"],"q":["qi","qia","qian","qiang","qiao","qie","qin","qing","qiong","qiu","qu","quan","que","qun"],"qain":["qian"],"qaing":["qiang"],"qaio":["qiao"],"qaun":["quan"],"qi":["qi"],"qia":["qia"],"qiagn":["qiang"],"qian":["qian"],"qiang":["qiang"],"qiao":["qiao"],"qie":["qie"],"qign":["qing"],"qin":["qin"],"qing":["qing"],"qioa":["qiao"],"qiogn":["qiong"],"qion":["qiong"],"qiong":["qiong"],"qiou":["qiu"],"qiu":["qiu"],"qu":["qu"],"quan":["quan"],"que":["que"],"quen":["qun"],"qun":["qun"],"qv":["qu"],"qvan":["quan"],"qve":["que"],"qvn":["qun"],"r":["ran","rang","rao","re","ren","reng","ri","rong","rou","ru","rua","ruan","rui","run","ruo"],"ragn":["rang"],"ran":["ran"],"rang":["rang"],"rao":["rao"],"raun":["ruan"],"re":["re"],"regn":["reng"],"ren":["ren"],"reng":["reng"],"ri":["ri"],"ro":["rong","rou"],"roa":["rao"],"rogn":["rong"],"ron":["rong"],"rong":["rong"],"rou":["rou"],"ru":["ru"],"rua":["rua"],"ruan":["ruan"],"ruei":["rui"],"ruen":["run"],"rui":["rui"],"run":["run"],"ruo":["ruo"],"s":["sa","sai","san","sang","sao","se","sei","sen","seng","sha","shai","shan","shang","shao","she","shei","shen","sheng","shi","shou","shu","shua","shuai","shuan","shuang","shui","shun","shuo","si","song","sou","su","suan","sui","sun","suo"],"sa":["sa"],"sagn":["sang"],"sai":["sai"],"san":["san"],"sang":["sang"],"sao":["sao"],"saun":["suan"],"se":["se"],"segn":["seng"],"sei":["sei"],"sen":["sen"],"seng":["seng"],"sh":["sha","shai","shan","shang","shao","she","shei","shen","sheng","shi","shou","shu","shua","shuai","shuan","shuang","shui","shun","shuo"],"sha":["sha"],"shagn":["shang"],"shai":["shai"],"shan":["shan"],"shang":["shang"],"shao":["shao"],"shaun":["shuan"],"shaung":["shuang"],"she":["she"],"shegn":["sheng"],"shei":["shei"],"shen":["shen"],"sheng":["sheng"],"shi":["shi"],"sho":["shou"],"shoa":["shao"],"shou":["shou"],"shu":["shu"],"shua":["shua"],"shuagn":["shuang"],"shuai":["shuai"],"shuan":["shuan"],"shuang":["shuang"],"shuei":["shui"],"shuen":["shun"],"shui":["shui"],"shun":["shun"],"shuo":["shuo"],"si":["si"],"so":["song","sou"],"soa":["sao"],"sogn":["song"],"son":["song"],"song":["song"],"sou":["sou"],"su":["su"],"suan":["suan"],"suei":["sui"],"suen":["sun"],"sui":["sui"],"sun":["sun"],"suo":["suo"],"t":["ta","tai","tan","tang","tao","te","tei","teng","ti","tian","tiao","tie","ting","tong","tou","tu","tuan","tui","tun","tuo"],"ta":["ta"],"tagn":["tang"],"tai":["tai"],"tain":["tian"],"taio":["tiao"],"tan":["tan"],"tang":["tang"],"tao":["tao"],"taun":["tuan"],"te":["te"],"tegn":["teng"],"tei":["tei"],"teng":["teng"],"ti":["ti"],"tian":["tian"],"tiao":["tiao"],"tie":["tie"],"tign":["ting"],"ting":["ting"],"tioa":["tiao"],"to":["tong","tou"],"toa":["tao"],"togn":["tong"],"ton":["tong"],"tong":["tong"],"tou":["tou"],"tu":["tu"],"tuan":["tuan"],"tuei":["tui"],"tuen":["tun"],"tui":["tui"],"tun":["tun"],"tuo":["tuo"],"w":["wa","wai","wan","wang","wei","wen","weng","wo","wong","wu"],"wa":["wa"],"wagn":["wang"],"wai":["wai"],"wan":["wan"],"wang":["wang"],"wegn":["weng"],"wei":["wei"],"wen":["wen"],"weng":["weng"],"wo":["wo"],"wogn":["wong"],"won":["wong"],"wong":["wong"],"wu":["wu"],"x":["xi","xia","xian","xiang","xiao","xie","xin","xing","xiong","xiu","xu","xuan","xue","xun"],"xain":["xian"],"xaing":["xiang"],"xaio":["xiao"],"xaun":["xuan"],"xi":["xi"],"xia":["xia"],"xiagn":["xiang"],"xian":["xian"],"xiang":["xiang"],"xiao":["xiao"],"xie":["xie"],"xign":["xing"],"xin":["xin"],"xing":["xing"],"xioa":["xiao"],"xiogn":["xiong"],"xion":["xiong"],"xiong":["xiong"],"xiou":["xiu"],"xiu":["xiu"],"xu":["xu"],"xuan":["xuan"],"xue":["xue"],"xuen":["xun"],"xun":["xun"],"xv":["xu"],"xvan":["xuan"],"xve":["xue"],"xvn":["xun"],"y":["ya","yai","yan","yang","yao","ye","yi","yin","ying","yo","yong","you","yu","yuan","yue","yun"],"ya":["ya"],"yagn":["yang"],"yai":["yai"],"yan":["yan"],"yang":["yang"],"yao":["yao"],"yaun":["yuan"],"ye":["ye"],"yi":["yi"],"yign":["ying"],"yin":["yin"],"ying":["ying"],"yo":["yo"],"yoa":["yao"],"yogn":["yong"],"yon":["yong"],"yong":["yong"],"you":["you"],"yu":["yu"],"yuan":["yuan"],"yue":["yue"],"yuen":["yun"],"yun":["yun"],"yv":["yu"],"yvan":["yuan"],"yve":["yue"],"yvn":["yun"],"z":["za","zai","zan","zang","zao","ze","zei","zen","zeng","zha","zhai","zhan","zhang","zhao","zhe","zhei","zhen","zheng","zhi","zhong","zhou","zhu","zhua","zhuai","zhuan","zhuang","zhui","zhun","zhuo","zi","zong","zou","zu","zuan","zui","zun","zuo"],"za":["za"],"zagn":["zang"],"zai":["zai"],"zan":["zan"],"zang":["zang"],"zao":["zao"],"zaun":["zuan"],"ze":["ze"],"zegn":["zeng"],"zei":["zei"],"zen":["zen"],"zeng":["zeng"],"zh":["zha","zhai","zhan","zhang","zhao","zhe","zhei","zhen","zheng","zhi","zhong","zhou","zhu","zhua","zhuai","zhuan","zhuang","zhui","zhun","zhuo"],"zha":["zha"],"zhagn":["zhang"],"zhai":["zhai"],"zhan":["zhan"],"zhang":["zhang"],"zhao":["zhao"],"zhaun":["zhuan"],"zhaung":["zhuang"],"zhe":["zhe"],"zhegn":["zheng"],"zhei":["zhei"],"zhen":["zhen"],"zheng":["zheng"],"zhi":["zhi"],"zho":["zhong","zhou"],"zhoa":["zhao"],"zhogn":["zhong"],"zhon":["zhong"],"zhong":["zhong"],"zhou":["zhou"],"zhu":["zhu"],"zhua":["zhua"],"zhuagn":["zhuang"],"zhuai":["zhuai"],"zhuan":["zhuan"],"zhuang":["zhuang"],"zhuei":["zhui"],"zhuen":["zhun"],"zhui":["zhui"],"zhun":["zhun"],"zhuo":["zhuo"],"zi":["zi"],"zo":["zong","zou"],"zoa":["zao"],"zogn":["zong"],"zon":["zong"],"zong":["zong"],"zou":["zou"],"zu":["zu"],"zuan":["zuan"],"zuei":["zui"],"zuen":["zun"],"zui":["zui"],"zun":["zun"],"zuo":["zuo"]},"ziranma":{"a":["a","ai","an","ang","ao"],"aa":["a"],"ah":["ang"],"ai":["ai"],"aj":["an"],"ak":["ao"],"al":["ai"],"an":["an"],"ang":["ang"],"ao":["ao"],"b":["ba","bai","ban","bang","bao","bei","ben","beng","bi","bian","biang","biao","bie","bin","bing","bo","bu","ou"],"ba":["ba"],"bc":["biao"],"bd":["biang"],"bf":["ben"],"bg":["beng"],"bh":["bang"],"bi":["bi"],"bj":["ban"],"bk":["bao"],"bl":["bai"],"bm":["bian"],"bn":["bin"],"bo":["bo"],"bu":["bu"],"bx":["bie"],"by":["bing"],"bz":["bei"],"c":["ca","cai","can","cang","cao","ce","cei","cen","ceng","ci","cong","cou","cu","cuan","cui","cun","cuo"],"ca":["ca"],"cb":["cou"],"ce":["ce"],"cf":["cen"],"cg":["ceng"],"ch":["cang"],"ci":["ci"],"cj":["can"],"ck":["cao"],"cl":["cai"],"co":["cuo"],"cp":["cun"],"cr":["cuan"],"cs":["cong"],"cu":["cu"],"cv":["cui"],"cz":["cei"],"d":["da","dai","dan","dang","dao","de","dei","den","deng","di","dia","dian","diao","die","ding","diu","dong","dou","du","duan","dui","dun","duo"],"da":["da"],"db":["dou"],"dc":["diao"],"de":["de"],"df":["den"],"dg":["deng"],"dh":["dang"],"di":["di"],"dj":["dan"],"dk":["dao"],"dl":["dai"],"dm":["dian"],"do":["duo"],"dp":["dun"],"dq":["diu"],"dr":["duan"],"ds":["dong"],"du":["du"],"dv":["dui"],"dw":["dia"],"dx":["die"],"dy":["ding"],"dz":["dei"],"e":["e","eh","ei","en","eng","er"],"ee":["e"],"eeh":["eh"],"eer":["er"],"ef":["en"],"eg":["eng"],"ei":["ei"],"en":["en"],"eng":["eng"],"er":["er"],"ez":["ei"],"f":["fa","fan","fang","fei","fen","feng","fiao","fo","fong","fou","fu"],"fa":["fa"],"fb":["fou"],"fc":["fiao"],"ff":["fen"],"fg":["feng"],"fh":["fang"],"fj":["fan"],"fo":["fo"],"fs":["fong"],"fu":["fu"],"fz":["fei"],"g":["ga","gai","gan","gang","gao","ge","gei","gen","geng","gong","gou","gu","gua","guai","guan","guang","gui","gun","guo"],"ga":["ga"],"gb":["gou"],"gd":["guang"],"ge":["ge"],"gf":["gen"],"gg":["geng"],"gh":["gang"],"gj":["gan"],"gk":["gao"],"gl":["gai"],"go":["guo"],"gp":["gun"],"gr":["guan"],"gs":["gong"],"gu":["gu"],"gv":["gui"],"gw":["gua"],"gy":["guai"],"gz":["gei"],"h":["ha","hai","han","hang","hao","he","hei","hen","heng","hong","hou","hu","hua","huai","huan","huang","hui","hun","huo"],"ha":["ha"],"hb":["hou"],"hd":["huang"],"he":["he"],"hf":["hen"],"hg":["heng"],"hh":["hang"],"hj":["han"],"hk":["hao"],"hl":["hai"],"ho":["huo"],"hp":["hun"],"hr":["huan"],"hs":["hong"],"hu":["hu"],"hv":["hui"],"hw":["hua"],"hy":["huai"],"hz":["hei"],"i":["cha","chai","chan","chang","chao","che","chen","cheng","chi","chong","chou","chu","chua","chuai","chuan","chuang","chui","chun","chuo"],"ia":["cha"],"ib":["chou"],"id":["chuang"],"ie":["che"],"if":["chen"],"ig":["cheng"],"ih":["chang"],"ii":["chi"],"ij":["chan"],"ik":["chao"],"il":["chai"],"io":["chuo"],"ip":["chun"],"ir":["chuan"],"is":["chong"],"iu":["chu"],"iv":["chui"],"iw":["chua"],"iy":["chuai"],"j":["ji","jia","jian","jiang","jiao","jie","jin","jing","jiong","jiu","ju","juan","jue","jun","junding"],"jc":["jiao"],"jd":["jiang"],"ji":["ji"],"jm":["jian"],"jn":["jin"],"jp":["jun"],"jq":["jiu"],"jr":["juan"],"js":["jiong"],"jt":["jue"],"ju":["ju"],"jundy":["junding"],"jv":["ju"],"jw":["jia"],"jx":["jie"],"jy":["jing"],"k":["ka","kai","kan","kang","kao","ke","kei","ken","keng","kong","kou","ku","kua","kuai","kuan","kuang","kui","kun","kuo"],"ka":["ka"],"kb":["kou"],"kd":["kuang"],"ke":["ke"],"kf":["ken"],"kg":["keng"],"kh":["kang"],"kj":["kan"],"kk":["kao"],"kl":["kai"],"ko":["kuo"],"kp":["kun"],"kr":["kuan"],"ks":["kong"],"ku":["ku"],"kv":["kui"],"kw":["kua"],"ky":["kuai"],"kz":["kei"],"l":["la","lai","lan","lang","lao","le","lei","leng","li","lia","lian","liang","liao","lie","lin","ling","liu","lo","long","lou","lu","luan","lun","luo","lv","lvan","lve"],"la":["la"],"lb":["lou"],"lc":["liao"],"ld":["liang"],"le":["le"],"lg":["leng"],"lh":["lang"],"li":["li"],"lj":["lan"],"lk":["lao"],"ll":["lai"],"lm":["lian"],"ln":["lin"],"lo":["lo","luo"],"lp":["lun"],"lq":["liu"],"lr":["luan"],"ls":["long"],"lt":["lve"],"lu":["lu"],"lv":["lv"],"lvj":["lvan"],"lw":["lia"],"lx":["lie"],"ly":["ling"],"lz":["lei"],"m":["ma","mai","man","mang","mao","me","mei","men","meng","mi","mian","miao","mie","min","ming","miu","mo","mou","mu"],"ma":["ma"],"mb":["mou"],"mc":["miao"],"me":["me"],"mf":["men"],"mg":["meng"],"mh":["mang"],"mi":["mi"],"mj":["man"],"mk":["mao"],"ml":["mai"],"mm":["mian"],"mn":["min"],"mo":["mo"],"mq":["miu"],"mu":["mu"],"mx":["mie"],"my":["ming"],"mz":["mei"],"n":["na","nai","nan","nang","nao","ne","nei","nen","neng","ni","nia","nian","niang","niao","nie","nin","ning","niu","nong","nou","nu","nuan","nun","nuo","nv","nve"],"na":["na"],"nb":["nou"],"nc":["niao"],"nd":["niang"],"ne":["ne"],"nf":["nen"],"ng":["neng"],"nh":["nang"],"ni":["ni"],"nj":["nan"],"nk":["nao"],"nl":["nai"],"nm":["nian"],"nn":["nin"],"no":["nuo"],"np":["nun"],"nq":["niu"],"nr":["nuan"],"ns":["nong"],"nt":["nve"],"nu":["nu"],"nv":["nv"],"nw":["nia"],"nx":["nie"],"ny":["ning"],"nz":["nei"],"o":["a","ai","an","ang","ao","e","eh","ei","en","eng","er","o","ou"],"oa":["a"],"ob":["ou"],"oe":["e"],"oeh":["eh"],"of":["en"],"og":["eng"],"oh":["ang"],"oj":["an"],"ok":["ao"],"ol":["ai"],"oo":["o"],"or":["er"],"ou":["ou"],"oz":["ei"],"p":["pa","pai","pan","pang","pao","pei","pen","peng","pi","pia","pian","piao","pie","pin","ping","po","pou","pu"],"pa":["pa"],"pb":["pou"],"pc":["piao"],"pf":["pen"],"pg":["peng"],"ph":["pang"],"pi":["pi"],"pj":["pan"],"pk":["pao"],"pl":["pai"],"pm":["pian"],"pn":["pin"],"po":["po"],"pu":["pu"],"pw":["pia"],"px":["pie"],"py":["ping"],"pz":["pei"],"q":["qi","qia","qian","qiang","qiao","qie","qin","qing","qiong","qiu","qu","quan","que","qun"],"qc":["qiao"],"qd":["qiang"],"qi":["qi"],"qm":["qian"],"qn":["qin"],"qp":["qun"],"qq":["qiu"],"qr":["quan"],"qs":["qiong"],"qt":["que"],"qu":["qu"],"qv":["qu"],"qw":["qia"],"qx":["qie"],"qy":["qing"],"r":["ran","rang","rao","re","ren","reng","ri","rong","rou","ru","rua","ruan","rui","run","ruo"],"rb":["rou"],"re":["re"],"rf":["ren"],"rg":["reng"],"rh":["rang"],"ri":["ri"],"rj":["ran"],"rk":["rao"],"ro":["ruo"],"rp":["run"],"rr":["ruan"],"rs":["rong"],"ru":["ru"],"rv":["rui"],"rw":["rua"],"s":["sa","sai","san","sang","sao","se","sei","sen","seng","si","song","sou","su","suan","sui","sun","suo"],"sa":["sa"],"sb":["sou"],"se":["se"],"sf":["sen"],"sg":["seng"],"sh":["sang"],"si":["si"],"sj":["san"],"sk":["sao"],"sl":["sai"],"so":["suo"],"sp":["sun"],"sr":["suan"],"ss":["song"],"su":["su"],"sv":["sui"],"sz":["sei"],"t":["ta","tai","tan","tang","tao","te","tei","teng","ti","tian","tiao","tie","ting","tong","tou","tu","tuan","tui","tun","tuo"],"ta":["ta"],"tb":["tou"],"tc":["tiao"],"te":["te"],"tg":["teng"],"th":["tang"],"ti":["ti"],"tj":["tan"],"tk":["tao"],"tl":["tai"],"tm":["tian"],"to":["tuo"],"tp":["tun"],"tr":["tuan"],"ts":["tong"],"tu":["tu"],"tv":["tui"],"tx":["tie"],"ty":["ting"],"tz":["tei"],"u":["sha","shai","shan","shang","shao","she","shei","shen","sheng","shi","shou","shu","shua","shuai","shuan","shuang","shui","shun","shuo"],"ua":["sha"],"ub":["shou"],"ud":["shuang"],"ue":["she"],"uf":["shen"],"ug":["sheng"],"uh":["shang"],"ui":["shi"],"uj":["shan"],"uk":["shao"],"ul":["shai"],"uo":["shuo"],"up":["shun"],"ur":["shuan"],"uu":["shu"],"uv":["shui"],"uw":["shua"],"uy":["shuai"],"uz":["shei"],"v":["zha","zhai","zhan","zhang","zhao","zhe","zhei","zhen","zheng","zhi","zhong","zhou","zhu","zhua","zhuai","zhuan","zhuang","zhui","zhun","zhuo"],"va":["zha"],"vb":["zhou"],"vd":["zhuang"],"ve":["zhe"],"vf":["zhen"],"vg":["zheng"],"vh":["zhang"],"vi":["zhi"],"vj":["zhan"],"vk":["zhao"],"vl":["zhai"],"vo":["zhuo"],"vp":["zhun"],"vr":["zhuan"],"vs":["zhong"],"vu":["zhu"],"vv":["zhui"],"vw":["zhua"],"vy":["zhuai"],"vz":["zhei"],"w":["wa","wai","wan","wang","wei","wen","weng","wo","wong","wu"],"wa":["wa"],"wf":["wen"],"wg":["weng"],"wh":["wang"],"wj":["wan"],"wl":["wai"],"wo":["wo"],"ws":["wong"],"wu":["wu"],"wz":["wei"],"x":["xi","xia","xian","xiang","xiao","xie","xin","xing","xiong","xiu","xu","xuan","xue","xun"],"xc":["xiao"],"xd":["xiang"],"xi":["xi"],"xm":["xian"],"xn":["xin"],"xp":["xun"],"xq":["xiu"],"xr":["xuan"],"xs":["xiong"],"xt":["xue"],"xu":["xu"],"xv":["xu"],"xw":["xia"],"xx":["xie"],"xy":["xing"],"y":["ya","yai","yan","yang","yao","ye","yi","yin","ying","yo","yong","you","yu","yuan","yue","yun"],"ya":["ya"],"yb":["you"],"ye":["ye"],"yh":["yang"],"yi":["yi"],"yj":["yan"],"yk":["yao"],"yl":["yai"],"yn":["yin"],"yo":["yo"],"yp":["yun"],"yr":["yuan"],"ys":["yong"],"yt":["yue"],"yu":["yu"],"yv":["yu"],"yy":["ying"],"z":["za","zai","zan","zang","zao","ze","zei","zen","zeng","zi","zong","zou","zu","zuan","zui","zun","zuo"],"za":["za"],"zb":["zou"],"ze":["ze"],"zf":["zen"],"zg":["zeng"],"zh":["zang"],"zi":["zi"],"zj":["zan"],"zk":["zao"],"zl":["zai"],"zo":["zuo"],"zp":["zun"],"zr":["zuan"],"zs":["zong"],"zu":["zu"],"zv":["zui"],"zz":["zei"]},"flypy":{"a":["a","ai","an","ang","ao"],"aa":["a"],"ac":["ao"],"ad":["ai"],"ah":["ang"],"ai":["ai"],"aj":["an"],"an":["an"],"ao":["ao"],"b":["ba","bai","ban","bang","bao","bei","ben","beng","bi","bian","biang","biao","bie","bin","bing","bo","bu"],"ba":["ba"],"bb":["bin"],"bc":["bao"],"bd":["bai"],"bf":["ben"],"bg":["beng"],"bh":["bang"],"bi":["bi"],"bj":["ban"],"bk":["bing"],"bl":["biang"],"bm":["bian"],"bn":["biao"],"bo":["bo"],"bp":["bie"],"bu":["bu"],"bw":["bei"],"c":["ca","cai","can","cang","cao","ce","cei","cen","ceng","ci","cong","cou","cu","cuan","cui","cun","cuo"],"ca":["ca"],"cc":["cao"],"cd":["cai"],"ce":["ce"],"cf":["cen"],"cg":["ceng"],"ch":["cang"],"ci":["ci"],"cj":["can"],"co":["cuo"],"cr":["cuan"],"cs":["cong"],"cu":["cu"],"cv":["cui"],"cw":["cei"],"cy":["cun"],"cz":["cou"],"d":["da","dai","dan","dang","dao","de","dei","den","deng","di","dia","dian","diao","die","ding","diu","dong","dou","du","duan","dui","dun","duo"],"da":["da"],"dc":["dao"],"dd":["dai"],"de":["de"],"df":["den"],"dg":["deng"],"dh":["dang"],"di":["di"],"dj":["dan"],"dk":["ding"],"dm":["dian"],"dn":["diao"],"do":["duo"],"dp":["die"],"dq":["diu"],"dr":["duan"],"ds":["dong"],"du":["du"],"dv":["dui"],"dw":["dei"],"dx":["dia"],"dy":["dun"],"dz":["dou"],"e":["e","eh","ei","en","eng","er"],"ee":["e"],"ef":["en"],"eg":["eng"],"eh":["eh"],"ei":["ei"],"en":["en"],"er":["er"],"ew":["ei"],"f":["fa","fan","fang","fei","fen","feng","fiao","fo","fong","fou","fu"],"fa":["fa"],"ff":["fen"],"fg":["feng"],"fh":["fang"],"fj":["fan"],"fn":["fiao"],"fo":["fo"],"fs":["fong"],"fu":["fu"],"fw":["fei"],"fz":["fou"],"g":["ga","gai","gan","gang","gao","ge","gei","gen","geng","gong","gou","gu","gua","guai","guan","guang","gui","gun","guo"],"ga":["ga"],"gc":["gao"],"gd":["gai"],"ge":["ge"],"gf":["gen"],"gg":["geng"],"gh":["gang"],"gj":["gan"],"gk":["guai"],"gl":["guang"],"go":["guo"],"gr":["guan"],"gs":["gong"],"gu":["gu"],"gv":["gui"],"gw":["gei"],"gx":["gua"],"gy":["gun"],"gz":["gou"],"h":["ha","hai","han","hang","hao","he","hei","hen","heng","hong","hou","hu","hua","huai","huan","huang","hui","hun","huo"],"ha":["ha"],"hc":["hao"],"hd":["hai"],"he":["he"],"hf":["hen"],"hg":["heng"],"hh":["hang"],"hj":["han"],"hk":["huai"],"hl":["huang"],"ho":["huo"],"hr":["huan"],"hs":["hong"],"hu":["hu"],"hv":["hui"],"hw":["hei"],"hx":["hua"],"hy":["hun"],"hz":["hou"],"i":["cha","chai","chan","chang","chao","che","chen","cheng","chi","chong","chou","chu","chua","chuai","chuan","chuang","chui","chun","chuo"],"ia":["cha"],"ic":["chao"],"id":["chai"],"ie":["che"],"if":["chen"],"ig":["cheng"],"ih":["chang"],"ii":["chi"],"ij":["chan"],"ik":["chuai"],"il":["chuang"],"io":["chuo"],"ir":["chuan"],"is":["chong"],"iu":["chu"],"iv":["chui"],"ix":["chua"],"iy":["chun"],"iz":["chou"],"j":["ji","jia","jian","jiang","jiao","jie","jin","jing","jiong","jiu","ju","juan","jue","jun","junding"],"jb":["jin"],"ji":["ji"],"jk":["jing"],"jl":["jiang"],"jm":["jian"],"jn":["jiao"],"jp":["jie"],"jq":["jiu"],"jr":["juan"],"js":["jiong"],"jt":["jue"],"ju":["ju"],"jundk":["junding"],"jv":["ju"],"jx":["jia"],"jy":["jun"],"k":["ka","kai","kan","kang","kao","ke","kei","ken","keng","kong","kou","ku","kua","kuai","kuan","kuang","kui","kun","kuo"],"ka":["ka"],"kc":["kao"],"kd":["kai"],"ke":["ke"],"kf":["ken"],"kg":["keng"],"kh":["kang"],"kj":["kan"],"kk":["kuai"],"kl":["kuang"],"ko":["kuo"],"kr":["kuan"],"ks":["kong"],"ku":["ku"],"kv":["kui"],"kw":["kei"],"kx":["kua"],"ky":["kun"],"kz":["kou"],"l":["la","lai","lan","lang","lao","le","lei","leng","li","lia","lian","liang","liao","lie","lin","ling","liu","lo","long","lou","lu","luan","lun","luo","lv","lvan","lve"],"la":["la"],"lb":["lin"],"lc":["lao"],"ld":["lai"],"le":["le"],"lg":["leng"],"lh":["lang"],"li":["li"],"lj":["lan"],"lk":["ling"],"ll":["liang"],"lm":["lian"],"ln":["liao"],"lo":["lo","luo"],"lp":["lie"],"lq":["liu"],"lr":["luan"],"ls":["long"],"lt":["lve"],"lu":["lu"],"lv":["lv"],"lvj":["lvan"],"lw":["lei"],"lx":["lia"],"ly":["lun"],"lz":["lou"],"m":["ma","mai","man","mang","mao","me","mei","men","meng","mi","mian","miao","mie","min","ming","miu","mo","mou","mu"],"ma":["ma"],"mb":["min"],"mc":["mao"],"md":["mai"],"me":["me"],"mf":["men"],"mg":["meng"],"mh":["mang"],"mi":["mi"],"mj":["man"],"mk":["ming"],"mm":["mian"],"mn":["miao"],"mo":["mo"],"mp":["mie"],"mq":["miu"],"mu":["mu"],"mw":["mei"],"mz":["mou"],"n":["na","nai","nan","nang","nao","ne","nei","nen","neng","ni","nia","nian","niang","niao","nie","nin","ning","niu","nong","nou","nu","nuan","nun","nuo","nv","nve"],"na":["na"],"nb":["nin"],"nc":["nao"],"nd":["nai"],"ne":["ne"],"nf":["nen"],"ng":["neng"],"nh":["nang"],"ni":["ni"],"nj":["nan"],"nk":["ning"],"nl":["niang"],"nm":["nian"],"nn":["niao"],"no":["nuo"],"np":["nie"],"nq":["niu"],"nr":["nuan"],"ns":["nong"],"nt":["nve"],"nu":["nu"],"nv":["nv"],"nw":["nei"],"nx":["nia"],"ny":["nun"],"nz":["nou"],"o":["o","ou"],"oo":["o"],"ou":["ou"],"oz":["ou"],"p":["pa","pai","pan","pang","pao","pei","pen","peng","pi","pia","pian","piao","pie","pin","ping","po","pou","pu"],"pa":["pa"],"pb":["pin"],"pc":["pao"],"pd":["pai"],"pf":["pen"],"pg":["peng"],"ph":["pang"],"pi":["pi"],"pj":["pan"],"pk":["ping"],"pm":["pian"],"pn":["piao"],"po":["po"],"pp":["pie"],"pu":["pu"],"pw":["pei"],"px":["pia"],"pz":["pou"],"q":["qi","qia","qian","qiang","qiao","qie","qin","qing","qiong","qiu","qu","quan","que","qun"],"qb":["qin"],"qi":["qi"],"qk":["qing"],"ql":["qiang"],"qm":["qian"],"qn":["qiao"],"qp":["qie"],"qq":["qiu"],"qr":["quan"],"qs":["qiong"],"qt":["que"],"qu":["qu"],"qv":["qu"],"qx":["qia"],"qy":["qun"],"r":["ran","rang","rao","re","ren","reng","ri","rong","rou","ru","rua","ruan","rui","run","ruo"],"rc":["rao"],"re":["re"],"rf":["ren"],"rg":["reng"],"rh":["rang"],"ri":["ri"],"rj":["ran"],"ro":["ruo"],"rr":["ruan"],"rs":["rong"],"ru":["ru"],"rv":["rui"],"rx":["rua"],"ry":["run"],"rz":["rou"],"s":["sa","sai","san","sang","sao","se","sei","sen","seng","si","song","sou","su","suan","sui","sun","suo"],"sa":["sa"],"sc":["sao"],"sd":["sai"],"se":["se"],"sf":["sen"],"sg":["seng"],"sh":["sang"],"si":["si"],"sj":["san"],"so":["suo"],"sr":["suan"],"ss":["song"],"su":["su"],"sv":["sui"],"sw":["sei"],"sy":["sun"],"sz":["sou"],"t":["ta","tai","tan","tang","tao","te","tei","teng","ti","tian","tiao","tie","ting","tong","tou","tu","tuan","tui","tun","tuo"],"ta":["ta"],"tc":["tao"],"td":["tai"],"te":["te"],"tg":["teng"],"th":["tang"],"ti":["ti"],"tj":["tan"],"tk":["ting"],"tm":["tian"],"tn":["tiao"],"to":["tuo"],"tp":["tie"],"tr":["tuan"],"ts":["tong"],"tu":["tu"],"tv":["tui"],"tw":["tei"],"ty":["tun"],"tz":["tou"],"u":["sha","shai","shan","shang","shao","she","shei","shen","sheng","shi","shou","shu","shua","shuai","shuan","shuang","shui","shun","shuo"],"ua":["sha"],"uc":["shao"],"ud":["shai"],"ue":["she"],"uf":["shen"],"ug":["sheng"],"uh":["shang"],"ui":["shi"],"uj":["shan"],"uk":["shuai"],"ul":["shuang"],"uo":["shuo"],"ur":["shuan"],"uu":["shu"],"uv":["shui"],"uw":["shei"],"ux":["shua"],"uy":["shun"],"uz":["shou"],"v":["zha","zhai","zhan","zhang","zhao","zhe","zhei","zhen","zheng","zhi","zhong","zhou","zhu","zhua","zhuai","zhuan","zhuang","zhui","zhun","zhuo"],"va":["zha"],"vc":["zhao"],"vd":["zhai"],"ve":["zhe"],"vf":["zhen"],"vg":["zheng"],"vh":["zhang"],"vi":["zhi"],"vj":["zhan"],"vk":["zhuai"],"vl":["zhuang"],"vo":["zhuo"],"vr":["zhuan"],"vs":["zhong"],"vu":["zhu"],"vv":["zhui"],"vw":["zhei"],"vx":["zhua"],"vy":["zhun"],"vz":["zhou"],"w":["wa","wai","wan","wang","wei","wen","weng","wo","wong","wu"],"wa":["wa"],"wd":["wai"],"wf":["wen"],"wg":["weng"],"wh":["wang"],"wj":["wan"],"wo":["wo"],"ws":["wong"],"wu":["wu"],"ww":["wei"],"x":["xi","xia","xian","xiang","xiao","xie","xin","xing","xiong","xiu","xu","xuan","xue","xun"],"xb":["xin"],"xi":["xi"],"xk":["xing"],"xl":["xiang"],"xm":["xian"],"xn":["xiao"],"xp":["xie"],"xq":["xiu"],"xr":["xuan"],"xs":["xiong"],"xt":["xue"],"xu":["xu"],"xv":["xu"],"xx":["xia"],"xy":["xun"],"y":["ya","yai","yan","yang","yao","ye","yi","yin","ying","yo","yong","you","yu","yuan","yue","yun"],"ya":["ya"],"yb":["yin"],"yc":["yao"],"yd":["yai"],"ye":["ye"],"yh":["yang"],"yi":["yi"],"yj":["yan"],"yk":["ying"],"yo":["yo"],"yr":["yuan"],"ys":["yong"],"yt":["yue"],"yu":["yu"],"yv":["yu"],"yy":["yun"],"yz":["you"],"z":["za","zai","zan","zang","zao","ze","zei","zen","zeng","zi","zong","zou","zu","zuan","zui","zun","zuo"],"za":["za"],"zc":["zao"],"zd":["zai"],"ze":["ze"],"zf":["zen"],"zg":["zeng"],"zh":["zang"],"zi":["zi"],"zj":["zan"],"zo":["zuo"],"zr":["zuan"],"zs":["zong"],"zu":["zu"],"zv":["zui"],"zw":["zei"],"zy":["zun"],"zz":["zou"]},"sogou":{"a":["a","ai","an","ang","ao"],"aa":["a"],"ah":["ang"],"aj":["an"],"ak":["ao"],"al":["ai"],"b":["ba","bai","ban","bang","bao","bei","ben","beng","bi","bian","biang","biao","bie","bin","bing","bo","bu"],"b;":["bing"],"ba":["ba"],"bc":["biao"],"bd":["biang"],"bf":["ben"],"bg":["beng"],"bh":["bang"],"bi":["bi"],"bj":["ban"],"bk":["bao"],"bl":["bai"],"bm":["bian"],"bn":["bin"],"bo":["bo"],"bu":["bu"],"bx":["bie"],"bz":["bei"],"c":["ca","cai","can","cang","cao","ce","cei","cen","ceng","ci","cong","cou","cu","cuan","cui","cun","cuo"],"ca":["ca"],"cb":["cou"],"ce":["ce"],"cf":["cen"],"cg":["ceng"],"ch":["cang"],"ci":["ci"],"cj":["can"],"ck":["cao"],"cl":["cai"],"co":["cuo"],"cp":["cun"],"cr":["cuan"],"cs":["cong"],"cu":["cu"],"cv":["cui"],"cz":["cei"],"d":["da","dai","dan","dang","dao","de","dei","den","deng","di","dia","dian","diao","die","ding","diu","dong","dou","du","duan","dui","dun","duo"],"d;":["ding"],"da":["da"],"db":["dou"],"dc":["diao"],"de":["de"],"df":["den"],"dg":["deng"],"dh":["dang"],"di":["di"],"dj":["dan"],"dk":["dao"],"dl":["dai"],"dm":["dian"],"do":["duo"],"dp":["dun"],"dq":["diu"],"dr":["duan"],"ds":["dong"],"du":["du"],"dv":["dui"],"dw":["dia"],"dx":["die"],"dz":["dei"],"e":["e","eh","ei","en","eng","er"],"ee":["e"],"eeh":["eh"],"ef":["en"],"eg":["eng"],"er":["er"],"ez":["ei"],"f":["fa","fan","fang","fei","fen","feng","fiao","fo","fong","fou","fu"],"fa":["fa"],"fb":["fou"],"fc":["fiao"],"ff":["fen"],"fg":["feng"],"fh":["fang"],"fj":["fan"],"fo":["fo"],"fs":["fong"],"fu":["fu"],"fz":["fei"],"g":["ga","gai","gan","gang","gao","ge","gei","gen","geng","gong","gou","gu","gua","guai","guan","guang","gui","gun","guo"],"ga":["ga"],"gb":["gou"],"gd":["guang"],"ge":["ge"],"gf":["gen"],"gg":["geng"],"gh":["gang"],"gj":["gan"],"gk":["gao"],"gl":["gai"],"go":["guo"],"gp":["gun"],"gr":["guan"],"gs":["gong"],"gu":["gu"],"gv":["gui"],"gw":["gua"],"gy":["guai"],"gz":["gei"],"h":["ha","hai","han","hang","hao","he","hei","hen","heng","hong","hou","hu","hua","huai","huan","huang","hui","hun","huo"],"ha":["ha"],"hb":["hou"],"hd":["huang"],"he":["he"],"hf":["hen"],"hg":["heng"],"hh":["hang"],"hj":["han"],"hk":["hao"],"hl":["hai"],"ho":["huo"],"hp":["hun"],"hr":["huan"],"hs":["hong"],"hu":["hu"],"hv":["hui"],"hw":["hua"],"hy":["huai"],"hz":["hei"],"i":["cha","chai","chan","chang","chao","che","chen","cheng","chi","chong","chou","chu","chua","chuai","chuan","chuang","chui","chun","chuo"],"ia":["cha"],"ib":["chou"],"id":["chuang"],"ie":["che"],"if":["chen"],"ig":["cheng"],"ih":["chang"],"ii":["chi"],"ij":["chan"],"ik":["chao"],"il":["chai"],"io":["chuo"],"ip":["chun"],"ir":["chuan"],"is":["chong"],"iu":["chu"],"iv":["chui"],"iw":["chua"],"iy":["chuai"],"j":["ji","jia","jian","jiang","jiao","jie","jin","jing","jiong","jiu","ju","juan","jue","jun","junding"],"j;":["jing"],"jc":["jiao"],"jd":["jiang"],"ji":["ji"],"jm":["jian"],"jn":["jin"],"jp":["jun"],"jq":["jiu"],"jr":["juan"],"js":["jiong"],"jt":["jue"],"ju":["ju"],"jund;":["junding"],"jw":["jia"],"jx":["jie"],"jy":["ju"],"k":["ka","kai","kan","kang","kao","ke","kei","ken","keng","kong","kou","ku","kua","kuai","kuan","kuang","kui","kun","kuo"],"ka":["ka"],"kb":["kou"],"kd":["kuang"],"ke":["ke"],"kf":["ken"],"kg":["keng"],"kh":["kang"],"kj":["kan"],"kk":["kao"],"kl":["kai"],"ko":["kuo"],"kp":["kun"],"kr":["kuan"],"ks":["kong"],"ku":["ku"],"kv":["kui"],"kw":["kua"],"ky":["kuai"],"kz":["kei"],"l":["la","lai","lan","lang","lao","le","lei","leng","li","lia","lian","liang","liao","lie","lin","ling","liu","lo","long","lou","lu","luan","lun","luo","lv","lvan","lve"],"l;":["ling"],"la":["la"],"lb":["lou"],"lc":["liao"],"ld":["liang"],"le":["le"],"lg":["leng"],"lh":["lang"],"li":["li"],"lj":["lan"],"lk":["lao"],"ll":["lai"],"lm":["lian"],"ln":["lin"],"lo":["lo","luo"],"lp":["lun"],"lq":["liu"],"lr":["luan","lvan"],"ls":["long"],"lt":["lve"],"lu":["lu"],"lw":["lia"],"lx":["lie"],"ly":["lv"],"lz":["lei"],"m":["ma","mai","man","mang","mao","me","mei","men","meng","mi","mian","miao","mie","min","ming","miu","mo","mou","mu"],"m;":["ming"],"ma":["ma"],"mb":["mou"],"mc":["miao"],"me":["me"],"mf":["men"],"mg":["meng"],"mh":["mang"],"mi":["mi"],"mj":["man"],"mk":["mao"],"ml":["mai"],"mm":["mian"],"mn":["min"],"mo":["mo"],"mq":["miu"],"mu":["mu"],"mx":["mie"],"mz":["mei"],"n":["na","nai","nan","nang","nao","ne","nei","nen","neng","ni","nia","nian","niang","niao","nie","nin","ning","niu","nong","nou","nu","nuan","nun","nuo","nv","nve"],"n;":["ning"],"na":["na"],"nb":["nou"],"nc":["niao"],"nd":["niang"],"ne":["ne"],"nf":["nen"],"ng":["neng"],"nh":["nang"],"ni":["ni"],"nj":["nan"],"nk":["nao"],"nl":["nai"],"nm":["nian"],"nn":["nin"],"no":["nuo"],"np":["nun"],"nq":["niu"],"nr":["nuan"],"ns":["nong"],"nt":["nve"],"nu":["nu"],"nw":["nia"],"nx":["nie"],"ny":["nv"],"nz":["nei"],"o":["a","ai","an","ang","ao","e","eh","ei","en","eng","er","o","ou"],"oa":["a"],"ob":["ou"],"oe":["e"],"oeh":["eh"],"of":["en"],"og":["eng"],"oh":["ang"],"oj":["an"],"ok":["ao"],"ol":["ai"],"oo":["o"],"or":["er"],"ou":["ou"],"oz":["ei"],"p":["pa","pai","pan","pang","pao","pei","pen","peng","pi","pia","pian","piao","pie","pin","ping","po","pou","pu"],"p;":["ping"],"pa":["pa"],"pb":["pou"],"pc":["piao"],"pf":["pen"],"pg":["peng"],"ph":["pang"],"pi":["pi"],"pj":["pan"],"pk":["pao"],"pl":["pai"],"pm":["pian"],"pn":["pin"],"po":["po"],"pu":["pu"],"pw":["pia"],"px":["pie"],"pz":["pei"],"q":["qi","qia","qian","qiang","qiao","qie","qin","qing","qiong","qiu","qu","quan","que","qun"],"q;":["qing"],"qc":["qiao"],"qd":["qiang"],"qi":["qi"],"qm":["qian"],"qn":["qin"],"qp":["qun"],"qq":["qiu"],"qr":["quan"],"qs":["qiong"],"qt":["que"],"qu":["qu"],"qw":["qia"],"qx":["qie"],"qy":["qu"],"r":["ran","rang","rao","re","ren","reng","ri","rong","rou","ru","rua","ruan","rui","run","ruo"],"rb":["rou"],"re":["re"],"rf":["ren"],"rg":["reng"],"rh":["rang"],"ri":["ri"],"rj":["ran"],"rk":["rao"],"ro":["ruo"],"rp":["run"],"rr":["ruan"],"rs":["rong"],"ru":["ru"],"rv":["rui"],"rw":["rua"],"s":["sa","sai","san","sang","sao","se","sei","sen","seng","si","song","sou","su","suan","sui","sun","suo"],"sa":["sa"],"sb":["sou"],"se":["se"],"sf":["sen"],"sg":["seng"],"sh":["sang"],"si":["si"],"sj":["san"],"sk":["sao"],"sl":["sai"],"so":["suo"],"sp":["sun"],"sr":["suan"],"ss":["song"],"su":["su"],"sv":["sui"],"sz":["sei"],"t":["ta","tai","tan","tang","tao","te","tei","teng","ti","tian","tiao","tie","ting","tong","tou","tu","tuan","tui","tun","tuo"],"t;":["ting"],"ta":["ta"],"tb":["tou"],"tc":["tiao"],"te":["te"],"tg":["teng"],"th":["tang"],"ti":["ti"],"tj":["tan"],"tk":["tao"],"tl":["tai"],"tm":["tian"],"to":["tuo"],"tp":["tun"],"tr":["tuan"],"ts":["tong"],"tu":["tu"],"tv":["tui"],"tx":["tie"],"tz":["tei"],"u":["sha","shai","shan","shang","shao","she","shei","shen","sheng","shi","shou","shu","shua","shuai","shuan","shuang","shui","shun","shuo"],"ua":["sha"],"ub":["shou"],"ud":["shuang"],"ue":["she"],"uf":["shen"],"ug":["sheng"],"uh":["shang"],"ui":["shi"],"uj":["shan"],"uk":["shao"],"ul":["shai"],"uo":["shuo"],"up":["shun"],"ur":["shuan"],"uu":["shu"],"uv":["shui"],"uw":["shua"],"uy":["shuai"],"uz":["shei"],"v":["zha","zhai","zhan","zhang","zhao","zhe","zhei","zhen","zheng","zhi","zhong","zhou","zhu","zhua","zhuai","zhuan","zhuang","zhui","zhun","zhuo"],"va":["zha"],"vb":["zhou"],"vd":["zhuang"],"ve":["zhe"],"vf":["zhen"],"vg":["zheng"],"vh":["zhang"],"vi":["zhi"],"vj":["zhan"],"vk":["zhao"],"vl":["zhai"],"vo":["zhuo"],"vp":["zhun"],"vr":["zhuan"],"vs":["zhong"],"vu":["zhu"],"vv":["zhui"],"vw":["zhua"],"vy":["zhuai"],"vz":["zhei"],"w":["wa","wai","wan","wang","wei","wen","weng","wo","wong","wu"],"wa":["wa"],"wf":["wen"],"wg":["weng"],"wh":["wang"],"wj":["wan"],"wl":["wai"],"wo":["wo"],"ws":["wong"],"wu":["wu"],"wz":["wei"],"x":["xi","xia","xian","xiang","xiao","xie","xin","xing","xiong","xiu","xu","xuan","xue","xun"],"x;":["xing"],"xc":["xiao"],"xd":["xiang"],"xi":["xi"],"xm":["xian"],"xn":["xin"],"xp":["xun"],"xq":["xiu"],"xr":["xuan"],"xs":["xiong"],"xt":["xue"],"xu":["xu"],"xw":["xia"],"xx":["xie"],"xy":["xu"],"y":["ya","yai","yan","yang","yao","ye","yi","yin","ying","yo","yong","you","yu","yuan","yue","yun"],"y;":["ying"],"ya":["ya"],"yb":["you"],"ye":["ye"],"yh":["yang"],"yi":["yi"],"yj":["yan"],"yk":["yao"],"yl":["yai"],"yn":["yin"],"yo":["yo"],"yp":["yun"],"yr":["yuan"],"ys":["yong"],"yt":["yue"],"yu":["yu"],"yy":["yu"],"z":["za","zai","zan","zang","zao","ze","zei","zen","zeng","zi","zong","zou","zu","zuan","zui","zun","zuo"],"za":["za"],"zb":["zou"],"ze":["ze"],"zf":["zen"],"zg":["zeng"],"zh":["zang"],"zi":["zi"],"zj":["zan"],"zk":["zao"],"zl":["zai"],"zo":["zuo"],"zp":["zun"],"zr":["zuan"],"zs":["zong"],"zu":["zu"],"zv":["zui"],"zz":["zei"]},"ziguang":{"a":["cha","chai","chan","chang","chao","che","chen","cheng","chi","chong","chou","chu","chua","chuai","chuan","chuang","chui","chun","chuo"],"aa":["cha"],"ae":["che"],"ag":["chuang"],"ah":["chong"],"ai":["chi"],"al":["chuan"],"am":["chun"],"an":["chui"],"ao":["chuo"],"ap":["chai"],"aq":["chao"],"ar":["chan"],"as":["chang"],"at":["cheng"],"au":["chu"],"aw":["chen"],"ax":["chua"],"ay":["chuai"],"az":["chou"],"b":["ba","bai","ban","bang","bao","bei","ben","beng","bi","bian","biang","biao","bie","bin","bing","bo","bu"],"b;":["bing"],"ba":["ba"],"bb":["biao"],"bd":["bie"],"bf":["bian"],"bg":["biang"],"bi":["bi"],"bk":["bei"],"bo":["bo"],"bp":["bai"],"bq":["bao"],"br":["ban"],"bs":["bang"],"bt":["beng"],"bu":["bu"],"bw":["ben"],"by":["bin"],"c":["ca","cai","can","cang","cao","ce","cei","cen","ceng","ci","cong","cou","cu","cuan","cui","cun","cuo"],"ca":["ca"],"ce":["ce"],"ch":["cong"],"ci":["ci"],"ck":["cei"],"cl":["cuan"],"cm":["cun"],"cn":["cui"],"co":["cuo"],"cp":["cai"],"cq":["cao"],"cr":["can"],"cs":["cang"],"ct":["ceng"],"cu":["cu"],"cw":["cen"],"cz":["cou"],"d":["da","dai","dan","dang","dao","de","dei","den","deng","di","dia","dian","diao","die","ding","diu","dong","dou","du","duan","dui","dun","duo"],"d;":["ding"],"da":["da"],"db":["diao"],"dd":["die"],"de":["de"],"df":["dian"],"dh":["dong"],"di":["di"],"dj":["diu"],"dk":["dei"],"dl":["duan"],"dm":["dun"],"dn":["dui"],"do":["duo"],"dp":["dai"],"dq":["dao"],"dr":["dan"],"ds":["dang"],"dt":["deng"],"du":["du"],"dw":["den"],"dx":["dia"],"dz":["dou"],"f":["fa","fan","fang","fei","fen","feng","fiao","fo","fong","fou","fu"],"fa":["fa"],"fb":["fiao"],"fh":["fong"],"fk":["fei"],"fo":["fo"],"fr":["fan"],"fs":["fang"],"ft":["feng"],"fu":["fu"],"fw":["fen"],"fz":["fou"],"g":["ga","gai","gan","gang","gao","ge","gei","gen","geng","gong","gou","gu","gua","guai","guan","guang","gui","gun","guo"],"ga":["ga"],"ge":["ge"],"gg":["guang"],"gh":["gong"],"gk":["gei"],"gl":["guan"],"gm":["gun"],"gn":["gui"],"go":["guo"],"gp":["gai"],"gq":["gao"],"gr":["gan"],"gs":["gang"],"gt":["geng"],"gu":["gu"],"gw":["gen"],"gx":["gua"],"gy":["guai"],"gz":["gou"],"h":["ha","hai","han","hang","hao","he","hei","hen","heng","hong","hou","hu","hua","huai","huan","huang","hui","hun","huo"],"ha":["ha"],"he":["he"],"hg":["huang"],"hh":["hong"],"hk":["hei"],"hl":["huan"],"hm":["hun"],"hn":["hui"],"ho":["huo"],"hp":["hai"],"hq":["hao"],"hr":["han"],"hs":["hang"],"ht":["heng"],"hu":["hu"],"hw":["hen"],"hx":["hua"],"hy":["huai"],"hz":["hou"],"i":["sha","shai","shan","shang","shao","she","shei","shen","sheng","shi","shou","shu","shua","shuai","shuan","shuang","shui","shun","shuo"],"ia":["sha"],"ie":["she"],"ig":["shuang"],"ii":["shi"],"ik":["shei"],"il":["shuan"],"im":["shun"],"in":["shui"],"io":["shuo"],"ip":["shai"],"iq":["shao"],"ir":["shan"],"is":["shang"],"it":["sheng"],"iu":["shu"],"iw":["shen"],"ix":["shua"],"iy":["shuai"],"iz":["shou"],"j":["ji","jia","jian","jiang","jiao","jie","jin","jing","jiong","jiu","ju","juan","jue","jun","junding"],"j;":["jing"],"jb":["jiao"],"jd":["jie"],"jf":["jian"],"jg":["jiang"],"jh":["jiong"],"ji":["ji"],"jj":["jiu"],"jl":["juan"],"jm":["jun"],"jn":["jue"],"ju":["ju"],"jund;":["junding"],"jv":["ju"],"jx":["jia"],"jy":["jin"],"k":["ka","kai","kan","kang","kao","ke","kei","ken","keng","kong","kou","ku","kua","kuai","kuan","kuang","kui","kun","kuo"],"ka":["ka"],"ke":["ke"],"kg":["kuang"],"kh":["kong"],"kk":["kei"],"kl":["kuan"],"km":["kun"],"kn":["kui"],"ko":["kuo"],"kp":["kai"],"kq":["kao"],"kr":["kan"],"ks":["kang"],"kt":["keng"],"ku":["ku"],"kw":["ken"],"kx":["kua"],"ky":["kuai"],"kz":["kou"],"l":["la","lai","lan","lang","lao","le","lei","leng","li","lia","lian","liang","liao","lie","lin","ling","liu","lo","long","lou","lu","luan","lun","luo","lv","lvan","lve"],"l;":["ling"],"la":["la"],"lb":["liao"],"ld":["lie"],"le":["le"],"lf":["lian"],"lg":["liang"],"lh":["long"],"li":["li"],"lj":["liu"],"lk":["lei"],"ll":["luan"],"lm":["lun"],"ln":["lve"],"lo":["lo","luo"],"lp":["lai"],"lq":["lao"],"lr":["lan"],"ls":["lang"],"lt":["leng"],"lu":["lu"],"lv":["lv"],"lvr":["lvan"],"lx":["lia"],"ly":["lin"],"lz":["lou"],"m":["ma","mai","man","mang","mao","me","mei","men","meng","mi","mian","miao","mie","min","ming","miu","mo","mou","mu"],"m;":["ming"],"ma":["ma"],"mb":["miao"],"md":["mie"],"me":["me"],"mf":["mian"],"mi":["mi"],"mj":["miu"],"mk":["mei"],"mo":["mo"],"mp":["mai"],"mq":["mao"],"mr":["man"],"ms":["mang"],"mt":["meng"],"mu":["mu"],"mw":["men"],"my":["min"],"mz":["mou"],"n":["na","nai","nan","nang","nao","ne","nei","nen","neng","ni","nia","nian","niang","niao","nie","nin","ning","niu","nong","nou","nu","nuan","nun","nuo","nv","nve"],"n;":["ning"],"na":["na"],"nb":["niao"],"nd":["nie"],"ne":["ne"],"nf":["nian"],"ng":["niang"],"nh":["nong"],"ni":["ni"],"nj":["niu"],"nk":["nei"],"nl":["nuan"],"nm":["nun"],"nn":["nve"],"no":["nuo"],"np":["nai"],"nq":["nao"],"nr":["nan"],"ns":["nang"],"nt":["neng"],"nu":["nu"],"nv":["nv"],"nw":["nen"],"nx":["nia"],"ny":["nin"],"nz":["nou"],"o":["a","ai","an","ang","ao","e","eh","ei","en","eng","er","o","ou"],"oa":["a"],"oe":["e"],"oeh":["eh"],"oj":["er"],"ok":["ei"],"oo":["o"],"op":["ai"],"oq":["ao"],"or":["an"],"os":["ang"],"ot":["eng"],"ow":["en"],"oz":["ou"],"p":["pa","pai","pan","pang","pao","pei","pen","peng","pi","pia","pian","piao","pie","pin","ping","po","pou","pu"],"p;":["ping"],"pa":["pa"],"pb":["piao"],"pd":["pie"],"pf":["pian"],"pi":["pi"],"pk":["pei"],"po":["po"],"pp":["pai"],"pq":["pao"],"pr":["pan"],"ps":["pang"],"pt":["peng"],"pu":["pu"],"pw":["pen"],"px":["pia"],"py":["pin"],"pz":["pou"],"q":["qi","qia","qian","qiang","qiao","qie","qin","qing","qiong","qiu","qu","quan","que","qun"],"q;":["qing"],"qb":["qiao"],"qd":["qie"],"qf":["qian"],"qg":["qiang"],"qh":["qiong"],"qi":["qi"],"qj":["qiu"],"ql":["quan"],"qm":["qun"],"qn":["que"],"qu":["qu"],"qv":["qu"],"qx":["qia"],"qy":["qin"],"r":["ran","rang","rao","re","ren","reng","ri","rong","rou","ru","rua","ruan","rui","run","ruo"],"re":["re"],"rh":["rong"],"ri":["ri"],"rl":["ruan"],"rm":["run"],"rn":["rui"],"ro":["ruo"],"rq":["rao"],"rr":["ran"],"rs":["rang"],"rt":["reng"],"ru":["ru"],"rw":["ren"],"rx":["rua"],"rz":["rou"],"s":["sa","sai","san","sang","sao","se","sei","sen","seng","si","song","sou","su","suan","sui","sun","suo"],"sa":["sa"],"se":["se"],"sh":["song"],"si":["si"],"sk":["sei"],"sl":["suan"],"sm":["sun"],"sn":["sui"],"so":["suo"],"sp":["sai"],"sq":["sao"],"sr":["san"],"ss":["sang"],"st":["seng"],"su":["su"],"sw":["sen"],"sz":["sou"],"t":["ta","tai","tan","tang","tao","te","tei","teng","ti","tian","tiao","tie","ting","tong","tou","tu","tuan","tui","tun","tuo"],"t;":["ting"],"ta":["ta"],"tb":["tiao"],"td":["tie"],"te":["te"],"tf":["tian"],"th":["tong"],"ti":["ti"],"tk":["tei"],"tl":["tuan"],"tm":["tun"],"tn":["tui"],"to":["tuo"],"tp":["tai"],"tq":["tao"],"tr":["tan"],"ts":["tang"],"tt":["teng"],"tu":["tu"],"tz":["tou"],"u":["zha","zhai","zhan","zhang","zhao","zhe","zhei","zhen","zheng","zhi","zhong","zhou","zhu","zhua","zhuai","zhuan","zhuang","zhui","zhun","zhuo"],"ua":["zha"],"ue":["zhe"],"ug":["zhuang"],"uh":["zhong"],"ui":["zhi"],"uk":["zhei"],"ul":["zhuan"],"um":["zhun"],"un":["zhui"],"uo":["zhuo"],"up":["zhai"],"uq":["zhao"],"ur":["zhan"],"us":["zhang"],"ut":["zheng"],"uu":["zhu"],"uw":["zhen"],"ux":["zhua"],"uy":["zhuai"],"uz":["zhou"],"w":["wa","wai","wan","wang","wei","wen","weng","wo","wong","wu"],"wa":["wa"],"wh":["wong"],"wk":["wei"],"wo":["wo"],"wp":["wai"],"wr":["wan"],"ws":["wang"],"wt":["weng"],"wu":["wu"],"ww":["wen"],"x":["xi","xia","xian","xiang","xiao","xie","xin","xing","xiong","xiu","xu","xuan","xue","xun"],"x;":["xing"],"xb":["xiao"],"xd":["xie"],"xf":["xian"],"xg":["xiang"],"xh":["xiong"],"xi":["xi"],"xj":["xiu"],"xl":["xuan"],"xm":["xun"],"xn":["xue"],"xu":["xu"],"xv":["xu"],"xx":["xia"],"xy":["xin"],"y":["ya","yai","yan","yang","yao","ye","yi","yin","ying","yo","yong","you","yu","yuan","yue","yun"],"y;":["ying"],"ya":["ya"],"ye":["ye"],"yh":["yong"],"yi":["yi"],"yl":["yuan"],"ym":["yun"],"yn":["yue"],"yo":["yo"],"yp":["yai"],"yq":["yao"],"yr":["yan"],"ys":["yang"],"yu":["yu"],"yv":["yu"],"yy":["yin"],"yz":["you"],"z":["za","zai","zan","zang","zao","ze","zei","zen","zeng","zi","zong","zou","zu","zuan","zui","zun","zuo"],"za":["za"],"ze":["ze"],"zh":["zong"],"zi":["zi"],"zk":["zei"],"zl":["zuan"],"zm":["zun"],"zn":["zui"],"zo":["zuo"],"zp":["zai"],"zq":["zao"],"zr":["zan"],"zs":["zang"],"zt":["zeng"],"zu":["zu"],"zw":["zen"],"zz":["zou"]}};
     // END GENERATED SCHEMA_MAP
 
     // 与 OchwproInk.decimate 保持 Float 舍入口径；原始点数供 native
@@ -1690,6 +1685,11 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             this.expanded = false;
             this.lastEngineState = null;
             this.lastRawInput = '';
+            // 分组键盘：已经点选固化的前导音节（按段序）。展开列只展示
+            // 第一个未固化段，选完自然推进到下一段。
+            this._addonPicked = [];
+            // 引擎回声前的下一次点选先排队：左列已经推进，不能吞点击。
+            this._addonQueuedPick = null;
             // #103 光标双域（-1=不支持）：inputCaret 进候选池身份键，
             // preeditCaret 驱动插入符渲染。
             this.inputCaret = -1;
@@ -1711,11 +1711,12 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             this.keyLayer = 'letters';
             // #39-10 编辑面板的选择 toggle（开 = 方向键/行首行尾带 SHIFT）。
             this.editSelecting = false;
-            // #36 双拼 14 键布局（hello 推送，"26"|"14"，仅双拼模式生效）。
-            this.kbLayout = '26';
-            // 可加载键位策略（hello.kbAddon）：行/分组/模式由外挂数据
-            // 决定，核心不内置 14 键布局。
-            this.kbAddon = null;
+            // 键盘身份与目录（hello 下发）：内置键盘 id 就是模式名，
+            // 外挂键盘是 `addon:<pkgId>`。键面/菜单/快捷对统一按 id。
+            this.keyboardId = '';
+            this.keyboards = [];
+            // 当前外挂键盘的键面数据（仅当会话真的建在该 schema 上）。
+            this.keyboard = null;
             // 法语候选大小写循环（用户需求）：null=原样 'cap'=首字母大写
             // 'upper'=全大写；组合期生效，组合结束归零。
             this.caseMode = null;
@@ -1998,11 +1999,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                 const speed = parseInt(localStorage.getItem('feelime_scrub_speed') || '3', 10);
                 if (speed >= 1 && speed <= 5) this.scrubSpeed = speed;
             } catch (_) { /* default 3x */ }
-            try {
-                const pair = JSON.parse(localStorage.getItem('feelime_quick_pair') || 'null');
-                if (Array.isArray(pair) && pair.length === 2 &&
-                    MODES[pair[0]] && MODES[pair[1]]) this.quickPair = pair;
-            } catch (_) { /* default 拼/En */ }
+            this.adoptQuickPairFromStorage();
             // 手写↔上次使用的键盘（round-5）里的「上次键盘」：跨会话也
             // 成立（adoptQuickPairForHandwriting 消费）。
             try { this.lastKbMode = localStorage.getItem('feelime_last_kb_mode') || ''; }
@@ -2615,6 +2612,27 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
          *  （无组合）时，退格等效 × ——清联想恢复工具栏、不动编辑框；
          *  其余情况照旧走原生删除（回执透传给 #34 回滑恢复）。 */
         backspaceAction(hwSeq, hwGen) {
+            // 外挂点选段是 vv+音节的原子拼写，删掉中间一个字符会让引擎
+            // 丢掉整个别名（实测 vvyi → vvy 组合直接清空）。退格先把
+            // 这一段还原成点选前的物理码（没有则清掉这一段），再继续按
+            // 普通退格走。
+            if (this.keyboardCovers(this.mode) && this.composing) {
+                const { prefix, segs } = this.addonDisplaySegments();
+                const picked = this.addonPicked();
+                const pick = this._addonPick;
+                if (!prefix && pick && picked.length &&
+                    pick.index === picked.length - 1) {
+                    picked.pop();
+                    const tokens = this.addonTokensFor(segs, picked);
+                    tokens[pick.index] = pick.seg || '';
+                    this._addonPick = null;
+                    const restore = tokens.filter(Boolean).join('');
+                    if (restore) this.switchToVariant(restore);
+                    else this.call(() => Native.clearComposing(this.token));
+                    return true;
+                }
+            }
+            this._addonPick = null;
             if (this.backspaceAssocOn && this.assocWords.length && !this.composing) {
                 this.assocWords = [];
                 this.renderCandidates(this.lastEngineState || {});
@@ -2821,8 +2839,8 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                     this.renderSymbols();
                 }
             }
-            // 分组键位（14 键等）来自可加载策略 hello.kbAddon；策略只接管
-            // 它声明的模式，音形/日文等专业键面维持原布局。
+            // 分组键位来自当前外挂键盘（hello.keyboard）；只有会话真的
+            // 建在该 schema 上时才接管键面，音形/日文等维持原布局。
             this.renderLetters(this.letterLayoutName());
             // 手写是唯一改键盘总高的模式：进出/旋转都把总高切回当前
             // 模式的值（进入=面板高度，离开=该方向已存高度）。
@@ -2837,22 +2855,34 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
          *  其余（音形/日文等）走模式自带布局。 */
         letterLayoutName() {
             const config = MODES[this.mode] || MODES.direct;
-            // direct（英文/密码/数字）永远 26 键：旧策略若把 direct 写进
-            // modes，也不能让英文直出落到分组键面（会缺独立 w 等键）。
-            const grouped = this.mode !== 'direct' && this.kbAddon &&
-                Array.isArray(this.kbAddon.modes)
-                && this.kbAddon.modes.includes(this.mode);
+            // v2 直出包：键面完全由布局声明，模式就是 direct；即使
+            // 内置 direct 的 26 键规则也不能覆盖它。
+            if (this.keyboard && this.keyboard.formatVersion === 2 &&
+                this.keyboard.inputMode === this.mode &&
+                Array.isArray(this.keyboard.rows)
+            ) return 'addon-v2';
+            // direct（英文/密码/数字）永远 26 键：分组键面缺独立字母，
+            // 英文直出不能落到它上面。
+            const grouped = this.mode !== 'direct' && this.keyboard &&
+                this.keyboard.inputMode === this.mode &&
+                Array.isArray(this.keyboard.rows);
             return grouped && config.layout === 'qwerty' ? 'addon' : config.layout;
+        }
+
+        /** 当前外挂键盘是否覆盖该模式（键面/投影共用一个判断）。 */
+        keyboardCovers(mode) {
+            return !!this.keyboard && this.keyboard.inputMode === mode;
         }
 
         /** 把 26 键码投影成分组键码（常用语/动态词码与引擎同源）。
          *  非分组模式原样返回。 */
         groupCode(text) {
-            if (!text || !this.kbAddon || !Array.isArray(this.kbAddon.modes) ||
-                !this.kbAddon.modes.includes(this.mode)) return text;
-            if (!this._groupMap || this._groupMapFor !== this.kbAddon.id) {
+            // v2 的行是动作对象，不是字母分组；投影必须原样放行。
+            if (!text || !this.keyboardCovers(this.mode) ||
+                (this.keyboard && this.keyboard.formatVersion === 2)) return text;
+            if (!this._groupMap || this._groupMapFor !== this.keyboard.id) {
                 const map = {};
-                (this.kbAddon.rows || []).forEach(row => {
+                (this.keyboard.rows || []).forEach(row => {
                     const groups = Array.isArray(row.keys)
                         ? row.keys : String(row.keys || '').split('|');
                     groups.forEach(group => {
@@ -2861,9 +2891,75 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                     });
                 });
                 this._groupMap = map;
-                this._groupMapFor = this.kbAddon.id;
+                this._groupMapFor = this.keyboard.id;
             }
             return [...text].map(ch => this._groupMap[ch] || ch).join('');
+        }
+
+        /** 快捷对允许外挂键盘 id（addon:<pkgId>）。冷启动构造时
+         *  hello 目录还没到，这里先静默跳过——目录到达后 hello 会再调
+         *  一次（rev 相同跳过 pullStores 的场景也要能采纳）。 */
+        adoptQuickPairFromStorage() {
+            try {
+                const pair = JSON.parse(localStorage.getItem('feelime_quick_pair') || 'null');
+                if (Array.isArray(pair) && pair.length === 2 &&
+                    this.pairIdValid(pair[0]) && this.pairIdValid(pair[1])) this.quickPair = pair;
+            } catch (_) { /* keep current */ }
+        }
+
+        /** 快捷对成员：内置模式名或 hello 目录里的键盘 id。 */
+        pairIdValid(id) {
+            return !!MODES[id] || !!this.keyboardById(id);
+        }
+
+        /** 键盘目录查询（hello.keyboards）。 */
+        keyboardById(id) {
+            return (this.keyboards || []).find(item => item && item.id === id) || null;
+        }
+
+        /** 当前键盘 id（供切换键/菜单高亮）。键盘选择以 hello 为准，但
+         *  引擎回声/降级可能先到：内置 id 就是模式名，直接跟随 this.mode；
+         *  外挂 id 只在会话模式仍匹配该包时保留，降级到别的模式即回落。 */
+        currentKeyboardId() {
+            const id = this.keyboardId;
+            if (!id) return this.mode;
+            if (id.indexOf('addon:') !== 0) return this.mode;
+            const kb = this.keyboardById(id);
+            const implied = kb ? kb.mode : (this.keyboard && this.keyboard.inputMode);
+            return implied === this.mode ? id : this.mode;
+        }
+
+        keyboardShort(id) {
+            const kb = this.keyboardById(id);
+            if (kb && kb.short) {
+                return (uiLocale === 'en' ? kb.short.en : kb.short.zh) || kb.id;
+            }
+            return modeLabel(id);
+        }
+
+        keyboardTitle(id) {
+            const kb = this.keyboardById(id);
+            if (!kb) return MODES[id] ? t(MODES[id].title) : id;
+            return (uiLocale === 'en' ? kb.name?.en : kb.name?.zh) || id;
+        }
+
+        /** 键盘是否可用：内置看引擎就绪，外挂看 native 给的不可用原因。 */
+        keyboardAvailable(id) {
+            const kb = this.keyboardById(id);
+            if (!kb) return this.modeAvailable(id);
+            if (kb.unavailable) return false;
+            if (!kb.addon) return this.modeAvailable(kb.mode);
+            // v2 直出键面依赖 APK 内的共用组件：旧热更宿主没有它时
+            // 入口不可用，不能让用户切到一块空白键面。
+            if (kb.formatVersion === 2 && !window.FeelimeDirectLayout) return false;
+            return true;
+        }
+
+        isChineseKeyboard(id) {
+            const kb = this.keyboardById(id);
+            const mode = kb ? kb.mode : id;
+            return mode === 'pinyin' || mode === 'double-pinyin' ||
+                mode === 't9' || mode === 'stroke' || mode === 'flypy';
         }
 
         renderLetters(layoutName) {
@@ -2872,6 +2968,12 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             // 按压/长按计时器/浮层没有任何生命周期收口）。幂等：常规
             // 重绘时无可清项。
             this.cancelTouches();
+            // v2 共用键面组件持有自己的全局手势监听；换键面/收键面时
+            // 必须显式销毁，否则旧布局的 touchend 会在新键面上结算。
+            if (this.directFace) {
+                this.directFace.destroy();
+                this.directFace = null;
+            }
             if (layoutName === 'handwriting') {
                 this.t9SymBar = false;
                 if (!this.composing) this.setToolbarYield(this.assocWords.length > 0);
@@ -2886,8 +2988,9 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             }
             this.t9SymBar = false;
             if (!this.composing) this.setToolbarYield(this.assocWords.length > 0);
-            const layout = layoutName === 'addon' && this.kbAddon
-                ? { rows: this.kbAddon.rows }
+            const layout = (layoutName === 'addon' || layoutName === 'addon-v2') &&
+                this.keyboard
+                ? { rows: this.keyboard.rows }
                 : LAYOUTS[layoutName] || LAYOUTS.qwerty;
             // 分组键位（外挂）行对齐：每行按自身可用宽度分配单位宽；
             // shift 行沿用缩进行的单位宽，保证 z 落在 s 正下方（第三行
@@ -2898,8 +3001,12 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                 const groups = Array.isArray(config.keys)
                     ? config.keys
                     : String(config.keys).split('|');
+                // 用户裁定（2026-11-22）：同一排的字母键一律等宽——L/M
+                // 这类单字母组不再只占半格。组内字母数只影响键面文字。
+                const span = Math.max(1, ...groups.map(g => String(g).length));
                 return {
-                    units: Math.max(1, groups.reduce((n, g) => n + String(g).length, 0)),
+                    span,
+                    units: Math.max(1, groups.length * span),
                     gaps: Math.max(0, groups.length - 1),
                 };
             };
@@ -2917,6 +3024,12 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             // four rows as portrait (the height budget grew to half the
             // screen to make room).
             const layer = document.getElementById('qwertyLayer');
+            if (layoutName === 'addon-v2') {
+                // v2 直出布局：主键区完全由共用组件渲染（同一份代码
+                // 也服务设置页预览），底行仍由宿主提供，保证切键盘/
+                // 符号/空格等离开路径始终可用。
+                this.mountDirectLayout(layer);
+            } else {
             layer.replaceChildren();
             layout.rows.forEach(definition => {
                 const config = typeof definition === 'string' ? { keys: definition } : definition;
@@ -2928,10 +3041,12 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                 // 键位每行按自身宽度分配单位宽（kb-align-grouped）；
                 // 缩进行与 shift 行扣掉两侧 indent，shift 行复用缩进行的
                 // 单位宽（z 落在 s 正下方，差值由功能键吸收）。
+                let groupSpan = 0;
                 if (grouped) {
                     const own = groupRowMetrics(config);
                     const ref = (config.shift && config.backspace && groupAlignRef)
                         ? groupAlignRef : own;
+                    groupSpan = ref.span;
                     row.classList.add('kb-align-grouped');
                     if (config.indent || config.shift) row.classList.add('kb-align-inset');
                     row.style.setProperty('--kb-units', String(ref.units));
@@ -2968,13 +3083,15 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                 // 码（组首字母），由派生 schema 的 xlit 投影解释组内其他
                 // 字母。普通 qwerty 行仍是逐字符键。
                 if (grouped) {
-                    config.keys.forEach(group => row.append(this.groupKey(String(group))));
+                    config.keys.forEach(group =>
+                        row.append(this.groupKey(String(group), groupSpan || String(group).length)));
                 } else {
                     [...config.keys].forEach(key => row.append(this.letterKey(key)));
                 }
                 if (config.backspace) row.append(this.specialKey('backspace', ICONS.backspace, () => this.backspaceAction(), 'kb-wide-1_4 kb-special', 'repeat'));
                 layer.append(row);
             });
+            }
             // Bottom row:
             // [123] [punct] [space(+mic)] [中/英] [enter]; long-press the
             // toggle for the system IME picker (the old globe slot).
@@ -3006,6 +3123,48 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             bottom.append(this.enterKey());
             layer.append(bottom);
             this.updateLabels();
+        }
+
+        /** 挂载 v2 直出键面。动作白名单与原生语义一一对应：文字提交、
+         *  退格、回车；未知动作由组件记为 unbound，绝不透传成桥调用。 */
+        mountDirectLayout(layer) {
+            if (!window.FeelimeDirectLayout) {
+                // 旧热更宿主没有共用组件：保留底行，主键区留空并提示，
+                // 不能悄悄回落到 26 键（那会发错键）。
+                layer.replaceChildren();
+                const note = document.createElement('div');
+                note.className = 'd2-missing';
+                note.textContent = t("键盘组件缺失，请更新键盘资源");
+                layer.append(note);
+                return;
+            }
+            const self = this;
+            this.directFace = window.FeelimeDirectLayout.mount(
+                layer,
+                this.keyboard.rows,
+                { holdMs: this.holdMs },
+                (action) => {
+                    if (!action || action.type === 'none') return { status: 'unbound' };
+                    if (action.type === 'text') {
+                        const text = String(action.text || '');
+                        if (!text) return { status: 'noChange' };
+                        self.call(() => Native.commitText(text, self.token));
+                        return {
+                            status: 'applied',
+                            effect: { inserted: text, deletedCount: 0 },
+                        };
+                    }
+                    if (action.type === 'edit' && action.name === 'backspace') {
+                        self.backspaceAction();
+                        return { status: 'applied', effect: { deletedCount: 1 } };
+                    }
+                    if (action.type === 'edit' && action.name === 'enter') {
+                        self.call(() => Native.enter(self.token));
+                        return { status: 'applied' };
+                    }
+                    return { status: 'unbound' };
+                },
+            );
         }
 
         /* ===== 九宫格 T9 键面：五列网格（微信式，preview-t9 定稿） =====
@@ -4269,22 +4428,35 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             // 回退限定中文模式（codex P2：orderedModeNames 是用户拖拽
             // 全序，法/俄/日可能排前，但快捷对语义是中英切换）。
             const fallbackChinese = () =>
-                this.orderedModeNames().find(n => CHINESE_INPUT_MODES.has(n) && this.modeAvailable(n))
+                this.orderedModeNames().find(n => this.isChineseKeyboard(n) && this.keyboardAvailable(n))
                 || 'direct';
             if ((this.quickSwitchPolicy || 'fixed') === 'fixed') {
                 // 不可用成员替换成回退后**固定整对**（codex P2：逐次回退
                 // 会让 pair=[t9,direct] 退化成「pinyin→pinyin」的单向环
                 // ——从英文落到回退模式后，再按一次要能切回英文）。
                 const pair = this.quickPair;
-                const eff = pair.map(m => this.modeAvailable(m) ? m : fallbackChinese());
-                return this.mode === eff[0] ? eff[1] : eff[0];
+                const eff = pair.map(m => this.keyboardAvailable(m) ? m : fallbackChinese());
+                return this.currentKeyboardId() === eff[0] ? eff[1] : eff[0];
             }
-            if (this.mode === 'direct') {
-                return MODES[this.quickReturnMode] && this.modeAvailable(this.quickReturnMode)
+            // follow 策略里「英文侧」只指内置 Direct；v2 直出键盘（也是
+            // direct 模式）属于用户自己的键盘，按一下应回内置英文。
+            const curKb = this.keyboardById(this.currentKeyboardId());
+            const builtinEnglish = this.mode === 'direct' && !(curKb && curKb.addon);
+            if (builtinEnglish) {
+                return this.keyboardAvailable(this.quickReturnMode)
                     ? this.quickReturnMode
                     : fallbackChinese();
             }
             return 'direct';
+        }
+
+        /** 统一选择入口：外挂键盘必须走 selectKeyboard（旧宿主只认
+         *  selectMode，内置 id 仍可用）。 */
+        selectKeyboardId(id) {
+            if (typeof Native.selectKeyboard === 'function') {
+                return Native.selectKeyboard(id, this.token);
+            }
+            return Native.selectMode(id, this.token);
         }
 
         toggleChineseEnglish() {
@@ -4313,7 +4485,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                 this.showToast(t("该键盘还在准备中"));
                 return;
             }
-            this.call(() => Native.selectMode(target, this.token));
+            this.call(() => this.selectKeyboardId(target));
         }
 
         row(indent = false) {
@@ -4337,14 +4509,21 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
         /** 分组键（外挂策略）：整块一个触区，data-key 是代表码；键面
          *  显示组内全部字母（如 QW）。单键韵母小字会误导（组内两键的
          *  韵母不同），这里留空。 */
-        groupKey(group) {
+        groupKey(group, span) {
             const button = this.letterKey(group[0]);
             button.classList.add('kb-group');
             button.dataset.group = group;
-            button.style.setProperty('--kb-span', String(group.length));
+            button.style.setProperty('--kb-span', String(span || group.length));
             const alt = button.querySelector('.kb-alt');
-            if (alt) alt.textContent = '';
+            if (alt) alt.textContent = this.addonAlt(group[0]);
             return button;
+        }
+
+        /** 外挂包为分组键声明的上滑字面（按代表字母索引）。 */
+        addonAlt(key) {
+            if (!this.keyboard || !this.keyboard.alts) return '';
+            const value = this.keyboard.alts[key];
+            return typeof value === 'string' ? value : '';
         }
 
         functionKey(label, action, classes = '', longPress = '') {
@@ -4387,6 +4566,12 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             this.hwWaitSeq = 0;
             if (this.pendingPunct && this.pendingPunct.gen !== undefined) {
                 this.pendingPunct = null;
+            }
+            // 编辑器换代时按住的那一手属于旧连接：不清掉的话，长按到点
+            // 仍会把动作提交进新编辑器（restart 路径不会走收窗的
+            // cancelTouches）。
+            if (this.directFace && typeof this.directFace.cancel === 'function') {
+                this.directFace.cancel();
             }
         }
 
@@ -4986,6 +5171,11 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
 
         cancelTouches() {
             this.traceTouch('cancel-all');
+            // v2 共用键面有自己的长按计时与触点表：收窗/失焦必须显式
+            // 取消，否则键盘已收、到点仍会提交（codex review P1）。
+            if (this.directFace && typeof this.directFace.cancel === 'function') {
+                this.directFace.cancel();
+            }
             this.inkCancelTouch();
             // #55 悬浮几何手势会话一并作废（codex review P2-6）：收起/
             // 取消后迟到的 move 不得再移动卡片。
@@ -5604,6 +5794,10 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
         }
 
         altCandidates(key) {
+            // 外挂分组键：包声明的上滑字面优先（数字/符号），中文模式下
+            // 也按字面走 sendSymbol，不受 CN_ALTS 影响。
+            const addonAlt = this.addonAlt(key);
+            if (addonAlt) return [addonAlt];
             // Chinese modes print their own symbol set.
             if (this.chineseSymMode() && CN_ALTS[key]) return [CN_ALTS[key]];
             const layout = LAYOUTS[(MODES[this.mode] || MODES.direct).layout] || LAYOUTS.qwerty;
@@ -5835,10 +6029,14 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             const upper = key.toUpperCase();
             // letter alternates must offer their uppercase forms too
             // (e.g. Russian ё → Ё), not just the base key.
+            // 外挂分组键：长按同时给出上滑字面与组内每个字母的大小写
+            // （用户裁定 2026-11-22：数字 + 对应字母大小写都要能选）。
+            const group = button.dataset.group || '';
             const chars = [
                 ...this.altCandidates(key).flatMap(char =>
                     /^\p{L}$/u.test(char) && char === char.toLowerCase()
                         ? [char, char.toUpperCase()] : [char]),
+                ...(group ? [...group].flatMap(ch => [ch.toUpperCase(), ch]) : []),
                 upper,
                 key,
             ].filter((v, i, all) => all.indexOf(v) === i);
@@ -6215,6 +6413,13 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             this.renderFnLabels();
         }
 
+        /** 切换键简称：3 字外挂简写（14拼/14双）用窄字号，且绝不换行。 */
+        setToggleLabel(el, text) {
+            if (!el) return;
+            el.textContent = text;
+            el.classList.toggle('kb-label-long', [...String(text)].length > 2);
+        }
+
         updateToggleLabels() {
             // The toggle carries mode shorthands - current big, the
             // quick-pair partner small in the lower-right corner.
@@ -6222,10 +6427,10 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             const toggle = document.getElementById('modeToggle');
             if (!toggle) return;
             const target = this.quickSwitchTarget();
-            toggle.querySelector('.cn-main').textContent =
-                modeLabel(this.mode);
-            toggle.querySelector('.cn-sub').textContent =
-                modeLabel(target);
+            this.setToggleLabel(toggle.querySelector('.cn-main'),
+                this.keyboardShort(this.currentKeyboardId()));
+            this.setToggleLabel(toggle.querySelector('.cn-sub'),
+                this.keyboardShort(target));
         }
 
         updateEnterLabel() {
@@ -8069,8 +8274,10 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             const active = document.body.classList.contains('hwkb') && this.hwBandFormMode();
             el.hidden = !active;
             if (!active) return;
-            el.querySelector('.cn-main').textContent = modeLabel(this.mode);
-            el.querySelector('.cn-sub').textContent = modeLabel(this.quickSwitchTarget());
+            this.setToggleLabel(el.querySelector('.cn-main'),
+                this.keyboardShort(this.currentKeyboardId()));
+            this.setToggleLabel(el.querySelector('.cn-sub'),
+                this.keyboardShort(this.quickSwitchTarget()));
         }
 
         hwPanelHeightState() {
@@ -9798,16 +10005,24 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                 // 非 strictReady 维持原语义：engine:false 恒可点。
                 // （#95 后 not-ready 模式已被 modeOrder 过滤，此处仅
                 // strictReady 的「模型下载中」还以 preparing 显示。）
-                const ready = this.modeAvailable(name);
-                const current = name === this.mode;
+                const ready = this.keyboardAvailable(name);
+                const current = name === this.currentKeyboardId();
                 button.className = current ? 'current' : (ready ? '' : 'preparing');
                 // Compact rows - the shorthand leads, the full
                 // title follows (left aligned, no trailing blank).
-                button.innerHTML = `<span class="prep">${ready ? modeLabel(name) : '…'}</span><span>${t(config.title)}</span>`;
+                // 外挂包名来自第三方：只走 textContent，绝不拼进
+                // innerHTML（名称里带 <img onerror> 就能执行脚本，而
+                // 键盘页暴露了原生桥 token）。
+                const prepSpan = document.createElement('span');
+                prepSpan.className = 'prep';
+                prepSpan.textContent = ready ? this.keyboardShort(name) : '…';
+                const titleSpan = document.createElement('span');
+                titleSpan.textContent = this.keyboardTitle(name);
+                button.append(prepSpan, titleSpan);
                 if (ready && !current) {
                     button.addEventListener('click', () => {
                         this.closeModeMenu();
-                        this.call(() => Native.selectMode(name, this.token));
+                        this.call(() => this.selectKeyboardId(name));
                     });
                 }
                 menu.append(button);
@@ -10974,7 +11189,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                     },
                     {
                         icon: ICONS.swap, label: t("快捷切换"),
-                        state: () => this.quickPair.map(m => modeLabel(m)).join(' · '),
+                        state: () => this.quickPair.map(m => this.keyboardShort(m)).join(' · '),
                         // 验收 2026-09-24 二改：tile 直达完整设置的「对应设置
                         // 行」（quickPairA=快捷切换对），不再只落卡级；锚定
                         // 与呼吸灯由设置页 focusSetting 统一处理。
@@ -11180,7 +11395,14 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                 const filtered = ordered.filter(name => menu.includes(name));
                 if (filtered.length) list = filtered;
             } else {
-                const enabled = ordered.filter(name => DEFAULT_MENU_MODES.includes(name));
+                // 外挂键盘「安装即启用」：没有用户勾选镜像时，已装且可用的
+                // addon 与外挂默认集一起进菜单，否则用户装完只能去设置页
+                // 才能找到它。
+                const defaultMenu = new Set(DEFAULT_MENU_MODES);
+                (this.keyboards || []).forEach(kb => {
+                    if (kb && kb.addon && kb.id && !kb.unavailable) defaultMenu.add(kb.id);
+                });
+                const enabled = ordered.filter(name => defaultMenu.has(name));
                 if (enabled.length) list = enabled;
             }
             // #95（#35 注释承诺「大词库跳编后模式自动隐藏」的兑现）：
@@ -11190,8 +11412,12 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             // 「在途」（模型下载/编译中）保留 preparing 显示，旧语义不
             // 动。全空时回退未过滤集（首启 hello 未达的窗口期兜底，宁
             // 可显示也不空菜单）。
-            const available = list.filter(name =>
-                name === this.mode || MODES[name].strictReady || this.modeAvailable(name));
+            const available = list.filter(name => {
+                const config = MODES[name];
+                return name === this.currentKeyboardId() ||
+                    (config && config.strictReady) ||
+                    this.keyboardAvailable(name);
+            });
             return available.length ? available : list;
         }
 
@@ -11200,8 +11426,13 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             let saved = null;
             try { saved = JSON.parse(localStorage.getItem('feelime_mode_order') || 'null'); } catch (_) {}
             const names = Object.keys(MODES);
+            // 外挂键盘也是菜单成员：id 来自 hello 目录，增删不依赖核心。
+            (this.keyboards || []).forEach(kb => {
+                if (kb && kb.id && !names.includes(kb.id)) names.push(kb.id);
+            });
             if (Array.isArray(saved)) {
-                const clean = saved.filter(n => MODES[n]);
+                const known = new Set(names);
+                const clean = saved.filter(n => known.has(n));
                 names.forEach(n => { if (!clean.includes(n)) clean.push(n); });
                 return clean;
             }
@@ -11606,12 +11837,198 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             expandPreeditEl.textContent =
                 this.mode === 't9'
                     ? (this.t9Reading() || this.t9PreeditLabel(this.lastRawInput))
-                    : (this.lastRawInput || '');
+                    : this.addonDisplayText(this.lastRawInput || '');
             this.renderPreeditCaret(expandPreeditEl, expandPreeditEl.textContent);
             strip.replaceChildren();
             this.expandRendered = 0;
             this.renderVariants();
             this.appendExpandedCandidates();
+        }
+
+        /** 外挂分组键：把显示串拆成「已选汉字前缀 + 未确认码段」。
+         *
+         * 选过单字后引擎回显是 `你gao`：前缀是已固化内容，不能拿来分词；
+         * 只有末尾的纯小写码段还能继续点选。 */
+        addonDisplaySegments() {
+            const raw = (this.lastRawInput || '').trim();
+            if (!raw) return { prefix: '', segs: [] };
+            let cut = raw.length;
+            while (cut > 0 && /[a-z\s']/.test(raw[cut - 1])) cut -= 1;
+            const prefix = raw.slice(0, cut).trim();
+            const tail = raw.slice(cut).trim();
+            const segs = tail
+                ? tail.split(/[\s']+/).filter(seg => /^[a-z]+$/.test(seg))
+                : [];
+            return { prefix, segs };
+        }
+
+        /** 已固化的前导音节（只允许按段序推进，重置由组合生命周期管）。 */
+        addonPicked() {
+            if (!Array.isArray(this._addonPicked)) this._addonPicked = [];
+            const { segs } = this.addonDisplaySegments();
+            if (this._addonPicked.length > segs.length) {
+                this._addonPicked.length = segs.length;
+            }
+            return this._addonPicked;
+        }
+
+        /** 固化段写成 vv+音节，其余段保留原始键码。 */
+        addonTokensFor(segs, picked) {
+            return segs.map((seg, index) =>
+                index < picked.length ? 'vv' + picked[index] : seg);
+        }
+
+        addonComposeLabel(segs, picked) {
+            return segs.map((seg, index) =>
+                index < picked.length ? picked[index] : seg).join(' ');
+        }
+
+        /** 该投影段可能的完整音节（如 tu → tu/ti/yu/yi），以及段不完整
+         *  时下一格的代表字母。 */
+        addonSegmentSyllables(seg) {
+            if (!seg) return { full: [], pre: [] };
+            // 物理键发的是投影码；点选过的段以 vv 前缀标记完整音节
+            // （vv 不在任何代表码里，天然无歧义）。物理码直接与基底
+            // prism 的每条拼写投影比对，缩写边（a → a/ai/an/ang/ao）
+            // 也一并带出，不做二次编码。
+            const edges = this.mode === 'double-pinyin'
+                ? (PRISM_EDGES[dpScheme] || PRISM_EDGES.ziranma)
+                : PRISM_EDGES.luna;
+            const picked = this.addonPickedSyllable(seg);
+            const code = picked ? this.addonSyllableCode(picked) : seg;
+            const full = new Set();
+            Object.entries(edges).forEach(([spelling, syllables]) => {
+                if (this.groupCode(spelling) === code) {
+                    syllables.forEach(syllable => full.add(syllable));
+                }
+            });
+            const listed = [...full].sort();
+            const pre = [];
+            // 物理段同时给出「本码已是完整音节」与「还能接哪些键」：
+            // 14 键里 q 既是 qi 系也覆盖 wa 系，缺了下一格提示用户只能猜。
+            if (!picked) {
+                const seen = new Set();
+                Object.keys(edges).forEach(spelling => {
+                    const projected = this.groupCode(spelling);
+                    if (!projected.startsWith(code) || projected.length <= code.length) return;
+                    const rep = projected[code.length];
+                    if (!seen.has(rep)) { seen.add(rep); pre.push(rep); }
+                });
+                pre.sort();
+            }
+            return { full: listed, pre };
+        }
+
+        addonPickedSyllable(seg) {
+            return seg && seg.startsWith('vv') ? seg.slice(2) : '';
+        }
+
+        /** 音节 → 当前键盘的代表码（双拼先查当前方案键码）。 */
+        addonSyllableCode(syllable) {
+            const dpTable = this.mode === 'double-pinyin'
+                ? (DP_SYLLABLE_CODES[dpScheme] || DP_SYLLABLE_CODES.ziranma) : null;
+            return this.groupCode(dpTable ? (dpTable[syllable] || syllable) : syllable);
+        }
+
+        /** preedit 显示：去掉点选用的 vv 标记，用户只看到音节/键码。 */
+        addonDisplayText(raw) {
+            if (!this.keyboardCovers(this.mode) || !raw || !raw.includes('vv')) return raw;
+            return raw.replace(/vv\s*/g, '');
+        }
+
+        /** 点选当前音节：该段固化，展开列立即推进到下一段。
+         *
+         * 显示串带已选汉字前缀时不能走整串 setComposition（引擎不收
+         * 汉字键码），先把前缀提交到编辑器，再用剩余码开新组合。 */
+        addonPickSyllable(syllable, index) {
+            if (this.variantReplaying) {
+                this._addonQueuedPick = { kind: "syllable", value: syllable, index };
+                return;
+            }
+            const { prefix, segs } = this.addonDisplaySegments();
+            // 已选汉字前缀下的码段是重新开始的组合，旧的固化计数不适用。
+            const picked = prefix ? [] : this.addonPicked().slice();
+            const at = Number.isInteger(index) ? index : picked.length;
+            const seg = segs[at] || '';
+            const nextPicked = picked.slice(0, at).concat([syllable]);
+            const tokens = this.addonTokensFor(segs, nextPicked);
+            const keys = tokens.join('');
+            const label = this.addonComposeLabel(segs, nextPicked);
+            this._addonPicked = nextPicked;
+            // 退格撤销点选时还原成这个物理段。
+            this._addonPick = { index: at, seg };
+            this.addonSendComposition(prefix, keys, label, segs, nextPicked);
+        }
+
+        /** 点选代表字母：只限定下一格，保留本段已输入的前缀（仅末段）。 */
+        addonPickInitial(rep, index) {
+            if (this.variantReplaying) {
+                this._addonQueuedPick = { kind: "initial", value: rep, index };
+                return;
+            }
+            const { prefix, segs } = this.addonDisplaySegments();
+            const picked = prefix ? [] : this.addonPicked().slice();
+            const at = Number.isInteger(index) ? index : (prefix ? 0 : segs.length - 1);
+            const seg = segs[at] || '';
+            const nextSegs = segs.slice();
+            nextSegs[at] = seg + rep;
+            const keys = this.addonTokensFor(nextSegs, picked).join('');
+            const label = this.addonComposeLabel(nextSegs, picked);
+            this._addonPick = { index: at, seg };
+            this.addonSendComposition(prefix, keys, label, nextSegs, picked);
+        }
+
+        /** 发送组合并做乐观渲染：候选要等引擎回声，左侧段选择立刻推进。 */
+        addonSendComposition(prefix, keys, label, segs, picked) {
+            const native = window.FeelimeNative;
+            const canCommitPrefix = typeof window.FeelimeNative !== 'undefined' &&
+                typeof native.commitCompositionPrefix === 'function';
+            if (prefix && canCommitPrefix) {
+                native.commitCompositionPrefix(prefix, keys, this.token);
+            } else {
+                this.switchToVariant(keys);
+            }
+            const preedit = document.getElementById('expandPreedit');
+            if (preedit) preedit.textContent = label;
+            // 前缀已提交（或旧壳回退成纯码组合）后，段序从新组合的第一段
+            // 重新算，不再按显示串前缀重复展示。
+            this.renderAddonOptions(segs, picked, '');
+        }
+
+        /** 只剩第一个未固化段的音节候选；前缀已提交时不重复显示。 */
+        renderAddonOptions(segs, picked, prefix) {
+            const column = document.getElementById('expandVariants');
+            if (!column) return;
+            // 显示串带已选汉字前缀时，前缀已经固化，码段从头开始选。
+            const index = prefix ? 0 : picked.length;
+            const seg = segs[index] || '';
+            const { full, pre } = this.addonSegmentSyllables(seg);
+            if (!seg || (!full.length && !pre.length)) {
+                column.hidden = true;
+                return;
+            }
+            column.hidden = false;
+            column.replaceChildren();
+            if (prefix || index > 0) {
+                const head = document.createElement('div');
+                head.className = 'expand-seg-label';
+                head.textContent = seg;
+                column.append(head);
+            }
+            const make = (syllable, isInitial) => {
+                const button = document.createElement('button');
+                button.className = 'expand-variant' + (isInitial ? ' is-initial' : '');
+                button.textContent = syllable;
+                button.addEventListener('click', () => isInitial
+                    ? this.addonPickInitial(syllable, index)
+                    : this.addonPickSyllable(syllable, index));
+                column.append(button);
+            };
+            full.forEach(syllable => make(syllable, false));
+            // 声母前缀只在末段有意义：给前段补字母会吃掉后段首个键。
+            if (index === segs.length - 1) {
+                pre.forEach(letter => make(letter, true));
+            }
         }
 
         /** Parse variants (double pinyin): every way to read the raw
@@ -11700,11 +12117,13 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             const raw = this.mode === 'pinyin'
                 ? (this.lastRawInput || '').trim().replace(/ +/g, "'")
                 : (this.lastRawInput || '').replace(/ /g, '');
-            // 分组键位（外挂）：解析变体表按 26 键字母推导，代表码不是
-            // 原键位，首版不提供变体（正式支持需按投影关系生成解析数据）。
-            if (this.kbAddon && Array.isArray(this.kbAddon.modes)
-                && this.kbAddon.modes.includes(this.mode)) {
-                column.hidden = true;
+            // 分组键位（外挂）：左列改成语音节候选（用户裁定 2026-11-22，
+            // 参考 T9 的逐段拼词）。引擎只吃投影后的代表码，音节表按
+            // 「完整音节 → 代表码」反查得到；点选把待完成段重写成该
+            // 音节，后续段照常继续（视觉上按音节确认）。
+            if (this.keyboardCovers(this.mode)) {
+                const { prefix, segs } = this.addonDisplaySegments();
+                this.renderAddonOptions(segs, this.addonPicked(), prefix);
                 return;
             }
             // Pin the list to the parse the area was opened with: switching
@@ -11809,6 +12228,17 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             // (timeout without the target echo) must not strand it on the
             // previous parse's candidates.
             this.renderCandidates(state);
+            // 左列在回声前已经推进过，用户在等待窗口里点的下一段
+            // 在这里补发，不能静默吞掉。
+            const queued = this._addonQueuedPick;
+            this._addonQueuedPick = null;
+            if (queued) {
+                if (queued.kind === "initial") {
+                    this.addonPickInitial(queued.value, queued.index);
+                } else {
+                    this.addonPickSyllable(queued.value, queued.index);
+                }
+            }
         }
 
         /** Incremental strip append (P1-2): replacing the whole strip would
@@ -12134,6 +12564,15 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                 this.updateCaseKeyVisual();
             }
             if (this.composing && rawInput !== undefined) this.lastRawInput = rawInput;
+            if (!this.composing) {
+                this._addonPicked = [];
+                this._addonQueuedPick = null;
+            }
+            if (this.composing && !wasComposing) {
+                this._addonPicked = [];
+                this._addonPick = null;
+                this._addonQueuedPick = null;
+            }
             // #103 光标双域：-1=引擎不支持（不渲染/不参与池身份）。
             this.inputCaret = Number.isInteger(state.inputCaret) ? state.inputCaret : -1;
             this.preeditCaret = Number.isInteger(state.preeditCaret) ? state.preeditCaret : -1;
@@ -12181,12 +12620,13 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             preedit.textContent = this.composing
                 ? (this.mode === 't9'
                     ? (this.t9Reading() || this.t9PreeditLabel(this.lastRawInput))
-                    : this.lastRawInput)
+                    : this.addonDisplayText(this.lastRawInput))
                 : '';
             this.renderPreeditCaret(preedit, preedit.textContent);
             if (!this.composing) {
                 this.t9ConfirmedLen = 0;
                 this._t9ConfirmedText = '';
+                this._addonPick = null;
             } else if (this.mode === 't9' && this.t9ConfirmedLen) {
                 // 边界失效只看确认前缀本身有没有被动过：未确认尾段里退格
                 // （ni 426 → ni 42）边界保留；删进已确认段（前缀对不上）
@@ -13244,11 +13684,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                 } catch (_) { /* keep current */ }
             }
             if (quickPairRemoved) this.quickPair = ['pinyin', 'direct'];
-            try {
-                const pair = JSON.parse(localStorage.getItem('feelime_quick_pair') || 'null');
-                if (Array.isArray(pair) && pair.length === 2 &&
-                    MODES[pair[0]] && MODES[pair[1]]) this.quickPair = pair;
-            } catch (_) { /* keep current */ }
+            this.adoptQuickPairFromStorage();
             this.updateToggleLabels();
             if (localeChanged) {
                 // 备份缺席语言键 = 导出方用默认语言（zh），不能沿用本机旧值。
@@ -13811,8 +14247,6 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             const schemeChanged = nextScheme !== dpScheme;
             dpScheme = nextScheme;
             this.qConfirm('dpScheme', dpScheme);
-            // 字母键盘布局（kbLayout pref，"26"|"14"）：变化即重渲染当前
-            // 键面（renderMode 内部按外挂策略/内置布局渲染）。
             // 长按空格动作（#50/#56）：空格 mic 小标与 data-lp 圆点只在
             // spaceKey() 构建时读——推送只改字段不重渲染的话，改掉后
             // 图标残留到下一次 renderMode、WebView 重启时构造器默认值
@@ -13833,18 +14267,28 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                 ? [...payload.spaceHoldText].slice(0, 8).join('') : '';
             const spaceTextChanged = nextSpaceText !== this.spaceHoldText;
             this.spaceHoldText = nextSpaceText;
-            const nextKbLayout = payload.kbLayout === '14' ? '14' : '26';
-            const kbLayoutChanged = nextKbLayout !== this.kbLayout;
-            this.kbLayout = nextKbLayout;
-            // 可加载键位策略：键行/分组/模式随 hello 下发；旧 APK 不带
-            // kbAddon → null，键面回落 26 键（与引擎选 schema 同口径）。
-            const nextAddon = payload.kbAddon && payload.kbAddon.id &&
-                Array.isArray(payload.kbAddon.rows)
-                ? payload.kbAddon : null;
-            const addonChanged = JSON.stringify(nextAddon) !== JSON.stringify(this.kbAddon);
-            this.kbAddon = nextAddon;
+            // 键盘目录与当前键盘：内置 id 就是模式名，外挂是 addon:<pkgId>。
+            // keyboard 只在会话真的建在该外挂 schema 上时携带 rows；否则
+            // 为 null，键面回落 26（与引擎同一个真相）。
+            const nextCatalog = Array.isArray(payload.keyboards) ? payload.keyboards : [];
+            const catalogChanged = JSON.stringify(nextCatalog) !== JSON.stringify(this.keyboards);
+            this.keyboards = nextCatalog;
+            // 目录到位后补一次采纳：冷启动构造时外挂 id 还不可知，
+            // 且 pullStores 会因 rev 相同跳过（快捷对存于本地）。
+            if (catalogChanged) this.adoptQuickPairFromStorage();
+            const nextKeyboardId =
+                typeof payload.keyboardId === 'string' && payload.keyboardId
+                    ? payload.keyboardId : this.mode;
+            const keyboardIdChanged = nextKeyboardId !== this.keyboardId;
+            this.keyboardId = nextKeyboardId;
+            const nextKeyboard = payload.keyboard && payload.keyboard.id &&
+                Array.isArray(payload.keyboard.rows)
+                ? payload.keyboard : null;
+            const keyboardChanged =
+                JSON.stringify(nextKeyboard) !== JSON.stringify(this.keyboard);
+            this.keyboard = nextKeyboard;
             // 同 id 换 rows/版本时投影表必须失效（缓存键只看 id 不够）。
-            if (addonChanged) {
+            if (keyboardChanged) {
                 this._groupMap = null;
                 this._groupMapFor = null;
             }
@@ -13852,8 +14296,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             // 统一回推路径——这里确定性刷新候选条形态的快捷切换键，
             // adoptQuickPair 之后的 quickPair 已是新对（cn-sub 目标准确）。
             this.updateHwModeTag();
-            if (modeChanged) this.renderMode();
-            else if (kbLayoutChanged || addonChanged) {
+            if (modeChanged || keyboardIdChanged || keyboardChanged || catalogChanged) {
                 this.renderMode();
             } else if (spaceHoldChanged || spaceTextChanged) {
                 this.renderMode();
@@ -14605,6 +15048,9 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             backspaceAssocOn: keyboard.backspaceAssocOn,
             // #45 万象 / 键功能引导开关。
             wxSlashOn: keyboard.wxSlashOn,
+            // 外挂音节点选取证：引擎回显的原始串 + 可撤销的物理段。
+            addonRaw: keyboard.lastRawInput || '',
+            addonPickSeg: (keyboard._addonPick && keyboard._addonPick.seg) || '',
             // Automation gates drive setComposition (T9 音节条引擎验证等)；
             // DevTools 已是调试构建的完整控制面，token 不放大攻击面。
             token: keyboard.token,

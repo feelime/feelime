@@ -1,0 +1,50 @@
+{
+  "formatVersion": 1,
+  "packages": [
+    {
+      "id": "org.feelime.group14.doublepinyin",
+      "versionCode": 4,
+      "versionName": "1.3.0",
+      "inputMode": "double-pinyin",
+      "schemes": [
+        "flypy",
+        "sogou",
+        "ziguang",
+        "ziranma"
+      ],
+      "name": {
+        "zh": "14 键双拼",
+        "en": "14-key Double Pinyin"
+      },
+      "short": {
+        "zh": "14双",
+        "en": "14D"
+      },
+      "zip": "org.feelime.group14.doublepinyin.zip",
+      "sha256": "56e9b82116d00428cf8e35135d788134fb3d79c237b6b15c35d7b6e83244f110",
+      "bytes": 141904,
+      "signed": false
+    },
+    {
+      "id": "org.feelime.group14.pinyin",
+      "versionCode": 4,
+      "versionName": "1.3.0",
+      "inputMode": "pinyin",
+      "schemes": [
+        "pinyin"
+      ],
+      "name": {
+        "zh": "14 键全拼",
+        "en": "14-key Pinyin"
+      },
+      "short": {
+        "zh": "14拼",
+        "en": "14P"
+      },
+      "zip": "org.feelime.group14.pinyin.zip",
+      "sha256": "8667b5c22d2fe5e6a6ac8891f3f94b126a53683d918a6b96d76f64c649057106",
+      "bytes": 46479,
+      "signed": false
+    }
+  ]
+}

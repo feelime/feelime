@@ -315,12 +315,215 @@ const I18N = {
         "input.double.title": "双拼方案",
         "input.double.badge": "输入",
         "input.double.scheme": "方案",
-        "input.double.hint": "键盘切到「双拼」模式后按所选方案出字。",        "input.double.layout": "键盘布局",
-        "input.double.layoutHint": "14 键把相邻两字母合并成一个键，按下发组首代表码，由当前双拼方案还原组内字母。",
-        "input.double.layout26": "26 键",
-        "input.feel.kbLayout": "字母键盘布局",
-        "input.feel.kbLayoutHint": "作用于全拼与双拼；14 键把相邻两字母合并成一个键，按下发组首代表码，由当前方案还原组内字母（英文维持 26 键）。",
-        "input.double.layout14": "14 键",
+        "input.double.hint": "键盘切到「双拼」模式后按所选方案出字。",
+        "input.keyboards.install": "安装键盘",
+        "input.keyboards.restoreBundled": "恢复随包键盘",
+        "input.keyboards.restoreBundledHint": "删除过的随包演示键盘可从这里装回（不会自动切换）。",
+        "input.keyboards.restoring": "正在恢复随包键盘…",
+        "input.keyboards.restored": "随包键盘已恢复",
+        "input.keyboards.restoredCount": "已恢复 {count} 个随包键盘",
+        "input.keyboards.restoredNone": "没有需要恢复的随包键盘",
+        "input.agent.title": "AI 定制键盘",
+        "input.agent.open": "用 AI 制作键盘",
+        "input.agent.openHint": "直出、全拼、双拼三种键盘；描述键位和角标，预览里试按，再安装或导出分享。",
+        "input.agent.provider": "模型服务",
+        "input.agent.providerBadge": "OpenAI 兼容",
+        "input.agent.configured": "已配置的服务商",
+        "input.agent.configuredHint": "可保存多个服务商；切换后编辑对应配置。",
+        "input.agent.providerName": "名称",
+        "input.agent.providerNameHint": "预设服务商默认填 identifier；自定义服务商请手动填写。",
+        "input.agent.newProvider": "＋ 新建服务商",
+        "input.agent.deleteProvider": "删除服务商",
+        "input.agent.deleteProviderConfirm": "删除这个服务商及其密钥？",
+        "input.agent.baseUrlHint": "HTTPS 根路径，例如 https://api.openai.com/v1；请求会追加 /chat/completions。",
+        "input.agent.model": "模型",
+        "input.agent.context": "上下文大小",
+        "input.agent.contextHint": "输入与输出合计预算（token）",
+        "input.agent.maxOutput": "单次输出上限",
+        "input.agent.keyHint": "已保存的密钥会以首尾各 4 位预填；改动后按新密钥保存",
+        "input.agent.endpoint": "请求地址：{url}",
+        "input.agent.keySaved": "已保存密钥；留空保持不变",
+        "input.agent.saveProvider": "保存",
+        "input.agent.clearKey": "清除密钥",
+        "input.agent.saved": "模型服务已保存",
+        "input.agent.providerDeleted": "服务商已删除",
+        "input.agent.chat": "对话",
+        "input.agent.chatBadge": "设计",
+        "input.agent.inputHint": "例如：做一个“谢谢/好的/收到”三个键的键盘",
+        "input.agent.send": "发送",
+        "input.agent.cancel": "取消",
+        "input.agent.thinking": "正在生成…",
+        "input.agent.undo": "撤销",
+        "input.agent.back": "返回",
+        "input.agent.model": "模型",
+        "input.agent.install": "安装",
+        "input.agent.export": "导出",
+        "input.agent.preview": "预览",
+        "input.agent.trialHint": "在这里试打；试按操作会作为反馈附给下一轮",
+        "input.agent.rev": "第 {rev} 版",
+        "input.agent.applied": "已应用 {count} 处修改",
+        "input.agent.sessionUnsaved": "键盘已更新，但对话历史保存失败；本次回复重启后可能看不到。",
+        "input.agent.installed": "已安装到本机，可在键盘选择里启用",
+        "input.agent.exported": "已导出 {name}",
+        "input.agent.exporting": "正在导出…",
+        "input.agent.noProvider": "请先填写并保存模型服务",
+        "input.agent.emptyDraft": "还没有键盘草稿",
+        "input.agent.tabChat": "对话",
+        "input.agent.tabProvider": "模型服务",
+        "input.agent.pickKeyboard": "选择要定制的键盘",
+        "input.agent.pickKeyboardHint": "每块键盘有自己的草稿、对话和撤销记录；先选一块，再开始定制。",
+        "input.agent.newKeyboard": "＋ 新建",
+        "input.agent.createKeyboard": "新建键盘",
+        "input.agent.templateHint": "先选键盘类型，再选基础键位。直出：按键直接上屏文字；全拼/双拼：按键出字母，再从候选里选字。",
+        "input.agent.categoryDirect": "直出",
+        "input.agent.categoryPinyin": "全拼",
+        "input.agent.categoryDouble": "双拼",
+        "input.agent.templateBlank": "空白",
+        "input.agent.templateBlankHint": "从零开始，自己安排按键动作",
+        "input.agent.templateT9": "T9 九宫格",
+        "input.agent.templateT9Hint": "点按输入数字，长按选字母",
+        "input.agent.templateQwerty": "26 键",
+        "input.agent.templateQwertyHint": "点按小写，上滑大写",
+        "input.agent.templatePinyin26": "26 键",
+        "input.agent.templatePinyin26Hint": "26 个字母键，候选由全拼引擎提供",
+        "input.agent.templatePinyin14": "14 键",
+        "input.agent.templatePinyin14Hint": "紧凑键位，候选由全拼引擎提供",
+        "input.agent.templateDp26": "26 键",
+        "input.agent.templateDp26Hint": "按当前双拼方案出候选",
+        "input.agent.templateDp14": "14 键",
+        "input.agent.templateDp14Hint": "紧凑键位，按当前双拼方案出候选",
+        "input.agent.name": "名称",
+        "input.agent.short": "缩写",
+        "input.agent.shortHint": "显示在快捷切换键上，最多 4 个字符；留空取名称前两字。",
+        "input.agent.shortBadge": "缩写 {short}",
+        "input.agent.modelRemove": "删除",
+        "input.agent.modelEmpty": "还没有模型，点「添加模型」新增一行。",
+        "input.agent.keySavedPreview": "密钥已保存（输入框内为首尾各 4 位的掩码，保持不动即不修改）",
+        "input.agent.modelRequired": "至少填写一个模型名",
+        "input.agent.providerNameRequired": "请填写服务商名称",
+        "input.agent.keyIncomplete": "掩码不是密钥，请完整粘贴新的 API Key",
+        "input.agent.alertTestFailed": "连接测试失败：{error}",
+        "input.agent.err.BAD_CONTEXT": "上下文大小必须大于 0",
+        "input.agent.err.BAD_MAX_OUTPUT": "单次输出上限必须大于 0 且小于上下文大小",
+        "input.agent.err.BAD_URL": "服务地址必须是 HTTPS 根路径",
+        "input.agent.err.BAD_MODEL": "模型名不合法",
+        "input.agent.err.BAD_KEY": "API 密钥不合法",
+        "input.agent.err.BAD_PROTOCOL": "协议不合法",
+        "input.agent.err.KEY_REBIND": "服务地址已更换，请重新输入密钥",
+        "input.agent.err.NO_KEY": "还没有保存 API 密钥",
+        "input.agent.err.AUTH": "服务商拒绝了这把密钥（401/403）",
+        "input.agent.err.NOT_FOUND": "模型或接口不存在（404）",
+        "input.agent.err.RESPONSE_INVALID": "服务返回的内容不符合所选协议",
+        "input.agent.err.TIMEOUT": "请求超时",
+        "input.agent.err.NETWORK": "网络请求失败",
+        "input.agent.err.RATE_LIMIT": "服务商限流（429）",
+        "input.agent.err.CONTEXT_TOO_LONG": "上下文超出模型限制",
+        "input.agent.err.TOOL_LOOP": "工具调用次数过多",
+        "input.agent.err.SESSION_UNSAVED": "上一轮对话还没保存成功",
+        "input.agent.err.NO_PROVIDER": "还没有配置模型服务",
+        "input.agent.err.PROVIDER_UNSAVED": "配置没有成功保存",
+        "input.agent.inputRequired": "请先输入要 AI 怎么改键盘",
+        "input.agent.protocol": "协议",
+        "input.agent.protocolHint": "OpenAI 兼容走 /chat/completions；Anthropic 走 /v1/messages。",
+        "input.agent.protocolOpenai": "OpenAI 兼容",
+        "input.agent.protocolAnthropic": "Anthropic 兼容",
+        "input.agent.interactionHint": "点击预览里的按键采集试按事件；事件会随下一轮发给 AI，也可以复制或清空。",
+        "input.agent.interactionEmpty": "还没有采集到试按事件。",
+        "input.agent.interactionCopy": "复制事件",
+        "input.agent.interactionClear": "清空事件",
+        "input.agent.interactionCopied": "试按事件已复制",
+        "input.agent.interactionCleared": "试按事件已清空",
+        "input.agent.createStart": "创建并开始对话",
+        "input.agent.copyCurrent": "复制当前键盘",
+        "input.agent.copySuffix": "副本",
+        "input.agent.duplicate": "复制",
+        "input.agent.deleteDraft": "删除草稿",
+        "input.agent.deleteDraftConfirm": "删除键盘「{name}」？已安装到本机的键盘会保留。",
+        "input.agent.noDrafts": "还没有自定义键盘。点「新建」从空白或标准键位开始。",
+        "input.agent.untitled": "未命名",
+        "input.agent.updatedAt": "更新于 {time}",
+        "input.agent.installedBadge": "已安装",
+        "input.agent.notInstalledBadge": "未安装",
+        "input.agent.openFailed": "打开键盘失败，请重试",
+        "input.agent.createFailed": "创建键盘失败",
+        "input.agent.created": "已创建「{name}」，开始描述你想怎么改",
+        "input.agent.stopFirst": "正在生成，先停止再切换键盘",
+        "input.agent.summary": "较早对话已整理（{count} 条）",
+        "input.agent.toolCount": "键位操作 {count} 次",
+        "input.agent.usage": "输入 {input} / 输出 {output}",
+        "input.agent.usageMissing": "另 {count} 次未报告用量",
+        "input.agent.statsEmpty": "暂无对话统计",
+        "input.agent.statsTurns": "累计 {count} 轮",
+        "input.agent.statsUsage": "输入 {input} / 输出 {output}",
+        "input.agent.statsUnavailable": "服务未返回用量",
+        "input.agent.ms": "{n} 毫秒",
+        "input.agent.seconds": "{n} 秒",
+        "input.agent.waiting": "正在等待模型…",
+        "input.agent.phaseWaiting": "正在等待模型…",
+        "input.agent.phaseTool": "正在修改键位（{tool}）…",
+        "input.agent.phaseRepair": "正在修正输出…",
+        "input.agent.toolRead": "读取键位",
+        "input.agent.toolReplace": "替换布局",
+        "input.agent.toolApply": "修改按键",
+        "input.agent.stop": "停止",
+        "input.agent.stopped": "已停止本轮生成",
+        "input.agent.alreadyCommitted": "这一轮已完成并保存，无法再停止",
+        "input.agent.jumpLatest": "回到最新消息",
+        "input.agent.rename": "重命名",
+        "input.agent.renameSave": "保存名称",
+        "input.agent.renamed": "已重命名为「{name}」",
+        "input.agent.compact": "整理上下文",
+        "input.agent.compacting": "正在整理较早对话…",
+        "input.agent.compacted": "已整理 {count} 条较早消息",
+        "input.agent.compactNothing": "暂无需要整理的对话",
+        "input.agent.preset": "服务商",
+        "input.agent.presetHint": "选择后自动填入地址与常用模型，仍可手动修改。",
+        "input.agent.presetCustom": "自定义",
+        "input.agent.modelHint": "每行一个模型名，可增删；对话页顶部切换当前模型。",
+        "input.agent.modelAdd": "＋ 新增模型",
+        "input.agent.test": "测试连接",
+        "input.agent.testing": "测试中…",
+        "input.agent.testOk": "{model} 可响应 · {ms} 毫秒",
+        "input.agent.testFailed": "测试失败：{code}",
+        "input.agent.connStatus": "连接状态",
+        "input.agent.statusUnconfigured": "尚未配置模型服务。",
+        "input.agent.statusUsable": "已保存密钥，绑定 {host}。",
+        "input.agent.statusRebind": "地址已换成 {host}；保存前必须重新输入密钥。",
+        "input.agent.statusMissingKey": "未保存密钥（{host}）。",
+        "input.agent.keyRebind": "地址已更换，请重新输入密钥",
+        "input.agent.keyNeedsUrl": "请先填写服务地址，再输入密钥",
+        "input.agent.noKey": "请先在「模型服务」里保存 API 密钥",
+        "input.agent.noSelection": "请先选择要定制的键盘",
+        "input.agent.clearKeyConfirm": "清除已保存的 API 密钥？",
+        "input.keyboards.confirmTitle": "请确认",
+        "common.cancel": "取消",
+        "common.confirm": "确定",
+        "input.keyboards.installHint": "从 HTTPS 链接或本地 ZIP 安装独立键盘包；安装后自动启用，不切换当前键盘。",
+        "input.keyboards.installUrl": "从链接安装",
+        "input.keyboards.installUrlHint": "请输入以 https:// 开头的包地址",
+        "input.keyboards.installFile": "从文件安装",
+        "input.keyboards.chooseFile": "请选择键盘 ZIP 包",
+        "input.keyboards.installing": "正在下载并安装…",
+        "input.keyboards.installed": "键盘已安装并启用",
+        "input.keyboards.installFailed": "键盘安装失败",
+        "input.keyboards.signatureWarning": "签名校验失败。仍然安装？",
+        "input.keyboards.overwrite": "覆盖安装",
+        "input.keyboards.overwriteConfirm": "键盘「{name}」已安装（{oldVersion}）。用新包（{newVersion}）覆盖？",
+        "input.keyboards.sourceBundled": "随包",
+        "input.keyboards.sourceExternal": "外部",
+        "input.keyboards.signed": "已签名",
+        "input.keyboards.sigInvalid": "签名异常",
+        "input.keyboards.use": "设为当前",
+        "input.keyboards.current": "当前",
+        "input.keyboards.remove": "删除",
+        "input.keyboards.removeConfirm": "删除键盘「{name}」？",
+        "input.keyboards.removed": "已删除",
+        "input.keyboards.switched": "已切换到 {name}",
+        "input.keyboards.unavailable.hardware": "物理键盘接管中",
+        "input.keyboards.unavailable.custom-base": "自定义词库不兼容",
+        "input.keyboards.unavailable.mode": "当前版本不支持该模式",
+        "input.keyboards.unavailable.table": "与当前词库版本不匹配，请重装该键盘",
+        "input.keyboards.unavailable.default": "当前不可用",
         "input.double.ziranma": "自然码",
         "input.double.flypy": "小鹤双拼",
         "input.double.sogou": "搜狗 / 微软双拼",
@@ -1223,12 +1426,214 @@ const I18N = {
         "input.double.badge": "Input",
         "input.double.scheme": "Scheme",
         "input.double.hint": "Takes effect when the keyboard is in Double Pinyin mode.",
-        "input.double.layout": "Key layout",
-        "input.double.layoutHint": "14-key merges neighbouring letters into one key that emits the group's first letter; the active scheme resolves the rest.",
-        "input.double.layout26": "26 keys",
-        "input.feel.kbLayout": "Letter layout",
-        "input.feel.kbLayoutHint": "Applies to pinyin and double-pinyin; 14-key merges neighbouring letters into one key that emits the group's first letter, resolved by the active scheme (English stays 26-key).",
-        "input.double.layout14": "14 keys",
+        "input.keyboards.install": "Install keyboard",
+        "input.keyboards.restoreBundled": "Restore bundled keyboards",
+        "input.keyboards.restoreBundledHint": "Reinstall the bundled demo keyboards you deleted (the current keyboard is not switched).",
+        "input.keyboards.restoring": "Restoring bundled keyboards…",
+        "input.keyboards.restored": "Bundled keyboards restored",
+        "input.keyboards.restoredCount": "Restored {count} bundled keyboard(s)",
+        "input.keyboards.restoredNone": "No bundled keyboards needed restoring",
+        "input.agent.title": "AI keyboard designer",
+        "input.agent.open": "Design a keyboard with AI",
+        "input.agent.openHint": "Direct, pinyin or double-pinyin; describe keys and corner labels, try them in the preview, then install or export to share.",
+        "input.agent.provider": "Model provider",
+        "input.agent.providerBadge": "OpenAI compatible",
+        "input.agent.configured": "Configured providers",
+        "input.agent.configuredHint": "Save multiple providers; switch to edit each one.",
+        "input.agent.providerName": "Name",
+        "input.agent.providerNameHint": "Presets default to their identifier; custom providers need a name.",
+        "input.agent.newProvider": "＋ New provider",
+        "input.agent.deleteProvider": "Delete provider",
+        "input.agent.deleteProviderConfirm": "Delete this provider and its key?",
+        "input.agent.baseUrlHint": "HTTPS API root, e.g. https://api.openai.com/v1; /chat/completions is appended.",
+        "input.agent.model": "Model",
+        "input.agent.context": "Context size",
+        "input.agent.contextHint": "Combined input and output budget (tokens)",
+        "input.agent.maxOutput": "Max output",
+        "input.agent.keyHint": "Saved keys are prefilled as first/last 4 characters; edit to replace",
+        "input.agent.endpoint": "Endpoint: {url}",
+        "input.agent.keySaved": "A key is saved; leave blank to keep it",
+        "input.agent.saveProvider": "Save",
+        "input.agent.clearKey": "Clear key",
+        "input.agent.saved": "Provider saved",
+        "input.agent.providerDeleted": "Provider deleted",
+        "input.agent.chat": "Chat",
+        "input.agent.chatBadge": "Design",
+        "input.agent.inputHint": "e.g. make a keyboard with Thanks / OK / Got it keys",
+        "input.agent.send": "Send",
+        "input.agent.cancel": "Cancel",
+        "input.agent.thinking": "Generating…",
+        "input.agent.undo": "Undo",
+        "input.agent.back": "Back",
+        "input.agent.model": "Model",
+        "input.agent.install": "Install",
+        "input.agent.export": "Export",
+        "input.agent.preview": "Preview",
+        "input.agent.trialHint": "Type here; your taps are recorded and sent with the next message",
+        "input.agent.rev": "Revision {rev}",
+        "input.agent.applied": "Applied {count} change(s)",
+        "input.agent.sessionUnsaved": "The keyboard was updated, but the conversation history could not be saved.",
+        "input.agent.installed": "Installed on this device; enable it in the keyboard list",
+        "input.agent.exported": "Exported {name}",
+        "input.agent.exporting": "Exporting…",
+        "input.agent.noProvider": "Configure and save the model provider first",
+        "input.agent.emptyDraft": "No keyboard draft yet",
+        "input.agent.tabChat": "Chat",
+        "input.agent.tabProvider": "Model service",
+        "input.agent.pickKeyboard": "Choose a keyboard to customize",
+        "input.agent.pickKeyboardHint": "Each keyboard keeps its own draft, conversation and undo history. Pick one first.",
+        "input.agent.newKeyboard": "+ New",
+        "input.agent.createKeyboard": "New keyboard",
+        "input.agent.templateHint": "Pick a keyboard type, then a base layout. Direct keys commit literal text; pinyin/double-pinyin keys feed letters to the engine and you pick from candidates.",
+        "input.agent.categoryDirect": "Direct",
+        "input.agent.categoryPinyin": "Pinyin",
+        "input.agent.categoryDouble": "Double Pinyin",
+        "input.agent.templateBlank": "Blank",
+        "input.agent.templateBlankHint": "Start from scratch and arrange every action",
+        "input.agent.templateT9": "T9 grid",
+        "input.agent.templateT9Hint": "Tap a digit, hold for letters",
+        "input.agent.templateQwerty": "26-key",
+        "input.agent.templateQwertyHint": "Tap lowercase, swipe up for uppercase",
+        "input.agent.templatePinyin26": "26-key",
+        "input.agent.templatePinyin26Hint": "26 letter keys; candidates come from the pinyin engine",
+        "input.agent.templatePinyin14": "14-key",
+        "input.agent.templatePinyin14Hint": "Compact layout; candidates come from the pinyin engine",
+        "input.agent.templateDp26": "26-key",
+        "input.agent.templateDp26Hint": "Candidates follow the current double-pinyin scheme",
+        "input.agent.templateDp14": "14-key",
+        "input.agent.templateDp14Hint": "Compact layout; candidates follow the current scheme",
+        "input.agent.name": "Name",
+        "input.agent.short": "Short label",
+        "input.agent.shortHint": "Shown on the quick-switch key, up to 4 characters; blank uses the first two.",
+        "input.agent.shortBadge": "Short label {short}",
+        "input.agent.modelRemove": "Remove",
+        "input.agent.modelEmpty": "No models yet; tap Add model to add a row.",
+        "input.agent.keySavedPreview": "Key saved (the field shows first/last 4 characters; leave it unchanged to keep)",
+        "input.agent.modelRequired": "Add at least one model name",
+        "input.agent.providerNameRequired": "Enter a provider name",
+        "input.agent.keyIncomplete": "The mask is not a key; paste the full new API key",
+        "input.agent.alertTestFailed": "Connection test failed: {error}",
+        "input.agent.err.BAD_CONTEXT": "Context size must be greater than 0",
+        "input.agent.err.BAD_MAX_OUTPUT": "Max output must be greater than 0 and smaller than the context size",
+        "input.agent.err.BAD_URL": "The service address must be an HTTPS root URL",
+        "input.agent.err.BAD_MODEL": "Invalid model name",
+        "input.agent.err.BAD_KEY": "Invalid API key",
+        "input.agent.err.BAD_PROTOCOL": "Invalid protocol",
+        "input.agent.err.KEY_REBIND": "The address changed; re-enter the key",
+        "input.agent.err.NO_KEY": "No API key is saved",
+        "input.agent.err.AUTH": "The provider rejected the key (401/403)",
+        "input.agent.err.NOT_FOUND": "Model or endpoint not found (404)",
+        "input.agent.err.RESPONSE_INVALID": "The response does not match the selected protocol",
+        "input.agent.err.TIMEOUT": "Request timed out",
+        "input.agent.err.NETWORK": "Network request failed",
+        "input.agent.err.RATE_LIMIT": "Provider rate limit (429)",
+        "input.agent.err.CONTEXT_TOO_LONG": "Context exceeds the model limit",
+        "input.agent.err.TOOL_LOOP": "Too many tool calls",
+        "input.agent.err.SESSION_UNSAVED": "The previous turn was not saved",
+        "input.agent.err.NO_PROVIDER": "Model service is not configured",
+        "input.agent.err.PROVIDER_UNSAVED": "The settings were not saved",
+        "input.agent.inputRequired": "Type what the AI should change first",
+        "input.agent.protocol": "Protocol",
+        "input.agent.protocolHint": "OpenAI-compatible uses /chat/completions; Anthropic uses /v1/messages.",
+        "input.agent.protocolOpenai": "OpenAI-compatible",
+        "input.agent.protocolAnthropic": "Anthropic-compatible",
+        "input.agent.interactionHint": "Tap keys in the preview to record trial events; they are sent with the next turn and can be copied or cleared.",
+        "input.agent.interactionEmpty": "No trial events recorded yet.",
+        "input.agent.interactionCopy": "Copy events",
+        "input.agent.interactionClear": "Clear events",
+        "input.agent.interactionCopied": "Trial events copied",
+        "input.agent.interactionCleared": "Trial events cleared",
+        "input.agent.createStart": "Create and start chatting",
+        "input.agent.copyCurrent": "Duplicate current keyboard",
+        "input.agent.copySuffix": "copy",
+        "input.agent.duplicate": "Duplicate",
+        "input.agent.deleteDraft": "Delete draft",
+        "input.agent.deleteDraftConfirm": "Delete keyboard \"{name}\"? An installed keyboard on this device is kept.",
+        "input.agent.noDrafts": "No custom keyboards yet. Tap New to start from blank or a standard layout.",
+        "input.agent.untitled": "Untitled",
+        "input.agent.updatedAt": "updated {time}",
+        "input.agent.installedBadge": "Installed",
+        "input.agent.notInstalledBadge": "Not installed",
+        "input.agent.openFailed": "Could not open the keyboard; try again",
+        "input.agent.createFailed": "Could not create the keyboard",
+        "input.agent.created": "Created \"{name}\" — describe what to change",
+        "input.agent.stopFirst": "A reply is still running; stop it before switching keyboards",
+        "input.agent.summary": "Earlier conversation compacted ({count} messages)",
+        "input.agent.toolCount": "{count} key edit(s)",
+        "input.agent.usage": "in {input} / out {output}",
+        "input.agent.usageMissing": "{count} call(s) reported no usage",
+        "input.agent.statsEmpty": "No conversation stats yet",
+        "input.agent.statsTurns": "{count} turn(s)",
+        "input.agent.statsUsage": "total in {input} / out {output}",
+        "input.agent.statsUnavailable": "provider reported no usage",
+        "input.agent.ms": "{n} ms",
+        "input.agent.seconds": "{n} s",
+        "input.agent.waiting": "Waiting for the model…",
+        "input.agent.phaseWaiting": "Waiting for the model…",
+        "input.agent.phaseTool": "Editing keys ({tool})…",
+        "input.agent.phaseRepair": "Fixing the model output…",
+        "input.agent.toolRead": "read layout",
+        "input.agent.toolReplace": "replace layout",
+        "input.agent.toolApply": "edit keys",
+        "input.agent.stop": "Stop",
+        "input.agent.stopped": "Stopped this turn",
+        "input.agent.alreadyCommitted": "This turn already finished and was saved",
+        "input.agent.jumpLatest": "Jump to latest message",
+        "input.agent.rename": "Rename",
+        "input.agent.renameSave": "Save name",
+        "input.agent.renamed": "Renamed to \"{name}\"",
+        "input.agent.compact": "Compact context",
+        "input.agent.compacting": "Compacting earlier messages…",
+        "input.agent.compacted": "Compacted {count} earlier message(s)",
+        "input.agent.compactNothing": "Nothing to compact yet",
+        "input.agent.preset": "Provider",
+        "input.agent.presetHint": "Picks a base URL and common models; everything stays editable.",
+        "input.agent.presetCustom": "Custom",
+        "input.agent.modelHint": "One model name per row; switch the current model at the top of the chat tab.",
+        "input.agent.modelAdd": "＋ New model",
+        "input.agent.test": "Test connection",
+        "input.agent.testing": "Testing…",
+        "input.agent.testOk": "{model} responded · {ms} ms",
+        "input.agent.testFailed": "Test failed: {code}",
+        "input.agent.connStatus": "Connection",
+        "input.agent.statusUnconfigured": "No model service configured yet.",
+        "input.agent.statusUsable": "Key saved for {host}.",
+        "input.agent.statusRebind": "Address changed to {host}; re-enter the key before saving.",
+        "input.agent.statusMissingKey": "No key saved ({host}).",
+        "input.agent.keyRebind": "The address changed; re-enter the key",
+        "input.agent.keyNeedsUrl": "Enter the service address before the key",
+        "input.agent.noKey": "Save an API key in Model service first",
+        "input.agent.noSelection": "Choose a keyboard to customize first",
+        "input.agent.clearKeyConfirm": "Clear the saved API key?",
+        "input.keyboards.confirmTitle": "Please confirm",
+        "common.cancel": "Cancel",
+        "common.confirm": "OK",
+        "input.keyboards.installHint": "Install a standalone keyboard package from an HTTPS URL or a local ZIP. It is enabled automatically and does not switch the current keyboard.",
+        "input.keyboards.installUrl": "Install from URL",
+        "input.keyboards.installUrlHint": "Enter a package URL starting with https://",
+        "input.keyboards.installFile": "Install from file",
+        "input.keyboards.chooseFile": "Choose a keyboard ZIP",
+        "input.keyboards.installing": "Downloading and installing…",
+        "input.keyboards.installed": "Keyboard installed and enabled",
+        "input.keyboards.installFailed": "Keyboard install failed",
+        "input.keyboards.signatureWarning": "Signature check failed. Install anyway?",
+        "input.keyboards.overwrite": "Replace",
+        "input.keyboards.overwriteConfirm": "“{name}” is installed ({oldVersion}). Replace it with {newVersion}?",
+        "input.keyboards.sourceBundled": "Bundled",
+        "input.keyboards.sourceExternal": "External",
+        "input.keyboards.signed": "Signed",
+        "input.keyboards.sigInvalid": "Bad signature",
+        "input.keyboards.use": "Use",
+        "input.keyboards.current": "Current",
+        "input.keyboards.remove": "Remove",
+        "input.keyboards.removeConfirm": "Remove keyboard \"{name}\"?",
+        "input.keyboards.removed": "Removed",
+        "input.keyboards.switched": "Switched to {name}",
+        "input.keyboards.unavailable.hardware": "Hardware keyboard is active",
+        "input.keyboards.unavailable.custom-base": "Custom dictionary is incompatible",
+        "input.keyboards.unavailable.mode": "This mode is not supported yet",
+        "input.keyboards.unavailable.table": "Incompatible with the current dictionary; reinstall this keyboard",
+        "input.keyboards.unavailable.default": "Unavailable",
         "input.double.ziranma": "Ziranma",
         "input.double.flypy": "Flypy (小鹤)",
         "input.double.sogou": "Sogou / MSPY",
@@ -2146,7 +2551,7 @@ Object.assign(I18N.en, {
 });
 
 // #39-12：customkeys（二级）与 customkeys-editor（三级）。
-const PAGES = ["home", "appearance", "skin", "input", "pairs", "fuzzy", "landscape", "keyboards", "dict", "phrases", "userwords", "voice", "modelsources", "update", "backup", "about", "customkeys", "ckcommon", "cksymbol", "cklang", "ckt9strip", "ckstrokestrip", "ckinkstrip", "cknumpadstrip", "licenses", "test"];
+const PAGES = ["home", "appearance", "skin", "input", "pairs", "fuzzy", "landscape", "keyboards", "kbagent", "dict", "phrases", "userwords", "voice", "modelsources", "update", "backup", "about", "customkeys", "ckcommon", "cksymbol", "cklang", "ckt9strip", "ckstrokestrip", "ckinkstrip", "cknumpadstrip", "licenses", "test"];
 const ERROR_KEYS = new Set(Object.keys(I18N.zh).filter(key => key.startsWith("error.")));
 const progressPercent = {};
 /** 整套下载里最近一次进度事件点名的成员（事件自带，不拿状态去猜）。 */
@@ -2347,6 +2752,10 @@ window.FeelimeSettings = {
             webdavFormInit = true;
             webdavFillConfig();
         }
+        if (currentPage === "kbagent") {
+            agentRefreshProvider(false);
+            if (!agentDraft) agentRefreshList();
+        }
     },
 
     onEvent(event) {
@@ -2402,6 +2811,209 @@ window.FeelimeSettings = {
                 // 参数错位时静默拒绝，UI 还提示「已保存」）。事件比乐观的
                 // 「已保存」晚到，覆盖同一 note。
                 setNote("keyboardsNote", eventText(event, "error.BAD_KEYBOARD_SELECTION"));
+                break;
+            case "keyboardAddonProgress":
+                setNote("kbAddonNote", event.percent != null
+                    ? String(event.percent) + "%" : t("input.keyboards.installing"));
+                break;
+            case "keyboardAddonInstalled":
+                setNote("kbAddonNote", t("input.keyboards.installed"));
+                // 只看当前草稿自己的包：A 安装的提示不能写到 B 头上。
+                if (agentDraft && event.id === "addon:" + agentDraft.packageId) {
+                    const installedVersion = Number(event.versionCode) || 0;
+                    agentInstalled = {
+                        versionCode: installedVersion || agentDraft.exportVersion,
+                        versionName: event.versionName || "",
+                        current: !installedVersion ||
+                            installedVersion === Number(agentDraft.exportVersion),
+                    };
+                    if (agentInstalled.current) {
+                        setNote("kbAgentPreviewNote", t("input.agent.installed"));
+                    }
+                    agentRenderHeader();
+                    agentRefreshList();
+                }
+                break;
+            case "keyboardAddonRestored": {
+                const count = Number(event.count) || 0;
+                setNote("kbAddonNote", count > 0
+                    ? t("input.keyboards.restoredCount", { count })
+                    : t("input.keyboards.restoredNone"));
+                break;
+            }
+            case "keyboardAddonDeleted":
+                setNote("keyboardsNote", t("input.keyboards.removed"));
+                break;
+            case "keyboardAddonError":
+                setNote("kbAddonNote", (event.code ? event.code + " " : "") +
+                    (event.message || t("input.keyboards.installFailed")));
+                break;
+            case "agentProviderSaved":
+                agentHideAlert();
+                if (event.id) agentEditingProviderId = event.id;
+                agentRefreshProvider(true);
+                setNote("agentProviderNote", t("input.agent.saved"));
+                break;
+            case "agentProviderDeleted":
+                agentEditingProviderId = "";
+                agentProviderDirty = false;
+                agentRefreshProvider(true);
+                setNote("agentProviderNote", event.deleted
+                    ? t("input.agent.providerDeleted") : t("input.agent.modelRequired"));
+                break;
+            case "agentModelChanged":
+                if (agentProvider) {
+                    agentProvider.id = event.providerId || agentProvider.id;
+                    agentProvider.name = event.providerName || agentProvider.name;
+                    agentProvider.model = event.model || agentProvider.model;
+                    if (Array.isArray(event.models)) agentProvider.models = event.models;
+                }
+                {
+                    const hit = agentProviders.find(item => item.id === event.providerId);
+                    if (hit) {
+                        hit.model = event.model || hit.model;
+                        if (Array.isArray(event.models)) hit.models = event.models;
+                    }
+                }
+                agentRenderModelSelect();
+                agentRenderModelPick();
+                break;
+            case "agentProviderTested":
+                if (agentProviderTest && event.requestId &&
+                    event.requestId !== agentProviderTest) break;
+                agentProviderTest = null;
+                if ($("agentProviderTest")) $("agentProviderTest").disabled = false;
+                agentTestResult = event.ok
+                    ? t("input.agent.testOk", {
+                        model: event.model || "",
+                        ms: Number(event.latencyMs) || 0,
+                    })
+                    : t("input.agent.testFailed", {
+                        code: agentErrorText(event.code || "ERROR"),
+                    });
+                if (event.ok) agentHideAlert();
+                else agentShowAlert(t("input.agent.alertTestFailed", {
+                    error: agentErrorText(event.code || "ERROR"),
+                }));
+                agentRenderProviderStatus();
+                break;
+            case "agentError": {
+                // 出错的操作发生在哪个 tab，就提示在哪个 tab；同时抬到
+                // 页首红色提示条，不能只藏在页尾小字里。
+                const note = agentTab === "chat" ? "kbAgentNote" : "agentProviderNote";
+                const text = agentErrorText(event.code || "ERROR");
+                setNote(note, text + (event.message ? " " + event.message : ""));
+                agentShowAlert(text);
+                break;
+            }
+            case "keyboardAgentReply":
+                agentHandleReply(event);
+                break;
+            case "keyboardAgentError":
+                agentHandleError(event);
+                break;
+            case "keyboardAgentProgress":
+                agentHandleProgress(event);
+                break;
+            case "keyboardAgentStopped": {
+                const rid = String(event.requestId || "");
+                if (agentPending && rid && rid === agentPending.requestId) {
+                    agentPending = null;
+                    agentSetBusy(false);
+                }
+                if (event.committed) {
+                    // 停止晚于原生提交：试打记录已经被这一轮消费，不能
+                    // 放回待发队列，否则下一轮会重复发送。
+                    agentSentInteractions = null;
+                    setNote("kbAgentNote", t("input.agent.alreadyCommitted"));
+                } else if (agentSentInteractions) {
+                    agentInteractions = agentSentInteractions.concat(agentInteractions).slice(-32);
+                    agentSentInteractions = null;
+                    agentRenderInteractions();
+                    setNote("kbAgentNote", t("input.agent.stopped"));
+                } else {
+                    setNote("kbAgentNote", t("input.agent.stopped"));
+                }
+                break;
+            }
+            case "keyboardAgentCompacted":
+                if (agentDraft && event.draftId && event.draftId !== agentDraft.draftId) break;
+                if (event.session && Array.isArray(event.session.messages)) {
+                    agentSession = event.session;
+                    agentRenderLog();
+                }
+                setNote("kbAgentNote", Number(event.removed) > 0
+                    ? t("input.agent.compacted", { count: Number(event.removed) })
+                    : t("input.agent.compactNothing"));
+                break;
+            case "keyboardDraftCreated":
+                agentRefreshList();
+                break;
+            case "keyboardDraftDeleted":
+                delete agentInputByDraft[event.draftId];
+                if (agentDraft && event.draftId === agentDraft.draftId) {
+                    // 删除在途草稿：先让原生停掉请求并把页内 pending
+                    // 清干净，否则回执早退会把「正在生成」永久留在页面上，
+                    // 之后连别的草稿也打不开。
+                    if (agentPending) {
+                        const rid = agentPending.requestId;
+                        if (typeof BRIDGE.stopKeyboardAgentTurn === "function") {
+                            BRIDGE.stopKeyboardAgentTurn(rid, token);
+                        }
+                        agentCancelledIds.add(rid);
+                        agentPending = null;
+                        agentSentInteractions = null;
+                        agentSetBusy(false);
+                    }
+                    agentDraft = null;
+                    agentSession = null;
+                    agentInstalled = null;
+                    agentShowPicker();
+                } else {
+                    agentRefreshList();
+                }
+                break;
+            case "keyboardDraftExportCancelled":
+                if (agentDraft && event.draftId &&
+                    event.draftId !== agentDraft.draftId) break;
+                setNote("kbAgentPreviewNote", "");
+                break;
+            case "keyboardDraftChanged":
+                if (event.draft) {
+                    if (agentDraft && event.draft.draftId === agentDraft.draftId) {
+                        agentDraft = event.draft;
+                        agentRenderHeader();
+                        agentRenderPreview();
+                    }
+                    agentRefreshList();
+                }
+                break;
+            case "keyboardDraftExported":
+                if (agentDraft && event.draftId &&
+                    event.draftId !== agentDraft.draftId) break;
+                setNote("kbAgentPreviewNote", t("input.agent.exported", {
+                    name: event.fileName || "",
+                }));
+                break;
+            case "keyboardAddonOverwrite":
+                showKbConfirm(
+                    t("input.keyboards.overwriteConfirm", {
+                        name: event.name || event.id || "",
+                        oldVersion: event.oldVersion || "",
+                        newVersion: event.newVersion || "",
+                    }),
+                    () => call("confirmKeyboardAddonOverwrite", true),
+                    t("input.keyboards.overwrite"),
+                    () => call("confirmKeyboardAddonOverwrite", false),
+                );
+                break;
+            case "keyboardAddonSignature":
+                showKbConfirm(
+                    (event.message || "") + "\n" + t("input.keyboards.signatureWarning"),
+                    () => call("confirmKeyboardAddonInstall", true),
+                    t("input.keyboards.install"),
+                    () => call("confirmKeyboardAddonInstall", false),
+                );
                 break;
             case "dictImported":
                 setNote("dictImportNote", event.message || "");
@@ -2508,6 +3120,12 @@ const pageScrolls = {};
 
 function showPage(name) {
     dismissSettingsOverlay(false);
+    // 翻页（含系统 BACK 走壳侧 showPage）先取消未确认的删除/覆盖：
+    // 弹框在页面外层，回调若跟着翻页留在内存，下一次确认会命中旧目标。
+    if (typeof closeKbConfirm === "function") {
+        const kbModal = $("kbConfirmModal");
+        if (kbModal && !kbModal.hidden) closeKbConfirm(false);
+    }
     // 拖动会话不能跨页存活：先取消（回滚），再走既有切换流程。
     if (typeof cancelStripDrag === "function") cancelStripDrag();
     if (!PAGES.includes(name)) return;
@@ -3157,7 +3775,6 @@ function renderFeel(state) {
         sel.value = src === "custom" ? "custom" : src;
     });
     setSelect("holdMs", state.holdMs ?? 350, ["200", "300", "350", "450", "600"]);
-    setSelect("kbLayout", state.kbLayout === "14" ? "14" : "26", ["26", "14"]);
     setSelect("scrubSpeed", state.scrubSpeed ?? 3, ["1", "2", "3", "4", "5"]);
     const flickSwap = $("flickSwap");
     if (flickSwap) flickSwap.checked = state.flickSwap === true;
@@ -4087,6 +4704,1865 @@ decorateSettingsNavigation();
 
 $("settingsSearch").addEventListener("input", event => runSettingsSearch(event.target.value));
 
+const kbAddonInstallBtn = $("kbAddonInstall");
+if (kbAddonInstallBtn) {
+    kbAddonInstallBtn.addEventListener("click", () => {
+        const input = $("kbAddonUrl");
+        const url = input ? input.value.trim() : "";
+        if (!/^https:\/\//i.test(url)) {
+            setNote("kbAddonNote", t("input.keyboards.installUrlHint"));
+            return;
+        }
+        setNote("kbAddonNote", t("input.keyboards.installing"));
+        call("installKeyboardAddonFromUrl", url);
+    });
+}
+const kbAddonFileBtn = $("kbAddonFile");
+if (kbAddonFileBtn) {
+    kbAddonFileBtn.addEventListener("click", () => {
+        setNote("kbAddonNote", t("input.keyboards.chooseFile"));
+        call("openKeyboardAddonDocument");
+    });
+}
+
+/* --- AI 定制键盘（v2 直出包） ----------------------------------------
+ * 双 tab：对话（多键盘草稿 + 会话 + 工具/耗时/用量）与模型服务。
+ * 每个自定义键盘有独立草稿、会话、撤销记录；创建时可选空白/T9/26/14
+ * 模板，或从现有键盘复制。对话与 Provider 的真相源都在原生。 */
+
+const AGENT_CATEGORIES = [
+    { mode: "direct", labelKey: "input.agent.categoryDirect" },
+    { mode: "pinyin", labelKey: "input.agent.categoryPinyin" },
+    { mode: "double-pinyin", labelKey: "input.agent.categoryDouble" },
+];
+
+// 先选类型（直出/全拼/双拼），再选这类键盘的基础键位。键位只是起点，
+// 之后交给 AI 改；14 键不是独立类型，只是全拼/双拼的一种基础键位。
+const AGENT_TEMPLATES = [
+    { kind: "blank", mode: "direct", labelKey: "input.agent.templateBlank",
+      hintKey: "input.agent.templateBlankHint", name: "新键盘" },
+    { kind: "qwerty", mode: "direct", labelKey: "input.agent.templateQwerty",
+      hintKey: "input.agent.templateQwertyHint", name: "26 键直出" },
+    { kind: "t9", mode: "direct", labelKey: "input.agent.templateT9",
+      hintKey: "input.agent.templateT9Hint", name: "九宫格直出" },
+    { kind: "pinyin26", mode: "pinyin", labelKey: "input.agent.templatePinyin26",
+      hintKey: "input.agent.templatePinyin26Hint", name: "26 键全拼" },
+    { kind: "pinyin14", mode: "pinyin", labelKey: "input.agent.templatePinyin14",
+      hintKey: "input.agent.templatePinyin14Hint", name: "14 键全拼" },
+    { kind: "dp26", mode: "double-pinyin", labelKey: "input.agent.templateDp26",
+      hintKey: "input.agent.templateDp26Hint", name: "26 键双拼" },
+    { kind: "dp14", mode: "double-pinyin", labelKey: "input.agent.templateDp14",
+      hintKey: "input.agent.templateDp14Hint", name: "14 键双拼" },
+];
+
+function agentTemplatesFor(mode) {
+    return AGENT_TEMPLATES.filter(item => item.mode === mode);
+}
+
+const AGENT_PROVIDER_PRESETS = [
+    // 与 podic 的 providerPresets.ts 同步；只收 OpenAI 兼容协议
+    // （Anthropic 协议需要不同的请求体，本客户端暂不支持）。
+    { id: "openai", label: "OpenAI", baseUrl: "https://api.openai.com/v1",
+      models: ["gpt-6.1-sol", "gpt-6-sol"] },
+    { id: "anthropic", label: "Anthropic Claude", protocol: "anthropic",
+      baseUrl: "https://api.anthropic.com",
+      models: ["claude-sonnet-5-5", "claude-haiku-5-5"] },
+    { id: "gemini", label: "Google Gemini",
+      baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai",
+      models: ["gemini-3.8-flash", "gemini-flash-latest"] },
+    { id: "grok", label: "xAI Grok", baseUrl: "https://api.x.ai/v1",
+      models: ["grok-4.7", "grok-4.6"] },
+    { id: "mistral", label: "Mistral", baseUrl: "https://api.mistral.ai/v1",
+      models: ["mistral-large-latest"] },
+    { id: "groq", label: "Groq", baseUrl: "https://api.groq.com/openai/v1",
+      models: ["llama-3.3-70b-versatile"] },
+    { id: "openrouter", label: "OpenRouter", baseUrl: "https://openrouter.ai/api/v1",
+      models: ["openai/gpt-6.1-sol", "anthropic/claude-sonnet-5-5"] },
+    { id: "perplexity", label: "Perplexity", baseUrl: "https://api.perplexity.ai",
+      models: ["sonar-pro"] },
+    { id: "together", label: "Together", baseUrl: "https://api.together.xyz/v1",
+      models: ["meta-llama/Llama-4-Maverick-17B-128E-Instruct-FP8"] },
+    { id: "fireworks", label: "Fireworks",
+      baseUrl: "https://api.fireworks.ai/inference/v1",
+      models: ["accounts/fireworks/models/kimi-k2-instruct"] },
+    { id: "deepseek", label: "DeepSeek", baseUrl: "https://api.deepseek.com",
+      models: ["deepseek-v4-flash", "deepseek-flash"] },
+    { id: "zhipu", label: "智谱（bigmodel.cn）",
+      baseUrl: "https://open.bigmodel.cn/api/paas/v4",
+      models: ["glm-5.3-flashx", "glm-5.3-flash"] },
+    { id: "zhipu-coding", label: "智谱 Coding Plan（bigmodel.cn）",
+      baseUrl: "https://open.bigmodel.cn/api/coding/paas/v4",
+      models: ["glm-5.3-flash", "glm-5.3-highspeed"] },
+    { id: "zai", label: "z.ai（API 按量）", baseUrl: "https://api.z.ai/api/paas/v4",
+      models: ["glm-5.3-flashx", "glm-5.3-flash"] },
+    { id: "zai-coding", label: "z.ai（Coding Plan）",
+      baseUrl: "https://api.z.ai/api/coding/paas/v4",
+      models: ["glm-5.3-flash", "glm-5.3-highspeed"] },
+    { id: "kimi", label: "Kimi（Moonshot）", baseUrl: "https://api.moonshot.cn/v1",
+      models: ["kimi-k3", "kimi-k2.7-code-highspeed"] },
+    { id: "kimi-coding", label: "Kimi Coding（kimi.com）",
+      baseUrl: "https://api.kimi.com/coding/v1",
+      models: ["kimi-for-coding", "k3-256k"] },
+    { id: "minimax", label: "MiniMax", protocol: "anthropic",
+      baseUrl: "https://api.minimax.cn/anthropic/v1",
+      models: ["MiniMax-M3", "MiniMax-M2.7-highspeed"] },
+    { id: "dashscope", label: "阿里云百炼",
+      baseUrl: "https://dashscope.aliyuncs.com/compatible-mode/v1",
+      models: ["qwen3.8-flash", "qwen3.7-plus"] },
+    { id: "dashscope-coding", label: "阿里云百炼（Coding Plan）",
+      baseUrl: "https://coding.dashscope.aliyuncs.com/v1",
+      models: ["qwen3.7-plus", "qwen3.6-plus"] },
+    { id: "tencent-tokenhub", label: "腾讯云 TokenHub",
+      baseUrl: "https://tokenhub.tencentmaas.com/v1",
+      models: ["hy4-preview", "hy3"] },
+    { id: "tencent-coding", label: "腾讯云 Coding Plan",
+      baseUrl: "https://api.lkeap.cloud.tencent.com/coding/v3",
+      models: ["tc-code-latest", "hunyuan-turbos"] },
+    { id: "volc", label: "字节火山方舟",
+      baseUrl: "https://ark.cn-beijing.volces.com/api/v3",
+      models: ["doubao-seed-1-6", "deepseek-v3-1-terminus"] },
+    { id: "volc-coding", label: "字节火山方舟（Coding Plan）",
+      baseUrl: "https://ark.cn-beijing.volces.com/api/coding/v3",
+      models: ["doubao-seed-code-1-6", "klm-r-11b"] },
+    { id: "mimo", label: "小米 MiMo", baseUrl: "https://api.xiaomimimo.com/v1",
+      models: ["mimo-v2.6-pro", "mimo-v2.6-flash"] },
+    { id: "mimo-token", label: "小米 MiMo（Token Plan）",
+      baseUrl: "https://token-plan-cn.xiaomimimo.com/v1",
+      models: ["mimo-v2.6-pro", "mimo-v2.6-flash"] },
+    { id: "siliconflow", label: "SiliconFlow 硅基流动",
+      baseUrl: "https://api.siliconflow.cn/v1",
+      models: ["zai-org/GLM-5.2", "deepseek-ai/DeepSeek-V4-Pro"] },
+    { id: "stepfun", label: "阶跃星辰 StepFun", baseUrl: "https://api.stepfun.com/v1",
+      models: ["step-5-preview", "step-3.7-flash"] },
+    { id: "sensenova", label: "讯飞星火 SenseNova",
+      baseUrl: "https://token.sensenova.cn/v1",
+      models: ["sensenova-6.8-flash-lite", "deepseek-v4-pro"] },
+    { id: "modelscope", label: "魔搭 ModelScope",
+      baseUrl: "https://api-inference.modelscope.cn/v1",
+      models: ["ZhipuAI/GLM-4.6", "Qwen/Qwen3-Coder-30B-A3B-Instruct"] },
+];
+
+let agentTab = "chat";
+let agentProvider = null;
+let agentProviders = [];
+let agentEditingProviderId = "";
+let agentKeyPreview = "";
+let agentProviderModels = [];
+let agentProviderProtocol = "openai";
+let agentProviderDirty = false;
+let agentProviderTest = null;
+let agentTestResult = "";
+let agentDraftList = [];
+let agentDraft = null;
+let agentSession = null;
+let agentInstalled = null;
+let agentPending = null;
+let agentClock = null;
+let agentCancelledIds = new Set();
+let agentInteractions = [];
+let agentSentInteractions = null;
+let agentCreateKind = "blank";
+let agentCreateMode = "direct";
+let agentCreateFace = null;
+let agentFace = null;
+/** 每个草稿的未发送输入：切键盘时保存/恢复，避免把 A 的话发给 B。 */
+let agentInputByDraft = {};
+/** 用户在密码框里输入的 key 只对当时的 origin 有效。 */
+let agentKeyTypedOrigin = "";
+/** 重命名开始时锁定的目标，避免编辑期间切稿改错对象。 */
+let agentRenameTarget = null;
+let agentTemplateLayouts = {};
+let agentAutoScroll = true;
+
+function agentParseJson(text) {
+    if (!text) return null;
+    try { return JSON.parse(text); } catch (_error) { return null; }
+}
+
+function agentLocalized(name) {
+    if (!name) return "";
+    return uiLocale === "en" ? (name.en || name.zh || "") : (name.zh || name.en || "");
+}
+
+function agentFormatTokens(value) {
+    const n = Number(value) || 0;
+    if (n >= 1e9) return (n / 1e9).toFixed(1).replace(/\.0$/, "") + "B";
+    if (n >= 1e6) return (n / 1e6).toFixed(1).replace(/\.0$/, "") + "M";
+    if (n >= 1000) return (n / 1000).toFixed(1).replace(/\.0$/, "") + "k";
+    return String(n);
+}
+
+function agentFormatDuration(ms) {
+    const value = Number(ms) || 0;
+    if (!value) return "";
+    if (value < 1000) return t("input.agent.ms", { n: value });
+    return t("input.agent.seconds", { n: (value / 1000).toFixed(1) });
+}
+
+function agentFormatTime(at) {
+    if (!at) return "";
+    try {
+        return new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    } catch (_error) { return ""; }
+}
+
+function agentHostOf(url) {
+    try { return new URL(url).host; } catch (_error) {
+        return String(url || "").replace(/^https?:\/\//, "").split("/")[0];
+    }
+}
+
+/** scheme + host + 有效端口：与原生 origin 绑定口径一致。 */
+function agentOriginOf(url) {
+    const text = String(url || "").trim();
+    if (!text) return "";
+    // 不依赖 URL 构造器（旧 WebView/测试沙箱可能没有）；只处理
+    // https 根路径这一种合法输入。
+    const match = /^(https?):\/\/([^/:?#\s]+)(?::(\d+))?/i.exec(text);
+    if (!match) return "";
+    const scheme = match[1].toLowerCase();
+    const port = match[3] || (scheme === "https" ? "443" : "80");
+    return scheme + "://" + match[2].toLowerCase() + ":" + port;
+}
+
+function agentRememberInput() {
+    if (!agentDraft) return;
+    const input = $("kbAgentInput");
+    if (input) agentInputByDraft[agentDraft.draftId] = input.value;
+}
+
+function agentRestoreInput() {
+    const input = $("kbAgentInput");
+    if (!input) return;
+    input.value = agentDraft ? (agentInputByDraft[agentDraft.draftId] || "") : "";
+}
+
+function agentNearBottom() {
+    if (typeof window === "undefined" || typeof document === "undefined") return true;
+    // 对话记录自己有独立滚动区域：优先按它判断，否则滚对话永远看不到「回到最新」。
+    const log = $("kbAgentLog");
+    if (log && Number(log.scrollHeight) > Number(log.clientHeight) + 1) {
+        return Number(log.scrollTop) + Number(log.clientHeight) >=
+            Number(log.scrollHeight) - 32;
+    }
+    const root = document.documentElement;
+    if (!root) return true;
+    const height = Number(root.scrollHeight) || 0;
+    if (!height) return true;
+    const y = Number(window.scrollY) || 0;
+    const view = Number(window.innerHeight) || 0;
+    return y + view >= height - 120;
+}
+
+function agentScrollToLatest(force) {
+    if (!force && !agentAutoScroll) return;
+    const log = $("kbAgentLog");
+    if (log) {
+        log.scrollTop = log.scrollHeight;
+        return;
+    }
+    if (typeof window !== "undefined" && typeof window.scrollTo === "function") {
+        window.scrollTo(0, (document.documentElement && document.documentElement.scrollHeight) || 0);
+    }
+}
+
+function agentJumpToPreview() {
+    const card = $("kbAgentPreviewCard");
+    if (!card) return;
+    if ("open" in card) card.open = true;
+    if (typeof card.scrollIntoView === "function") {
+        card.scrollIntoView({ block: "start", behavior: "smooth" });
+    }
+}
+
+/* ---- 页面与 tab ---- */
+
+function agentShowTab(tab) {
+    agentTab = tab === "provider" ? "provider" : "chat";
+    document.querySelectorAll(".agent-tab").forEach(node => {
+        const active = node.dataset.agentTab === agentTab;
+        node.classList.toggle("active", active);
+        node.setAttribute("aria-selected", active ? "true" : "false");
+    });
+    const chat = $("agentPanelChat");
+    const provider = $("agentPanelProvider");
+    if (chat) chat.hidden = agentTab !== "chat";
+    if (provider) provider.hidden = agentTab !== "provider";
+    if (agentTab === "provider") agentRefreshProvider(false);
+}
+
+function agentOpenPage() {
+    showPage("kbagent");
+    agentShowTab("chat");
+    // 保留用户未保存的表单：只有事件回执/首次加载才强制刷新。
+    agentRefreshProvider(false);
+    agentShowPicker();
+}
+
+function agentShowPicker() {
+    agentRememberInput();
+    agentCancelRename();
+    const picker = $("kbAgentPicker");
+    const create = $("kbAgentCreate");
+    const chat = $("kbAgentChatView");
+    if (picker) picker.hidden = false;
+    if (create) create.hidden = true;
+    if (chat) chat.hidden = true;
+    agentDestroyCreateFace();
+    agentDestroyPreview();
+    agentRefreshList();
+}
+
+function agentShowCreate() {
+    if (agentPending) {
+        setNote("kbAgentListNote", t("input.agent.stopFirst"));
+        return;
+    }
+    const picker = $("kbAgentPicker");
+    const create = $("kbAgentCreate");
+    const chat = $("kbAgentChatView");
+    if (picker) picker.hidden = true;
+    if (chat) chat.hidden = true;
+    if (create) create.hidden = false;
+    agentCreateKind = "blank";
+    agentCreateMode = "direct";
+    agentRenderCategories();
+    agentRenderTemplates();
+    agentSelectTemplate("blank");
+    const copy = $("kbAgentCopyCurrent");
+    if (copy) copy.hidden = !agentDraft;
+}
+
+function agentShowChat() {
+    const picker = $("kbAgentPicker");
+    const create = $("kbAgentCreate");
+    const chat = $("kbAgentChatView");
+    if (picker) picker.hidden = true;
+    if (create) create.hidden = true;
+    if (chat) chat.hidden = false;
+    agentDestroyCreateFace();
+}
+
+/* ---- 键盘列表 ---- */
+
+function agentRefreshList() {
+    const host = $("kbAgentDraftList");
+    if (!host) return;
+    const raw = typeof BRIDGE.listKeyboardDrafts === "function"
+        ? BRIDGE.listKeyboardDrafts(token) : "";
+    const parsed = agentParseJson(raw);
+    agentDraftList = Array.isArray(parsed) ? parsed : [];
+    host.replaceChildren();
+    if (!agentDraftList.length) {
+        const empty = document.createElement("p");
+        empty.className = "hint";
+        empty.textContent = t("input.agent.noDrafts");
+        host.append(empty);
+        return;
+    }
+    agentDraftList.forEach(item => {
+        const row = document.createElement("div");
+        row.className = "agent-draft-row";
+        const main = document.createElement("button");
+        main.type = "button";
+        main.className = "agent-draft-main";
+        const name = document.createElement("span");
+        name.className = "agent-draft-name";
+        name.textContent = agentLocalized(item.name) || t("input.agent.untitled");
+        const meta = document.createElement("small");
+        const bits = [t("input.agent.rev", { rev: item.rev || 1 })];
+        const at = agentFormatTime(item.updatedAt);
+        if (at) bits.push(t("input.agent.updatedAt", { time: at }));
+        bits.push(item.installed && item.installed.current
+            ? t("input.agent.installedBadge")
+            : t("input.agent.notInstalledBadge"));
+        meta.textContent = bits.join(" · ");
+        main.append(name, meta);
+        main.addEventListener("click", () => agentOpenDraft(item.draftId));
+        const actions = document.createElement("div");
+        actions.className = "agent-draft-actions";
+        const copy = document.createElement("button");
+        copy.type = "button";
+        copy.className = "btn small";
+        copy.textContent = t("input.agent.duplicate");
+        copy.addEventListener("click", () => agentCopyDraft(item));
+        // 用户裁定：删除放在「复制」右边，文案简化为「删除」。
+        const remove = document.createElement("button");
+        remove.type = "button";
+        remove.className = "btn small danger agent-draft-remove";
+        remove.textContent = t("input.keyboards.remove");
+        remove.addEventListener("click", () => {
+            showKbConfirm(
+                t("input.agent.deleteDraftConfirm", {
+                    name: agentLocalized(item.name) || t("input.agent.untitled"),
+                }),
+                () => call("deleteKeyboardDraftById", JSON.stringify({ draftId: item.draftId })),
+                t("input.keyboards.remove"),
+            );
+        });
+        actions.append(copy, remove);
+        row.append(main, actions);
+        host.append(row);
+    });
+}
+
+function agentCopyDraft(item) {
+    const name = (agentLocalized(item.name) || t("input.agent.untitled")) + " " +
+        t("input.agent.copySuffix");
+    agentCreateDraft({
+        kind: "copy", source: "copy", parentId: item.draftId, name: name,
+    }, "kbAgentListNote");
+}
+
+function agentOpenDraft(draftId) {
+    if (agentPending) {
+        setNote("kbAgentListNote", t("input.agent.stopFirst"));
+        return;
+    }
+    if (agentDraft && agentDraft.draftId !== draftId) {
+        agentRememberInput();
+        agentCancelRename();
+        const trial = $("kbAgentTrial");
+        if (trial) trial.value = "";
+    }
+    const raw = typeof BRIDGE.openKeyboardDraftById === "function"
+        ? BRIDGE.openKeyboardDraftById(draftId, token) : "";
+    const data = agentParseJson(raw);
+    if (!data || !data.draft) {
+        setNote("kbAgentListNote", t("input.agent.openFailed"));
+        agentRefreshList();
+        return;
+    }
+    agentDraft = data.draft;
+    agentSession = data.session || { summary: "", messages: [], totals: {} };
+    agentInstalled = data.installed || null;
+    agentInteractions = [];
+    agentSentInteractions = null;
+    agentRenderInteractions();
+    agentRestoreInput();
+    agentCancelRename();
+    agentShowChat();
+    agentRenderHeader();
+    agentRenderLog();
+    agentRenderPreview();
+    agentRenderModelSelect();
+    agentSetBusy(false);
+    agentShowStatus("");
+    setNote("kbAgentNote", "");
+}
+
+/* ---- 创建 ---- */
+
+function agentRenderCategories() {
+    const host = $("kbAgentCategories");
+    if (!host) return;
+    host.replaceChildren();
+    AGENT_CATEGORIES.forEach(category => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "agent-category" +
+            (category.mode === agentCreateMode ? " active" : "");
+        button.dataset.mode = category.mode;
+        button.textContent = t(category.labelKey);
+        button.addEventListener("click", () => agentSelectCategory(category.mode));
+        host.append(button);
+    });
+}
+
+function agentSelectCategory(mode) {
+    agentCreateMode = mode;
+    const items = agentTemplatesFor(mode);
+    const name = $("kbAgentNewName");
+    const wasDefault = !name || !name.value.trim() ||
+        AGENT_TEMPLATES.some(item => item.name === name.value.trim());
+    if (!items.some(item => item.kind === agentCreateKind)) {
+        agentCreateKind = items[0].kind;
+    }
+    if (wasDefault && name) {
+        const item = items.find(entry => entry.kind === agentCreateKind) || items[0];
+        name.value = item.name;
+    }
+    agentRenderCategories();
+    agentRenderTemplates();
+    agentSelectTemplate(agentCreateKind);
+}
+
+function agentRenderTemplates() {
+    const host = $("kbAgentTemplates");
+    if (!host) return;
+    host.replaceChildren();
+    agentTemplatesFor(agentCreateMode).forEach(item => {
+        const card = document.createElement("button");
+        card.type = "button";
+        card.className = "agent-template" + (item.kind === agentCreateKind ? " active" : "");
+        card.dataset.kind = item.kind;
+        const title = document.createElement("span");
+        title.className = "agent-template-title";
+        title.textContent = t(item.labelKey);
+        const hint = document.createElement("small");
+        hint.textContent = t(item.hintKey);
+        card.append(title, hint);
+        card.addEventListener("click", () => agentSelectTemplate(item.kind));
+        host.append(card);
+    });
+}
+
+function agentSelectTemplate(kind) {
+    agentCreateKind = kind;
+    document.querySelectorAll(".agent-template").forEach(node => {
+        node.classList.toggle("active", node.dataset.kind === kind);
+    });
+    const item = AGENT_TEMPLATES.find(x => x.kind === kind) || AGENT_TEMPLATES[0];
+    const name = $("kbAgentNewName");
+    if (name && !name.value.trim()) name.value = item.name;
+    agentRenderTemplatePreview(kind);
+}
+
+function agentRenderTemplatePreview(kind) {
+    const host = $("kbAgentTemplatePreview");
+    if (!host) return;
+    agentDestroyCreateFace();
+    const raw = typeof BRIDGE.getKeyboardTemplate === "function"
+        ? BRIDGE.getKeyboardTemplate(kind, token) : "";
+    const data = agentParseJson(raw);
+    const rows = data && data.layout && data.layout.rows;
+    if (!Array.isArray(rows)) return;
+    agentTemplateLayouts[kind] = rows;
+    const item = AGENT_TEMPLATES.find(x => x.kind === kind);
+    const engine = item && item.mode !== "direct";
+    if (engine) {
+        agentCreateFace = agentMountEngineFace(host, data.layout, {
+            onRecord: () => {},
+        });
+        return;
+    }
+    if (!window.FeelimeDirectLayout) return;
+    agentCreateFace = window.FeelimeDirectLayout.mount(host, rows, {
+        holdMs: Number(lastState && lastState.holdMs) || 350,
+        onRecord: () => {},
+    }, () => ({ status: "unbound" }));
+}
+
+function agentDestroyCreateFace() {
+    if (agentCreateFace) { agentCreateFace.destroy(); agentCreateFace = null; }
+    const host = $("kbAgentTemplatePreview");
+    if (host) host.replaceChildren();
+}
+
+function agentCreateDraft(payload, noteId) {
+    if (typeof BRIDGE.createKeyboardDraft !== "function") return;
+    if (agentPending) {
+        if (noteId) setNote(noteId, t("input.agent.stopFirst"));
+        return;
+    }
+    agentRememberInput();
+    agentCancelRename();
+    const raw = BRIDGE.createKeyboardDraft(JSON.stringify(payload), token);
+    const data = agentParseJson(raw);
+    if (!data || !data.draft) {
+        // 原生失败会推 agentError；这里只确保列表/提示可见。
+        if (noteId) setNote(noteId, t("input.agent.createFailed"));
+        return;
+    }
+    agentDraft = data.draft;
+    agentSession = data.session || { summary: "", messages: [], totals: {} };
+    agentInstalled = data.installed || null;
+    agentInteractions = [];
+    agentSentInteractions = null;
+    agentRenderInteractions();
+    agentRestoreInput();
+    agentCancelRename();
+    const trial = $("kbAgentTrial");
+    if (trial) trial.value = "";
+    agentShowChat();
+    agentRenderHeader();
+    agentRenderLog();
+    agentRenderPreview();
+    agentRenderModelSelect();
+    setNote("kbAgentNote", t("input.agent.created", {
+        name: agentLocalized(agentDraft.name) || t("input.agent.untitled"),
+    }));
+    agentRefreshList();
+}
+
+function agentCreateFromTemplate() {
+    const name = $("kbAgentNewName") ? $("kbAgentNewName").value.trim() : "";
+    const short = $("kbAgentNewShort") ? $("kbAgentNewShort").value.trim() : "";
+    agentCreateDraft({
+        kind: agentCreateKind,
+        source: agentCreateKind,
+        name: name,
+        short: short,
+    }, "kbAgentCreateNote");
+}
+
+function agentCopyCurrent() {
+    if (!agentDraft) return;
+    const name = (agentLocalized(agentDraft.name) || t("input.agent.untitled")) + " " +
+        t("input.agent.copySuffix");
+    agentCreateDraft({
+        kind: "copy", source: "copy", parentId: agentDraft.draftId, name: name,
+        short: agentLocalized(agentDraft.short) || "",
+    }, "kbAgentCreateNote");
+}
+
+/* ---- 会话渲染 ---- */
+
+function agentRenderHeader() {
+    if (!agentDraft) return;
+    if ($("kbAgentKbName")) {
+        $("kbAgentKbName").textContent =
+            agentLocalized(agentDraft.name) || t("input.agent.untitled");
+    }
+    const short = agentLocalized(agentDraft.short);
+    if ($("kbAgentShortBadge")) {
+        $("kbAgentShortBadge").textContent = short;
+        $("kbAgentShortBadge").hidden = !short;
+    }
+    if ($("kbAgentRevBadge")) {
+        $("kbAgentRevBadge").textContent = t("input.agent.rev", { rev: agentDraft.rev || 1 });
+    }
+    if ($("kbAgentInstallBadge")) {
+        $("kbAgentInstallBadge").textContent = (agentInstalled && agentInstalled.current)
+            ? t("input.agent.installedBadge")
+            : t("input.agent.notInstalledBadge");
+    }
+}
+
+function agentMessageNode(message) {
+    const row = document.createElement("div");
+    row.className = "agent-msg-row agent-" + (message.role === "user" ? "user" : "assistant");
+    const bubble = document.createElement("div");
+    bubble.className = "agent-msg agent-" + (message.role === "user" ? "user" : "assistant");
+    bubble.textContent = message.text || "";
+    row.append(bubble);
+    if (message.role === "user") {
+        const at = agentFormatTime(message.at);
+        if (at) {
+            const meta = document.createElement("div");
+            meta.className = "agent-meta";
+            meta.textContent = at;
+            row.append(meta);
+        }
+        return row;
+    }
+    const bits = [];
+    const at = agentFormatTime(message.at);
+    if (at) bits.push(at);
+    const duration = agentFormatDuration(message.durationMs);
+    if (duration) bits.push(duration);
+    if (message.toolCount > 0) {
+        bits.push(t("input.agent.toolCount", { count: message.toolCount }));
+    }
+    const usage = message.usage || {};
+    if (usage.reportedCalls > 0) {
+        bits.push(t("input.agent.usage", {
+            input: agentFormatTokens(usage.input),
+            output: agentFormatTokens(usage.output),
+        }));
+    }
+    if (usage.missingCalls > 0) {
+        bits.push(t("input.agent.usageMissing", { count: usage.missingCalls }));
+    }
+    if (bits.length) {
+        const meta = document.createElement("div");
+        meta.className = "agent-meta";
+        meta.textContent = bits.join(" · ");
+        row.append(meta);
+    }
+    return row;
+}
+
+function agentRenderLog() {
+    const log = $("kbAgentLog");
+    if (!log) return;
+    log.replaceChildren();
+    if (agentSession && agentSession.summary) {
+        const details = document.createElement("details");
+        details.className = "agent-summary";
+        const summary = document.createElement("summary");
+        summary.textContent = t("input.agent.summary", {
+            count: Number(agentSession.compacted) || 0,
+        });
+        const body = document.createElement("div");
+        body.className = "agent-summary-body";
+        body.textContent = agentSession.summary;
+        details.append(summary, body);
+        log.append(details);
+    }
+    const messages = agentSession && Array.isArray(agentSession.messages)
+        ? agentSession.messages : [];
+    messages.forEach(item => {
+        if (item && (item.role === "user" || item.role === "assistant") && item.text) {
+            log.append(agentMessageNode(item));
+        }
+    });
+    agentScrollToLatest(false);
+}
+
+function agentAppendMessage(role, text, extra) {
+    const log = $("kbAgentLog");
+    if (!log) return;
+    const message = Object.assign({
+        role: role, text: text, at: Date.now(), durationMs: 0,
+        toolCount: 0, usage: null,
+    }, extra || {});
+    log.append(agentMessageNode(message));
+    agentScrollToLatest(false);
+}
+
+
+/** 自绘下拉：设置页禁用原生 select（会弹系统控件）。 */
+function agentPickerFill(buttonId, labelId, menuId, items, current, onPick) {
+    const button = $(buttonId);
+    const menu = $(menuId);
+    const label = $(labelId);
+    if (!button || !menu) return;
+    const value = current || (items[0] ? items[0].value : "");
+    const chosen = items.find(item => item.value === value);
+    if (label) label.textContent = chosen ? chosen.label : (items[0] ? items[0].label : "");
+    button.disabled = !items.length;
+    menu.replaceChildren();
+    items.forEach(item => {
+        const option = document.createElement("button");
+        option.type = "button";
+        option.className = "agent-menu-item" + (item.value === value ? " active" : "");
+        option.setAttribute("role", "option");
+        option.setAttribute("aria-selected", item.value === value ? "true" : "false");
+        option.textContent = item.label;
+        option.addEventListener("click", () => {
+            menu.hidden = true;
+            button.setAttribute("aria-expanded", "false");
+            onPick(item.value);
+        });
+        menu.append(option);
+    });
+}
+
+function agentPickerToggle(buttonId, menuId) {
+    const button = $(buttonId);
+    const menu = $(menuId);
+    if (!button || !menu || button.disabled) return;
+    const open = menu.hidden;
+    document.querySelectorAll(".agent-menu").forEach(node => { node.hidden = true; });
+    document.querySelectorAll(".agent-pick").forEach(node =>
+        node.setAttribute("aria-expanded", "false"));
+    menu.hidden = !open;
+    button.setAttribute("aria-expanded", open ? "true" : "false");
+}
+
+function agentRenderModelSelect() {
+    const providers = agentProviders.length
+        ? agentProviders
+        : (agentProvider ? [agentProvider] : []);
+    const items = [];
+    providers.forEach(provider => {
+        const models = Array.isArray(provider.models) ? provider.models.slice() : [];
+        if (provider.model && !models.includes(provider.model)) models.unshift(provider.model);
+        models.forEach(model => {
+            items.push({
+                value: JSON.stringify({ providerId: provider.id, model: model }),
+                label: "[" + (provider.name || provider.id) + "/" + model + "]",
+            });
+        });
+    });
+    const active = agentProvider || {};
+    const currentValue = active.model
+        ? JSON.stringify({ providerId: active.id || "", model: active.model })
+        : (items[0] ? items[0].value : "");
+    agentPickerFill(
+        "kbAgentModelSelectButton", "", "kbAgentModelSelectMenu",
+        items, currentValue,
+        value => {
+            if (!value || typeof BRIDGE.setAgentModel !== "function") return;
+            const picked = agentParseJson(value);
+            if (!picked || !picked.model) return;
+            BRIDGE.setAgentModel(JSON.stringify({
+                providerId: picked.providerId || "",
+                model: picked.model,
+            }), token);
+        },
+    );
+    // 按钮固定显示「模型」，当前模型只进 aria/title，避免按钮被长模型名撑开。
+    const button = $("kbAgentModelSelectButton");
+    if (button && active.model) {
+        const label = "[" + (active.name || active.id || "") + "/" + active.model + "]";
+        button.title = label;
+        button.setAttribute("aria-label", label);
+    }
+}
+
+/* 失败状态必须显眼：页首红色提示条，点击关闭。 */
+function agentErrorText(code) {
+    const key = "input.agent.err." + code;
+    const text = t(key);
+    return text === key ? code : text;
+}
+
+function agentShowAlert(text) {
+    const box = $("kbAgentAlert");
+    if (!box) return;
+    box.textContent = text;
+    box.hidden = false;
+    if (box.scrollIntoView) box.scrollIntoView({ block: "nearest" });
+}
+
+function agentHideAlert() {
+    const box = $("kbAgentAlert");
+    if (box) box.hidden = true;
+}
+
+/* ---- 发送/停止 ---- */
+
+function agentSetBusy(busy) {
+    // 一次只留一行：运行中把「发送」换成「停止」，不让两个按钮同时占位。
+    if ($("kbAgentSend")) {
+        $("kbAgentSend").disabled = busy;
+        $("kbAgentSend").hidden = busy;
+    }
+    if ($("kbAgentCancel")) $("kbAgentCancel").hidden = !busy;
+    if (busy) agentStartClock();
+    else { agentStopClock(); agentShowStatus(""); }
+}
+
+function agentStartClock() {
+    agentStopClock();
+    if (!agentPending) return;
+    agentPending.startedAt = Date.now();
+    const tick = () => {
+        if (!agentPending) return;
+        const seconds = ((Date.now() - agentPending.startedAt) / 1000).toFixed(1);
+        const label = agentPending.phaseText || t("input.agent.waiting");
+        agentShowStatus(label + " · " + seconds + "s");
+    };
+    tick();
+    if (typeof setInterval === "function") agentClock = setInterval(tick, 500);
+}
+
+function agentStopClock() {
+    if (agentClock && typeof clearInterval === "function") clearInterval(agentClock);
+    agentClock = null;
+}
+
+function agentShowStatus(text) {
+    const status = $("kbAgentToolStatus");
+    if (!status) return;
+    status.hidden = !text;
+    status.textContent = text || "";
+}
+
+function agentPhaseText(event) {
+    const phase = event && event.phase;
+    if (phase === "tool") {
+        const name = event.name;
+        const label = name === "get_layout" ? t("input.agent.toolRead")
+            : name === "replace_layout" ? t("input.agent.toolReplace")
+                : t("input.agent.toolApply");
+        return t("input.agent.phaseTool", { tool: label });
+    }
+    if (phase === "repair") return t("input.agent.phaseRepair");
+    return t("input.agent.phaseWaiting");
+}
+
+function agentSend() {
+    if (!agentDraft) {
+        setNote("kbAgentNote", t("input.agent.noSelection"));
+        agentShowAlert(t("input.agent.noSelection"));
+        return;
+    }
+    if (agentPending) return;
+    if (!agentProvider || !agentProvider.baseUrl || !agentProvider.model) {
+        setNote("kbAgentNote", t("input.agent.noProvider"));
+        agentShowAlert(t("input.agent.noProvider"));
+        return;
+    }
+    if (!agentProvider.hasKey || agentProvider.credentialState === "missing" ||
+        agentProvider.credentialState === "rebindRequired") {
+        const message = agentProvider.credentialState === "rebindRequired"
+            ? t("input.agent.keyRebind") : t("input.agent.noKey");
+        setNote("kbAgentNote", message);
+        agentShowAlert(message);
+        return;
+    }
+    const input = $("kbAgentInput");
+    const text = input ? input.value.trim() : "";
+    if (!text) {
+        setNote("kbAgentNote", t("input.agent.inputRequired"));
+        agentShowAlert(t("input.agent.inputRequired"));
+        return;
+    }
+    const requestId = "r" + Date.now() + "-" + Math.random().toString(36).slice(2, 8);
+    agentSentInteractions = agentInteractions.slice();
+    agentInteractions = [];
+    agentRenderInteractions();
+    agentPending = {
+        requestId: requestId,
+        draftId: agentDraft.draftId,
+        baseRev: agentDraft.rev,
+        phaseText: t("input.agent.phaseWaiting"),
+    };
+    if (input) input.value = "";
+    agentAppendMessage("user", text);
+    agentSetBusy(true);
+    agentShowStatus(t("input.agent.phaseWaiting"));
+    if (typeof BRIDGE.sendKeyboardAgentTurn !== "function") return;
+    BRIDGE.sendKeyboardAgentTurn(JSON.stringify({
+        requestId: requestId,
+        draftId: agentDraft.draftId,
+        sessionId: agentSession ? agentSession.sessionId : "",
+        baseRev: agentDraft.rev,
+        model: agentProvider.model,
+        text: text,
+        interactions: agentSentInteractions,
+    }), token);
+}
+
+function agentStop() {
+    if (!agentPending) return;
+    const requestId = agentPending.requestId;
+    if (typeof BRIDGE.stopKeyboardAgentTurn === "function") {
+        BRIDGE.stopKeyboardAgentTurn(requestId, token);
+    }
+    agentCancelledIds.add(requestId);
+    agentPending = null;
+    // 试打记录先不放回：原生可能已经把这一轮提交了。等
+    // keyboardAgentStopped 的 committed 标记决定是否恢复。
+    agentSetBusy(false);
+}
+
+/* ---- 预览与试打 ---- */
+
+function agentRenderInteractions() {
+    const box = $("kbAgentInteractions");
+    if (!box) return;
+    box.replaceChildren();
+    if (!agentInteractions.length) {
+        const empty = document.createElement("div");
+        empty.className = "agent-interaction empty";
+        empty.textContent = t("input.agent.interactionEmpty");
+        box.append(empty);
+    }
+    const copy = $("kbAgentInteractionsCopy");
+    const clear = $("kbAgentInteractionsClear");
+    if (copy) copy.disabled = !agentInteractions.length;
+    if (clear) clear.disabled = !agentInteractions.length;
+    agentInteractions.slice(-6).forEach(item => {
+        const line = document.createElement("div");
+        line.className = "agent-interaction";
+        const effect = item.effect || {};
+        const bits = [item.keyId + " · " + item.gesture];
+        if (item.choiceId) bits.push(item.choiceId);
+        bits.push(item.status || "");
+        if (effect.inserted) bits.push("+" + effect.inserted);
+        if (Number(effect.deletedCount) > 0) bits.push("-" + effect.deletedCount);
+        line.textContent = bits.join(" ");
+        box.append(line);
+    });
+}
+
+function agentRecord(item) {
+    agentInteractions.push(item);
+    if (agentInteractions.length > 32) agentInteractions = agentInteractions.slice(-32);
+    agentRenderInteractions();
+}
+
+function agentTrialSink(action) {
+    const trial = $("kbAgentTrial");
+    if (!trial) return { status: "unbound" };
+    const start = typeof trial.selectionStart === "number" ? trial.selectionStart : trial.value.length;
+    const end = typeof trial.selectionEnd === "number" ? trial.selectionEnd : start;
+    if (action.type === "text") {
+        const text = String(action.text || "");
+        if (!text) return { status: "noChange" };
+        trial.setRangeText(text, start, end, "end");
+        return { status: "applied", effect: { inserted: text, deletedCount: 0 } };
+    }
+    if (action.type === "edit" && action.name === "backspace") {
+        if (start === end && start > 0) {
+            // 代理对按码点整体删除，和原生编辑器的退格语义一致。
+            let from = start - 1;
+            if (from > 0) {
+                const prev = trial.value.charCodeAt(from);
+                const before = trial.value.charCodeAt(from - 1);
+                if (prev >= 0xDC00 && prev <= 0xDFFF &&
+                    before >= 0xD800 && before <= 0xDBFF) from -= 1;
+            }
+            const pairText = trial.value.slice(from, start);
+            trial.setRangeText("", from, start, "end");
+            return { status: "applied",
+                effect: { deletedCount: Array.from(pairText).length } };
+        }
+        const count = end - start;
+        const removed = count > 0 ? trial.value.slice(start, end) : "";
+        if (count > 0) trial.setRangeText("", start, end, "end");
+        return { status: count > 0 ? "applied" : "noChange",
+            effect: { deletedCount: Array.from(removed).length } };
+    }
+    if (action.type === "edit" && action.name === "enter") {
+        trial.setRangeText("\n", start, end, "end");
+        return { status: "applied" };
+    }
+    return { status: "unbound" };
+}
+
+function agentDestroyPreview() {
+    if (agentFace) { agentFace.destroy(); agentFace = null; }
+}
+
+/* 拼音/双拼草稿的预览键面：只展示分组与角标，按键事件记录成
+ * 引擎会收到的字母流。候选由真机引擎产生，设置页不模拟。 */
+function agentMountEngineFace(host, layout, opts) {
+    host.replaceChildren();
+    const face = document.createElement("div");
+    face.className = "agent-engine-face";
+    const alts = (layout && layout.alts) || {};
+    const rows = Array.isArray(layout && layout.rows) ? layout.rows : [];
+    const send = group => {
+        // 与真机一致：整块触区只发组代表字母，其余字母由长按弹层选。
+        const letter = group[0] || "";
+        const record = {
+            keyId: group, gesture: "tap", status: "applied",
+            effect: { inserted: letter },
+        };
+        if (opts && typeof opts.onRecord === "function") opts.onRecord(record);
+    };
+    rows.forEach(row => {
+        const rowEl = document.createElement("div");
+        rowEl.className = "agent-engine-row" +
+            (row && row.indent ? " indent" : "") +
+            (row && row.shift ? " shift" : "");
+        const keys = Array.isArray(row && row.keys) ? row.keys : [];
+        // 与真机键面一致：Shift/分词在左，退格在右。
+        if (row && row.shift) rowEl.append(agentEngineSpecial("⇧"));
+        keys.forEach(group => {
+            const key = document.createElement("button");
+            key.type = "button";
+            key.className = "agent-engine-key";
+            const main = document.createElement("span");
+            main.className = "agent-engine-group";
+            // 拼音类真机键面统一大写（QW），预览必须同形，否则复制/安装
+            // 前后看到的键帽不一致。
+            main.textContent = group.toUpperCase();
+            key.append(main);
+            const alt = alts[group[0]];
+            if (alt) {
+                const corner = document.createElement("span");
+                corner.className = "agent-engine-alt";
+                corner.textContent = alt;
+                key.append(corner);
+            }
+            key.addEventListener("click", () => send(group));
+            rowEl.append(key);
+        });
+        if (row && row.backspace) rowEl.append(agentEngineSpecial("⌫"));
+        face.append(rowEl);
+    });
+    host.append(face);
+    return { destroy() { host.replaceChildren(); } };
+}
+
+function agentEngineSpecial(label) {
+    const key = document.createElement("span");
+    key.className = "agent-engine-key special";
+    key.textContent = label;
+    return key;
+}
+
+function agentRenderPreview() {
+    if (!agentDraft) return;
+    if ($("kbAgentRev")) {
+        $("kbAgentRev").textContent = t("input.agent.rev", { rev: agentDraft.rev || 1 });
+    }
+    agentDestroyPreview();
+    const host = $("kbAgentPreview");
+    if (!host) return;
+    const layout = agentDraft.layout || {};
+    const rows = layout.rows;
+    if (!Array.isArray(rows)) return;
+    if (agentDraft.inputMode === "pinyin" ||
+        agentDraft.inputMode === "double-pinyin" ||
+        layout.formatVersion === 1) {
+        agentFace = agentMountEngineFace(host, layout, {
+            onRecord: agentRecord,
+        });
+        setNote("kbAgentPreviewNote", "");
+        return;
+    }
+    if (!window.FeelimeDirectLayout) return;
+    agentFace = window.FeelimeDirectLayout.mount(
+        host, rows, {
+            holdMs: Number(lastState && lastState.holdMs) || 350,
+            onRecord: agentRecord,
+        }, agentTrialSink);
+    setNote("kbAgentPreviewNote", "");
+}
+
+/* ---- 重命名 ---- */
+
+function agentBeginRename() {
+    if (!agentDraft) return;
+    const row = $("kbAgentRenameRow");
+    const input = $("kbAgentNameInput");
+    if (!row || !input) return;
+    agentRenameTarget = { draftId: agentDraft.draftId, baseRev: agentDraft.rev };
+    input.value = agentLocalized(agentDraft.name) || "";
+    if ($("kbAgentShortInput")) {
+        $("kbAgentShortInput").value = agentLocalized(agentDraft.short) || "";
+    }
+    row.hidden = false;
+    input.focus();
+}
+
+function agentCancelRename() {
+    agentRenameTarget = null;
+    const row = $("kbAgentRenameRow");
+    if (row) row.hidden = true;
+}
+
+function agentSaveRename() {
+    if (!agentDraft) return;
+    const target = agentRenameTarget || {
+        draftId: agentDraft.draftId, baseRev: agentDraft.rev,
+    };
+    const input = $("kbAgentNameInput");
+    const name = input ? input.value.trim() : "";
+    if (!name) return;
+    if (typeof BRIDGE.renameKeyboardDraft !== "function") return;
+    const raw = BRIDGE.renameKeyboardDraft(JSON.stringify({
+        draftId: target.draftId,
+        baseRev: target.baseRev,
+        name: name,
+        short: $("kbAgentShortInput") ? $("kbAgentShortInput").value.trim() : "",
+    }), token);
+    const draft = agentParseJson(raw);
+    if (!draft) return;
+    if (agentDraft && agentDraft.draftId === target.draftId) {
+        agentDraft = draft;
+        agentRenderHeader();
+        agentRenderPreview();
+    }
+    agentCancelRename();
+    setNote("kbAgentNote", t("input.agent.renamed", { name: name }));
+    agentRefreshList();
+}
+
+/* ---- Provider ---- */
+
+function agentRefreshProvider(force) {
+    if (!token || typeof BRIDGE.getAgentProvider !== "function") return;
+    if (!force && agentProviderDirty) return;
+    const data = agentParseJson(BRIDGE.getAgentProvider(token));
+    if (!data) return;
+    agentProvider = data;
+    agentProviders = Array.isArray(data.providers) ? data.providers : [data];
+    agentProviderDirty = false;
+    const editing = agentEditingProviderId
+        ? agentProviders.find(item => item.id === agentEditingProviderId)
+        : null;
+    if (editing) {
+        agentLoadProviderForm(editing);
+    } else if (agentEditingProviderId) {
+        // 正在编辑的 Provider 已被删除：回到当前生效项。
+        agentEditingProviderId = data.id || "";
+        agentLoadProviderForm(agentProviders.find(item => item.id === data.id) || null);
+    } else {
+        agentEditingProviderId = data.id || "";
+        agentLoadProviderForm(agentProviders.find(item => item.id === data.id) || null);
+    }
+    agentRenderModelSelect();
+}
+
+function agentLoadProviderForm(data) {
+    if (!data) {
+        agentNewProviderForm();
+        return;
+    }
+    agentEditingProviderId = data.id || "";
+    agentProviderDirty = false;
+    agentProviderProtocol = data.protocol === "anthropic" ? "anthropic" : "openai";
+    agentProviderModels = Array.isArray(data.models) ? data.models.slice() : [];
+    if (data.model && !agentProviderModels.includes(data.model)) {
+        agentProviderModels.unshift(data.model);
+    }
+    agentKeyTypedOrigin = "";
+    agentKeyPreview = data.keyPreview || "";
+    if ($("agentProviderName")) $("agentProviderName").value = data.name || data.id || "";
+    if ($("agentBaseUrl")) $("agentBaseUrl").value = data.baseUrl || "";
+    if ($("agentModel")) $("agentModel").value = data.model || "";
+    if ($("agentContext")) $("agentContext").value = Number(data.contextSize) || 8192;
+    if ($("agentMaxOutput")) $("agentMaxOutput").value = Number(data.maxOutput) || 1024;
+    if ($("agentApiKey")) $("agentApiKey").value = data.keyPreview || "";
+    agentRenderKeyHint(data);
+    agentRenderModelPick();
+    agentRenderProviderPresets();
+    agentRenderProtocolPicker();
+    agentRenderProviderSelector();
+    agentRenderProviderDelete(data);
+    if ($("agentEndpoint")) {
+        $("agentEndpoint").textContent = data.endpoint
+            ? t("input.agent.endpoint", { url: data.endpoint }) : "";
+    }
+    agentRenderProviderStatus();
+}
+
+function agentNewProviderForm() {
+    agentEditingProviderId = "";
+    agentProviderProtocol = "openai";
+    agentProviderModels = [""];
+    agentKeyTypedOrigin = "";
+    agentKeyPreview = "";
+    agentProviderDirty = false;
+    if ($("agentProviderName")) $("agentProviderName").value = "";
+    if ($("agentBaseUrl")) $("agentBaseUrl").value = "";
+    if ($("agentModel")) $("agentModel").value = "";
+    if ($("agentContext")) $("agentContext").value = 8192;
+    if ($("agentMaxOutput")) $("agentMaxOutput").value = 1024;
+    if ($("agentApiKey")) $("agentApiKey").value = "";
+    agentRenderKeyHint(null);
+    agentRenderModelPick();
+    agentRenderProviderPresets();
+    agentRenderProtocolPicker();
+    agentRenderProviderSelector();
+    agentRenderProviderDelete(null);
+    if ($("agentEndpoint")) $("agentEndpoint").textContent = "";
+    agentRenderProviderStatus();
+}
+
+function agentRenderProviderSelector() {
+    const items = [{
+        value: "",
+        label: t("input.agent.newProvider"),
+    }].concat(agentProviders.map(item => ({
+        value: item.id,
+        label: item.name || item.id,
+    })));
+    const current = agentEditingProviderId || "";
+    agentPickerFill(
+        "agentProviderSelectButton", "agentProviderSelectLabel", "agentProviderSelectMenu",
+        items, current,
+        value => {
+            if (!value) {
+                agentNewProviderForm();
+                return;
+            }
+            const found = agentProviders.find(item => item.id === value);
+            if (found) agentLoadProviderForm(found);
+        },
+    );
+}
+
+function agentRenderProviderDelete(data) {
+    if ($("agentProviderDelete")) $("agentProviderDelete").hidden = !(data && data.id);
+}
+
+function agentRenderKeyHint(data) {
+    if (!$("agentKeyHint")) return;
+    const state = data && data.credentialState;
+    const preview = data && data.keyPreview;
+    $("agentKeyHint").textContent = state === "usable"
+        ? (preview
+            ? t("input.agent.keySavedPreview", { preview: preview })
+            : t("input.agent.keySaved"))
+        : state === "rebindRequired"
+            ? t("input.agent.keyRebind")
+            : t("input.agent.keyHint");
+}
+
+/** 模型名一行一个输入框，可删可加；当前模型由对话页顶部切换。 */
+function agentRenderModelPick() {
+    const host = $("agentModelList");
+    if (!host) return;
+    host.replaceChildren();
+    agentProviderModels.forEach((model, index) => {
+        const row = document.createElement("div");
+        row.className = "agent-model-item";
+        const input = document.createElement("input");
+        input.type = "text";
+        input.autocomplete = "off";
+        input.spellcheck = false;
+        input.placeholder = "gpt-4o-mini";
+        input.value = model;
+        input.addEventListener("input", () => {
+            agentProviderModels[index] = input.value;
+            agentMarkDirty();
+        });
+        const remove = document.createElement("button");
+        remove.type = "button";
+        remove.className = "btn small danger agent-model-remove";
+        remove.textContent = "×";
+        remove.setAttribute("aria-label", t("input.agent.modelRemove"));
+        remove.addEventListener("click", () => {
+            const removed = agentProviderModels[index];
+            agentProviderModels.splice(index, 1);
+            if ($("agentModel") && $("agentModel").value.trim() === removed.trim()) {
+                $("agentModel").value = agentProviderModels[0] || "";
+            }
+            agentRenderModelPick();
+            agentMarkDirty();
+        });
+        row.append(input, remove);
+        host.append(row);
+    });
+    if (!agentProviderModels.length) {
+        const empty = document.createElement("p");
+        empty.className = "hint";
+        empty.textContent = t("input.agent.modelEmpty");
+        host.append(empty);
+    }
+    // 当前模型必须仍是列表里的一项；被删掉时退回第一项。
+    if ($("agentModel")) {
+        const values = agentProviderModels.map(item => item.trim()).filter(Boolean);
+        if (!values.includes($("agentModel").value.trim())) {
+            $("agentModel").value = values[0] || "";
+        }
+    }
+}
+
+function agentReadModelList() {
+    const host = $("agentModelList");
+    if (!host) return agentProviderModels.slice();
+    return [...host.querySelectorAll("input")].map(input => input.value.trim());
+}
+
+function agentRenderProviderPresets() {
+    const items = [{
+        value: "",
+        label: t("input.agent.presetCustom"),
+    }].concat(AGENT_PROVIDER_PRESETS.map(preset => ({
+        value: preset.id,
+        label: preset.label,
+    })));
+    const url = $("agentBaseUrl") ? $("agentBaseUrl").value.trim() : "";
+    let matched = "";
+    AGENT_PROVIDER_PRESETS.forEach(preset => {
+        if (url && preset.baseUrl === url) matched = preset.id;
+    });
+    agentPickerFill(
+        "agentPresetButton", "agentPresetLabel", "agentPresetMenu",
+        items, matched,
+        value => {
+            if (value) {
+                agentApplyPreset(value);
+            } else if (!agentEditingProviderId && $("agentProviderName")) {
+                // 自定义服务商必须手填名称，不能沿用刚选过的预设 identifier。
+                $("agentProviderName").value = "";
+            }
+        },
+    );
+}
+
+function agentRenderProtocolPicker() {
+    agentPickerFill(
+        "agentProtocolButton", "agentProtocolLabel", "agentProtocolMenu",
+        [
+            { value: "openai", label: t("input.agent.protocolOpenai") },
+            { value: "anthropic", label: t("input.agent.protocolAnthropic") },
+        ],
+        agentProviderProtocol,
+        value => {
+            agentProviderProtocol = value === "anthropic" ? "anthropic" : "openai";
+            agentRenderProtocolPicker();
+            agentMarkDirty();
+        },
+    );
+}
+
+function agentApplyPreset(id) {
+    const preset = AGENT_PROVIDER_PRESETS.find(item => item.id === id);
+    if (!preset) return;
+    // 预设名称默认就是 identifier（如 deepseek）；用户之后仍可手动改。
+    if ($("agentProviderName")) $("agentProviderName").value = preset.id;
+    if ($("agentBaseUrl")) $("agentBaseUrl").value = preset.baseUrl;
+    agentProviderProtocol = preset.protocol === "anthropic" ? "anthropic" : "openai";
+    // 换服务商 = 换 origin：密码框里未保存的 key 不能跟着走。
+    agentSyncKeyOrigin();
+    agentProviderModels = preset.models.slice();
+    if ($("agentModel") && !preset.models.includes($("agentModel").value)) {
+        $("agentModel").value = preset.models[0] || "";
+    }
+    agentRenderModelPick();
+    agentRenderProviderPresets();
+    agentRenderProtocolPicker();
+    agentMarkDirty();
+}
+
+/** 输入的 key 只对输入时的 origin 有效；地址换了（或清空）就丢弃重输。 */
+function agentSyncKeyOrigin() {
+    const key = $("agentApiKey") ? $("agentApiKey").value.trim() : "";
+    if (!key) { agentKeyTypedOrigin = ""; return; }
+    const origin = agentOriginOf($("agentBaseUrl") ? $("agentBaseUrl").value : "");
+    if (agentKeyTypedOrigin !== origin) {
+        if ($("agentApiKey")) $("agentApiKey").value = "";
+        agentKeyTypedOrigin = "";
+        setNote("agentProviderNote", origin
+            ? t("input.agent.keyRebind")
+            : t("input.agent.keyNeedsUrl"));
+    }
+}
+
+function agentTypedKeyOriginOk() {
+    const key = $("agentApiKey") ? $("agentApiKey").value.trim() : "";
+    if (!key || key === agentKeyPreview) return true;
+    const origin = agentOriginOf($("agentBaseUrl") ? $("agentBaseUrl").value : "");
+    // 没有可解析的 HTTPS 地址时不接受待保存/待测试的 key：不能先输入
+    // key 再换 Provider，让这把 key 跟着新 origin 走。
+    return origin !== "" && agentKeyTypedOrigin !== "" && agentKeyTypedOrigin === origin;
+}
+
+function agentMarkDirty() {
+    agentProviderDirty = true;
+    if (agentTestResult) {
+        agentTestResult = "";
+        agentRenderProviderStatus();
+    }
+}
+
+function agentProviderStatusText() {
+    const current = agentProviders.find(item => item.id === agentEditingProviderId) ||
+        agentProvider;
+    if (!current || !current.baseUrl) return t("input.agent.statusUnconfigured");
+    const state = current.credentialState;
+    const host = agentHostOf(current.baseUrl);
+    if (state === "usable") return t("input.agent.statusUsable", { host: host });
+    if (state === "rebindRequired") return t("input.agent.statusRebind", { host: host });
+    return t("input.agent.statusMissingKey", { host: host });
+}
+
+function agentRenderProviderStatus() {
+    const host = $("agentProviderStatus");
+    if (!host) return;
+    const bits = [agentProviderStatusText()];
+    if (agentTestResult) bits.push(agentTestResult);
+    host.textContent = bits.join(" ");
+}
+
+function agentSaveProvider(keyMode, keyValue) {
+    if (!token || typeof BRIDGE.saveAgentProvider !== "function") return;
+    if (keyMode === "replace" && keyValue.includes("•")) {
+        setNote("agentProviderNote", t("input.agent.keyIncomplete"));
+        agentShowAlert(t("input.agent.keyIncomplete"));
+        return;
+    }
+    if (keyMode === "replace" && !agentTypedKeyOriginOk()) {
+        setNote("agentProviderNote", t("input.agent.keyRebind"));
+        agentShowAlert(t("input.agent.keyRebind"));
+        return;
+    }
+    const name = $("agentProviderName") ? $("agentProviderName").value.trim() : "";
+    if (!name) {
+        setNote("agentProviderNote", t("input.agent.providerNameRequired"));
+        agentShowAlert(t("input.agent.providerNameRequired"));
+        return;
+    }
+    const models = agentReadModelList().filter(Boolean);
+    const current = $("agentModel") ? $("agentModel").value.trim() : "";
+    const model = models.includes(current) ? current : (models[0] || "");
+    if (!model) {
+        setNote("agentProviderNote", t("input.agent.modelRequired"));
+        agentShowAlert(t("input.agent.modelRequired"));
+        return;
+    }
+    agentProviderModels = models.slice();
+    if ($("agentModel")) $("agentModel").value = model;
+    const fallback = agentProvider || {};
+    const payload = {
+        id: agentEditingProviderId || "",
+        name: name,
+        baseUrl: $("agentBaseUrl") ? $("agentBaseUrl").value.trim() : "",
+        model: model,
+        models: models.slice(),
+        contextSize: Number($("agentContext") ? $("agentContext").value : 0) ||
+            Number(fallback.contextSize) || 8192,
+        maxOutput: Number($("agentMaxOutput") ? $("agentMaxOutput").value : 0) ||
+            Number(fallback.maxOutput) || 1024,
+        keyMode: keyMode,
+        apiKey: keyValue || "",
+        keyOrigin: keyMode === "replace" ? agentKeyTypedOrigin : "",
+        protocol: agentProviderProtocol,
+    };
+    BRIDGE.saveAgentProvider(JSON.stringify(payload), token);
+}
+
+function agentTestProvider() {
+    if (!token || typeof BRIDGE.testAgentProvider !== "function") return;
+    const typedCheck = $("agentApiKey") ? $("agentApiKey").value.trim() : "";
+    if (typedCheck && typedCheck !== agentKeyPreview && typedCheck.includes("•")) {
+        setNote("agentProviderNote", t("input.agent.keyIncomplete"));
+        agentShowAlert(t("input.agent.keyIncomplete"));
+        return;
+    }
+    if (!agentTypedKeyOriginOk()) {
+        setNote("agentProviderNote", t("input.agent.keyRebind"));
+        agentShowAlert(t("input.agent.keyRebind"));
+        return;
+    }
+    const requestId = "t" + Date.now() + "-" + Math.random().toString(36).slice(2, 8);
+    agentProviderTest = requestId;
+    agentTestResult = t("input.agent.testing");
+    agentRenderProviderStatus();
+    if ($("agentProviderTest")) $("agentProviderTest").disabled = true;
+    const typed = $("agentApiKey") ? $("agentApiKey").value.trim() : "";
+    const models = agentReadModelList().filter(Boolean);
+    const current = $("agentModel") ? $("agentModel").value.trim() : "";
+    const model = models.includes(current) ? current : (models[0] || "");
+    if (!model) {
+        agentTestResult = "";
+        setNote("agentProviderNote", t("input.agent.modelRequired"));
+        agentShowAlert(t("input.agent.modelRequired"));
+        return;
+    }
+    agentProviderModels = models.slice();
+    if ($("agentModel")) $("agentModel").value = model;
+    const fallback = agentProvider || {};
+    const keyChanged = typed !== "" && typed !== agentKeyPreview;
+    BRIDGE.testAgentProvider(JSON.stringify({
+        requestId: requestId,
+        id: agentEditingProviderId || "",
+        baseUrl: $("agentBaseUrl") ? $("agentBaseUrl").value.trim() : "",
+        model: model,
+        contextSize: Number($("agentContext") ? $("agentContext").value : 0) ||
+            Number(fallback.contextSize) || 8192,
+        maxOutput: Number($("agentMaxOutput") ? $("agentMaxOutput").value : 0) ||
+            Number(fallback.maxOutput) || 1024,
+        keyMode: keyChanged ? "replace" : "keep",
+        apiKey: keyChanged ? typed : "",
+        keyOrigin: keyChanged ? agentKeyTypedOrigin : "",
+        protocol: agentProviderProtocol,
+    }), token);
+}
+
+/* ---- 事件收尾 ---- */
+
+function agentHandleReply(event) {
+    const requestId = String(event.requestId || "");
+    if (!agentDraft) {
+        if (requestId) agentCancelledIds.delete(requestId);
+        return;
+    }
+    const cancelled = requestId && agentCancelledIds.delete(requestId);
+    if (event.draftId && event.draftId !== agentDraft.draftId) return;
+    if (cancelled) {
+        // 取消晚于原生提交：页面已经显示「已停止」，补同步磁盘状态。
+        agentSentInteractions = null;
+        // 若本地修订已经更新（撤销/别的入口），不能让旧快照回退。
+        const staleDraft = event.draft &&
+            Number(event.resultRev || 0) > 0 &&
+            Number(agentDraft.rev) > Number(event.resultRev);
+        if (event.draft && !staleDraft) {
+            agentDraft = event.draft;
+            agentRenderHeader();
+            agentRenderPreview();
+        }
+        if (event.session && Array.isArray(event.session.messages)) {
+            agentSession = event.session;
+            agentRenderLog();
+        }
+        return;
+    }
+    if (!agentPending || requestId !== agentPending.requestId) return;
+    agentPending = null;
+    agentSentInteractions = null;
+    agentHideAlert();
+    agentSetBusy(false);
+    if (event.draft) {
+        agentDraft = event.draft;
+        agentRenderHeader();
+        agentRenderPreview();
+    }
+    agentInstalled = event.installed || agentInstalled;
+    if (event.sessionSaved === false) {
+        if (event.session && Array.isArray(event.session.messages)) agentSession = event.session;
+        if (event.reply) {
+            agentAppendMessage("assistant", event.reply, {
+                durationMs: Number(event.durationMs) || 0,
+                usage: event.usage || null,
+                toolCount: Array.isArray(event.tools) ? event.tools.length : 0,
+            });
+        }
+        setNote("kbAgentNote", t("input.agent.sessionUnsaved"));
+    } else if (event.session && Array.isArray(event.session.messages)) {
+        agentSession = event.session;
+        agentRenderLog();
+        setNote("kbAgentNote", t("input.agent.applied", {
+            count: Number(event.applied) || 0,
+        }));
+    } else if (event.reply) {
+        agentAppendMessage("assistant", event.reply);
+        setNote("kbAgentNote", t("input.agent.applied", {
+            count: Number(event.applied) || 0,
+        }));
+    }
+    agentRenderHeader();
+    // 本轮用的模型只体现在回执里；不改当前默认选择（用户可能已切到别的模型）。
+    agentRefreshList();
+}
+
+function agentHandleError(event) {
+    const requestId = String(event.requestId || "");
+    const text = (event.code ? event.code + " " : "") + (event.message || "");
+    if (!requestId) {
+        if (!event.draftId || !agentDraft || event.draftId === agentDraft.draftId) {
+            setNote("kbAgentPreviewNote", text);
+            agentShowAlert(agentErrorText(event.code || "ERROR"));
+        }
+        return;
+    }
+    if (event.draftId && agentDraft && event.draftId !== agentDraft.draftId) return;
+    if (agentCancelledIds.delete(requestId)) return;
+    agentShowAlert(agentErrorText(event.code || "ERROR"));
+    if (!agentPending || requestId !== agentPending.requestId) return;
+    agentPending = null;
+    agentSetBusy(false);
+    if (agentSentInteractions) {
+        agentInteractions = agentSentInteractions.concat(agentInteractions).slice(-32);
+        agentSentInteractions = null;
+        agentRenderInteractions();
+    }
+    setNote("kbAgentNote", text);
+}
+
+function agentHandleProgress(event) {
+    const requestId = String(event.requestId || "");
+    if (event.draftId && agentDraft && event.draftId !== agentDraft.draftId) return;
+    if (!agentPending || requestId !== agentPending.requestId) return;
+    const progress = event.event || {};
+    const text = agentPhaseText(progress);
+    agentPending.phaseText = text;
+    agentShowStatus(text);
+}
+
+/* ---- 按钮绑定 ---- */
+
+if ($("kbAgentAlert")) {
+    $("kbAgentAlert").addEventListener("click", agentHideAlert);
+}
+
+if ($("kbAgentOpen")) {
+    $("kbAgentOpen").addEventListener("click", agentOpenPage);
+}
+document.querySelectorAll(".agent-tab").forEach(node => {
+    node.addEventListener("click", () => agentShowTab(node.dataset.agentTab));
+});
+if ($("kbAgentNew")) $("kbAgentNew").addEventListener("click", agentShowCreate);
+if ($("kbAgentCreateClose")) $("kbAgentCreateClose").addEventListener("click", agentShowPicker);
+if ($("kbAgentCreateGo")) $("kbAgentCreateGo").addEventListener("click", agentCreateFromTemplate);
+if ($("kbAgentCopyCurrent")) $("kbAgentCopyCurrent").addEventListener("click", agentCopyCurrent);
+if ($("kbAgentSwitch")) {
+    $("kbAgentSwitch").addEventListener("click", () => {
+        if (agentPending) { setNote("kbAgentNote", t("input.agent.stopFirst")); return; }
+        agentShowPicker();
+    });
+}
+if ($("kbAgentRename")) $("kbAgentRename").addEventListener("click", agentBeginRename);
+if ($("kbAgentNameSave")) $("kbAgentNameSave").addEventListener("click", agentSaveRename);
+if ($("kbAgentNameCancel")) $("kbAgentNameCancel").addEventListener("click", agentCancelRename);
+if ($("kbAgentSend")) $("kbAgentSend").addEventListener("click", agentSend);
+if ($("kbAgentCancel")) $("kbAgentCancel").addEventListener("click", agentStop);
+if ($("kbAgentPreviewJump")) {
+    $("kbAgentPreviewJump").addEventListener("click", agentJumpToPreview);
+}
+if ($("kbAgentInteractionsCopy")) {
+    $("kbAgentInteractionsCopy").addEventListener("click", () => {
+        if (!agentInteractions.length) return;
+        call("copyText", JSON.stringify(agentInteractions, null, 2));
+        setNote("kbAgentPreviewNote", t("input.agent.interactionCopied"));
+    });
+}
+if ($("kbAgentInteractionsClear")) {
+    $("kbAgentInteractionsClear").addEventListener("click", () => {
+        agentInteractions = [];
+        agentSentInteractions = null;
+        agentRenderInteractions();
+        setNote("kbAgentPreviewNote", t("input.agent.interactionCleared"));
+    });
+}
+if ($("kbAgentCompact")) {
+    $("kbAgentCompact").addEventListener("click", () => {
+        if (!agentDraft || agentPending) return;
+        setNote("kbAgentNote", t("input.agent.compacting"));
+        call("compactKeyboardAgentSession", JSON.stringify({ draftId: agentDraft.draftId }));
+    });
+}
+if ($("kbAgentUndo")) {
+    $("kbAgentUndo").addEventListener("click", () => {
+        if (!agentDraft) return;
+        call("undoKeyboardDraftById", JSON.stringify({
+            draftId: agentDraft.draftId, baseRev: agentDraft.rev,
+        }));
+    });
+}
+if ($("kbAgentInstall")) {
+    $("kbAgentInstall").addEventListener("click", () => {
+        if (!agentDraft) return;
+        setNote("kbAgentPreviewNote", t("input.agent.thinking"));
+        call("installKeyboardDraftById", JSON.stringify({
+            draftId: agentDraft.draftId, rev: agentDraft.rev,
+        }));
+    });
+}
+if ($("kbAgentExport")) {
+    $("kbAgentExport").addEventListener("click", () => {
+        if (!agentDraft) return;
+        setNote("kbAgentPreviewNote", t("input.agent.exporting"));
+        call("exportKeyboardDraftById", JSON.stringify({
+            draftId: agentDraft.draftId, rev: agentDraft.rev,
+        }));
+    });
+}
+if ($("kbAgentInput")) {
+    $("kbAgentInput").addEventListener("keydown", event => {
+        if ((event.ctrlKey || event.metaKey) && event.key === "Enter" && !event.isComposing) {
+            event.preventDefault();
+            agentSend();
+        }
+    });
+}
+if ($("kbAgentJumpLatest")) {
+    const jump = $("kbAgentJumpLatest").querySelector("button");
+    if (jump) jump.addEventListener("click", () => {
+        agentAutoScroll = true;
+        agentScrollToLatest(true);
+        $("kbAgentJumpLatest").hidden = true;
+    });
+}
+function agentTrackScroll() {
+    if (!$("kbAgentLog") || !agentDraft) return;
+    const near = agentNearBottom();
+    agentAutoScroll = near;
+    if ($("kbAgentJumpLatest")) $("kbAgentJumpLatest").hidden = near;
+}
+if ($("kbAgentLog")) $("kbAgentLog").addEventListener("scroll", agentTrackScroll, { passive: true });
+if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+    window.addEventListener("scroll", agentTrackScroll, { passive: true });
+}
+
+if ($("agentProviderSave")) {
+    $("agentProviderSave").addEventListener("click", () => {
+        const typed = $("agentApiKey") ? $("agentApiKey").value.trim() : "";
+        // 预填的是掩码，不是新密钥；原样保留 = keep。
+        const key = typed === agentKeyPreview ? "" : typed;
+        agentSaveProvider(key ? "replace" : "keep", key);
+    });
+}
+if ($("agentProviderSelectButton")) {
+    $("agentProviderSelectButton").addEventListener("click", () =>
+        agentPickerToggle("agentProviderSelectButton", "agentProviderSelectMenu"));
+}
+if ($("agentProviderDelete")) {
+    $("agentProviderDelete").addEventListener("click", () => {
+        const id = agentEditingProviderId;
+        if (!id) return;
+        showKbConfirm(t("input.agent.deleteProviderConfirm"), () => {
+            if (typeof BRIDGE.deleteAgentProvider === "function") {
+                BRIDGE.deleteAgentProvider(id, token);
+            }
+        }, t("input.agent.deleteProvider"));
+    });
+}
+if ($("agentKeyClear")) {
+    $("agentKeyClear").addEventListener("click", () => {
+        showKbConfirm(t("input.agent.clearKeyConfirm"), () => {
+            agentSaveProvider("clear", "");
+            if ($("agentApiKey")) $("agentApiKey").value = "";
+        }, t("input.agent.clearKey"));
+    });
+}
+if ($("agentProviderTest")) {
+    $("agentProviderTest").addEventListener("click", agentTestProvider);
+}
+if ($("agentApiKey")) {
+    // 预填的是掩码：获焦全选，输入新 key 时直接整段替换。
+    $("agentApiKey").addEventListener("focus", () => {
+        if ($("agentApiKey").value === agentKeyPreview) $("agentApiKey").select();
+    });
+}
+if ($("agentPresetButton")) {
+    $("agentPresetButton").addEventListener("click", () =>
+        agentPickerToggle("agentPresetButton", "agentPresetMenu"));
+}
+if ($("agentProtocolButton")) {
+    $("agentProtocolButton").addEventListener("click", () =>
+        agentPickerToggle("agentProtocolButton", "agentProtocolMenu"));
+}
+if ($("agentModelPickButton")) {
+    $("agentModelPickButton").addEventListener("click", () =>
+        agentPickerToggle("agentModelPickButton", "agentModelPickMenu"));
+}
+if ($("agentModelAdd")) {
+    $("agentModelAdd").addEventListener("click", () => {
+        agentProviderModels.push("");
+        agentRenderModelPick();
+        const inputs = document.querySelectorAll("#agentModelList input");
+        const last = inputs[inputs.length - 1];
+        if (last && last.focus) last.focus();
+        agentMarkDirty();
+    });
+}
+["agentBaseUrl", "agentContext", "agentMaxOutput", "agentApiKey", "agentProviderName"]
+    .forEach(id => {
+        const el = $(id);
+        if (el) el.addEventListener("input", () => {
+            agentMarkDirty();
+            if (id === "agentBaseUrl") {
+                agentSyncKeyOrigin();
+                agentRenderProviderPresets();
+            }
+            if (id === "agentApiKey") {
+                const value = $("agentApiKey") ? $("agentApiKey").value.trim() : "";
+                agentKeyTypedOrigin = value
+                    ? agentOriginOf($("agentBaseUrl") ? $("agentBaseUrl").value : "")
+                    : "";
+            }
+        });
+    });
+if ($("kbAgentModelSelectButton")) {
+    $("kbAgentModelSelectButton").addEventListener("click", () =>
+        agentPickerToggle("kbAgentModelSelectButton", "kbAgentModelSelectMenu"));
+}
+// 自绘菜单点空白处收起；点按钮/菜单本身由各自 handler 处理。
+document.addEventListener("click", (event) => {
+    const target = event.target;
+    if (target && target.closest && target.closest(".agent-pick, .agent-menu")) return;
+    document.querySelectorAll(".agent-menu").forEach(node => { node.hidden = true; });
+    document.querySelectorAll(".agent-pick").forEach(node =>
+        node.setAttribute("aria-expanded", "false"));
+});
+
+/* 通用确认框状态（自绘，禁用原生 confirm/alert——见 AGENTS.md）。 */
+let kbConfirmOkAction = null;
+let kbConfirmCancelAction = null;
+function showKbConfirm(message, onOk, okLabel, onCancel) {
+    const modal = $("kbConfirmModal");
+    // 缺少弹层时终止操作（此前直接执行 onOk，等于无提示删除）。
+    if (!modal) return;
+    $("kbConfirmTitle").textContent = t("input.keyboards.confirmTitle");
+    $("kbConfirmMessage").textContent = message;
+    $("kbConfirmOk").textContent = okLabel || t("common.confirm");
+    $("kbConfirmCancel").textContent = t("common.cancel");
+    kbConfirmOkAction = onOk || null;
+    kbConfirmCancelAction = onCancel || null;
+    modal.hidden = false;
+}
+function closeKbConfirm(runAction) {
+    const action = runAction ? kbConfirmOkAction : kbConfirmCancelAction;
+    kbConfirmOkAction = null;
+    kbConfirmCancelAction = null;
+    const modal = $("kbConfirmModal");
+    if (modal) modal.hidden = true;
+    if (action) action();
+}
+$("kbConfirmOk").addEventListener("click", () => closeKbConfirm(true));
+$("kbConfirmCancel").addEventListener("click", () => closeKbConfirm(false));
+$("kbConfirmMask").addEventListener("click", () => closeKbConfirm(false));
+
+const kbAddonRestoreBtn = $("kbAddonRestore");
+if (kbAddonRestoreBtn) {
+    kbAddonRestoreBtn.addEventListener("click", () => {
+        setNote("kbAddonNote", t("input.keyboards.restoring"));
+        call("restoreBundledKeyboards");
+    });
+}
+
 /** 键盘选择（验收 2026-09-24）：菜单模式勾选 + 快捷切换对。真相源在
  *  键盘 localStorage、经 pushStores 镜像原生（备份走原生）；保存写同一
  *  镜像（saveKeyboardSelection），键盘 hello 的 pullStores 按 rev 落地。 */
@@ -4096,7 +6572,13 @@ function selectedMenuModes(state) {
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed) && parsed.length) return parsed.filter(x => typeof x === "string");
     } catch (_) { /* unset */ }
-    return DEFAULT_MENU_MODES.slice();
+    // 与键盘页的默认菜单同源：没有镜像时，已装且可用的外挂也默认
+    // 勾选；否则设置页拖一次排序会把外挂从菜单里保存掉。
+    const base = DEFAULT_MENU_MODES.slice();
+    keyboardCatalog(state).forEach(kb => {
+        if (kb.addon && !kb.unavailable && !base.includes(kb.id)) base.push(kb.id);
+    });
+    return base;
 }
 
 function selectedQuickPair(state) {
@@ -4111,13 +6593,39 @@ function selectedQuickPair(state) {
 /** 排序真相源（评审 P1 修正）：键盘长按菜单/快捷设置拖拽共用的全序是
  *  feelime_mode_order（键盘侧 orderedModeNames：已知项过滤 + 未列补齐）。
  *  这里做同语义展开；无存序时回 null（渲染落目录序）。 */
+function keyboardCatalog(state) {
+    const items = state && state.keyboards && Array.isArray(state.keyboards.items)
+        ? state.keyboards.items.filter(k => k && typeof k.id === "string") : [];
+    if (items.length) return items;
+    return KEYBOARD_MODES.map(([id, label]) => ({
+        id, addon: false, mode: id,
+        name: { zh: label, en: label }, short: { zh: label, en: label },
+        schemes: [], unavailable: "",
+    }));
+}
+
+function keyboardName(kb) {
+    const name = kb.name || {};
+    return (uiLocale === "en" ? name.en : name.zh) || kb.id;
+}
+
+function keyboardDetail(kb) {
+    if (!kb.addon) return "";
+    const version = kb.versionName || (kb.versionCode ? "v" + kb.versionCode : "");
+    const source = kb.source === "bundled" ? t("input.keyboards.sourceBundled") : t("input.keyboards.sourceExternal");
+    const sig = kb.signature === "valid" ? t("input.keyboards.signed")
+        : (kb.signature === "invalid" ? t("input.keyboards.sigInvalid") : "");
+    return [version, source, sig].filter(Boolean).join(" · ");
+}
+
 function selectedModeOrder(state) {
     const raw = (state.keyboards && state.keyboards.modeOrder) || "";
     try {
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed) && parsed.length) {
-            const known = parsed.filter(id => KEYBOARD_MODES.some(([m]) => m === id));
-            KEYBOARD_MODES.forEach(([id]) => { if (!known.includes(id)) known.push(id); });
+            const catalog = keyboardCatalog(state);
+            const known = parsed.filter(id => catalog.some(k => k.id === id));
+            catalog.forEach(k => { if (!known.includes(k.id)) known.push(k.id); });
             return known;
         }
     } catch (_) { /* unset */ }
@@ -4130,21 +6638,18 @@ function renderKeyboards(state) {
     if (kbRowDragActive) { kbPendingState = state; return; }
     const host = $("kbModeList");
     if (!host) return;
+    const catalog = keyboardCatalog(state);
     const selected = selectedMenuModes(state);
+    const currentId = (state.keyboards && state.keyboards.currentId) || "";
     host.textContent = "";
-    // 排序能力（2026-09-26 用户反馈；评审 P1 修正真相源）：行序 =
-    // feelime_mode_order（长按菜单与键盘快捷设置拖拽共用），勾选只决定
-    // 谁进菜单。上下移重排全序并即时保存。行是 div 包 label：按钮放在
-    // label 外，点按钮不会带翻勾选框。
-    const ordered = selectedModeOrder(state) || KEYBOARD_MODES.map(([id]) => id);
+    const ordered = selectedModeOrder(state) || catalog.map(k => k.id);
     ordered.forEach((id) => {
-        const found = KEYBOARD_MODES.find(([modeId]) => modeId === id);
-        const label = found ? found[1] : id;
+        const kb = catalog.find(k => k.id === id);
+        if (!kb) return;
         const row = document.createElement("div");
         row.className = "row switch-row keyboard-choice-row";
         const btns = document.createElement("span");
         btns.className = "kb-order-btns";
-        // 拖动把手（用户验收二轮拍板：箭头按钮移除，拖动是唯一排序方式）。
         const drag = document.createElement("button");
         drag.type = "button";
         drag.className = "btn small kb-drag";
@@ -4158,30 +6663,64 @@ function renderKeyboards(state) {
         const text = document.createElement("span");
         text.className = "row-label";
         const main = document.createElement("span");
-        main.textContent = label;
+        main.textContent = keyboardName(kb);
         text.append(main);
+        const detail = keyboardDetail(kb);
+        if (detail) {
+            const small = document.createElement("small");
+            small.textContent = detail;
+            text.append(small);
+        }
+        if (kb.unavailable) {
+            const small = document.createElement("small");
+            small.className = "warn";
+            small.textContent = t("input.keyboards.unavailable." + kb.unavailable) ||
+                t("input.keyboards.unavailable.default");
+            text.append(small);
+        }
+        row.append(btns);
+        // 用户裁定（2026-11-23）：删除按钮放在名称后面。行内不再放
+        // 「设为当前」（切键盘走长按菜单/快捷切换键即可）。
+        let remove = null;
+        if (kb.addon) {
+            remove = document.createElement("button");
+            remove.type = "button";
+            remove.className = "btn small danger";
+            remove.textContent = t("input.keyboards.remove");
+            remove.addEventListener("click", () => {
+                showKbConfirm(
+                    t("input.keyboards.removeConfirm", { name: keyboardName(kb) }),
+                    () => {
+                        call("deleteKeyboardAddon", kb.id.substring(kb.id.indexOf(":") + 1));
+                        setNote("keyboardsNote", t("input.keyboards.removed"));
+                    },
+                    t("input.keyboards.remove"),
+                );
+            });
+        }
         const box = document.createElement("input");
         box.type = "checkbox";
         box.id = "kbMode_" + id;
         box.className = "toggle";
         box.dataset.kbMode = id;
-        box.checked = selected.includes(id);
+        box.checked = selected.includes(id) || id === currentId;
+        box.disabled = id === currentId;
         box.addEventListener("change", () => saveKeyboardSelectionFromUi());
         const avatar = document.createElement("span");
         avatar.className = "keyboard-avatar";
         avatar.setAttribute("aria-hidden", "true");
-        avatar.textContent = ({direct:"En",pinyin:"拼","double-pinyin":"双",t9:"九",stroke:"笔",flypy:"形",handwriting:"手",french:"Fr",russian:"Ру",japanese:"あ"})[id] || label.slice(0, 1);
-        lab.append(avatar, text, box);
+        avatar.textContent = ({direct:"En",pinyin:"拼","double-pinyin":"双",t9:"九",stroke:"笔",flypy:"形",handwriting:"手",french:"Fr",russian:"Ру",japanese:"あ"})[id] || keyboardName(kb).slice(0, 1);
+        lab.append(avatar, text);
+        if (remove) lab.append(remove);
+        lab.append(box);
         row.classList.toggle("enabled", box.checked);
         box.addEventListener("change", () => row.classList.toggle("enabled", box.checked));
-        row.append(lab, btns);
+        row.append(lab);
         host.append(row);
     });
     if ($("keyboardEnabledCount")) $("keyboardEnabledCount").textContent = String(selected.length);
     renderQuickPairSelects(state);
 }
-
-
 
 /** 拖动重排（≡ 把手）：pointer capture 跟手，拖动行中心越过相邻行中心
  *  即让位（insertBefore 实时换位），松手按 DOM 序保存——与 ↑↓/勾选共
@@ -4237,20 +6776,24 @@ function beginKbRowDrag(e, row, handle) {
 }
 
 function renderQuickPairSelects(state) {
+    const catalog = keyboardCatalog(state);
     const selected = selectedMenuModes(state);
     const pair = selectedQuickPair(state);
+    const enabled = catalog.filter(k => selected.includes(k.id));
     [$("quickPairA"), $("quickPairB")].forEach((sel, slot) => {
         if (!sel) return;
         sel.textContent = "";
-        KEYBOARD_MODES.forEach(([id, label]) => {
-            if (!selected.includes(id)) return;
+        enabled.forEach(kb => {
             const option = document.createElement("option");
-            option.value = id;
-            option.textContent = label;
+            option.value = kb.id;
+            option.textContent = keyboardName(kb);
             sel.append(option);
         });
-        if (!selected.includes(pair[slot])) sel.value = selected[0] || "";
-        else sel.value = pair[slot];
+        if (!enabled.some(kb => kb.id === pair[slot])) {
+            sel.value = enabled[0] ? enabled[0].id : "";
+        } else {
+            sel.value = pair[slot];
+        }
         if (sel.dataset.bound !== "1") {
             sel.dataset.bound = "1";
             sel.addEventListener("change", () => saveKeyboardSelectionFromUi());
@@ -4274,7 +6817,6 @@ function saveKeyboardSelectionFromUi() {
     // 全序（含未勾项）落 feelime_mode_order——长按菜单/快捷设置拖拽的
     // 共用真相源；勾选集落 feelime_menu_modes。
     call("saveKeyboardSelection", JSON.stringify(modes), JSON.stringify(pair.slice(0, 2)), JSON.stringify(order));
-    renderQuickPairSelects({ keyboards: { menuModes: JSON.stringify(modes), quickPair: JSON.stringify(pair.slice(0, 2)), modeOrder: JSON.stringify(order) } });
     setNote("keyboardsNote", t("input.keyboards.saved"));
 }
 
@@ -4971,7 +7513,6 @@ $("btnAddTile").addEventListener("click", () => call("addImeTile"));
 $("btnMic").addEventListener("click", () => call("requestMic"));
 $("uiLanguage").addEventListener("change", event => setUiLanguage(event.target.value));
 $("dpScheme").addEventListener("change", event => call("setDoublePinyinScheme", event.target.value));
-$("kbLayout").addEventListener("change", event => call("setKbLayout", event.target.value));
 
 // 输入测试框（验收反馈）：多行 textarea 随内容自适应增高，键盘弹出
 // 窗口压缩时也完整可见；min-height 兜底 rows=4 的初始高度。

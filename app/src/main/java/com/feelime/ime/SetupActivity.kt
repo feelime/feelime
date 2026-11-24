@@ -87,6 +87,8 @@ class SetupActivity : AppCompatActivity() {
     private var debugFixturesSliver: android.widget.Button? = null
     private var fixturesCollapsed = false
     private var pendingModelImportId: String? = null
+    /** AI 草稿导出：系统文件选择器打开期间保存操作 ID，回调时归属校验。 */
+    private var pendingDraftExportOperation: String? = null
 
     /** The system picker can cover this Activity without pausing it. Observe
      * the secure setting so the status card is refreshed as soon as the user
@@ -136,6 +138,24 @@ class SetupActivity : AppCompatActivity() {
         ActivityResultContracts.OpenDocument(),
     ) { uri: Uri? ->
         if (uri != null) bridge.installKeyboardFromUri(uri)
+    }
+
+    /** 独立键盘包（可加载键盘）：与键盘热更 zip 是两条链路，绝不能混。 */
+    private val keyboardAddonDocumentLauncher = registerForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri: Uri? ->
+        if (uri != null) bridge.installKeyboardAddonFromUri(uri)
+    }
+
+    /** AI 草稿导出：CreateDocument 的 URI 回调直接写已经校验过的 zip
+     *  字节；取消时不产生安装记录。 */
+    private val keyboardDraftCreateLauncher = registerForActivityResult(
+        ActivityResultContracts.CreateDocument("application/zip"),
+    ) { uri: Uri? ->
+        val operation = pendingDraftExportOperation ?: ""
+        pendingDraftExportOperation = null
+        if (uri != null) bridge.writeKeyboardDraftToUri(uri, operation)
+        else bridge.discardPendingDraftExport(operation)
     }
 
     /** ACTION_OPEN_DOCUMENT for importing a rime .dict.yaml lexicon
@@ -260,6 +280,9 @@ class SetupActivity : AppCompatActivity() {
         // 态——这里也扫一遍（幂等，prefs 无 installing 标记即 no-op）。
         com.feelime.ime.engine.BaseDictInstaller.sweepPending(this)
         pendingModelImportId = savedInstanceState?.getString(KEY_PENDING_MODEL_IMPORT_ID)
+        pendingDraftExportOperation = savedInstanceState?.getString(
+            KEY_PENDING_DRAFT_EXPORT_OP,
+        )
         rootLayout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(ContextCompat.getColor(this@SetupActivity, R.color.feelime_bg))
@@ -358,6 +381,11 @@ class SetupActivity : AppCompatActivity() {
             // shouldOverrideUrlLoading 锁死，FromFileURLs 保持 false。
             settings.allowFileAccess = true
             settings.allowFileAccessFromFileURLs = false
+            // 设置页是 file:// 资产：WebView 的缓存按 URL 命中，APK 升级
+            // 后同一 URL 可能继续返回旧 JS（ace 验收现场：release 旧包与
+            // dev 新包混淆，删除按钮顺序对不上）。页面入口和每个子资源
+            // 都带安装时间戳版本，升级后必换 URL；这里再禁一层缓存。
+            settings.cacheMode = android.webkit.WebSettings.LOAD_NO_CACHE
             webViewClient = object : WebViewClient() {
                 override fun shouldInterceptRequest(
                     view: WebView?, request: android.webkit.WebResourceRequest?,
@@ -426,7 +454,12 @@ class SetupActivity : AppCompatActivity() {
             }
         }
         webView.addJavascriptInterface(bridge, BRIDGE_NAME)
-        webView.loadUrl("file:///android_asset/settings/index.html")
+        val assetVersion = runCatching {
+            packageManager.getPackageInfo(packageName, 0).lastUpdateTime
+        }.getOrDefault(0L)
+        webView.loadUrl(
+            "file:///android_asset/settings/index.html?v=$assetVersion",
+        )
         rootLayout.addView(webView, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f,
         ))
@@ -594,6 +627,7 @@ class SetupActivity : AppCompatActivity() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         outState.putString(KEY_PENDING_MODEL_IMPORT_ID, pendingModelImportId)
+        outState.putString(KEY_PENDING_DRAFT_EXPORT_OP, pendingDraftExportOperation)
         super.onSaveInstanceState(outState)
     }
 
@@ -751,6 +785,40 @@ class SetupActivity : AppCompatActivity() {
                         "application/octet-stream",
                     ))
                 }.onFailure { Log.w(TAG, "keyboard package picker launch dropped", it) }
+            }
+        }
+
+        override fun openKeyboardAddonDocument() {
+            if (!canTouchWebView()) return
+            runOnUiThread {
+                if (!canTouchWebView()) return@runOnUiThread
+                runCatching {
+                    keyboardAddonDocumentLauncher.launch(arrayOf(
+                        "application/zip",
+                        "application/x-zip-compressed",
+                        "application/octet-stream",
+                    ))
+                }.onFailure { Log.w(TAG, "keyboard addon picker launch dropped", it) }
+            }
+        }
+
+        override fun createKeyboardDraftDocument(name: String, operationId: String) {
+            if (!canTouchWebView()) {
+                bridge.discardPendingDraftExport(operationId)
+                return
+            }
+            runOnUiThread {
+                if (!canTouchWebView()) {
+                    bridge.discardPendingDraftExport(operationId)
+                    return@runOnUiThread
+                }
+                pendingDraftExportOperation = operationId
+                runCatching { keyboardDraftCreateLauncher.launch(name) }
+                    .onFailure {
+                        Log.w(TAG, "keyboard draft export picker launch dropped", it)
+                        pendingDraftExportOperation = null
+                        bridge.discardPendingDraftExport(operationId)
+                    }
             }
         }
 
@@ -1169,6 +1237,8 @@ class SetupActivity : AppCompatActivity() {
         private const val SHORTCUT_ID = "ime-picker"
         private const val KEY_PENDING_MODEL_IMPORT_ID =
             "com.feelime.ime.pending_model_import_id"
+        private const val KEY_PENDING_DRAFT_EXPORT_OP =
+            "com.feelime.ime.pending_draft_export_op"
         const val BRIDGE_NAME = "Native"
     }
 }

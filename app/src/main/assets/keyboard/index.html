@@ -5,6 +5,9 @@
     <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
     <title>Feelime Keyboard</title>
     <link rel="stylesheet" href="keyboard.css?v=__KB_VERSION__">
+    <!-- v2 直出键盘共用键面：同源精确路由由 KeyboardAssetStore 从 APK
+         提供，热更包不携带（两处必须永远同版本）。 -->
+    <link rel="stylesheet" href="/addon-face/direct-layout-v2.css?v=__KB_VERSION__">
 </head>
 <body>
 <main id="softKeyboard" aria-label="Feelime HTML keyboard">
@@ -460,6 +463,7 @@
     <div id="toast" role="status"></div>
 </main>
 <script>window.__feelimeES = 0;</script>
+<script src="/addon-face/direct-layout-v2.js?v=__KB_VERSION__"></script>
 <script src="keyboard.js?v=__KB_VERSION__"></script>
 <!-- #90 旧 WebView（出厂 Chromium <80：Android 9/10、BOOX 类）在解析
      期拒绝 ES2020 语法，keyboard.js 整文件不执行且不报可捕获错误——

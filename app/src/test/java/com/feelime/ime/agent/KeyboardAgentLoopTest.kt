@@ -1,0 +1,268 @@
+package com.feelime.ime.agent
+
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class KeyboardAgentLoopTest {
+
+    private fun provider() = AgentProvider(
+        baseUrl = "https://api.example.com/v1",
+        model = "demo",
+        contextSize = 8192,
+        maxOutput = 1024,
+        hasKey = true,
+    )
+
+    private fun draft(): KeyboardDraft = KeyboardDraft(
+        draftId = "draft-loop",
+        rev = 3,
+        nameZh = "测试",
+        nameEn = "Test",
+        shortZh = "测",
+        shortEn = "T",
+        versionCode = 1,
+        layout = JSONObject().put("formatVersion", 2).put(
+            "rows",
+            JSONArray().put(
+                JSONObject().put("id", "r1").put(
+                    "keys",
+                    JSONArray().put(
+                        JSONObject().put("id", "thanks").put("label", "谢谢")
+                            .put("tap", JSONObject().put("type", "text").put("text", "谢谢")),
+                    ),
+                ),
+            ),
+        ),
+        undo = null,
+    )
+
+    private fun toolCall(id: String, name: String, arguments: String): JSONObject =
+        JSONObject().put("role", "assistant").put("content", JSONObject.NULL).put(
+            "tool_calls",
+            JSONArray().put(
+                JSONObject().put("id", id).put("type", "function").put(
+                    "function",
+                    JSONObject().put("name", name).put("arguments", arguments),
+                ),
+            ),
+        )
+
+    private fun textMessage(text: String): JSONObject =
+        JSONObject().put("role", "assistant").put("content", text)
+
+    @Test
+    fun toolLoopAppliesOpsAndFoldsOneRevision() {
+        val ops = """[{"op":"setBinding","keyId":"thanks","gesture":"up","value":{"type":"text","text":"谢啦"}}]"""
+        val replies = ArrayDeque<JSONObject>()
+        replies.add(toolCall("c1", "apply_ops", """{"ops":$ops}"""))
+        replies.add(textMessage("已把上滑改成谢啦"))
+        val seen = ArrayList<JSONArray>()
+        val turn = KeyboardAgent.runTurn(
+            provider(), "sk-test", draft(), "把谢谢的上滑改成谢啦",
+            AgentSession.empty(draft().draftId), null,
+            postOverride = { messages ->
+                seen.add(JSONArray(messages.toString()))
+                replies.removeFirst()
+            },
+        )
+        assertEquals("已把上滑改成谢啦", turn.reply)
+        assertEquals(1, turn.applied)
+        assertEquals(4, turn.draft.rev)
+        assertNotNull(turn.draft.undo)
+        val key = turn.draft.layout.getJSONArray("rows").getJSONObject(0)
+            .getJSONArray("keys").getJSONObject(0)
+        assertEquals("谢啦", key.getJSONObject("up").getString("text"))
+        assertEquals(2, seen.size)
+        val toolMsg = seen[1].getJSONObject(seen[1].length() - 1)
+        assertEquals("tool", toolMsg.getString("role"))
+        assertEquals("c1", toolMsg.getString("tool_call_id"))
+        assertTrue(JSONObject(toolMsg.getString("content")).getBoolean("ok"))
+    }
+
+    @Test
+    fun unknownToolErrorGoesBackToModelWithoutChangingDraft() {
+        val replies = ArrayDeque<JSONObject>()
+        replies.add(toolCall("c1", "run_shell", "{}"))
+        replies.add(textMessage("这个我做不到"))
+        val seen = ArrayList<JSONArray>()
+        val turn = KeyboardAgent.runTurn(
+            provider(), "sk-test", draft(), "随便",
+            AgentSession.empty(draft().draftId), null,
+            postOverride = { messages ->
+                seen.add(JSONArray(messages.toString()))
+                replies.removeFirst()
+            },
+        )
+        assertEquals(0, turn.applied)
+        assertEquals(3, turn.draft.rev)
+        assertEquals("这个我做不到", turn.reply)
+        val toolMsg = seen[1].getJSONObject(seen[1].length() - 1)
+        assertTrue(JSONObject(toolMsg.getString("content")).has("error"))
+    }
+
+    @Test
+    fun toolsUnsupportedErrorRetriesOnceWithoutToolFields() {
+        val calls = ArrayList<JSONArray>()
+        val turn = KeyboardAgent.runTurn(
+            provider(), "sk-test", draft(), "你好",
+            AgentSession.empty(draft().draftId), null,
+            postOverride = { messages ->
+                calls.add(JSONArray(messages.toString()))
+                if (calls.size == 1) throw AgentException("HTTP_400", "bad request")
+                textMessage("收到")
+            },
+        )
+        assertEquals("收到", turn.reply)
+        assertEquals(2, calls.size)
+        assertTrue(!KeyboardAgent.buildRequestBody(provider(), JSONArray(), false)
+            .has("tools"))
+    }
+
+    @Test
+    fun fencedProtocolJsonIsStillApplied() {
+        val fenced = "```json\n" + """{"protocol":1,"baseRev":3,"reply":"已改","ops":[{"op":"setBinding","keyId":"thanks","gesture":"up","value":{"type":"text","text":"谢啦"}}]}""" + "\n```"
+        val turn = KeyboardAgent.runTurn(
+            provider(), "sk-test", draft(), "改上滑",
+            AgentSession.empty(draft().draftId), null,
+            postOverride = { textMessage(fenced) },
+        )
+        assertEquals("已改", turn.reply)
+        assertEquals(1, turn.applied)
+        assertEquals(4, turn.draft.rev)
+    }
+
+    @Test
+    fun repairAfterToolResultsKeepsTheCurrentRequest() {
+        val calls = ArrayList<JSONArray>()
+        val turn = KeyboardAgent.runTurn(
+            provider(), "sk-test", draft(), "保留这句话",
+            AgentSession.empty(draft().draftId), null,
+            postOverride = { messages ->
+                calls.add(JSONArray(messages.toString()))
+                when (calls.size) {
+                    1 -> {
+                        val list = JSONArray()
+                        for (i in 0 until 6) {
+                            list.put(
+                                JSONObject().put("id", "c$i").put("type", "function").put(
+                                    "function",
+                                    JSONObject().put("name", "get_layout")
+                                        .put("arguments", "{}"),
+                                ),
+                            )
+                        }
+                        JSONObject().put("role", "assistant")
+                            .put("content", JSONObject.NULL).put("tool_calls", list)
+                    }
+                    2 -> textMessage("{\"protocol\":1,\"ops\":[}")
+                    else -> textMessage("好的")
+                }
+            },
+        )
+        assertEquals("好的", turn.reply)
+        assertEquals(3, calls.size)
+        assertTrue(calls[2].toString().contains("保留这句话"))
+    }
+
+    @Test
+    fun replacingWithTheSameNormalizedLayoutKeepsRevisionAndUndo() {
+        val base = draft()
+        val normalized = com.feelime.ime.engine.DirectKeyboardLayout.validate(base.layout)
+        val args = JSONObject().put(
+            "layout",
+            JSONObject().put("formatVersion", 2).put("rows", normalized),
+        ).toString()
+        val replies = ArrayDeque<JSONObject>()
+        replies.add(toolCall("c1", "replace_layout", args))
+        replies.add(textMessage("没变化"))
+        val turn = KeyboardAgent.runTurn(
+            provider(), "sk-test", base, "和现在一样",
+            AgentSession.empty(base.draftId), null,
+            postOverride = { replies.removeFirst() },
+        )
+        assertEquals(3, turn.draft.rev)
+        assertEquals(0, turn.applied)
+        assertEquals(null, turn.draft.undo)
+    }
+
+    @Test
+    fun requestCarriesToolDefinitionsAndAllowedChoice() {
+        val body = KeyboardAgent.buildRequestBody(provider(), JSONArray())
+        assertEquals("auto", body.getString("tool_choice"))
+        assertEquals(3, body.getJSONArray("tools").length())
+    }
+
+    @Test
+    fun anthropicRequestFlattensSystemToolsAndToolResults() {
+        val messages = JSONArray()
+            .put(JSONObject().put("role", "system").put("content", "SYS"))
+            .put(JSONObject().put("role", "user").put("content", "hi"))
+            .put(
+                JSONObject().put("role", "assistant").put("content", JSONObject.NULL)
+                    .put(
+                        "tool_calls",
+                        JSONArray().put(
+                            JSONObject().put("id", "c1").put("type", "function")
+                                .put(
+                                    "function",
+                                    JSONObject().put("name", "get_layout")
+                                        .put("arguments", "{\"x\":1}"),
+                                ),
+                        ),
+                    ),
+            )
+            .put(
+                JSONObject().put("role", "tool").put("tool_call_id", "c1")
+                    .put("content", "ok"),
+            )
+            .put(JSONObject().put("role", "user").put("content", "next"))
+        val body = KeyboardAgent.buildAnthropicRequestBody(
+            provider().copy(protocol = AgentProviderStore.PROTOCOL_ANTHROPIC),
+            messages,
+        )
+        assertEquals("SYS", body.getString("system"))
+        assertEquals("auto", body.getJSONObject("tool_choice").getString("type"))
+        assertEquals("get_layout", body.getJSONArray("tools")
+            .getJSONObject(0).getString("name"))
+        assertNotNull(body.getJSONArray("tools")
+            .getJSONObject(0).getJSONObject("input_schema"))
+        val out = body.getJSONArray("messages")
+        // tool_result 与随后的 user 文本合并成一条 user，保持角色交替。
+        assertEquals(3, out.length())
+        assertEquals("user", out.getJSONObject(0).getString("role"))
+        val assistant = out.getJSONObject(1).getJSONArray("content")
+        assertEquals("tool_use", assistant.getJSONObject(0).getString("type"))
+        assertEquals("c1", assistant.getJSONObject(0).getString("id"))
+        val tail = out.getJSONObject(2).getJSONArray("content")
+        assertEquals("tool_result", tail.getJSONObject(0).getString("type"))
+        assertEquals("c1", tail.getJSONObject(0).getString("tool_use_id"))
+        assertEquals("next", tail.getJSONObject(1).getString("text"))
+    }
+
+    @Test
+    fun anthropicMessageNormalizesTextAndToolUse() {
+        val payload = JSONObject().put(
+            "content",
+            JSONArray()
+                .put(JSONObject().put("type", "text").put("text", "改好了"))
+                .put(
+                    JSONObject().put("type", "tool_use").put("id", "t1")
+                        .put("name", "replace_layout")
+                        .put("input", JSONObject().put("rows", JSONArray())),
+                ),
+        )
+        val message = KeyboardAgent.parseAnthropicMessage(payload)
+        assertEquals("改好了", message.getString("content"))
+        val call = message.getJSONArray("tool_calls").getJSONObject(0)
+        assertEquals("t1", call.getString("id"))
+        assertEquals("replace_layout", call.getJSONObject("function").getString("name"))
+        assertEquals(
+            "{\"rows\":[]}",
+            call.getJSONObject("function").getString("arguments"),
+        )
+    }
+}

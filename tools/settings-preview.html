@@ -216,15 +216,36 @@ async function fetchText(path) {
   if (!response.ok) throw new Error(path + ' (' + response.status + ')');
   return response.text();
 }
+const inlineSafe = text => text.replace(/<\/script/gi, '<\\/script');
+
 async function load() {
+  // 入口改成内联 document.write 之后不能再匹配字面 script 标签；
+  // 这里剥掉全部本地引导脚本，按真实依赖顺序注入同一组资产。
   const paths = [
-    ['../app/src/main/assets/settings/index.html', '../app/src/main/assets/settings/settings.css', '../app/src/main/assets/settings/settings.js'],
-    ['settings-preview-src/index.html', 'settings-preview-src/settings.css', 'settings-preview-src/settings.js'],
+    {
+      html: '../app/src/main/assets/settings/index.html',
+      css: '../app/src/main/assets/settings/settings.css',
+      js: '../app/src/main/assets/settings/settings.js',
+      data: '../app/src/main/assets/settings/dp-data.js',
+      faceCss: '../app/src/main/assets/addon-face/direct-layout-v2.css',
+      faceJs: '../app/src/main/assets/addon-face/direct-layout-v2.js',
+    },
+    {
+      html: 'settings-preview-src/index.html',
+      css: 'settings-preview-src/settings.css',
+      js: 'settings-preview-src/settings.js',
+      data: 'settings-preview-src/dp-data.js',
+      faceCss: 'addon-face/direct-layout-v2.css',
+      faceJs: 'addon-face/direct-layout-v2.js',
+    },
   ];
   let error;
-  for (const [htmlPath, cssPath, jsPath] of paths) {
+  for (const item of paths) {
     try {
-      const [html, css, js, dp] = await Promise.all([fetchText(htmlPath), fetchText(cssPath), fetchText(jsPath), fetchText(jsPath.replace(/settings\.js$/, "dp-data.js"))]);
+      const [html, css, js, data, faceCss, faceJs] = await Promise.all([
+        fetchText(item.html), fetchText(item.css), fetchText(item.js),
+        fetchText(item.data), fetchText(item.faceCss), fetchText(item.faceJs),
+      ]);
       // Keep this bridge-shaped preview usable as new native methods are added.
       const methods = [...js.matchAll(/\bcall\(\s*["']([A-Za-z0-9_]+)["']/g)].map(match => match[1]);
       methods.push('imeGestureSupport', 'imeInputFocused');
@@ -233,15 +254,30 @@ async function load() {
           window.PreviewBridge[method] = (...args) => log(method, args);
         }
       });
-      const source = html
-        .replace(/<link rel="stylesheet" href="settings\.css">/, () => '<style>' + css + '</style>')
-        .replace(/<script src="dp-data\.js"><\/script>/, () => '<script>' + dp + '<\/script>')
-        .replace(/<script src="settings\.js"><\/script>/,
-          () => '<script>window.Native=parent.PreviewBridge;<\/script><script>' + js + '<\/script>');
+      let source = html
+        .replace(/<script[\s\S]*?<\/script>/gi, '')
+        .replace(/<link[^>]*rel="stylesheet"[^>]*>/gi, '');
+      // 替换内容必须用函数返回：字符串替换会把 JS 里的 `$'`、`$&`
+      // 当成替换模式（settings.js 里真的有 `'$'`），生成的 srcdoc
+      // 直接语法错误。
+      source = source.replace('</head>', () =>
+        '<style>' + css + '</style><style>' + faceCss + '</style></head>');
+      source = source.replace('</body>', () =>
+        '<script>' + inlineSafe(data) + '<\/script>' +
+        '<script>' + inlineSafe(faceJs) + '<\/script>' +
+        '<script>window.Native=parent.PreviewBridge;<\/script>' +
+        '<script>' + inlineSafe(js) + '<\/script></body>');
       frame.srcdoc = source;
       frame.addEventListener('load', () => {
+        const win = frame.contentWindow;
+        if (!win || !win.FeelimeSettings) {
+          sourceStatus.textContent = '加载失败：settings.js 未执行';
+          return;
+        }
         sourceStatus.textContent = '已加载真实 settings 源';
-        frame.contentWindow.FeelimeSettings.onBridgeHello({ token, theme, uiLanguage: state.uiLanguage, uiLocale: locale });
+        win.FeelimeSettings.onBridgeHello({
+          token, theme, uiLanguage: state.uiLanguage, uiLocale: locale,
+        });
         pushState();
         showPage(currentPage);
         const focus = new URLSearchParams(location.search).get('focus');

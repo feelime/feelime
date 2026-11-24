@@ -6,8 +6,64 @@
 
 const fs = require('fs');
 const path = require('path');
+const zlib = require('zlib');
 const { KeyboardWorld, KEYBOARD_VERSION } = require('./mock_bridge_harness');
 require('./check_legacy_web'); // #90 legacy WebView 产物一致性 gate
+
+/** 读 zip 里的单个文本条目（layout/manifest）。测试直接吃随包产物，
+ *  避免手写 fixture 与生成器漂移。 */
+function zipEntryText(file, entryName) {
+    const buf = fs.readFileSync(file);
+    let eocd = -1;
+    for (let i = buf.length - 22; i >= Math.max(0, buf.length - 65557); i--) {
+        if (buf.readUInt32LE(i) === 0x06054b50) { eocd = i; break; }
+    }
+    if (eocd < 0) throw new Error('not a zip: ' + file);
+    const count = buf.readUInt16LE(eocd + 10);
+    let off = buf.readUInt32LE(eocd + 16);
+    for (let i = 0; i < count; i++) {
+        if (buf.readUInt32LE(off) !== 0x02014b50) throw new Error('bad central header');
+        const method = buf.readUInt16LE(off + 10);
+        const compSize = buf.readUInt32LE(off + 20);
+        const nameLen = buf.readUInt16LE(off + 28);
+        const extraLen = buf.readUInt16LE(off + 30);
+        const commentLen = buf.readUInt16LE(off + 32);
+        const localOff = buf.readUInt32LE(off + 42);
+        const name = buf.toString('utf8', off + 46, off + 46 + nameLen);
+        if (name === entryName) {
+            const lnameLen = buf.readUInt16LE(localOff + 26);
+            const lextraLen = buf.readUInt16LE(localOff + 28);
+            const start = localOff + 30 + lnameLen + lextraLen;
+            const data = buf.subarray(start, start + compSize);
+            const raw = method === 0 ? data : zlib.inflateRawSync(data);
+            return raw.toString('utf8');
+        }
+        off += 46 + nameLen + extraLen + commentLen;
+    }
+    throw new Error('entry not found: ' + entryName);
+}
+
+const BUNDLED_DIR = path.join(__dirname, '../../app/src/main/assets/keyboard-addons/bundled');
+const ADDON_P = JSON.parse(zipEntryText(
+    path.join(BUNDLED_DIR, 'org.feelime.group14.pinyin.zip'), 'layout.json'));
+const ADDON_DP = JSON.parse(zipEntryText(
+    path.join(BUNDLED_DIR, 'org.feelime.group14.doublepinyin.zip'), 'layout.json'));
+
+function keyboardPayload(desc) {
+    return { ...desc, id: 'addon:' + desc.id };
+}
+
+function catalogFor(...descs) {
+    return descs.map(desc => ({
+        id: 'addon:' + desc.id,
+        addon: true,
+        mode: desc.inputMode,
+        name: desc.name,
+        short: desc.short,
+        unavailable: '',
+    }));
+}
+
 
 // 语义化版本比较（En 常用表 3.73.79 重排后，跨版本断言需要分支）。
 function verAtLeast(version, want) {
@@ -1572,6 +1628,26 @@ test('quick switch: no switch toast (removed, issue #82)', {since: '3.73.62'}, (
     equal(toasts, 0, 'mode switch fires no toast');
     equal(world.$('toast').hidden !== false || !world.$('toast').textContent, true,
         'toast element stays empty');
+});
+
+test('quick switch: addon keyboard ids join the pair after the catalog arrives', {since: '3.73.137'}, () => {
+    const w = fresh({ mode: 'pinyin' });
+    const addonId = 'addon:' + ADDON_P.id;
+    w.hello({
+        mode: 'pinyin',
+        keyboardId: 'pinyin',
+        keyboards: catalogFor(ADDON_P),
+        keyboard: null,
+    });
+    // 冷启动时 constructor 还没有目录；快捷对来自上一会话的本地存储，
+    // pullStores 也可能因 rev 相同跳过——目录到达后必须补采纳。
+    w.context.window.Feelime.onStoresRestored({
+        feelime_quick_pair: JSON.stringify([addonId, 'direct']),
+    });
+    const toggle = w.$('modeToggle');
+    w.tap(toggle);
+    equal(w.native.of('selectMode').slice(-1)[0].args[0], addonId,
+        'pair[0] is the addon keyboard (not silently dropped by MODES)');
 });
 
 test('quick switch: fixed keeps the pair semantics', {since: '3.73.55'}, () => {
@@ -5549,76 +5625,331 @@ test('dp scheme switch: sep key and variant tables follow the hello', {since: '3
     equal(sepLabel(), '分词', 'unknown scheme falls back to ziranma');
 });
 
-// ------------------------------------------------ 可加载分组键位（#36 外挂化）
-// 14 键等分组键位不再内置在核心：布局/分组/模式来自 hello.kbAddon，
-// 一个分组 = 一个物理键，发组首代表码，引擎端由派生 schema 的 xlit
-// 把代表码解释成组内多个码元（T9 同构）。
-// 直接读取随包策略，避免手写 fixture 与真实 layout 漂移（codex review）。
-const ADDON14 = require('../../app/src/main/assets/keyboard-addons/kb14/layout.json');
-
-test('grouped key layout: one physical key per group, representative code (issue #36)', {since: '3.73.133'}, () => {
-    const w = fresh({ mode: 'double-pinyin' });
+// ------------------------------------------------ 可加载键盘（独立键盘身份）
+// 14 键不是开关：它是两块独立键盘包（全拼/双拼），由 hello 的
+// keyboards 目录 + keyboard 描述符驱动。键面只认会话真实的 keyboard
+// （native 仅在会话建在该外挂 schema 上时才带 rows）。
+test('addon keyboard: grouped key layout comes from the keyboard descriptor', {since: '3.73.135'}, () => {
+    const w = fresh({ mode: 'pinyin' });
     equal(w.document.querySelectorAll('#qwertyLayer .kb-group').length, 0,
-        'default (26) double pinyin has no grouped keys');
-    // 旧原生只推 kbLayout 不推 kbAddon：键面必须回落 26 键，不能画半截。
-    w.hello({ mode: 'double-pinyin', kbLayout: '14' });
+        'built-in 26-key pinyin has no grouped keys');
+    // 旧原生/降级：只有 keyboardId 没有 keyboard 描述符，键面必须回落 26。
+    w.hello({ mode: 'pinyin', keyboardId: 'addon:' + ADDON_P.id });
     equal(w.document.querySelectorAll('#qwertyLayer .kb-group').length, 0,
-        'kbLayout alone (old native) falls back to 26 keys');
-    w.hello({ mode: 'double-pinyin', kbLayout: '14', kbAddon: ADDON14 });
+        'keyboardId alone falls back to 26 keys');
+    w.hello({
+        mode: 'pinyin',
+        keyboardId: 'addon:' + ADDON_P.id,
+        keyboards: catalogFor(ADDON_P),
+        keyboard: keyboardPayload(ADDON_P),
+    });
     const groups = [...w.document.querySelectorAll('#qwertyLayer .kb-group')];
     equal(groups.filter(g => g.dataset.group.length === 2).length, 12,
         '12 two-letter groups across three rows (5+4+3)');
     equal(groups.length, 14, '14 physical keys in the letter area');
     equal(groups.every(g => g.tagName === 'BUTTON'), true,
         'each group is one physical key (no half-key children)');
-    // L、M 是普通单键（14 = 12 组 + 2 单键），仍走 groupKey 但组长 1。
     equal(groups.filter(g => g.dataset.group.length === 1).length, 2,
         'L and M stay single-letter groups');
     const reps = [...w.document.querySelectorAll('#qwertyLayer [data-key]')]
         .map(b => b.dataset.key).filter(k => /^[a-z]$/.test(k)).sort().join('');
     equal(reps, 'abcdegj lmoqtuz'.replace(/ /g, ''),
         'only group representatives are emitted (14 keys)');
-    // 键面显示组内全部字母。
     const main = k => w.document.querySelector(`#qwertyLayer [data-key="${k}"]`)
         .querySelector('.kb-main').textContent;
     equal(main('q'), 'QW', 'group face shows both letters');
-    const alt = k => w.document.querySelector(`#qwertyLayer [data-key="${k}"]`)
+    // 用户裁定 2026-11-22：同一排字母键等宽（L/M 不再半格），上滑字面
+    // 按包声明画在角标。
+    equal(groups.every(g => g.style.getPropertyValue('--kb-span') === '2'), true,
+        'every grouped key spans the same width in its row');
+    const altFace = k => w.document.querySelector(`#qwertyLayer [data-key="${k}"]`)
         .querySelector('.kb-alt').textContent;
-    equal(alt('q'), '', 'group face has no misleading single-key final hint');
-    // 整块触区发代表码，组内第二个字母没有独立触区。
+    equal(altFace('q'), '0', 'first key carries the declared upper symbol');
+    equal(altFace('m'), '?', 'last key carries its own upper symbol');
     w.native.reset();
     w.tap(w.document.querySelector('#qwertyLayer [data-key="q"]'));
     equal(w.native.of('key').slice(-1)[0].args[0], 'q', 'group tap sends the representative');
     equal(w.document.querySelector('#qwertyLayer [data-key="w"]'), null,
         'W has no separate touch target');
-    // 方案切换重渲染仍工作。
-    w.hello({ mode: 'double-pinyin', kbLayout: '14', dpScheme: 'flypy', kbAddon: ADDON14 });
-    equal(w.document.querySelectorAll('#qwertyLayer .kb-group').length, 14,
-        'scheme switch keeps the grouped keys');
-    // 策略声明的模式：全拼/英文同样吃 14 键；音形不在 modes 里，维持 26。
-    w.hello({ mode: 'pinyin', kbLayout: '14', kbAddon: ADDON14 });
-    equal(w.document.querySelectorAll('#qwertyLayer .kb-group').length, 14,
-        'full pinyin honours the grouped policy');
-    // 英文直出没有引擎投影：代表码会吞掉组内第二个字母（f/h/i/k…
-    // 全都打不出来），策略不声明 direct，英文维持 26 键。
-    w.hello({ mode: 'direct', kbLayout: '14', kbAddon: ADDON14 });
-    equal(w.document.querySelectorAll('#qwertyLayer .kb-group').length, 0,
-        'English stays 26-key (no engine projection for direct)');
-    w.hello({ mode: 'flypy', kbLayout: '14', kbAddon: ADDON14 });
-    equal(w.document.querySelectorAll('#qwertyLayer .kb-group').length, 0,
-        'shape-code layout stays 26-key');
-    w.hello({ mode: 'double-pinyin', kbLayout: '14', kbAddon: ADDON14 });
-    equal(w.document.querySelectorAll('#qwertyLayer .kb-group').length, 14,
-        'returning to double pinyin restores the grouped keys');
-    // 外挂失效（自定义基底等）：native 推 null，键面回落 26。
-    w.hello({ mode: 'double-pinyin', kbLayout: '14', kbAddon: null });
-    equal(w.document.querySelectorAll('#qwertyLayer .kb-group').length, 0,
-        'unavailable addon falls back to 26 keys');
 });
 
-test('grouped layout: projected dynamic codes + direct stays 26 under old policy', {since: '3.73.134'}, () => {
+test('direct addon (v2): shared face mounts, host bottom row stays', {since: '3.74.7'}, () => {
+    const w = new KeyboardWorld().build();
+    let mounted = null;
+    let destroyed = 0;
+    let cancelled = 0;
+    w.context.window.FeelimeDirectLayout = {
+        mount(root, rows, opts, sink) {
+            mounted = { rows, opts, sink };
+            const box = w.document.createElement('div');
+            box.className = 'd2-root';
+            root.appendChild(box);
+            return { destroy() { destroyed += 1; }, cancel() { cancelled += 1; } };
+        },
+    };
+    const v2 = {
+        id: 'addon:org.example.thanks',
+        formatVersion: 2,
+        inputMode: 'direct',
+        name: { zh: '随手谢', en: 'Thanks' },
+        short: { zh: '谢', en: 'TY' },
+        rows: [{ id: 'r1', keys: [
+            { id: 'thanks', label: '谢谢', width: 1,
+              tap: { type: 'text', text: '谢谢' } },
+        ] }],
+        alts: {},
+    };
+    w.hello({
+        mode: 'direct',
+        keyboardId: v2.id,
+        keyboards: [{ id: v2.id, addon: true, mode: 'direct',
+            name: v2.name, short: v2.short, unavailable: '' }],
+        keyboard: v2,
+    });
+    assert(mounted, 'the shared component is mounted for a v2 descriptor');
+    equal(mounted.rows.length, 1, 'layout rows were handed to the component');
+    equal(mounted.rows[0].keys[0].id, 'thanks', 'key ids survive');
+    equal(mounted.opts.holdMs > 0, true, 'host hold threshold is passed through');
+    assert(w.document.querySelector('#qwertyLayer .d2-root'), 'face rendered');
+    // 宿主保留的底行必须还在：切换键盘/符号/空格/回车不能由定制包接管。
+    assert(w.$('spaceKey') && w.$('modeToggle') && w.$('enterKey'),
+        'bottom row stays available next to the custom rows');
+    // 编辑器换代（onStartInput）同样作废按住中的 v2 手势：restart 路径
+    // 不走收窗的 cancelTouches，长按到点会提交进新连接。
+    w.context.window.Feelime.hwSessionReset(7);
+    equal(cancelled, 1, 'editor generation change cancels the v2 touch session');
+    // Built-in direct stays 26 keys, and switching faces destroys the v2 mount.
+    w.hello({ mode: 'direct', keyboardId: 'direct', keyboards: [], keyboard: null });
+    equal(destroyed, 1, 'leaving the v2 face destroys its touch listeners');
+    equal(w.document.querySelector('#qwertyLayer .d2-root'), null,
+        'v2 face is gone after switching back');
+    assert(w.document.querySelectorAll('#qwertyLayer .kb-letter').length >= 26,
+        'built-in direct renders the 26-key face');
+});
+
+test('addon syllable picker: expanded column lists the code union and rewrites', {since: '3.74.3'}, () => {
     const w = fresh({ mode: 'pinyin' });
-    w.hello({ mode: 'pinyin', kbLayout: '14', kbAddon: ADDON14 });
+    w.hello({
+        mode: 'pinyin',
+        keyboardId: 'addon:' + ADDON_P.id,
+        keyboards: catalogFor(ADDON_P),
+        keyboard: keyboardPayload(ADDON_P),
+    });
+    const variants = () => [...w.$('expandVariants').querySelectorAll('.expand-variant')]
+        .map(el => el.textContent);
+    // 14 键全拼：t/u 两键投影成 tu，但完整音节有 ti/tu/yi/yu 四种。
+    w.engineState({
+        mode: 'pinyin', revision: 1, composing: true, rawInput: 'tu',
+        candidates: [{ id: 'a', text: '与' }], hasPreviousPage: false, hasNextPage: false,
+    });
+    w.tap(w.$('composeExpand'));
+    for (const syllable of ['ti', 'tu', 'yi', 'yu']) {
+        assert(variants().includes(syllable), `syllable ${syllable} listed`);
+    }
+    w.native.reset();
+    w.tap([...w.$('expandVariants').querySelectorAll('.expand-variant')]
+        .find(el => el.textContent === 'yi'));
+    equal(w.native.of('setComposition').slice(-1)[0].args[0], 'vvyi',
+        'picking yi feeds the vv-marked exact syllable so the engine can narrow');
+    // 点选后该音节固化：只有一段时左列收起点选入口，让用户去右侧选字。
+    w.engineState({
+        mode: 'pinyin', revision: 2, composing: true, rawInput: 'vvyi',
+        candidates: [{ id: 'b', text: '一' }], hasPreviousPage: false, hasNextPage: false,
+    });
+    equal(variants().length, 0,
+        'the picked syllable is frozen instead of being offered again');
+    equal(w.$('expandVariants').hidden, true, 'no further syllables means no left column');
+});
+
+test('addon syllable picker: picking freezes the segment and advances to the next one', {since: '3.75.4'}, () => {
+    const w = fresh({ mode: 'pinyin' });
+    w.hello({
+        mode: 'pinyin',
+        keyboardId: 'addon:' + ADDON_P.id,
+        keyboards: catalogFor(ADDON_P),
+        keyboard: keyboardPayload(ADDON_P),
+    });
+    const variants = () => [...w.$('expandVariants').querySelectorAll('.expand-variant')]
+        .map(el => el.textContent);
+    w.engineState({
+        mode: 'pinyin', revision: 1, composing: true, rawInput: 'tu tu',
+        inputKeys: 'tutu',
+        candidates: [], hasPreviousPage: false, hasNextPage: false,
+    });
+    w.tap(w.$('composeExpand'));
+    assert(variants().includes('yi'), 'first segment lists its syllables');
+    w.native.reset();
+    w.tap([...w.$('expandVariants').querySelectorAll('.expand-variant')]
+        .find(el => el.textContent === 'yi'));
+    equal(w.native.of('setComposition').slice(-1)[0].args[0], 'vvyitu',
+        'picking rewrites only the current segment and keeps the rest');
+    // 回声：第一段固化，左列只展示第二段，不再回头让用户重选第一段。
+    w.engineState({
+        mode: 'pinyin', revision: 2, composing: true, rawInput: 'vvyi tu',
+        inputKeys: 'vvyitu',
+        candidates: [], hasPreviousPage: false, hasNextPage: false,
+    });
+    const next = variants();
+    assert(next.includes('ti') && next.includes('yi'),
+        'next segment keeps its code union');
+    equal(w.$('expandVariants').querySelectorAll('.expand-seg-label').length, 1,
+        'only the next segment is labelled');
+});
+
+test('addon syllable picker: a committed-character prefix is committed before the next pick', {since: '3.75.4'}, () => {
+    const w = fresh({ mode: 'pinyin' });
+    w.hello({
+        mode: 'pinyin',
+        keyboardId: 'addon:' + ADDON_P.id,
+        keyboards: catalogFor(ADDON_P),
+        keyboard: keyboardPayload(ADDON_P),
+    });
+    const variants = () => [...w.$('expandVariants').querySelectorAll('.expand-variant')]
+        .map(el => el.textContent);
+    w.engineState({
+        mode: 'pinyin', revision: 1, composing: true, rawInput: '你tu',
+        inputKeys: 'vvyitu',
+        candidates: [], hasPreviousPage: false, hasNextPage: false,
+    });
+    w.tap(w.$('composeExpand'));
+    assert(variants().includes('ti') && variants().includes('yi'),
+        'the remaining code segment is still selectable after choosing a character');
+    w.native.reset();
+    w.tap([...w.$('expandVariants').querySelectorAll('.expand-variant')]
+        .find(el => el.textContent === 'yi'));
+    const call = w.native.of('commitCompositionPrefix').slice(-1)[0];
+    equal(call.args[0], '你', 'the visible committed prefix is passed through');
+    equal(call.args[1], 'vvyi', 'the remaining code is recomposed');
+});
+
+test('addon syllable picker: double pinyin uses the active scheme code table', {since: '3.74.3'}, () => {
+    const w = fresh({ mode: 'double-pinyin' });
+    w.hello({
+        mode: 'double-pinyin', dpScheme: 'ziranma',
+        keyboardId: 'addon:' + ADDON_DP.id,
+        keyboards: catalogFor(ADDON_DP),
+        keyboard: keyboardPayload(ADDON_DP),
+    });
+    const variants = () => [...w.$('expandVariants').querySelectorAll('.expand-variant')]
+        .map(el => el.textContent);
+    // 自然码 bu = bi/bu/ni/nu 四音节同码；全拼的字母投影反查会得到
+    // 空表，必须走当前方案的代码表。
+    w.engineState({
+        mode: 'double-pinyin', revision: 1, composing: true, rawInput: 'bu',
+        candidates: [{ id: 'a', text: '不' }], hasPreviousPage: false, hasNextPage: false,
+    });
+    w.tap(w.$('composeExpand'));
+    for (const syllable of ['bi', 'bu', 'ni', 'nu']) {
+        assert(variants().includes(syllable), `syllable ${syllable} listed`);
+    }
+    w.native.reset();
+    w.tap([...w.$('expandVariants').querySelectorAll('.expand-variant')]
+        .find(el => el.textContent === 'ni'));
+    equal(w.native.of('setComposition').slice(-1)[0].args[0], 'vvni',
+        'picking ni feeds the vv-marked exact syllable alias');
+    w.engineState({
+        mode: 'double-pinyin', revision: 2, composing: true, rawInput: 'vvni',
+        candidates: [{ id: 'b', text: '你' }], hasPreviousPage: false, hasNextPage: false,
+    });
+    equal(variants().length, 0,
+        'the picked syllable is frozen instead of being offered again');
+});
+
+test('addon syllable picker: physical codes keep abbreviation edges and prefixes', {since: '3.74.3'}, () => {
+    const w = fresh({ mode: 'double-pinyin' });
+    w.hello({
+        mode: 'double-pinyin', dpScheme: 'ziranma',
+        keyboardId: 'addon:' + ADDON_DP.id,
+        keyboards: catalogFor(ADDON_DP),
+        keyboard: keyboardPayload(ADDON_DP),
+    });
+    const variants = () => [...w.$('expandVariants').querySelectorAll('.expand-variant')]
+        .map(el => el.textContent);
+    const initials = () => [...w.$('expandVariants').querySelectorAll('.expand-variant')]
+        .filter(el => el.classList.contains('is-initial')).map(el => el.textContent);
+    const feed = (raw, revision) => {
+        w.engineState({
+            mode: 'double-pinyin', revision, composing: true, rawInput: raw,
+            candidates: [], hasPreviousPage: false, hasNextPage: false,
+        });
+        w.tap(w.$('composeExpand'));
+    };
+    // 物理 ao 的基座缩写边必须完整：ao/sun/suo，而不是只按规范码表
+    // 反查出的 sun/suo。
+    feed('ao', 1);
+    for (const syllable of ['ao', 'sun', 'suo']) {
+        assert(variants().includes(syllable), `physical ao lists ${syllable}`);
+    }
+    // 物理 lo 同时覆盖 lo/lun/luo。
+    feed('lo', 2);
+    for (const syllable of ['lo', 'lun', 'luo']) {
+        assert(variants().includes(syllable), `physical lo lists ${syllable}`);
+    }
+    // 下一格提示点击必须保留已输入前缀（q → qe，不是 e）。
+    const wp = fresh({ mode: 'pinyin' });
+    wp.hello({ mode: 'pinyin', keyboardId: 'addon:' + ADDON_P.id,
+        keyboards: catalogFor(ADDON_P), keyboard: keyboardPayload(ADDON_P) });
+    wp.engineState({
+        mode: 'pinyin', revision: 1, composing: true, rawInput: 'q',
+        candidates: [], hasPreviousPage: false, hasNextPage: false,
+    });
+    wp.tap(wp.$('composeExpand'));
+    const e = [...wp.$('expandVariants').querySelectorAll('.expand-variant')]
+        .find(el => el.textContent === 'e');
+    assert(e, 'q offers the e next-key hint');
+    wp.native.reset();
+    wp.tap(e);
+    equal(wp.native.of('setComposition').slice(-1)[0].args[0], 'qe',
+        'next-key hint appends instead of replacing the segment');
+});
+
+test('addon keyboard: only the matching input mode overrides the letter layer', {since: '3.73.135'}, () => {
+    const w = fresh({ mode: 'pinyin' });
+    const rowsFor = (mode, desc, catalog) => {
+        w.hello({
+            mode,
+            keyboardId: 'addon:' + desc.id,
+            keyboards: catalog || catalogFor(ADDON_P, ADDON_DP),
+            keyboard: keyboardPayload(desc),
+        });
+        return w.document.querySelectorAll('#qwertyLayer .kb-group').length;
+    };
+    // 双拼会话 + 全拼包描述符（native 不会这样发，防御）：不接管。
+    equal(rowsFor('double-pinyin', ADDON_P), 0,
+        'pinyin addon descriptor does not override double-pinyin');
+    // 英文直出固定 26 键（没有引擎投影，代表码会吞掉组内第二个字母）。
+    equal(rowsFor('direct', ADDON_P), 0, 'English direct stays 26-key');
+    // 音形模式不在包声明的 inputMode 里，维持 26。
+    equal(rowsFor('flypy', ADDON_P), 0, 'shape-code layout stays 26-key');
+    // 双拼包接管双拼会话，方案切换不丢键面。
+    equal(rowsFor('double-pinyin', ADDON_DP), 14, 'double-pinyin addon overrides its own mode');
+    w.hello({
+        mode: 'double-pinyin', dpScheme: 'flypy',
+        keyboardId: 'addon:' + ADDON_DP.id,
+        keyboards: catalogFor(ADDON_P, ADDON_DP),
+        keyboard: keyboardPayload(ADDON_DP),
+    });
+    equal(w.document.querySelectorAll('#qwertyLayer .kb-group').length, 14,
+        'scheme switch keeps the grouped keys');
+    // 切回内置键盘：目录还在，键面恢复 26。
+    w.hello({
+        mode: 'double-pinyin', dpScheme: 'flypy',
+        keyboardId: 'double-pinyin',
+        keyboards: catalogFor(ADDON_P, ADDON_DP),
+        keyboard: null,
+    });
+    equal(w.document.querySelectorAll('#qwertyLayer .kb-group').length, 0,
+        'switching back to the built-in keyboard restores 26 keys');
+});
+
+test('addon keyboard: projected dynamic codes still hit', {since: '3.73.135'}, () => {
+    const w = fresh({ mode: 'pinyin' });
+    w.hello({
+        mode: 'pinyin',
+        keyboardId: 'addon:' + ADDON_P.id,
+        keyboards: catalogFor(ADDON_P),
+        keyboard: keyboardPayload(ADDON_P),
+    });
     // 引擎拿到的是投影后的码（time → tume）：动态日期时间候选仍要命中。
     w.engineState({ mode: 'pinyin', revision: 1, composing: 'tume', rawInput: 'tume',
         candidates: [], hasNextPage: false });
@@ -5626,14 +5957,6 @@ test('grouped layout: projected dynamic codes + direct stays 26 under old policy
         .map(b => b.textContent);
     assert(texts.some(text => /^\d{2}:\d{2}$/.test(text)),
         'projected time code still offers HH:mm');
-    // 旧策略可能把 direct 写进 modes：英文直出必须固定 26 键，否则组内
-    // 第二个字母（w 等）没有独立按键。
-    const legacy = { ...ADDON14, modes: ['pinyin', 'double-pinyin', 'direct'] };
-    w.hello({ mode: 'direct', kbLayout: '14', kbAddon: legacy });
-    equal(w.document.querySelectorAll('#qwertyLayer .kb-group').length, 0,
-        'direct ignores a policy that claims it');
-    assert(w.document.querySelector('#qwertyLayer [data-key="w"]'),
-        'independent w key exists in direct');
 });
 
 test('typing stats: tile opens the keyboard-layer panel with the bridge data (issue #41)', {since: '3.73.4'}, () => {
@@ -5758,12 +6081,37 @@ test('french: shift cycles candidate case, pick commits the cased text', {since:
         'bar empties with the composition');
 });
 
-test('dp14 layout: quick tile removed, settings page is the entry (issue #36)', {since: '3.73.3'}, () => {
+test('addon names render as text, never as markup', {since: '3.73.138'}, () => {
+    const w = fresh({ mode: 'direct' });
+    const evil = 'x<img src=x onerror="window.__pwn=1">';
+    w.hello({
+        mode: 'direct',
+        keyboardId: 'addon:' + ADDON_P.id,
+        keyboards: [{
+            id: 'addon:' + ADDON_P.id, addon: true, mode: 'pinyin',
+            name: { zh: evil, en: evil }, short: { zh: evil, en: evil },
+            unavailable: '',
+        }],
+        keyboard: null,
+    });
+    w.context.window.Feelime.onStoresRestored({
+        feelime_menu_modes: JSON.stringify(['direct', 'addon:' + ADDON_P.id]),
+    });
+    w.touchDown(w.$('modeToggle'));
+    w.clock.advance(360);
+    w.touchUp(w.$('modeToggle'));
+    equal(w.document.querySelectorAll('#modeMenu img').length, 0,
+        'menu never parses package names as HTML');
+    const text = [...w.document.querySelectorAll('#modeMenu button')]
+        .map(b => b.textContent).join('|');
+    assert(text.includes(evil), 'the name is shown literally');
+});
+
+test('keyboard as identity: no 14-key toggle tile or kb_layout quick pref', {since: '3.73.135'}, () => {
     const w = fresh({ mode: 'double-pinyin' });
     w.tap(w.$('setupButton'));
-    // 验收反馈（低频入口）：快捷设置不再放 14 键 tile，避免误触且
-    // 清爽；设置页「双拼方案 → 键盘布局」是唯一入口。
-    assert(!w.tile('双拼14键'), 'dp14 tile no longer on quick settings');
+    // 14 键是独立键盘（键盘菜单/设置页切换），不是快捷设置里的开关。
+    assert(!w.tile('双拼14键'), 'no 14-key toggle tile on quick settings');
     equal(w.native.of('setQuickPref').filter(c => c.args[0] === 'kbLayout').length, 0,
         'nothing writes kbLayout from the keyboard surface');
 });

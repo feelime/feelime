@@ -255,12 +255,14 @@ body.hwkb #hwModeTag { display: inline-block; }
 body.hwkb #hwModeTag[hidden] { display: none; }
 /* 只在 hwkb 候选条形态显示，与软键盘行高无关；横屏行高钳制可到 1px，
    绑 --kb-row-h 会把模式字缩没了（codex review MAJOR） */
-#hwModeTag .cn-main { font-size: 16px; font-weight: 500; }
+#hwModeTag .cn-main { font-size: 16px; font-weight: 500; white-space: nowrap; }
+#hwModeTag .cn-main.kb-label-long { font-size: 12px; letter-spacing: -.02em; }
 #hwModeTag .cn-sub {
     position: absolute;
     right: 3px;
     bottom: 2px;
     font-size: 9px;
+    white-space: nowrap;
     font-weight: 400;
     color: var(--key-ink, var(--key-subtext));
 }
@@ -1669,12 +1671,15 @@ body.landscape .num-grid { gap: 3px; }
  * language tucked into the lower-right corner of the same key. The
  * glyphs are the MODE SHORTHANDS (拼/双/En/FR/РУ/日). */
 #modeToggle { position: relative; line-height: 1; }
-#modeToggle .cn-main { font-size: min(17px, calc(var(--kb-row-h, 44px) * 0.4)); font-weight: 500; }
+#modeToggle .cn-main { font-size: min(17px, calc(var(--kb-row-h, 44px) * 0.4)); font-weight: 500; white-space: nowrap; }
+/* 外挂键盘简称可能 3 字（14拼/14双）：缩写不换行，长标签降字号。 */
+#modeToggle .cn-main.kb-label-long { font-size: min(12px, calc(var(--kb-row-h, 44px) * 0.28)); letter-spacing: -.02em; }
 #modeToggle .cn-sub {
     position: absolute;
     right: 4px;
     bottom: 4px;
     font-size: 9px;
+    white-space: nowrap;
     font-weight: 400;
     /* muted is near-invisible on the special key surface in the light theme
      * (users read it as "missing"); text colour at 55% reads on
@@ -2638,6 +2643,16 @@ body.expanded #preeditLine { display: none; }
 }
 /* #117：声母前缀格可点（限定声母），弱视觉与左栏 t9-syl-pre 同口径 */
 .expand-variant.is-initial { color: var(--key-subtext); }
+/* 外挂分组键盘：多段时每段一个小标题，点选前段音节不再依赖整词候选。 */
+.expand-seg-label {
+    flex: none;
+    padding: 8px 4px 2px;
+    color: var(--key-subtext);
+    font-size: 11px;
+    line-height: 1.2;
+    border-bottom: 1px solid var(--pressed);
+    white-space: nowrap;
+}
 /* Candidates flow as width-to-content chips in a wrapping
  * row - a 12-character word must be READABLE (the fixed 5-column grid
  * ellipsised everything past two glyphs). Denser type and padding show
