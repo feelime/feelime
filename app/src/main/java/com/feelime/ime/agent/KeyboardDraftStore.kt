@@ -40,12 +40,14 @@ data class KeyboardDraft(
         get() = "org.feelime.custom." + draftSha256(draftId).take(10)
 
     val isEngine: Boolean
-        get() = inputMode == "pinyin" || inputMode == "double-pinyin"
+        get() = inputMode == "pinyin" || inputMode == "double-pinyin" || inputMode == "t9"
 
     fun validateLayout(layout: JSONObject = this.layout): JSONObject = if (isEngine) {
-        val normalized = com.feelime.ime.engine.EngineKeyboardLayout.normalize(layout)
+        val normalized = com.feelime.ime.engine.EngineKeyboardLayout.normalize(layout, inputMode)
         val groups = com.feelime.ime.engine.EngineKeyboardLayout.groups(normalized)
-        if (engineGroups.isEmpty()) {
+        if (inputMode == "t9") {
+            // 九宫格的八组由 normalize 锁定，只能调整位置；没有分组包。
+        } else if (engineGroups.isEmpty()) {
             // 随包单字母 schema 没有分组 xlit：分组键的点击只会送出代表
             // 字母，必须每个键恰好一个字母，否则会静默打出错误编码。
             if (groups.any { it.length != 1 }) {
@@ -96,7 +98,7 @@ data class KeyboardDraft(
             val layout = obj.optJSONObject("layout")
                 ?: KeyboardTemplates.layout(KeyboardTemplates.BLANK)
             val inputMode = obj.optString("inputMode").takeIf {
-                it == "pinyin" || it == "double-pinyin"
+                it == "pinyin" || it == "double-pinyin" || it == "t9"
             } ?: "direct"
             var engineBase = obj.optString("engineBase")
             var engineGroups = obj.optJSONArray("engineGroups")?.let { arr ->

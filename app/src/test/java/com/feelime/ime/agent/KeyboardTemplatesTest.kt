@@ -18,7 +18,9 @@ class KeyboardTemplatesTest {
             val layout = KeyboardTemplates.layout(kind)
             if (kind in KeyboardTemplates.engineKinds) {
                 assertEquals(1, layout.getInt("formatVersion"))
-                com.feelime.ime.engine.EngineKeyboardLayout.validate(layout)
+                com.feelime.ime.engine.EngineKeyboardLayout.validate(
+                    layout, KeyboardTemplates.inputMode(kind),
+                )
             } else {
                 assertEquals(2, layout.getInt("formatVersion"))
                 com.feelime.ime.engine.DirectKeyboardLayout.validate(layout)
@@ -32,12 +34,14 @@ class KeyboardTemplatesTest {
         assertEquals("pinyin", KeyboardTemplates.inputMode(KeyboardTemplates.PINYIN14))
         assertEquals("double-pinyin", KeyboardTemplates.inputMode(KeyboardTemplates.DP26))
         assertEquals("double-pinyin", KeyboardTemplates.inputMode(KeyboardTemplates.DP14))
+        assertEquals("t9", KeyboardTemplates.inputMode(KeyboardTemplates.T9))
         assertEquals("direct", KeyboardTemplates.inputMode(KeyboardTemplates.QWERTY))
     }
 
     @Test
     fun engineTemplatesCoverEveryLetterOnce() {
         listOf(
+            KeyboardTemplates.T9,
             KeyboardTemplates.PINYIN26,
             KeyboardTemplates.PINYIN14,
             KeyboardTemplates.DP26,
@@ -84,25 +88,23 @@ class KeyboardTemplatesTest {
     }
 
     @Test
-    fun t9TapsDigitsAndHoldsLetters() {
-        val two = key(KeyboardTemplates.T9, 0, 1)
-        assertEquals("2", two.getString("label"))
-        assertEquals("ABC", two.getString("altText"))
-        assertEquals("2", two.getJSONObject("tap").getString("text"))
-        val hold = two.getJSONObject("hold").getJSONArray("items")
-        assertEquals(3, hold.length())
-        assertEquals("a", hold.getJSONObject(0).getString("text"))
-
-        val one = key(KeyboardTemplates.T9, 0, 0)
-        assertEquals("@#.", one.getString("altText"))
-        assertEquals(3, one.getJSONObject("hold").getJSONArray("items").length())
-        assertEquals(3, rows(KeyboardTemplates.T9).length())
+    fun t9TemplateUsesTheEightDigitGroups() {
+        val rows = rows(KeyboardTemplates.T9)
+        assertEquals(3, rows.length())
+        val groups = ArrayList<String>()
+        for (r in 0 until rows.length()) {
+            val keys = rows.getJSONObject(r).getJSONArray("keys")
+            for (k in 0 until keys.length()) groups += keys.getString(k)
+        }
+        assertEquals(
+            com.feelime.ime.engine.EngineKeyboardLayout.T9_GROUPS,
+            groups,
+        )
     }
 
     @Test
     fun letterTemplatesKeepSpaceBackspaceAndEnter() {
         listOf(
-            KeyboardTemplates.T9,
             KeyboardTemplates.QWERTY,
         ).forEach { kind ->
             val keys = rows(kind).getJSONObject(rows(kind).length() - 1)

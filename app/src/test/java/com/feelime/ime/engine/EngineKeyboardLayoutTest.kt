@@ -21,9 +21,13 @@ class EngineKeyboardLayoutTest {
                 .put(row("z", "x", "c", "v", "b", "n", "m")),
         )
 
-    private fun rejected(layout: JSONObject, why: String) {
+    private fun rejected(
+        layout: JSONObject,
+        why: String,
+        mode: String = "pinyin",
+    ) {
         try {
-            EngineKeyboardLayout.validate(layout)
+            EngineKeyboardLayout.validate(layout, mode)
             fail("expected rejection: $why")
         } catch (_: AddonException) {
         }
@@ -122,6 +126,57 @@ class EngineKeyboardLayoutTest {
 
         val empty = JSONObject().put("formatVersion", 1).put("rows", JSONArray())
         rejected(empty, "no rows")
+    }
+
+    @Test
+    fun t9AcceptsTheEightDigitGroupsInAnyOrder() {
+        val layout = JSONObject()
+            .put("formatVersion", 1)
+            .put(
+                "rows",
+                JSONArray()
+                    .put(row("wxyz", "tuv", "pqrs"))
+                    .put(row("mno", "jkl", "ghi"))
+                    .put(row("def", "abc")),
+            )
+        val out = EngineKeyboardLayout.normalize(layout, EngineKeyboardLayout.MODE_T9)
+        assertEquals(3, out.getJSONArray("rows").length())
+    }
+
+    @Test
+    fun t9RejectsSplittingOrRegroupingDigits() {
+        val split = JSONObject()
+            .put("formatVersion", 1)
+            .put(
+                "rows",
+                JSONArray()
+                    .put(row("ab", "cdef", "ghi"))
+                    .put(row("jkl", "mno", "pqrs"))
+                    .put(row("tuv", "wxyz")),
+            )
+        rejected(split, "digit group split into two keys", EngineKeyboardLayout.MODE_T9)
+
+        val singleLetters = JSONObject()
+            .put("formatVersion", 1)
+            .put("rows", JSONArray().put(row(*"abcdefghijklmnopqrstuvwxyz".map { it.toString() }.toTypedArray())))
+        rejected(
+            singleLetters, "26 single-letter keys are not a T9 layout",
+            EngineKeyboardLayout.MODE_T9,
+        )
+    }
+
+    @Test
+    fun t9GroupsMustStayWithinOneDigit() {
+        val layout = JSONObject()
+            .put("formatVersion", 1)
+            .put(
+                "rows",
+                JSONArray()
+                    .put(row("abc", "def", "ghi"))
+                    .put(row("jklm", "nopq", "rs"))
+                    .put(row("tuv", "wxyz")),
+            )
+        rejected(layout, "regrouped letters across digits", EngineKeyboardLayout.MODE_T9)
     }
 
     @Test

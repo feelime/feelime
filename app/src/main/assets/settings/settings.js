@@ -381,7 +381,7 @@ const I18N = {
         "input.agent.templateBlank": "空白",
         "input.agent.templateBlankHint": "从零开始，自己安排按键动作",
         "input.agent.templateT9": "T9 九宫格",
-        "input.agent.templateT9Hint": "点按输入数字，长按选字母",
+        "input.agent.templateT9Hint": "点按出拼音，候选里选字",
         "input.agent.templateQwerty": "26 键",
         "input.agent.templateQwertyHint": "点按小写，上滑大写",
         "input.agent.templatePinyin26": "26 键",
@@ -1491,7 +1491,7 @@ const I18N = {
         "input.agent.templateBlank": "Blank",
         "input.agent.templateBlankHint": "Start from scratch and arrange every action",
         "input.agent.templateT9": "T9 grid",
-        "input.agent.templateT9Hint": "Tap a digit, hold for letters",
+        "input.agent.templateT9Hint": "Tap digits for pinyin, pick characters from candidates",
         "input.agent.templateQwerty": "26-key",
         "input.agent.templateQwertyHint": "Tap lowercase, swipe up for uppercase",
         "input.agent.templatePinyin26": "26-key",
@@ -4737,18 +4737,18 @@ const AGENT_CATEGORIES = [
 ];
 
 // 先选类型（直出/全拼/双拼），再选这类键盘的基础键位。键位只是起点，
-// 之后交给 AI 改；14 键不是独立类型，只是全拼/双拼的一种基础键位。
+// 之后交给 AI 改；14 键/T9 不是独立类型，只是全拼（或双拼）的基础键位。
 const AGENT_TEMPLATES = [
     { kind: "blank", mode: "direct", labelKey: "input.agent.templateBlank",
       hintKey: "input.agent.templateBlankHint", name: "新键盘" },
     { kind: "qwerty", mode: "direct", labelKey: "input.agent.templateQwerty",
       hintKey: "input.agent.templateQwertyHint", name: "26 键直出" },
-    { kind: "t9", mode: "direct", labelKey: "input.agent.templateT9",
-      hintKey: "input.agent.templateT9Hint", name: "九宫格直出" },
     { kind: "pinyin26", mode: "pinyin", labelKey: "input.agent.templatePinyin26",
       hintKey: "input.agent.templatePinyin26Hint", name: "26 键全拼" },
     { kind: "pinyin14", mode: "pinyin", labelKey: "input.agent.templatePinyin14",
       hintKey: "input.agent.templatePinyin14Hint", name: "14 键全拼" },
+    { kind: "t9", mode: "pinyin", labelKey: "input.agent.templateT9",
+      hintKey: "input.agent.templateT9Hint", name: "九宫格全拼" },
     { kind: "dp26", mode: "double-pinyin", labelKey: "input.agent.templateDp26",
       hintKey: "input.agent.templateDp26Hint", name: "26 键双拼" },
     { kind: "dp14", mode: "double-pinyin", labelKey: "input.agent.templateDp14",
@@ -5711,12 +5711,56 @@ function agentDestroyPreview() {
 
 /* 拼音/双拼草稿的预览键面：只展示分组与角标，按键事件记录成
  * 引擎会收到的字母流。候选由真机引擎产生，设置页不模拟。 */
+// T9 八组字母 → 九宫格数字（与键盘页 T9_XLIT 同表）。
+const AGENT_T9_DIGITS = {
+    abc: "2", def: "3", ghi: "4", jkl: "5",
+    mno: "6", pqrs: "7", tuv: "8", wxyz: "9",
+};
+
+/** 九宫格预览：与安装后的 T9 键面同构（1 键 + 八组，数字角标在上、
+ *  字母贴底）。分组数组按布局顺序落格。 */
+function agentMountT9Face(host, groups, opts) {
+    host.replaceChildren();
+    const face = document.createElement("div");
+    face.className = "agent-t9-face";
+    const mk = (digit, group) => {
+        const key = document.createElement("button");
+        key.type = "button";
+        key.className = "agent-engine-key";
+        const alt = document.createElement("span");
+        alt.className = "agent-engine-alt";
+        alt.textContent = digit;
+        const main = document.createElement("span");
+        main.className = "agent-engine-group";
+        main.textContent = group;
+        key.append(alt, main);
+        key.addEventListener("click", () => {
+            if (opts && typeof opts.onRecord === "function") {
+                opts.onRecord({
+                    keyId: group, gesture: "tap", status: "applied",
+                    effect: { inserted: digit },
+                });
+            }
+        });
+        face.append(key);
+    };
+    mk("1", "@#.");
+    groups.slice(0, 8).forEach(group => mk(AGENT_T9_DIGITS[group] || "", group.toUpperCase()));
+    host.append(face);
+    return { destroy() { host.replaceChildren(); } };
+}
+
 function agentMountEngineFace(host, layout, opts) {
     host.replaceChildren();
     const face = document.createElement("div");
     face.className = "agent-engine-face";
     const alts = (layout && layout.alts) || {};
     const rows = Array.isArray(layout && layout.rows) ? layout.rows : [];
+    const flat = rows.flatMap(row =>
+        Array.isArray(row && row.keys) ? row.keys : []);
+    if (flat.some(group => String(group).length > 2)) {
+        return agentMountT9Face(host, flat.map(String), opts);
+    }
     const send = group => {
         // 与真机一致：整块触区只发组代表字母，其余字母由长按弹层选。
         const letter = group[0] || "";

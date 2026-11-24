@@ -485,7 +485,7 @@ const I18N = {
     "input.agent.templateBlank": "\u7A7A\u767D",
     "input.agent.templateBlankHint": "\u4ECE\u96F6\u5F00\u59CB\uFF0C\u81EA\u5DF1\u5B89\u6392\u6309\u952E\u52A8\u4F5C",
     "input.agent.templateT9": "T9 \u4E5D\u5BAB\u683C",
-    "input.agent.templateT9Hint": "\u70B9\u6309\u8F93\u5165\u6570\u5B57\uFF0C\u957F\u6309\u9009\u5B57\u6BCD",
+    "input.agent.templateT9Hint": "\u70B9\u6309\u51FA\u62FC\u97F3\uFF0C\u5019\u9009\u91CC\u9009\u5B57",
     "input.agent.templateQwerty": "26 \u952E",
     "input.agent.templateQwertyHint": "\u70B9\u6309\u5C0F\u5199\uFF0C\u4E0A\u6ED1\u5927\u5199",
     "input.agent.templatePinyin26": "26 \u952E",
@@ -1596,7 +1596,7 @@ const I18N = {
     "input.agent.templateBlank": "Blank",
     "input.agent.templateBlankHint": "Start from scratch and arrange every action",
     "input.agent.templateT9": "T9 grid",
-    "input.agent.templateT9Hint": "Tap a digit, hold for letters",
+    "input.agent.templateT9Hint": "Tap digits for pinyin, pick characters from candidates",
     "input.agent.templateQwerty": "26-key",
     "input.agent.templateQwertyHint": "Tap lowercase, swipe up for uppercase",
     "input.agent.templatePinyin26": "26-key",
@@ -4602,13 +4602,6 @@ const AGENT_TEMPLATES = [
     name: "26 \u952E\u76F4\u51FA"
   },
   {
-    kind: "t9",
-    mode: "direct",
-    labelKey: "input.agent.templateT9",
-    hintKey: "input.agent.templateT9Hint",
-    name: "\u4E5D\u5BAB\u683C\u76F4\u51FA"
-  },
-  {
     kind: "pinyin26",
     mode: "pinyin",
     labelKey: "input.agent.templatePinyin26",
@@ -4621,6 +4614,13 @@ const AGENT_TEMPLATES = [
     labelKey: "input.agent.templatePinyin14",
     hintKey: "input.agent.templatePinyin14Hint",
     name: "14 \u952E\u5168\u62FC"
+  },
+  {
+    kind: "t9",
+    mode: "pinyin",
+    labelKey: "input.agent.templateT9",
+    hintKey: "input.agent.templateT9Hint",
+    name: "\u4E5D\u5BAB\u683C\u5168\u62FC"
   },
   {
     kind: "dp26",
@@ -5677,12 +5677,61 @@ function agentDestroyPreview() {
   }
 }
 __name(agentDestroyPreview, "agentDestroyPreview");
+const AGENT_T9_DIGITS = {
+  abc: "2",
+  def: "3",
+  ghi: "4",
+  jkl: "5",
+  mno: "6",
+  pqrs: "7",
+  tuv: "8",
+  wxyz: "9"
+};
+function agentMountT9Face(host, groups, opts) {
+  host.replaceChildren();
+  const face = document.createElement("div");
+  face.className = "agent-t9-face";
+  const mk = /* @__PURE__ */ __name((digit, group) => {
+    const key = document.createElement("button");
+    key.type = "button";
+    key.className = "agent-engine-key";
+    const alt = document.createElement("span");
+    alt.className = "agent-engine-alt";
+    alt.textContent = digit;
+    const main = document.createElement("span");
+    main.className = "agent-engine-group";
+    main.textContent = group;
+    key.append(alt, main);
+    key.addEventListener("click", () => {
+      if (opts && typeof opts.onRecord === "function") {
+        opts.onRecord({
+          keyId: group,
+          gesture: "tap",
+          status: "applied",
+          effect: { inserted: digit }
+        });
+      }
+    });
+    face.append(key);
+  }, "mk");
+  mk("1", "@#.");
+  groups.slice(0, 8).forEach((group) => mk(AGENT_T9_DIGITS[group] || "", group.toUpperCase()));
+  host.append(face);
+  return { destroy() {
+    host.replaceChildren();
+  } };
+}
+__name(agentMountT9Face, "agentMountT9Face");
 function agentMountEngineFace(host, layout, opts) {
   host.replaceChildren();
   const face = document.createElement("div");
   face.className = "agent-engine-face";
   const alts = layout && layout.alts || {};
   const rows = Array.isArray(layout && layout.rows) ? layout.rows : [];
+  const flat = rows.flatMap((row) => Array.isArray(row && row.keys) ? row.keys : []);
+  if (flat.some((group) => String(group).length > 2)) {
+    return agentMountT9Face(host, flat.map(String), opts);
+  }
   const send = /* @__PURE__ */ __name((group) => {
     const letter = group[0] || "";
     const record = {

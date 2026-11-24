@@ -1695,9 +1695,12 @@ test('AI keyboard agent: provider presets, save/clear/test, template creation, r
     });
     world.native.agentDraftList = '[]';
     world.native.agentTemplate = JSON.stringify({
-        layout: { formatVersion: 2, rows: [{ id: 'r1', keys: [
-            { id: 'k1', label: '1', tap: { type: 'text', text: '1' } },
-        ] }] },
+        kind: 't9',
+        layout: { formatVersion: 1, rows: [
+            { keys: ['abc', 'def', 'ghi'] },
+            { keys: ['jkl', 'mno', 'pqrs'] },
+            { keys: ['tuv', 'wxyz'] },
+        ] },
     });
     world.sandbox.FeelimeDirectLayout = {
         mount(root) {
@@ -1761,9 +1764,17 @@ test('AI keyboard agent: provider presets, save/clear/test, template creation, r
 
     world.$('agentTabChat').click();
     world.$('kbAgentNew').click();
+    world.$('kbAgentCategories').querySelector('[data-mode="pinyin"]').click();
     world.$('kbAgentTemplates').querySelector('[data-kind="t9"]').click();
     assert(world.lastCall('getKeyboardTemplate').args[0] === 't9',
         'template preview asks native for the real layout');
+    const t9Keys = [...world.$('kbAgentTemplatePreview')
+        .querySelectorAll('.agent-t9-face .agent-engine-key')];
+    equal(t9Keys.length, 9, 'T9 preview renders the nine-key grid');
+    equal(t9Keys.map(k => k.querySelector('.agent-engine-alt').textContent).join(','),
+        '1,2,3,4,5,6,7,8,9', 'digits sit above the letter groups');
+    equal(t9Keys[1].querySelector('.agent-engine-group').textContent, 'ABC',
+        'letter group matches the installed T9 face');
     world.$('kbAgentNewName').value = '我的九宫格';
     world.native.agentCreated = JSON.stringify({
         draft: { draftId: 'draft-9', rev: 1, name: { zh: '我的九宫格', en: '我的九宫格' },
@@ -1876,15 +1887,16 @@ test('AI keyboard agent: keyboard type comes first, then the base layout', {sinc
         'three keyboard types are offered before any template');
     const directKinds = [...world.$('kbAgentTemplates').querySelectorAll('.agent-template')]
         .map(node => node.dataset.kind);
-    equal(directKinds.join(','), 'blank,qwerty,t9',
-        'direct offers blank/26/T9 and no standalone 14-key template');
+    equal(directKinds.join(','), 'blank,qwerty',
+        'direct offers blank/26 and no standalone 14-key template');
+    assert(!directKinds.includes('t9'), 'T9 is a pinyin keyboard, not a direct template');
     assert(!directKinds.includes('kb14'), 'the old standalone 14-key direct template is gone');
 
     world.$('kbAgentCategories').querySelector('[data-mode="pinyin"]').click();
     const pinyinKinds = [...world.$('kbAgentTemplates').querySelectorAll('.agent-template')]
         .map(node => node.dataset.kind);
-    equal(pinyinKinds.join(','), 'pinyin26,pinyin14',
-        'pinyin offers 26/14 as base layouts');
+    equal(pinyinKinds.join(','), 'pinyin26,pinyin14,t9',
+        'pinyin offers 26/14/T9 as base layouts');
     world.$('kbAgentTemplates').querySelector('[data-kind="pinyin14"]').click();
     world.$('kbAgentCreateGo').click();
     const created = JSON.parse(world.lastCall('createKeyboardDraft').args[0]);

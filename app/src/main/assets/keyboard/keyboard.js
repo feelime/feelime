@@ -514,7 +514,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
         });
     }
 
-    const KEYBOARD_VERSION = '3.75.4';
+    const KEYBOARD_VERSION = '3.75.5';
     const PAIR_OPEN_SYMBOLS = new Set(['(', '（', '[', '【', '{', '《', '「', '『']);
     // #39-12 收口：整屏级互斥视图注册表（单一事实源）。统计浮层、
     // 定制面板两轮同款叠层事故的根因是互关调用散装在各个 toggle 里，
@@ -2866,12 +2866,15 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             const grouped = this.mode !== 'direct' && this.keyboard &&
                 this.keyboard.inputMode === this.mode &&
                 Array.isArray(this.keyboard.rows);
+            // 九宫格自定义键面：引擎仍走 T9 模式，键位顺序由外挂布局决定。
+            if (grouped && this.mode === 't9') return 'addon-t9';
             return grouped && config.layout === 'qwerty' ? 'addon' : config.layout;
         }
 
-        /** 当前外挂键盘是否覆盖该模式（键面/投影共用一个判断）。 */
+        /** 当前外挂键盘是否覆盖该模式（键面/投影共用一个判断）。
+         *  九宫格有自己的数字/音节通道，不走分组键的 vv 投影与展开列。 */
         keyboardCovers(mode) {
-            return !!this.keyboard && this.keyboard.inputMode === mode;
+            return mode !== 't9' && !!this.keyboard && this.keyboard.inputMode === mode;
         }
 
         /** 把 26 键码投影成分组键码（常用语/动态词码与引擎同源）。
@@ -2979,12 +2982,18 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                 if (!this.composing) this.setToolbarYield(this.assocWords.length > 0);
                 return this.renderHandwriting();
             }
-            if (layoutName === 't9') {
+            if (layoutName === 't9' || layoutName === 'addon-t9') {
                 this.t9SymBar = false;
                 // 换键面=离开符号行：工具栏让位必须解除，否则隐藏的快捷
                 // 按钮没有恢复入口（引擎事件只是兜底）。
                 if (!this.composing) this.setToolbarYield(this.assocWords.length > 0);
-                return this.mode === 'stroke' ? this.renderStroke() : this.renderT9();
+                if (this.mode === 'stroke') return this.renderStroke();
+                const groups = layoutName === 'addon-t9' && this.keyboard
+                    ? (this.keyboard.rows || []).flatMap(row =>
+                        Array.isArray(row.keys) ? row.keys : String(row.keys || '').split('|'))
+                        .filter(Boolean)
+                    : null;
+                return this.renderT9(groups);
             }
             this.t9SymBar = false;
             if (!this.composing) this.setToolbarYield(this.assocWords.length > 0);
@@ -3171,7 +3180,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
          * c1 音节/常用字符条（grid-row 1/5，底部符号键）· c2-c4 字母组 3×3 ·
          * c5 退格/重输/emoji/确认。底行 123 与中英各 2/3 键宽，省出的
          * 空间全部给空格（mic）键（用户定稿）。 */
-        renderT9() {
+        renderT9(groups) {
             const layer = document.getElementById('qwertyLayer');
             layer.replaceChildren();
             const grid = document.createElement('div');
@@ -3185,21 +3194,38 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                 '4': [2, 2], '5': [2, 3], '6': [2, 4],
                 '7': [3, 2], '8': [3, 3], '9': [3, 4],
             };
-            Object.keys(coords).forEach(digit => {
-                if (digit === '1') {
-                    // 1 键：主字形 @#.（西文/技术符号）。单击=符号行并让位
-                    // 工具栏（× 取消/点选还原），无长按态（用户定稿）。
-                    const one = document.createElement('button');
-                    one.className = 'kb-key t9-key';
-                    one.dataset.key = '1';
-                    one.innerHTML = '<span class="t9-sup">1</span><span class="t9-group">@#.</span>';
-                    one.addEventListener('click', () => this.t9OneTap());
-                    this.bindTouch(one);
-                    place(one, coords[digit][0], coords[digit][1]);
-                } else {
-                    place(this.t9LetterKey(digit), coords[digit][0], coords[digit][1]);
-                }
-            });
+            const oneKey = () => {
+                // 1 键：主字形 @#.（西文/技术符号）。单击=符号行并让位
+                // 工具栏（× 取消/点选还原），无长按态（用户定稿）。
+                const one = document.createElement('button');
+                one.className = 'kb-key t9-key';
+                one.dataset.key = '1';
+                one.innerHTML = '<span class="t9-sup">1</span><span class="t9-group">@#.</span>';
+                one.addEventListener('click', () => this.t9OneTap());
+                this.bindTouch(one);
+                return one;
+            };
+            if (Array.isArray(groups) && groups.length === 8) {
+                // 自定义九宫格：1 键固定在第一格，八组按布局顺序填其余
+                // 八格；点按发组首字母对应的数字，组内映射照旧由 schema
+                // 的 xlit 负责，所以换位置不会打错字。
+                place(oneKey(), coords['1'][0], coords['1'][1]);
+                const slots = ['2', '3', '4', '5', '6', '7', '8', '9'].map(d => coords[d]);
+                groups.forEach((group, index) => {
+                    const slot = slots[index];
+                    if (!slot) return;
+                    const digit = T9_XLIT[String(group).charAt(0)] || '2';
+                    place(this.t9LetterKey(digit, String(group)), slot[0], slot[1]);
+                });
+            } else {
+                Object.keys(coords).forEach(digit => {
+                    if (digit === '1') {
+                        place(oneKey(), coords[digit][0], coords[digit][1]);
+                    } else {
+                        place(this.t9LetterKey(digit), coords[digit][0], coords[digit][1]);
+                    }
+                });
+            }
             this.t9GridChrome(grid, place);
             layer.append(grid);
             this.t9SideSig = null;
@@ -4016,7 +4042,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
         /** 字母组键：主字形=字母组（ABC），右上角标=数字，左上角小字=
          * 长按可出的两个符号（issue #9）。点按=整组通配（数字进引擎）；
          * 长按=三行弹层（大小写+符号）；四向滑动见 setupFlick。 */
-        t9LetterKey(digit) {
+        t9LetterKey(digit, groupLabel) {
             const button = document.createElement('button');
             button.className = 'kb-key t9-key';
             button.dataset.key = digit;
@@ -4029,7 +4055,9 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             sup.textContent = digit;
             const group = document.createElement('span');
             group.className = 't9-group';
-            group.textContent = (LAYOUTS.t9.alts[digit] || '').toUpperCase();
+            group.textContent = groupLabel
+                ? groupLabel.toUpperCase()
+                : (LAYOUTS.t9.alts[digit] || '').toUpperCase();
             button.append(hint, sup, group);
             button.addEventListener('click', () =>
                 this.call(() => Native.key(digit, this.token)));

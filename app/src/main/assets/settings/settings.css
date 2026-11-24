@@ -2065,6 +2065,14 @@ details[open] > .settings-disclosure > .settings-chevron { transform: rotate(180
     color: var(--muted);
     font-weight: 400;
 }
+/* 九宫格预览：与安装后的 T9 键面同构（3×3，数字角标在上、字母贴底）。 */
+.agent-t9-face {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 4px;
+    padding: 4px 0;
+}
+.agent-t9-face .agent-engine-key { flex: initial; }
 /* 与正式键盘一致：角标在键面上方居中，主字母压在下部。 */
 .agent-engine-group {
     position: absolute;

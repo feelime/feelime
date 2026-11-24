@@ -146,6 +146,7 @@ object KeyboardCatalog {
             InputMode.PINYIN -> "pinyin"
             InputMode.DOUBLE_PINYIN -> dpScheme
                 ?: throw AddonException("SCHEME_REQUIRED", "double pinyin scheme is missing")
+            InputMode.T9 -> "t9"
             else -> throw AddonException("UNSUPPORTED_MODE", "keyboard mode is not supported")
         }
         val variant = KeyboardAddonStore.schemaFor(addon, scheme)
@@ -190,8 +191,17 @@ object KeyboardCatalog {
         if (addon.formatVersion == DirectKeyboardLayout.FORMAT_VERSION) {
             return null
         }
-        if (addon.inputMode !in setOf(InputMode.PINYIN, InputMode.DOUBLE_PINYIN)) {
+        if (addon.inputMode !in
+            setOf(InputMode.PINYIN, InputMode.DOUBLE_PINYIN, InputMode.T9)
+        ) {
             return "mode"
+        }
+        // T9 的 schema/prism 同样是随包引擎产物；缺失时内置 T9 都不可用，
+        // 外挂也不能硬切到一个建的会话。
+        if (addon.inputMode == InputMode.T9 &&
+            !EngineDataStore.isModeReady(context, InputMode.T9)
+        ) {
+            return "engine-data"
         }
         val config = context.resources.configuration
         if (config.hardKeyboardHidden == Configuration.HARDKEYBOARDHIDDEN_NO &&

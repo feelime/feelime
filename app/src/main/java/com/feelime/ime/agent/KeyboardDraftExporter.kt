@@ -131,17 +131,17 @@ object KeyboardDraftExporter {
         return Result(zip, name, draft.packageId, sha256(bytes), bytes, draft.draftId)
     }
 
-    /** 26 键单字母布局直接引用随包编译产物（键位排列不改变字母流）。 */
+    /** 单字母/九宫格布局直接引用随包编译产物（键位排列不改变字母流）。 */
     private fun variantPairs(inputMode: String): List<Pair<String, String>> =
-        if (inputMode == "double-pinyin") {
-            listOf(
+        when (inputMode) {
+            "double-pinyin" -> listOf(
                 "ziranma" to "ziranma_double_pinyin",
                 "flypy" to "double_pinyin_flypy",
                 "sogou" to "double_pinyin_sogou",
                 "ziguang" to "double_pinyin_ziguang",
             )
-        } else {
-            listOf("pinyin" to "luna_pinyin")
+            "t9" -> listOf("t9" to com.feelime.ime.engine.FuzzyPinyin.T9_STRICT_SCHEMA_ID)
+            else -> listOf("pinyin" to "luna_pinyin")
         }
 
     private class BundledVariant(

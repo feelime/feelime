@@ -333,6 +333,7 @@ object KeyboardAddonStore {
         when (addon.inputMode) {
             InputMode.PINYIN -> addon.variants["pinyin"]
             InputMode.DOUBLE_PINYIN -> scheme?.let { addon.variants[it] }
+            InputMode.T9 -> addon.variants["t9"]
             else -> null
         }
 
@@ -571,6 +572,9 @@ object KeyboardAddonStore {
                         val allowed = when (inputMode) {
                             InputMode.PINYIN -> mapOf("pinyin" to "luna_pinyin")
                             InputMode.DOUBLE_PINYIN -> BUILTIN_SCHEMAS - "pinyin"
+                            InputMode.T9 -> mapOf(
+                                "t9" to com.feelime.ime.engine.FuzzyPinyin.T9_STRICT_SCHEMA_ID,
+                            )
                             else -> emptyMap()
                         }
                         if (allowed[scheme] != schemaId) {
@@ -624,7 +628,10 @@ object KeyboardAddonStore {
                 if (inputMode == InputMode.PINYIN && variants.keys != setOf("pinyin")) {
                     throw AddonException("BAD_MANIFEST", "pinyin package must declare the pinyin variant")
                 }
-                if (inputMode !in setOf(InputMode.PINYIN, InputMode.DOUBLE_PINYIN)) {
+                if (inputMode == InputMode.T9 && variants.keys != setOf("t9")) {
+                    throw AddonException("BAD_MANIFEST", "T9 package must declare only the t9 variant")
+                }
+                if (inputMode !in setOf(InputMode.PINYIN, InputMode.DOUBLE_PINYIN, InputMode.T9)) {
                     throw AddonException("BAD_MANIFEST", "unsupported keyboard mode")
                 }
                 if (inputMode == InputMode.DOUBLE_PINYIN) {
@@ -768,7 +775,7 @@ object KeyboardAddonStore {
         }
         val mode = manifest.opt("inputMode") as? String
             ?: throw AddonException("BAD_MANIFEST", "inputMode must be a string")
-        if (formatVersion == 1 && mode !in setOf("pinyin", "double-pinyin")) {
+        if (formatVersion == 1 && mode !in setOf("pinyin", "double-pinyin", "t9")) {
             throw AddonException("BAD_MANIFEST", "unsupported inputMode")
         }
         if (formatVersion == 2 && mode != "direct") {
@@ -870,6 +877,9 @@ object KeyboardAddonStore {
             throw AddonException("BAD_LAYOUT", "unexpected row count")
         }
         val seen = HashSet<Char>()
+        val t9 = inputMode == InputMode.T9
+        val maxGroup = if (t9) 4 else 3
+        val groups = ArrayList<String>()
         for (r in 0 until rows.length()) {
             val row = rows.getJSONObject(r)
             val keys = row.optJSONArray("keys") ?: throw AddonException("BAD_LAYOUT", "keys missing")
@@ -878,9 +888,10 @@ object KeyboardAddonStore {
             }
             for (k in 0 until keys.length()) {
                 val group = keys.optString(k)
-                if (group.isEmpty() || group.length > 3) {
+                if (group.isEmpty() || group.length > maxGroup) {
                     throw AddonException("BAD_LAYOUT", "unexpected key group")
                 }
+                groups += group
                 for (c in group) {
                     if (c !in 'a'..'z' || !seen.add(c)) {
                         throw AddonException("BAD_LAYOUT", "letters must be covered exactly once")
@@ -888,7 +899,14 @@ object KeyboardAddonStore {
                 }
             }
         }
-        if (seen.size != 26) {
+        if (t9) {
+            if (groups.sorted() != EngineKeyboardLayout.T9_GROUPS.sorted()) {
+                throw AddonException(
+                    "BAD_LAYOUT",
+                    "T9 layout must use the eight digit groups",
+                )
+            }
+        } else if (seen.size != 26) {
             throw AddonException("BAD_LAYOUT", "layout must cover a-z")
         }
         layout.optJSONObject("alts")?.let { alts ->

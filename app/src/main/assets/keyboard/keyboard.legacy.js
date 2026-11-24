@@ -856,7 +856,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
     });
   }
   __name(translateStaticUi, "translateStaticUi");
-  const KEYBOARD_VERSION = "3.75.4";
+  const KEYBOARD_VERSION = "3.75.5";
   const PAIR_OPEN_SYMBOLS = /* @__PURE__ */ new Set(["(", "\uFF08", "[", "\u3010", "{", "\u300A", "\u300C", "\u300E"]);
   const EXCLUSIVE_VIEWS = {
     settings: { el: "settingsPanel", openClass: "open", close: "closeSettingsPanel", returnField: "settingsReturnLayer" },
@@ -2976,11 +2976,13 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       const config = MODES[this.mode] || MODES.direct;
       if (this.keyboard && this.keyboard.formatVersion === 2 && this.keyboard.inputMode === this.mode && Array.isArray(this.keyboard.rows)) return "addon-v2";
       const grouped = this.mode !== "direct" && this.keyboard && this.keyboard.inputMode === this.mode && Array.isArray(this.keyboard.rows);
+      if (grouped && this.mode === "t9") return "addon-t9";
       return grouped && config.layout === "qwerty" ? "addon" : config.layout;
     }
-    /** 当前外挂键盘是否覆盖该模式（键面/投影共用一个判断）。 */
+    /** 当前外挂键盘是否覆盖该模式（键面/投影共用一个判断）。
+     *  九宫格有自己的数字/音节通道，不走分组键的 vv 投影与展开列。 */
     keyboardCovers(mode) {
-      return !!this.keyboard && this.keyboard.inputMode === mode;
+      return mode !== "t9" && !!this.keyboard && this.keyboard.inputMode === mode;
     }
     /** 把 26 键码投影成分组键码（常用语/动态词码与引擎同源）。
      *  非分组模式原样返回。 */
@@ -3067,10 +3069,12 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
         if (!this.composing) this.setToolbarYield(this.assocWords.length > 0);
         return this.renderHandwriting();
       }
-      if (layoutName === "t9") {
+      if (layoutName === "t9" || layoutName === "addon-t9") {
         this.t9SymBar = false;
         if (!this.composing) this.setToolbarYield(this.assocWords.length > 0);
-        return this.mode === "stroke" ? this.renderStroke() : this.renderT9();
+        if (this.mode === "stroke") return this.renderStroke();
+        const groups = layoutName === "addon-t9" && this.keyboard ? (this.keyboard.rows || []).flatMap((row) => Array.isArray(row.keys) ? row.keys : String(row.keys || "").split("|")).filter(Boolean) : null;
+        return this.renderT9(groups);
       }
       this.t9SymBar = false;
       if (!this.composing) this.setToolbarYield(this.assocWords.length > 0);
@@ -3204,7 +3208,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
      * c1 音节/常用字符条（grid-row 1/5，底部符号键）· c2-c4 字母组 3×3 ·
      * c5 退格/重输/emoji/确认。底行 123 与中英各 2/3 键宽，省出的
      * 空间全部给空格（mic）键（用户定稿）。 */
-    renderT9() {
+    renderT9(groups) {
       const layer = document.getElementById("qwertyLayer");
       layer.replaceChildren();
       const grid = document.createElement("div");
@@ -3222,19 +3226,33 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
         "8": [3, 3],
         "9": [3, 4]
       };
-      Object.keys(coords).forEach((digit) => {
-        if (digit === "1") {
-          const one = document.createElement("button");
-          one.className = "kb-key t9-key";
-          one.dataset.key = "1";
-          one.innerHTML = '<span class="t9-sup">1</span><span class="t9-group">@#.</span>';
-          one.addEventListener("click", () => this.t9OneTap());
-          this.bindTouch(one);
-          place(one, coords[digit][0], coords[digit][1]);
-        } else {
-          place(this.t9LetterKey(digit), coords[digit][0], coords[digit][1]);
-        }
-      });
+      const oneKey = /* @__PURE__ */ __name(() => {
+        const one = document.createElement("button");
+        one.className = "kb-key t9-key";
+        one.dataset.key = "1";
+        one.innerHTML = '<span class="t9-sup">1</span><span class="t9-group">@#.</span>';
+        one.addEventListener("click", () => this.t9OneTap());
+        this.bindTouch(one);
+        return one;
+      }, "oneKey");
+      if (Array.isArray(groups) && groups.length === 8) {
+        place(oneKey(), coords["1"][0], coords["1"][1]);
+        const slots = ["2", "3", "4", "5", "6", "7", "8", "9"].map((d) => coords[d]);
+        groups.forEach((group, index) => {
+          const slot = slots[index];
+          if (!slot) return;
+          const digit = T9_XLIT[String(group).charAt(0)] || "2";
+          place(this.t9LetterKey(digit, String(group)), slot[0], slot[1]);
+        });
+      } else {
+        Object.keys(coords).forEach((digit) => {
+          if (digit === "1") {
+            place(oneKey(), coords[digit][0], coords[digit][1]);
+          } else {
+            place(this.t9LetterKey(digit), coords[digit][0], coords[digit][1]);
+          }
+        });
+      }
       this.t9GridChrome(grid, place);
       layer.append(grid);
       this.t9SideSig = null;
@@ -3955,7 +3973,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
     /** 字母组键：主字形=字母组（ABC），右上角标=数字，左上角小字=
      * 长按可出的两个符号（issue #9）。点按=整组通配（数字进引擎）；
      * 长按=三行弹层（大小写+符号）；四向滑动见 setupFlick。 */
-    t9LetterKey(digit) {
+    t9LetterKey(digit, groupLabel) {
       const button = document.createElement("button");
       button.className = "kb-key t9-key";
       button.dataset.key = digit;
@@ -3968,7 +3986,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       sup.textContent = digit;
       const group = document.createElement("span");
       group.className = "t9-group";
-      group.textContent = (LAYOUTS.t9.alts[digit] || "").toUpperCase();
+      group.textContent = groupLabel ? groupLabel.toUpperCase() : (LAYOUTS.t9.alts[digit] || "").toUpperCase();
       button.append(hint, sup, group);
       button.addEventListener("click", () => this.call(() => Native.key(digit, this.token)));
       this.bindTouch(button);

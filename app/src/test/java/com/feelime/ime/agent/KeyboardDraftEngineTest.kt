@@ -118,6 +118,41 @@ class KeyboardDraftEngineTest {
     }
 
     @Test
+    fun t9DraftAllowsReorderingButNotRegrouping() {
+        val layout = KeyboardTemplates.layout(KeyboardTemplates.T9)
+        val groups = com.feelime.ime.engine.EngineKeyboardLayout.groups(layout)
+        val reordered = JSONObject(layout.toString())
+        val rows = reordered.getJSONArray("rows")
+        val first = JSONObject(rows.getJSONObject(0).toString())
+        val second = JSONObject(rows.getJSONObject(1).toString())
+        rows.put(0, second)
+        rows.put(1, first)
+        draft(reordered, inputMode = "t9").validateLayout()
+
+        val split = JSONObject(layout.toString())
+        split.getJSONArray("rows").getJSONObject(0).getJSONArray("keys")
+            .put(0, "ab")
+            .put(1, "cdef")
+        val error = assertThrows(AddonException::class.java) {
+            draft(split, inputMode = "t9").validateLayout()
+        }
+        assertEquals("BAD_LAYOUT", error.code)
+        assertEquals(8, groups.size)
+    }
+
+    @Test
+    fun t9DraftRoundTripsThroughJson() {
+        val source = draft(
+            KeyboardTemplates.layout(KeyboardTemplates.T9),
+            inputMode = "t9",
+        )
+        val restored = KeyboardDraft.fromJson(source.toJson())
+        assertEquals("t9", restored.inputMode)
+        assertEquals("", restored.engineBase)
+        restored.validateLayout()
+    }
+
+    @Test
     fun engineBaseAndGroupsSurviveJsonRoundTrip() {
         val source = draft(
             groupedLayout(),

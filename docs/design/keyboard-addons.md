@@ -154,20 +154,21 @@ layout.json      {"formatVersion":2,"rows":[{"id","keys":[Key...]}]}
 对话页先选一块自定义键盘，再开始聊天；每块键盘有自己的草稿、会话、
 试打反馈与撤销记录。
 
-- 三种键盘：直出（`inputMode=direct`）、全拼（`pinyin`）、双拼
-  （`double-pinyin`）。直出用 v2 封闭动作布局；全拼/双拼用 v1 分组
-  字母布局（每键 1-2 个字母，整块只发组代表字母；26 字母恰好覆盖
-  一次），候选由 librime 按模式与当前双拼方案产生。
+- 三种键盘：直出（`inputMode=direct`）、全拼（`pinyin`/`t9`）、双拼
+  （`double-pinyin`）。直出用 v2 封闭动作布局；全拼/双拼/T9 用 v1
+  分组字母布局，候选由 librime 按模式与当前双拼方案产生。全拼/双拼
+  每键 1-2 个字母，整块只发组代表字母；T9 每键是同数字的 2-4 个字母
+  （八组固定），点按发数字，由 T9 schema 的 xlit 还原音节。
 - 草稿与模板：草稿按 ID 存 `noBackupFilesDir/keyboard-agent/drafts/<id>/`
   （`draft.json` + `session.json` + 可选 `pending-turn.json`）。创建分两
   步：先选键盘类型（直出/全拼/双拼），再选该类型的基础键位——直出
-  提供空白/26/T9，全拼与双拼提供 26/14。也可以直接复制现有草稿（连
-  inputMode 与引擎来源一起复制）。直出模板里 T9 点按数字长按选字母，
-  26 键点按小写、上滑大写；14 键是全拼/双拼的基础键位，整键只发代表
-  字母，其余字母在长按弹层里选。
-- 引擎键盘的安装：设备端不编译 schema/prism。26 键单字母布局用
-  `variants[].builtin=true` 引用随包 `luna_pinyin` 或四个双拼方案资产，
-  键位排列不改变字母流，安装器只部署 `layout.json`。分组键盘（14 键）
+  提供空白/26，全拼提供 26/14/T9，双拼提供 26/14。也可以直接复制现有
+  草稿（连 inputMode 与引擎来源一起复制）。26 键点按小写、上滑大写；
+  14 键与 T9 的分组集合固定，只能调整键的位置与角标。
+- 引擎键盘的安装：设备端不编译 schema/prism。26 键单字母布局与 T9
+  布局用 `variants[].builtin=true` 引用随包 `luna_pinyin`、四个双拼
+  方案或 `luna_pinyin_t9` 资产，键位排列不改变字母流/数字流，安装器
+  只部署 `layout.json`。分组键盘（14 键）
   不同：组内字母到代表码的映射编译在 schema/prism 里，草稿因此记录
   `engineBase`（随包分组包 id）与 `engineGroups`；导出时从
   `assets/keyboard-addons/bundled/<engineBase>.zip` 复制 schema/prism，
