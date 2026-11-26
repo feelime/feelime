@@ -265,6 +265,36 @@ val checkEngineArtifacts = tasks.register("checkEngineArtifacts") {
                     if (uncovered.isNotEmpty()) {
                         failures += "bundled/$zipName: layout rows miss letters $uncovered"
                     }
+                    val formatVersion =
+                        (manifest["formatVersion"] as? Number)?.toInt() ?: 1
+                    if (formatVersion == 3) {
+                        // v3 声明式包只带布局；schema/prism 由设备首次选
+                        // 用时按当前词库生成，包内不得携带引擎产物。
+                        if (manifestFiles.keys != setOf("layout.json")) {
+                            failures += "bundled/$zipName: declarative package carries extra payload"
+                        }
+                        val expectedBases = when (mode) {
+                            "pinyin" -> mapOf("pinyin" to "luna_pinyin")
+                            "double-pinyin" -> mapOf(
+                                "ziranma" to "ziranma_double_pinyin",
+                                "flypy" to "double_pinyin_flypy",
+                                "sogou" to "double_pinyin_sogou",
+                                "ziguang" to "double_pinyin_ziguang",
+                            )
+                            else -> emptyMap()
+                        }
+                        val seenSchemes = mutableSetOf<String>()
+                        for (variant in variants) {
+                            val scheme = variant["scheme"] as? String ?: ""
+                            val base = variant["base"] as? String ?: ""
+                            if (expectedBases[scheme] != base || !seenSchemes.add(scheme)) {
+                                failures += "bundled/$zipName: bad declarative variant $scheme/$base"
+                            }
+                        }
+                        if (mode == "pinyin" && seenSchemes != setOf("pinyin")) {
+                            failures += "bundled/$zipName: pinyin must declare the pinyin variant"
+                        }
+                    } else {
                     // 投影规则从 xlit 改成「保留原拼写 + derive 组码/全拼
                     // 别名」（T9 式逐段选音节要能用全拼收窄），生成器把
                     // 组映射写成 schema 顶部标记，审计按标记核对键行。
@@ -311,6 +341,7 @@ val checkEngineArtifacts = tasks.register("checkEngineArtifacts") {
                         }
                     } else {
                         failures += "bundled/$zipName: layout variants missing"
+                    }
                     }
                 }
             }

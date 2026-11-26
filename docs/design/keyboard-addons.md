@@ -242,10 +242,11 @@ manifest.json    formatVersion 3, inputMode pinyin|double-pinyin
 layout.json      {"formatVersion":3,"id","inputMode","rows","alts"}
 ```
 
-- 安装/启用时 `DeclarativeKeyboard` 读取当前部署的随包 table 与 base
-  prism，把 base 的每条拼写按分组投影到代表码（`a→q` 这样的 26 字母
-  映射），再为每个音节加一条 `X<音节>` 精确点选别名，调用原生
-  `buildKeyboardPrism` 写出 `<schemaId>.prism.bin`；schema yaml 只改
+- **用户首次选用该键盘时**（不是安装时）`DeclarativeKeyboard` 读取当前
+  部署的随包 table 与 base prism，把 base 的每条拼写按分组投影到代表
+  码（`a→q` 这样的 26 字母映射），再为每个音节加一条 `X<音节>` 精确
+  点选别名，调用原生 `buildKeyboardPrism` 写出 `<schemaId>.prism.bin`；
+  双拼只生成当前方案，换方案时再生成对应的一份。schema yaml 只改
   `schema_id`、`translator/prism`，并把 `X` 加进 `speller/alphabet`
   （有显式 `initials` 的方案一并加）。
 - `X` 在大写区，不属于任何物理代表码（a-z/`;`），任意分组都不会与
@@ -258,3 +259,6 @@ layout.json      {"formatVersion":3,"id","inputMode","rows","alts"}
   双拼不套模糊音；T9 仍是内置固定映射，不走 v3。
 - schema id 仍按「包 id 短哈希 + versionCode + scheme」命名；删除包时
   只回收本包生成物。
+- 随包 14 键全拼/双拼 demo 也使用 v3（包里只有布局，约 1KB）；
+  `package.formatVersion: 3` 的 policy 由生成器直接出 v3 zip，不再需要
+  deployer 现场。

@@ -10,7 +10,8 @@ import org.json.JSONArray
  * v3 声明式引擎键盘：包里只有键位分组，没有 schema/prism。
  *
  * 键面点按发送的是「组代表码」，引擎侧要有一份把音节拼写投影到这些码的
- * prism。设备安装/启用时按当前随包 table 现场生成：从配套 base prism 取出
+ * prism。用户首次选用该键盘时按当前随包 table 现场生成（安装不生成，
+ * 装而不用不付代价）：从配套 base prism 取出
  * 全部拼写，把每个字母换成它所在组的代表码，再加一条 `<X>音节` 的精确
  * 选音节别名，最后写出 `<schemaId>.prism.bin` 与改好 schema_id/prism 引用
  * 的 schema yaml。这样用户可以自由定义任意分组（14 键、18 键……），不必
@@ -80,7 +81,11 @@ object DeclarativeKeyboard {
      * 返回 false，由下一次 resolve 重试；真正的构建错误抛 AddonException，
      * 让安装事务回滚。
      */
-    fun ensure(context: Context, addon: InstalledKeyboard): Boolean = synchronized(lock) {
+    fun ensure(
+        context: Context,
+        addon: InstalledKeyboard,
+        schemes: Set<String>? = null,
+    ): Boolean = synchronized(lock) {
         if (addon.formatVersion != FORMAT_VERSION) return true
         // 自定义基底的表与随包 prism 不配套，投影会静默错位；目录侧已
         // 标不可用，这里再兜一层，避免安装/校验路径绕过。
@@ -91,7 +96,10 @@ object DeclarativeKeyboard {
         val map = runCatching { mapping(addon.rows) }.getOrElse {
             throw AddonException("BAD_LAYOUT", it.message ?: "layout cannot be projected")
         }
-        for (scheme in addon.variants.keys) {
+        for (scheme in schemes ?: addon.variants.keys) {
+            if (scheme !in addon.variants) {
+                throw AddonException("BAD_MANIFEST", "scheme $scheme is not declared")
+            }
             val declared = baseFor(addon.inputMode, scheme)
                 ?: throw AddonException("BAD_MANIFEST", "scheme $scheme is not supported")
             // 全拼跟随模糊音设置：有激活变体就以它为基础投影，分组键盘

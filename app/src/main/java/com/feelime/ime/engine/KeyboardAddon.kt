@@ -341,17 +341,23 @@ object KeyboardAddonStore {
     /** schema/prism 落到 librime 的 staging（rime-user/build）；幂等。
      *  v3 返回本次现场生成是否成功（引擎数据未就绪时 false，调用方
      *  应拒绝切换而不是建一个没有 prism 的会话）。 */
-    fun ensureDeployed(context: Context, addon: InstalledKeyboard): Boolean =
-        synchronized(this) {
-            runCatching {
-                if (addon.formatVersion == DeclarativeKeyboard.FORMAT_VERSION) {
-                    DeclarativeKeyboard.ensure(context, addon)
-                } else {
-                    deploy(context, addon)
-                    true
-                }
-            }.getOrDefault(false)
-        }
+    fun ensureDeployed(
+        context: Context,
+        addon: InstalledKeyboard,
+        scheme: String? = null,
+    ): Boolean = synchronized(this) {
+        runCatching {
+            if (addon.formatVersion == DeclarativeKeyboard.FORMAT_VERSION) {
+                // 只生成当前会话要用的方案；其他方案等用户切到时再算。
+                DeclarativeKeyboard.ensure(
+                    context, addon, scheme?.let { setOf(it) },
+                )
+            } else {
+                deploy(context, addon)
+                true
+            }
+        }.getOrDefault(false)
+    }
 
     fun schemaFor(addon: InstalledKeyboard, scheme: String?): KeyboardVariant? =
         when (addon.inputMode) {
@@ -382,11 +388,9 @@ object KeyboardAddonStore {
         }
 
     private fun deploy(context: Context, addon: InstalledKeyboard) {
-        if (addon.formatVersion == DeclarativeKeyboard.FORMAT_VERSION) {
-            // 现场生成；引擎数据尚未部署时返回 false，下一次 resolve 重试。
-            DeclarativeKeyboard.ensure(context, addon)
-            return
-        }
+        // v3 安装时不动引擎产物：用户真正选用这块键盘时才生成 prism，
+        // 装而不用（含随包 demo 的自动安装）不占启动时间。
+        if (addon.formatVersion == DeclarativeKeyboard.FORMAT_VERSION) return
         val build = File(context.filesDir, "rime-user/build").apply { mkdirs() }
         for (variant in addon.variants.values) {
             if (variant.builtin) continue

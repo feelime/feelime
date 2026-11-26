@@ -151,7 +151,7 @@ object KeyboardCatalog {
         }
         val variant = KeyboardAddonStore.schemaFor(addon, scheme)
             ?: throw AddonException("SCHEME_UNSUPPORTED", "this keyboard does not support $scheme")
-        if (!KeyboardAddonStore.ensureDeployed(context, addon)) {
+        if (!KeyboardAddonStore.ensureDeployed(context, addon, scheme)) {
             throw AddonException("DEPLOY_FAILED", "keyboard resources could not be prepared")
         }
         return ResolvedKeyboard(

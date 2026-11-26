@@ -3,15 +3,18 @@
 
 A policy describes one keyboard: the package identity, the input mode it
 binds to, the grouped key rows, and the engine variants (one per supported
-double-pinyin scheme, or one for full pinyin). The generator compiles each
-variant against the shipped luna_pinyin table, verifies the projection,
-then writes a deterministic zip:
+double-pinyin scheme, or one for full pinyin).
+
+package.formatVersion 1 compiles each variant against the shipped
+luna_pinyin table/background scene and ships the schema/prism; formatVersion
+3 ships only layout.json and lets the device generate schema/prism when the
+keyboard is first selected. Both write a deterministic zip:
 
   manifest.json
   manifest.sig          # only when a signing key is supplied
   layout.json
-  schemas/<scheme>/<schema_id>.schema.yaml
-  schemas/<scheme>/<schema_id>.prism.bin
+  schemas/<scheme>/<schema_id>.schema.yaml    # v1 only
+  schemas/<scheme>/<schema_id>.prism.bin      # v1 only
 
 The runtime installs the same zip whether it comes from APK assets, a URL,
 or a local file.
@@ -446,19 +449,34 @@ def validate_policy(policy: dict) -> tuple:
     for scheme, spec in variants.items():
         if not isinstance(spec.get("base"), str):
             raise SystemExit(f"variant {scheme} has no base schema")
+    package_format = pkg.get("formatVersion", 1)
+    if package_format not in (1, 3):
+        raise SystemExit(f"unsupported package formatVersion: {package_format!r}")
+    if package_format == 3:
+        # 声明式包不带引擎产物；base 必须与包内方案一一对应，设备端按
+        # 当前词库现场生成 prism/schema。
+        expected = {"pinyin": {"pinyin": "luna_pinyin"},
+                    "double-pinyin": {"ziranma": "ziranma_double_pinyin",
+                                      "flypy": "double_pinyin_flypy",
+                                      "sogou": "double_pinyin_sogou",
+                                      "ziguang": "double_pinyin_ziguang"}}[mode]
+        for scheme, spec in variants.items():
+            if expected.get(scheme) != spec["base"]:
+                raise SystemExit(
+                    f"variant {scheme} base must be {expected.get(scheme)!r}")
     name = pkg.get("name") or {}
     short = pkg.get("short") or {}
     if not name.get("zh") or not short.get("zh"):
         raise SystemExit("package needs zh name and short label")
     if not isinstance(pkg.get("versionCode"), int) or pkg["versionCode"] < 1:
         raise SystemExit("versionCode must be a positive integer")
-    return package_id, mode, variants
+    return package_id, mode, variants, package_format
 
 
 def generate(policy_path: pathlib.Path, out_dir: pathlib.Path, no_compile: bool,
              sign_key: pathlib.Path | None) -> dict | None:
     policy = json.loads(policy_path.read_text(encoding="utf-8"))
-    package_id, mode, variants = validate_policy(policy)
+    package_id, mode, variants, package_format = validate_policy(policy)
     pkg = policy["package"]
     version_code = pkg["versionCode"]
     mapping = group_map(policy)
@@ -470,53 +488,59 @@ def generate(policy_path: pathlib.Path, out_dir: pathlib.Path, no_compile: bool,
     else:
         out = pathlib.Path(tempfile.mkdtemp(prefix=f".{package_id}-", dir=out_dir.parent))
     try:
-        schemas_dir = out / "schemas"
-        schemas_dir.mkdir(parents=True)
         schema_map = {}
         manifest_variants = []
         files = []
-        for scheme, spec in variants.items():
-            base = spec["base"]
-            schema_id = scheme_schema_id(package_id, version_code, scheme)
-            src = RIME / f"{base}.schema.yaml"
-            text = src.read_text(encoding="utf-8")
-            source = "abcdefghijklmnopqrstuvwxyz"
-            target = "".join(mapping[c] for c in source)
-            text = f"# feelime-group-map: {source} -> {target}\n" + text
-            rules, expected = alias_rules(base, mapping)
-            for rule in rules:
-                text = append_algebra(text, rule)
-            text = rewrite_schema_id(text, schema_id)
-            text = rewrite_translator(text, schema_id)
-            variant_dir = schemas_dir / scheme
-            variant_dir.mkdir(parents=True)
-            schema_path = variant_dir / f"{schema_id}.schema.yaml"
-            prism_path = variant_dir / f"{schema_id}.prism.bin"
-            print(f"  [{scheme}] {base} -> {schema_id} "
-                  f"({len(rules)} alias rules)")
-            if not no_compile:
-                if not compile_variant(f"{schema_id}.schema.yaml", text, prism_path,
-                                       base, schema_id, expected):
-                    raise SystemExit(f"variant {scheme} failed")
-            schema_path.write_text(text, encoding="utf-8")
-            schema_map[scheme] = schema_id
-            rel_schema = f"schemas/{scheme}/{schema_id}.schema.yaml"
-            rel_prism = f"schemas/{scheme}/{schema_id}.prism.bin"
-            manifest_variants.append({
-                "scheme": scheme,
-                "schemaId": schema_id,
-                "schema": rel_schema,
-                "prism": rel_prism if not no_compile else None,
-                "baseTableSha256": sha256(TABLE_SHIPPED) if not no_compile else None,
-            })
-            files.append({"path": rel_schema, "bytes": schema_path.stat().st_size,
-                          "sha256": sha256(schema_path)})
-            if not no_compile:
-                files.append({"path": rel_prism, "bytes": prism_path.stat().st_size,
-                              "sha256": sha256(prism_path)})
+        if package_format == 3:
+            # 声明式包：只有布局，schema/prism 由设备在首次选用时生成。
+            for scheme, spec in variants.items():
+                manifest_variants.append({"scheme": scheme, "base": spec["base"]})
+                print(f"  [{scheme}] declarative, base {spec['base']}")
+        else:
+            schemas_dir = out / "schemas"
+            schemas_dir.mkdir(parents=True)
+            for scheme, spec in variants.items():
+                base = spec["base"]
+                schema_id = scheme_schema_id(package_id, version_code, scheme)
+                src = RIME / f"{base}.schema.yaml"
+                text = src.read_text(encoding="utf-8")
+                source = "abcdefghijklmnopqrstuvwxyz"
+                target = "".join(mapping[c] for c in source)
+                text = f"# feelime-group-map: {source} -> {target}\n" + text
+                rules, expected = alias_rules(base, mapping)
+                for rule in rules:
+                    text = append_algebra(text, rule)
+                text = rewrite_schema_id(text, schema_id)
+                text = rewrite_translator(text, schema_id)
+                variant_dir = schemas_dir / scheme
+                variant_dir.mkdir(parents=True)
+                schema_path = variant_dir / f"{schema_id}.schema.yaml"
+                prism_path = variant_dir / f"{schema_id}.prism.bin"
+                print(f"  [{scheme}] {base} -> {schema_id} "
+                      f"({len(rules)} alias rules)")
+                if not no_compile:
+                    if not compile_variant(f"{schema_id}.schema.yaml", text, prism_path,
+                                           base, schema_id, expected):
+                        raise SystemExit(f"variant {scheme} failed")
+                schema_path.write_text(text, encoding="utf-8")
+                schema_map[scheme] = schema_id
+                rel_schema = f"schemas/{scheme}/{schema_id}.schema.yaml"
+                rel_prism = f"schemas/{scheme}/{schema_id}.prism.bin"
+                manifest_variants.append({
+                    "scheme": scheme,
+                    "schemaId": schema_id,
+                    "schema": rel_schema,
+                    "prism": rel_prism if not no_compile else None,
+                    "baseTableSha256": sha256(TABLE_SHIPPED) if not no_compile else None,
+                })
+                files.append({"path": rel_schema, "bytes": schema_path.stat().st_size,
+                              "sha256": sha256(schema_path)})
+                if not no_compile:
+                    files.append({"path": rel_prism, "bytes": prism_path.stat().st_size,
+                                  "sha256": sha256(prism_path)})
 
         layout = {
-            "formatVersion": 1,
+            "formatVersion": package_format,
             "id": package_id,
             "name": pkg["name"],
             "short": pkg["short"],
@@ -524,8 +548,9 @@ def generate(policy_path: pathlib.Path, out_dir: pathlib.Path, no_compile: bool,
             "versionName": pkg.get("versionName", str(version_code)),
             "inputMode": mode,
             "rows": policy["layout"]["rows"],
-            "variants": schema_map,
         }
+        if package_format == 1:
+            layout["variants"] = schema_map
         # 上滑/长按的键面候选（可选）：键=分组代表字母，值=上滑字面。
         alts = policy["layout"].get("alts")
         if alts:
@@ -540,7 +565,7 @@ def generate(policy_path: pathlib.Path, out_dir: pathlib.Path, no_compile: bool,
                       "sha256": sha256_bytes(layout_bytes)})
 
         manifest = {
-            "formatVersion": 1,
+            "formatVersion": package_format,
             "id": package_id,
             "name": pkg["name"],
             "short": pkg["short"],
@@ -549,7 +574,7 @@ def generate(policy_path: pathlib.Path, out_dir: pathlib.Path, no_compile: bool,
             "inputMode": mode,
             "variants": manifest_variants,
             "files": sorted(files, key=lambda item: item["path"]),
-            "requires": {"layoutApi": 1, "engineDataAbi": 1},
+            "requires": {"layoutApi": package_format, "engineDataAbi": 1},
         }
         if policy.get("updateUrl"):
             manifest["updateUrl"] = policy["updateUrl"]

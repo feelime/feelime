@@ -10,8 +10,9 @@
       "zh": "14拼",
       "en": "14P"
     },
-    "versionCode": 5,
-    "versionName": "1.3.1"
+    "versionCode": 6,
+    "versionName": "1.4.0",
+    "formatVersion": 3
   },
   "inputMode": "pinyin",
   "layout": {
