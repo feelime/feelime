@@ -514,7 +514,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
         });
     }
 
-    const KEYBOARD_VERSION = '3.75.6';
+    const KEYBOARD_VERSION = '3.75.7';
     const PAIR_OPEN_SYMBOLS = new Set(['(', '（', '[', '【', '{', '《', '「', '『']);
     // #39-12 收口：整屏级互斥视图注册表（单一事实源）。统计浮层、
     // 定制面板两轮同款叠层事故的根因是互关调用散装在各个 toggle 里，
@@ -12052,7 +12052,10 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             const column = document.getElementById('expandVariants');
             if (!column) return;
             // 显示串带已选汉字前缀时，前缀已经固化，码段从头开始选。
-            const index = prefix ? 0 : picked.length;
+            let index = prefix ? 0 : picked.length;
+            // 最后一段也点选之后没有「下一段」了；停在已选段继续展示，
+            // 允许回选/改选。整列收起会让展开层布局突然跳一格。
+            if (index >= segs.length && segs.length > 0) index = segs.length - 1;
             const seg = segs[index] || '';
             const { full, pre } = this.addonSegmentSyllables(seg);
             if (!seg || (!full.length && !pre.length)) {
@@ -12067,9 +12070,11 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                 head.textContent = this.addonSegmentLabel(seg);
                 column.append(head);
             }
+            const current = picked[index] || '';
             const make = (syllable, isInitial) => {
                 const button = document.createElement('button');
-                button.className = 'expand-variant' + (isInitial ? ' is-initial' : '');
+                button.className = 'expand-variant' + (isInitial ? ' is-initial' : '') +
+                    (syllable === current ? ' current' : '');
                 button.textContent = syllable;
                 button.addEventListener('click', () => isInitial
                     ? this.addonPickInitial(syllable, index)
@@ -12216,8 +12221,10 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             // Optimistic highlight; the list itself stays put. The grid dims
             // and refuses taps while its ids still belong to the previous
             // parse (taps during the swap used to be lost).
-            // T9 音节点选没有变体列（列表是音节枚举，非解析变体），跳过。
-            if (this.mode !== 't9') {
+            // T9 音节点选没有变体列（列表是音节枚举，非解析变体），跳过；
+            // 分组外挂键盘的左列同理是音节选择，乐观高亮由
+            // renderAddonOptions 自己维护（文本是音节而非整串键码）。
+            if (this.mode !== 't9' && !this.keyboardCovers(this.mode)) {
                 document.querySelectorAll('#expandVariants .expand-variant').forEach(el => {
                     el.classList.toggle('current', el.textContent === keys);
                 });
@@ -14589,9 +14596,12 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             // composition) keep the auto-collapse suppressed until then.
             if (this.variantReplaying && payload.composing) {
                 const echoed = payload.rawInput || payload.composing || '';
-                const raw = this.mode === 'pinyin'
-                    ? echoed.trim().replace(/ +/g, "'") : echoed.replace(/ /g, '');
-                if (this.variantTarget && raw === this.variantTarget) this.finishVariantReplay();
+                // 回声按「键流」比对：拼音引擎会在音节边界插空格，目标串用
+                // 撇号分段；v3 点选串还带大写前缀。带标点的字面比较会让
+                // 目标回声永远对不上，只能等 1500ms 兜底（候选灰 1-2s）。
+                const canon = value => value.replace(/[\s']/g, '');
+                if (this.variantTarget && canon(echoed) === canon(this.variantTarget))
+                    this.finishVariantReplay();
             }
             // issue #12 收尾记账先于 variant 早退（codex R4 P2）：回放
             // 风暴跳过主体的收束判定没问题（回放期间本就不该触发），但

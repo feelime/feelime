@@ -5751,14 +5751,53 @@ test('addon syllable picker: expanded column lists the code union and rewrites',
         .find(el => el.textContent === 'yi'));
     equal(w.native.of('setComposition').slice(-1)[0].args[0], 'vvyi',
         'picking yi feeds the vv-marked exact syllable so the engine can narrow');
-    // 点选后该音节固化：只有一段时左列收起点选入口，让用户去右侧选字。
+    // 点选最后一段后不再有「下一段」，但左列不收起：停在已选段并把它
+    // 标成 current，用户仍可回选/改选（旧行为会整列收起，展开层跳一格）。
     w.engineState({
         mode: 'pinyin', revision: 2, composing: true, rawInput: 'vvyi',
         candidates: [{ id: 'b', text: '一' }], hasPreviousPage: false, hasNextPage: false,
     });
-    equal(variants().length, 0,
-        'the picked syllable is frozen instead of being offered again');
-    equal(w.$('expandVariants').hidden, true, 'no further syllables means no left column');
+    equal(w.$('expandVariants').hidden, false,
+        'picking the last (only) segment keeps the column visible');
+    assert(variants().includes('yi'), 'the picked syllable stays listed for re-picking');
+    assert([...w.$('expandVariants').querySelectorAll('.expand-variant')]
+        .find(el => el.textContent === 'yi').classList.contains('current'),
+        'the picked syllable is highlighted');
+});
+
+test('addon syllable picker: a spaced engine echo ends the replay wait at once', {since: '3.75.7'}, () => {
+    const w = fresh({ mode: 'pinyin' });
+    w.hello({
+        mode: 'pinyin',
+        keyboardId: 'addon:' + ADDON_P.id,
+        keyboards: catalogFor(ADDON_P),
+        keyboard: keyboardPayload(ADDON_P),
+    });
+    // 14 键全拼：n/i 同组，物理键发 bu；h/a/o 投影成 gao。
+    w.engineState({
+        mode: 'pinyin', revision: 1, composing: true, rawInput: 'bu gao',
+        inputKeys: 'bugao',
+        candidates: [{ id: 'a', text: '不好' }], hasPreviousPage: false, hasNextPage: false,
+    });
+    w.tap(w.$('composeExpand'));
+    w.native.reset();
+    const ni = [...w.$('expandVariants').querySelectorAll('.expand-variant')]
+        .find(el => el.textContent === 'ni');
+    assert(ni, 'first segment lists ni');
+    w.tap(ni);
+    equal(w.native.of('setComposition').slice(-1)[0].args[0], 'vvnigao',
+        'picking rewrites the first segment and keeps the rest');
+    equal(w.context.window.Feelime.debugState().vr, 1, 'replay guard is up');
+    // 引擎回声在音节边界插空格（vvni gao），点选目标是连续键流
+    // （vvnigao）；按带标点的字面比较会等 1500ms 兜底，候选一直灰着。
+    w.engineState({
+        mode: 'pinyin', revision: 2, composing: true, rawInput: 'vvni gao',
+        inputKeys: 'vvnigao',
+        candidates: [{ id: 'b', text: '你好' }], hasPreviousPage: false, hasNextPage: false,
+    });
+    equal(w.context.window.Feelime.debugState().vr, 0,
+        'the spaced target echo ends the replay wait immediately');
+    equal(w.$('expandVariants').hidden, false, 'the next segment keeps its picker');
 });
 
 test('addon syllable picker: picking freezes the segment and advances to the next one', {since: '3.75.4'}, () => {
@@ -5851,8 +5890,12 @@ test('addon syllable picker: double pinyin uses the active scheme code table', {
         mode: 'double-pinyin', revision: 2, composing: true, rawInput: 'vvni',
         candidates: [{ id: 'b', text: '你' }], hasPreviousPage: false, hasNextPage: false,
     });
-    equal(variants().length, 0,
-        'the picked syllable is frozen instead of being offered again');
+    equal(w.$('expandVariants').hidden, false,
+        'picking the last segment keeps the column visible');
+    assert(variants().includes('ni'), 'the picked syllable stays listed for re-picking');
+    assert([...w.$('expandVariants').querySelectorAll('.expand-variant')]
+        .find(el => el.textContent === 'ni').classList.contains('current'),
+        'the picked syllable is highlighted');
 });
 
 test('addon syllable picker: physical codes keep abbreviation edges and prefixes', {since: '3.74.3'}, () => {

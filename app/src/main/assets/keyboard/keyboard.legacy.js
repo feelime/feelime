@@ -856,7 +856,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
     });
   }
   __name(translateStaticUi, "translateStaticUi");
-  const KEYBOARD_VERSION = "3.75.6";
+  const KEYBOARD_VERSION = "3.75.7";
   const PAIR_OPEN_SYMBOLS = /* @__PURE__ */ new Set(["(", "\uFF08", "[", "\u3010", "{", "\u300A", "\u300C", "\u300E"]);
   const EXCLUSIVE_VIEWS = {
     settings: { el: "settingsPanel", openClass: "open", close: "closeSettingsPanel", returnField: "settingsReturnLayer" },
@@ -10664,7 +10664,8 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
     renderAddonOptions(segs, picked, prefix) {
       const column = document.getElementById("expandVariants");
       if (!column) return;
-      const index = prefix ? 0 : picked.length;
+      let index = prefix ? 0 : picked.length;
+      if (index >= segs.length && segs.length > 0) index = segs.length - 1;
       const seg = segs[index] || "";
       const { full, pre } = this.addonSegmentSyllables(seg);
       if (!seg || !full.length && !pre.length) {
@@ -10679,9 +10680,10 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
         head.textContent = this.addonSegmentLabel(seg);
         column.append(head);
       }
+      const current = picked[index] || "";
       const make = /* @__PURE__ */ __name((syllable, isInitial) => {
         const button = document.createElement("button");
-        button.className = "expand-variant" + (isInitial ? " is-initial" : "");
+        button.className = "expand-variant" + (isInitial ? " is-initial" : "") + (syllable === current ? " current" : "");
         button.textContent = syllable;
         button.addEventListener("click", () => isInitial ? this.addonPickInitial(syllable, index) : this.addonPickSyllable(syllable, index));
         column.append(button);
@@ -10798,7 +10800,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       this.variantReplaying = true;
       this.variantWasExpanded = this.expanded;
       this.variantTarget = keys;
-      if (this.mode !== "t9") {
+      if (this.mode !== "t9" && !this.keyboardCovers(this.mode)) {
         document.querySelectorAll("#expandVariants .expand-variant").forEach((el) => {
           el.classList.toggle("current", el.textContent === keys);
         });
@@ -12573,8 +12575,9 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       }
       if (this.variantReplaying && payload.composing) {
         const echoed = payload.rawInput || payload.composing || "";
-        const raw = this.mode === "pinyin" ? echoed.trim().replace(/ +/g, "'") : echoed.replace(/ /g, "");
-        if (this.variantTarget && raw === this.variantTarget) this.finishVariantReplay();
+        const canon = /* @__PURE__ */ __name((value) => value.replace(/[\s']/g, ""), "canon");
+        if (this.variantTarget && canon(echoed) === canon(this.variantTarget))
+          this.finishVariantReplay();
       }
       if (!payload.composing) {
         this._autoCollapseKey = null;
