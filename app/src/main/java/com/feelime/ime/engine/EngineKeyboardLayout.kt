@@ -8,23 +8,23 @@ import org.json.JSONObject
  *
  * 与直出键盘不同，这类键盘上屏的是字母，候选由 librime 按输入模式与
  * 双拼方案产生。布局只决定「哪个键发出哪几个字母」：每个键是一组
- * 1-2 个字母，单击发首字母、上滑发次字母；26 个字母必须恰好各出现
- * 一次，否则有字母打不出来。
+ * 1-3 个字母，点按发组首字母；26 个字母必须恰好各出现一次，否则有
+ * 字母打不出来。
  *
  * 九宫格（T9）是另一种引擎键面：每个键是一组同数字的 2-4 个字母，
  * 点按发送该数字，由 T9 schema 的 xlit 还原音节。分组固定为
  * 2-9 的八组，只能调换它们在九宫格里的位置。
  *
  * 26 个单字母键可以直接引用随包 schema；分组键不只是键面：点按只发送
- * 组代表字母，必须由配套的分组 schema/prism（组内字母映射到代表码）
- * 才能还原音节。因此分组草稿带 `engineBase`，导出时复制随包分组包的
- * schema/prism；单字母草稿才使用 `builtin` 方案。
+ * 组代表字母，引擎侧必须有一份投影到这些代表码的 prism。v3 声明式包
+ * 在安装/启用时按当前词库现场生成（见 DeclarativeKeyboard），不再要求
+ * 草稿指定来源包；`engineBase` 只保留为复制模板时的来源提示。
  */
 object EngineKeyboardLayout {
     const val FORMAT_VERSION = 1
     const val MAX_ROWS = 3
     const val MAX_KEYS_PER_ROW = 12
-    const val MAX_GROUP = 2
+    const val MAX_GROUP = 3
     const val MAX_ALT = 8
 
     const val MODE_T9 = "t9"

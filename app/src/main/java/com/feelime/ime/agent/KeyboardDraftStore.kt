@@ -30,10 +30,10 @@ data class KeyboardDraft(
     val parentDraftId: String? = null,
     /** direct / pinyin / double-pinyin：决定布局校验与安装包引擎。 */
     val inputMode: String = "direct",
-    /** 引擎来源：空 = 随包单字母 schema；非空 = 随包分组键盘包 id
-     *  （复制其 schema/prism，分组集合必须与源包一致）。 */
+    /** 复制模板时的来源包 id，仅作溯源；导出不再依赖它（分组键盘走
+     *  v3 声明式包，由设备按分组现场生成 schema/prism）。 */
     val engineBase: String = "",
-    /** 源包的分组集合（逗号分隔已排序）；空表示单字母 schema。 */
+    /** 创建时的分组集合，仅作溯源/旧草稿兼容。 */
     val engineGroups: List<String> = emptyList(),
 ) {
     val packageId: String
@@ -43,26 +43,9 @@ data class KeyboardDraft(
         get() = inputMode == "pinyin" || inputMode == "double-pinyin" || inputMode == "t9"
 
     fun validateLayout(layout: JSONObject = this.layout): JSONObject = if (isEngine) {
-        val normalized = com.feelime.ime.engine.EngineKeyboardLayout.normalize(layout, inputMode)
-        val groups = com.feelime.ime.engine.EngineKeyboardLayout.groups(normalized)
-        if (inputMode == "t9") {
-            // 九宫格的八组由 normalize 锁定，只能调整位置；没有分组包。
-        } else if (engineGroups.isEmpty()) {
-            // 随包单字母 schema 没有分组 xlit：分组键的点击只会送出代表
-            // 字母，必须每个键恰好一个字母，否则会静默打出错误编码。
-            if (groups.any { it.length != 1 }) {
-                throw com.feelime.ime.engine.AddonException(
-                    "BAD_LAYOUT",
-                    "grouped keys require a keyboard package with a compiled schema",
-                )
-            }
-        } else if (groups.sorted() != engineGroups.sorted()) {
-            throw com.feelime.ime.engine.AddonException(
-                "BAD_LAYOUT",
-                "key grouping is fixed by the source package; only order and alts can change",
-            )
-        }
-        normalized
+        // 任意分组都由导出包的 v3 prism 现场生成承接；T9 仍是固定八组，
+        // 由 normalize 锁定（只能换位置）。
+        com.feelime.ime.engine.EngineKeyboardLayout.normalize(layout, inputMode)
     } else {
         val rows = com.feelime.ime.engine.DirectKeyboardLayout.validate(layout)
         JSONObject().put("formatVersion", 2).put("rows", rows)

@@ -25,6 +25,17 @@ object NativeSmoke {
     @JvmStatic external fun rimeIsMaintenanceMode(): Boolean
     /** Blocks until the deployer thread finishes - minutes on a big dict. */
     @JvmStatic external fun rimeJoinMaintenance()
+
+    /** v3 声明式键盘：按当前生效的 table 音节编号，把基础 prism 的拼写
+     *  投影到用户分组并写出新 prism。返回 "ok ..." 或 "ERR ..."。 */
+    @JvmStatic external fun buildKeyboardPrism(
+        tablePath: String,
+        basePrismPath: String,
+        outPath: String,
+        mapping: String,
+        pickPrefix: String,
+        alphabet: String,
+    ): String
     @JvmStatic external fun rimeCreateSession(schemaId: String): Long
     @JvmStatic external fun rimeProcessKey(session: Long, keyCode: Int, modifiers: Int): Boolean
     // #103 v2 中置编辑原子序列（BeginEditing+set(caret)+process+回尾）：

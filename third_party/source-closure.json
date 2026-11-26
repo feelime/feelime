@@ -17,6 +17,8 @@
   "excludedReason": "No excluded package contributed code, library, model or dictionary bytes to the APK.",
   "originalFeelimeAdapters": [
     "spikes/native-engine-smoke/native-src/rime/feelime_rime_bridge.cpp",
+    "spikes/native-engine-smoke/native-src/rime/feelime_prism_builder.cpp",
+    "spikes/native-engine-smoke/native-src/rime/feelime_prism_builder.h",
     "spikes/native-engine-smoke/native-src/hunspell/feelime_hunspell_bridge.cpp",
     "spikes/native-engine-smoke/native-src/smoke/native_smoke.cpp",
     "spikes/native-engine-smoke/app/src/main/java/com/feelime/ime/nativeengine/ProtoWire.kt",

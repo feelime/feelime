@@ -11,6 +11,7 @@
 // context.h 给 Context 完整定义（service.h 只前置声明）。
 #include <rime/context.h>
 #include <rime/service.h>
+#include "feelime_prism_builder.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -36,6 +37,18 @@ bool copy_result(const std::string& value, char* output, std::size_t output_size
 }
 
 }  // namespace
+
+FEELIME_EXPORT int feelime_rime_build_prism(const char* table_path,
+                                            const char* base_prism_path,
+                                            const char* out_path,
+                                            const char* mapping,
+                                            const char* pick_prefix,
+                                            const char* alphabet,
+                                            char* message,
+                                            std::size_t message_size) {
+  return feelime::build_prism(table_path, base_prism_path, out_path, mapping,
+                              pick_prefix, alphabet, message, message_size);
+}
 
 FEELIME_EXPORT const char* feelime_rime_version() {
   return rime_get_api()->get_version();

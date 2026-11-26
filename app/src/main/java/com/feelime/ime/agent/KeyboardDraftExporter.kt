@@ -9,11 +9,13 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * 把当前草稿打成可分享的 v2 键盘包（zip）。
+ * 把当前草稿打成可分享的键盘包（zip）。
  *
- * 条目固定、时间戳归零、JSON 字段顺序由草稿与校验器决定：同一份草稿
- * 反复导出得到相同字节。写文件前先走安装器的只验证入口，保证“能导出”
- * 与“能安装”是同一套判定。
+ * 直出键盘是 v2（动作布局）；分组拼音/双拼导出 v3 声明式包（只有
+ * layout，schema/prism 由设备按当前词库生成）；26 键单字母与 T9 仍
+ * 引用随包产物（v1）。条目固定、时间戳归零、JSON 字段顺序由草稿与
+ * 校验器决定：同一份草稿反复导出得到相同字节。写文件前先走安装器的
+ * 只验证入口，保证“能导出”与“能安装”是同一套判定。
  */
 object KeyboardDraftExporter {
     data class Result(
@@ -32,30 +34,19 @@ object KeyboardDraftExporter {
             throw AgentException("LAYOUT_INVALID", error.message ?: "layout is invalid")
         }
         val engine = draft.isEngine
-        // 分组键盘必须复制随包分组包的 schema/prism：点按只发组代表
-        // 字母，单字母 schema 没有组内映射，会静默打出错误编码。
-        val baseId = if (engine) draft.engineBase.takeIf { it.isNotEmpty() } else null
-        val baseVariants = baseId?.let { loadBundled(context, it, draft, layout) }
+        val groups = com.feelime.ime.engine.EngineKeyboardLayout.groups(layout)
+        // 分组拼音/双拼导出 v3 声明式包：包里只有布局，schema/prism 由
+        // 设备按当前词库现场生成，任意分组都能装。T9 与 26 键单字母
+        // 布局继续引用随包产物（键位排列不改变字母流）。
+        val declarative = engine && draft.inputMode != "t9" && groups.any { it.length > 1 }
         val layoutVariants = JSONObject()
         val manifestVariants = JSONArray()
-        val payloads = ArrayList<Pair<String, ByteArray>>()
-        if (engine && baseId != null) {
-            val variants = baseVariants.orEmpty()
-            if (variants.isEmpty()) {
-                throw AgentException("ENGINE_BASE_MISSING", "the source keyboard package is missing")
-            }
-            for (variant in variants) {
-                layoutVariants.put(variant.scheme, variant.schemaId)
-                manifestVariants.put(
-                    JSONObject()
-                        .put("scheme", variant.scheme)
-                        .put("schemaId", variant.schemaId)
-                        .put("schema", variant.schemaPath)
-                        .put("prism", variant.prismPath)
-                        .put("baseTableSha256", variant.baseTableSha),
-                )
-                payloads += variant.schemaPath to variant.schemaBytes
-                payloads += variant.prismPath to variant.prismBytes
+        if (declarative) {
+            for ((scheme, _) in variantPairs(draft.inputMode)) {
+                val base = com.feelime.ime.engine.DeclarativeKeyboard
+                    .baseFor(com.feelime.ime.InputModeBridge.fromWire(draft.inputMode)!!, scheme)
+                    ?: throw AgentException("ENGINE_BASE_MISSING", "no base schema for $scheme")
+                manifestVariants.put(JSONObject().put("scheme", scheme).put("base", base))
             }
         } else if (engine) {
             // 26 键单字母布局：键位任意排列都发同一串字母，直接引用
@@ -70,7 +61,18 @@ object KeyboardDraftExporter {
                 )
             }
         }
-        val layoutObject = if (engine) {
+        val layoutObject = if (declarative) {
+            JSONObject()
+                .put("formatVersion", 3)
+                .put("id", draft.packageId)
+                .put("name", JSONObject().put("zh", draft.nameZh).put("en", draft.nameEn))
+                .put("short", JSONObject().put("zh", draft.shortZh).put("en", draft.shortEn))
+                .put("versionCode", draft.exportVersion)
+                .put("versionName", "1.0.${draft.rev}")
+                .put("inputMode", draft.inputMode)
+                .put("rows", layout.getJSONArray("rows"))
+                .put("alts", layout.optJSONObject("alts") ?: JSONObject())
+        } else if (engine) {
             // v1 引擎键盘的布局文件带包身份与方案映射；草稿里只存
             // formatVersion/rows/alts，导出时补齐安装器要求的字段。
             JSONObject()
@@ -91,9 +93,9 @@ object KeyboardDraftExporter {
         }
         val layoutBytes = layoutObject.toString().toByteArray(Charsets.UTF_8)
         val files = JSONArray().put(fileEntry("layout.json", layoutBytes))
-        for ((path, bytes) in payloads) files.put(fileEntry(path, bytes))
+        val formatVersion = if (declarative) 3 else if (engine) 1 else 2
         val manifestBytes = JSONObject()
-            .put("formatVersion", if (engine) 1 else 2)
+            .put("formatVersion", formatVersion)
             .put("id", draft.packageId)
             .put("name", JSONObject().put("zh", draft.nameZh).put("en", draft.nameEn))
             .put("short", JSONObject().put("zh", draft.shortZh).put("en", draft.shortEn))
@@ -104,7 +106,7 @@ object KeyboardDraftExporter {
             .put("inputMode", draft.inputMode)
             .apply { if (engine) put("variants", manifestVariants) }
             .put("files", files)
-            .put("requires", JSONObject().put("layoutApi", if (engine) 1 else 2))
+            .put("requires", JSONObject().put("layoutApi", formatVersion))
             .toString()
             .toByteArray(Charsets.UTF_8)
         val zip = File(context.cacheDir, "kb-draft-${System.nanoTime()}.zip")
@@ -112,7 +114,6 @@ object KeyboardDraftExporter {
             ZipOutputStream(output).use { archive ->
                 writeEntry(archive, "manifest.json", manifestBytes)
                 writeEntry(archive, "layout.json", layoutBytes)
-                for ((path, bytes) in payloads) writeEntry(archive, path, bytes)
             }
         }
         // 与安装同款校验；失败立即删掉临时包，绝不把坏包交给用户。
@@ -143,93 +144,6 @@ object KeyboardDraftExporter {
             "t9" -> listOf("t9" to com.feelime.ime.engine.FuzzyPinyin.T9_STRICT_SCHEMA_ID)
             else -> listOf("pinyin" to "luna_pinyin")
         }
-
-    private class BundledVariant(
-        val scheme: String,
-        val schemaId: String,
-        val schemaPath: String,
-        val prismPath: String,
-        val baseTableSha: String,
-        val schemaBytes: ByteArray,
-        val prismBytes: ByteArray,
-    )
-
-    /** 从随包分组键盘包取 schema/prism，复制到本包命名空间。
-     *
-     * 分组 schema 的键位映射（组内字母 → 代表码）编译进了 schema/prism，
-     * 只在 schema_id/prism 两处引用自身 id；复制时改名即可，音节编号与
-     * 随包 table 仍然配套。分组集合由草稿校验锁定，不能借改布局绕过。
-     */
-    private fun loadBundled(
-        context: Context,
-        baseId: String,
-        draft: KeyboardDraft,
-        layout: JSONObject,
-    ): List<BundledVariant> {
-        val entries = HashMap<String, ByteArray>()
-        context.assets.open("keyboard-addons/bundled/$baseId.zip").use { input ->
-            java.util.zip.ZipInputStream(input).use { zin ->
-                while (true) {
-                    val entry = zin.nextEntry ?: break
-                    if (!entry.isDirectory) entries[entry.name] = zin.readBytes()
-                }
-            }
-        }
-        val manifest = JSONObject(entries["manifest.json"]?.decodeToString() ?: return emptyList())
-        val baseLayout = entries["layout.json"]?.let {
-            runCatching { JSONObject(it.decodeToString()) }.getOrNull()
-        }
-        val baseGroups = baseLayout?.optJSONArray("rows")?.let { rows ->
-            val groups = ArrayList<String>()
-            for (r in 0 until rows.length()) {
-                val keys = rows.getJSONObject(r).optJSONArray("keys") ?: continue
-                for (k in 0 until keys.length()) groups += keys.getString(k)
-            }
-            groups
-        }.orEmpty()
-        // 导出布局必须与源包编译进 schema 的分组完全一致：组代表码是
-        // 物理键实际发送的码，换了分组就只能静默打出错字。
-        val draftGroups = com.feelime.ime.engine.EngineKeyboardLayout.groups(layout)
-        if (baseLayout == null || baseGroups.sorted() != draftGroups.sorted() ||
-            baseLayout.optString("inputMode") != draft.inputMode
-        ) {
-            throw AgentException(
-                "ENGINE_BASE_MISMATCH",
-                "key grouping does not match the source keyboard package",
-            )
-        }
-        val variantList = manifest.optJSONArray("variants") ?: return emptyList()
-        val schemes = if (draft.inputMode == "double-pinyin") {
-            setOf("ziranma", "flypy", "sogou", "ziguang")
-        } else {
-            setOf("pinyin")
-        }
-        val out = ArrayList<BundledVariant>()
-        for (i in 0 until variantList.length()) {
-            val variant = variantList.optJSONObject(i) ?: continue
-            val scheme = variant.optString("scheme")
-            val oldId = variant.optString("schemaId")
-            if (scheme !in schemes || oldId.isEmpty()) continue
-            val schemaBytes = entries[variant.optString("schema")] ?: continue
-            val prismBytes = entries[variant.optString("prism")] ?: continue
-            val newId = "kb_" + sha256(draft.packageId.toByteArray()).take(10) +
-                "_v" + draft.exportVersion + "_" + scheme
-            val rewritten = schemaBytes.decodeToString()
-                .replace("schema_id: $oldId", "schema_id: $newId")
-                .replace("prism: $oldId", "prism: $newId")
-                .toByteArray(Charsets.UTF_8)
-            out += BundledVariant(
-                scheme = scheme,
-                schemaId = newId,
-                schemaPath = "schemas/$scheme/$newId.schema.yaml",
-                prismPath = "schemas/$scheme/$newId.prism.bin",
-                baseTableSha = variant.optString("baseTableSha256"),
-                schemaBytes = rewritten,
-                prismBytes = prismBytes,
-            )
-        }
-        return out
-    }
 
     private fun fileEntry(path: String, bytes: ByteArray): JSONObject =
         JSONObject()

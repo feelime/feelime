@@ -15,10 +15,12 @@ import org.json.JSONObject
  * 可加载键盘包：一个 zip 只装一块键盘（14 键全拼、14 键双拼各是独立包）。
  *
  * 包内结构：
- *   manifest.json   包身份、绑定的输入模式、每个方案的 schema/prism 与哈希
- *   layout.json     键行/分组（键面由它渲染）
- *   schemas/<scheme>/<schemaId>.schema.yaml / .prism.bin
- *   manifest.sig    可选，Ed25519 签名（只提醒，不强制）
+ *   v1 manifest.json   包身份、输入模式、每个方案的 schema/prism 与哈希
+ *   v2 manifest.json   直出动作布局（只有 layout.json）
+ *   v3 manifest.json   声明式分组（只有 layout.json；schema/prism 由
+ *                      DeclarativeKeyboard 在设备端按当前词库生成）
+ *   layout.json        键行/分组（键面由它渲染）
+ *   manifest.sig       可选，Ed25519 签名（只提醒，不强制）
  *
  * 安装后的包落在 filesDir/keyboard-addons/packages/<id>/<versionCode>/，
  * registry.json 记录已装版本与归属；schema 落 rime-user/build（librime 的
@@ -37,6 +39,9 @@ data class KeyboardVariant(
     /** true = 直接引用随包编译好的 schema/prism，包里不带引擎产物。
      *  AI 生成的拼音/双拼键盘只改键面，不需要在设备端再编译词库。 */
     val builtin: Boolean = false,
+    /** v3 声明式包的 base schema（luna_pinyin / double_pinyin_*）：
+     *  schema/prism 由设备按当前 table 生成，包里只有分组。 */
+    val baseSchema: String = "",
 )
 
 data class InstalledKeyboard(
@@ -241,11 +246,9 @@ object KeyboardAddonStore {
             // schema 文件名按包+版本命名；仍显式拒绝跨包撞名（恶意包可
             // 伪造 schemaId 覆盖别的包部署的文件，删除时再连锁破坏）。
             // builtin 方案是随包共享产物，不参与包间归属冲突。
-            val claimed = verified.variants.values
-                .filter { !it.builtin }.map { it.schemaId }.toSet()
+            val claimed = deployedSchemaIds(verified)
             val clash = installed(context).firstOrNull { other ->
-                other.id != verified.id &&
-                    other.variants.values.any { !it.builtin && it.schemaId in claimed }
+                other.id != verified.id && deployedSchemaIds(other).any { it in claimed }
             }
             if (clash != null) {
                 throw AddonException(
@@ -275,6 +278,11 @@ object KeyboardAddonStore {
                 if (hadOld) backup.renameTo(pkgDir)
                 // 新包可能已覆盖同版本 schema 部署文件；恢复旧包时把
                 // 部署也写回旧内容，避免 registry 与 build 目录脱节。
+                if (previous == null && verified.formatVersion ==
+                    DeclarativeKeyboard.FORMAT_VERSION
+                ) {
+                    DeclarativeKeyboard.delete(context, verified)
+                }
                 previous?.let { runCatching { deploy(context, it) } }
                 throw error
             }
@@ -289,6 +297,12 @@ object KeyboardAddonStore {
                     File(context.filesDir, "rime-user/build/$oldId.schema.yaml").delete()
                     File(context.filesDir, "rime-user/build/$oldId.prism.bin").delete()
                 }
+            // v3 的产物名带版本号：换代成功后回收旧版本生成物；同版本
+            // 重装沿用同名文件，deploy 已覆盖，不能再删。
+            previous?.takeIf {
+                it.formatVersion == DeclarativeKeyboard.FORMAT_VERSION &&
+                    it.versionCode != verified.versionCode
+            }?.let { DeclarativeKeyboard.delete(context, it) }
             // 旧版本目录（不同 versionCode）不再被 registry 引用，回收。
             pkgDir.parentFile?.listFiles()?.forEach {
                 if (it != pkgDir && it.isDirectory) it.deleteRecursively()
@@ -309,10 +323,14 @@ object KeyboardAddonStore {
         writeRegistry(context, entries)
         // 只删本包自己声明的部署文件（schema id 已按包+版本命名）。
         val build = File(context.filesDir, "rime-user/build")
-        for (variant in addon.variants.values) {
-            if (variant.builtin) continue
-            File(build, "${variant.schemaId}.schema.yaml").delete()
-            File(build, "${variant.schemaId}.prism.bin").delete()
+        if (addon.formatVersion == DeclarativeKeyboard.FORMAT_VERSION) {
+            DeclarativeKeyboard.delete(context, addon)
+        } else {
+            for (variant in addon.variants.values) {
+                if (variant.builtin) continue
+                File(build, "${variant.schemaId}.schema.yaml").delete()
+                File(build, "${variant.schemaId}.prism.bin").delete()
+            }
         }
         File(root, "packages/${safeId(id)}").deleteRecursively()
         markDeleted(context, id)
@@ -320,12 +338,18 @@ object KeyboardAddonStore {
         return true
     }
 
-    /** schema/prism 落到 librime 的 staging（rime-user/build）；幂等。 */
+    /** schema/prism 落到 librime 的 staging（rime-user/build）；幂等。
+     *  v3 返回本次现场生成是否成功（引擎数据未就绪时 false，调用方
+     *  应拒绝切换而不是建一个没有 prism 的会话）。 */
     fun ensureDeployed(context: Context, addon: InstalledKeyboard): Boolean =
         synchronized(this) {
             runCatching {
-                deploy(context, addon)
-                true
+                if (addon.formatVersion == DeclarativeKeyboard.FORMAT_VERSION) {
+                    DeclarativeKeyboard.ensure(context, addon)
+                } else {
+                    deploy(context, addon)
+                    true
+                }
             }.getOrDefault(false)
         }
 
@@ -337,7 +361,32 @@ object KeyboardAddonStore {
             else -> null
         }
 
+    /** 该 variant 在实际会话里使用的 schema id（v3 由包+版本+方案推导）。 */
+    fun sessionSchemaId(addon: InstalledKeyboard, variant: KeyboardVariant): String =
+        if (addon.formatVersion == DeclarativeKeyboard.FORMAT_VERSION) {
+            DeclarativeKeyboard.schemaId(addon, variant.scheme)
+        } else {
+            variant.schemaId
+        }
+
+    fun ownsSchema(addon: InstalledKeyboard, schemaId: String?): Boolean =
+        DeclarativeKeyboard.ownsSchema(addon, schemaId)
+
+    /** 该包会占用的部署名（v3 现场生成的也按包+版本+方案推导）。 */
+    private fun deployedSchemaIds(addon: InstalledKeyboard): List<String> =
+        if (addon.formatVersion == DeclarativeKeyboard.FORMAT_VERSION) {
+            addon.variants.keys.map { DeclarativeKeyboard.schemaId(addon, it) }
+        } else {
+            addon.variants.values.filter { !it.builtin }.map { it.schemaId }
+                .filter { it.isNotEmpty() }
+        }
+
     private fun deploy(context: Context, addon: InstalledKeyboard) {
+        if (addon.formatVersion == DeclarativeKeyboard.FORMAT_VERSION) {
+            // 现场生成；引擎数据尚未部署时返回 false，下一次 resolve 重试。
+            DeclarativeKeyboard.ensure(context, addon)
+            return
+        }
         val build = File(context.filesDir, "rime-user/build").apply { mkdirs() }
         for (variant in addon.variants.values) {
             if (variant.builtin) continue
@@ -386,20 +435,21 @@ object KeyboardAddonStore {
             if (id.isEmpty() || version < 1 || !dir.isDirectory) continue
             val mode = com.feelime.ime.InputModeBridge.fromWire(item.optString("inputMode")) ?: continue
             val formatVersion = item.optInt("formatVersion", 1)
-            if (formatVersion !in setOf(1, 2)) continue
+            if (formatVersion !in setOf(1, 2, DeclarativeKeyboard.FORMAT_VERSION)) continue
             val variantsJson = item.optJSONObject("variants") ?: JSONObject()
             val variants = LinkedHashMap<String, KeyboardVariant>()
             variantsJson.keys().forEach { scheme ->
                 val v = variantsJson.optJSONObject(scheme) ?: return@forEach
                 variants[scheme] = KeyboardVariant(
                     scheme = scheme,
-                    schemaId = v.getString("schemaId"),
+                    schemaId = v.optString("schemaId"),
                     schemaFile = v.optString("schema"),
                     prismFile = v.optString("prism"),
                     schemaSha256 = v.optString("schemaSha256"),
                     prismSha256 = v.optString("prismSha256"),
                     baseTableSha = v.optString("baseTableSha"),
                     builtin = v.optBoolean("builtin", false),
+                    baseSchema = v.optString("baseSchema"),
                 )
             }
             val rows = item.optJSONArray("rows") ?: continue
@@ -449,6 +499,7 @@ object KeyboardAddonStore {
                         .put("schemaSha256", v.schemaSha256)
                         .put("prismSha256", v.prismSha256)
                         .put("baseTableSha", v.baseTableSha)
+                        .apply { if (v.baseSchema.isNotEmpty()) put("baseSchema", v.baseSchema) }
                         .apply { if (v.builtin) put("builtin", true) },
                 )
             }
@@ -555,7 +606,42 @@ object KeyboardAddonStore {
                 }
             }
             val variants = LinkedHashMap<String, KeyboardVariant>()
-            if (formatVersion == 1) {
+            if (formatVersion == DeclarativeKeyboard.FORMAT_VERSION) {
+                if (expected.keys != setOf("layout.json")) {
+                    throw AddonException(
+                        "BAD_ARCHIVE", "declarative keyboard must carry only layout.json")
+                }
+                val variantList = manifest.getJSONArray("variants")
+                if (variantList.length() == 0) throw AddonException("BAD_MANIFEST", "no variants")
+                val allowed = when (inputMode) {
+                    InputMode.PINYIN -> setOf("pinyin")
+                    InputMode.DOUBLE_PINYIN -> setOf("ziranma", "flypy", "sogou", "ziguang")
+                    else -> throw AddonException("BAD_MANIFEST", "unsupported keyboard mode")
+                }
+                for (i in 0 until variantList.length()) {
+                    val item = variantList.getJSONObject(i)
+                    val scheme = item.getString("scheme")
+                    if (scheme !in allowed || variants.containsKey(scheme)) {
+                        throw AddonException("BAD_MANIFEST", "unsupported scheme $scheme")
+                    }
+                    val base = item.getString("base")
+                    if (base != DeclarativeKeyboard.baseFor(inputMode, scheme)) {
+                        throw AddonException("BAD_MANIFEST", "base schema does not match $scheme")
+                    }
+                    variants[scheme] = KeyboardVariant(
+                        scheme = scheme,
+                        schemaId = "",
+                        schemaFile = "",
+                        prismFile = "",
+                        schemaSha256 = "",
+                        prismSha256 = "",
+                        baseSchema = base,
+                    )
+                }
+                if (inputMode == InputMode.PINYIN && variants.keys != setOf("pinyin")) {
+                    throw AddonException("BAD_MANIFEST", "pinyin package must declare the pinyin variant")
+                }
+            } else if (formatVersion == 1) {
                 val variantList = manifest.getJSONArray("variants")
                 if (variantList.length() == 0) throw AddonException("BAD_MANIFEST", "no variants")
                 val tableSha = assetTableSha(context)
@@ -718,14 +804,19 @@ object KeyboardAddonStore {
                 rows = DirectKeyboardLayout.validate(layout)
                 alts = emptyMap()
             } else {
-                validateLayout(layout, manifest, inputMode, variants)
+                validateLayout(
+                    layout, manifest, inputMode, variants,
+                    declarative = formatVersion == DeclarativeKeyboard.FORMAT_VERSION,
+                )
                 rows = layout.getJSONArray("rows")
                 alts = layout.optJSONObject("alts")?.let { obj ->
                     obj.keys().asSequence().associateWith { obj.optString(it) }
                         .filterValues { it.isNotEmpty() }
                 } ?: emptyMap()
                 for (variant in variants.values) {
-                    if (variant.builtin) continue
+                    // v3 没有随包 schema 文件（schemaFile 为空），生成物
+                    // 在安装/启用时才落位，这里不做文本核对。
+                    if (variant.builtin || variant.schemaFile.isEmpty()) continue
                     val schemaPath = File(staging, variant.schemaFile)
                     val schemaText = schemaPath.readText()
                     if (!schemaText.contains("schema_id: ${variant.schemaId}")) {
@@ -763,7 +854,7 @@ object KeyboardAddonStore {
     private fun validateManifest(manifest: JSONObject): Int {
         val formatVersion = manifest.opt("formatVersion") as? Int
             ?: throw AddonException("BAD_MANIFEST", "formatVersion must be an integer")
-        if (formatVersion !in setOf(1, 2)) {
+        if (formatVersion !in setOf(1, 2, DeclarativeKeyboard.FORMAT_VERSION)) {
             throw AddonException("BAD_MANIFEST", "unsupported formatVersion")
         }
         val id = manifest.opt("id") as? String
@@ -779,6 +870,11 @@ object KeyboardAddonStore {
             throw AddonException("BAD_MANIFEST", "unsupported inputMode")
         }
         if (formatVersion == 2 && mode != "direct") {
+            throw AddonException("BAD_MANIFEST", "unsupported inputMode")
+        }
+        if (formatVersion == DeclarativeKeyboard.FORMAT_VERSION &&
+            mode !in setOf("pinyin", "double-pinyin")
+        ) {
             throw AddonException("BAD_MANIFEST", "unsupported inputMode")
         }
         val versionCode = manifest.opt("versionCode")
@@ -859,6 +955,7 @@ object KeyboardAddonStore {
         manifest: JSONObject,
         inputMode: InputMode,
         variants: Map<String, KeyboardVariant>,
+        declarative: Boolean = false,
     ) {
         if (layout.optString("id") != manifest.optString("id")) {
             throw AddonException("BAD_LAYOUT", "layout id does not match the manifest")
@@ -866,10 +963,13 @@ object KeyboardAddonStore {
         if (layout.optString("inputMode") != inputMode.wireName) {
             throw AddonException("BAD_LAYOUT", "layout inputMode does not match the manifest")
         }
-        val map = layout.optJSONObject("variants") ?: JSONObject()
-        for ((scheme, variant) in variants) {
-            if (map.optString(scheme) != variant.schemaId) {
-                throw AddonException("BAD_LAYOUT", "layout variant $scheme does not match")
+        // v3 的 schema id 由包+版本+方案推导，布局里不写映射。
+        if (!declarative) {
+            val map = layout.optJSONObject("variants") ?: JSONObject()
+            for ((scheme, variant) in variants) {
+                if (map.optString(scheme) != variant.schemaId) {
+                    throw AddonException("BAD_LAYOUT", "layout variant $scheme does not match")
+                }
             }
         }
         val rows = layout.optJSONArray("rows") ?: throw AddonException("BAD_LAYOUT", "rows missing")

@@ -159,7 +159,7 @@ object KeyboardCatalog {
             mode = addon.inputMode,
             addon = addon,
             scheme = scheme,
-            schemaId = variant.schemaId,
+            schemaId = KeyboardAddonStore.sessionSchemaId(addon, variant),
             rows = addon.rows,
         )
     }
@@ -182,7 +182,7 @@ object KeyboardCatalog {
         val id = addonId(keyboardId ?: return null) ?: return null
         val addon = KeyboardAddonStore.find(context, id) ?: return null
         val schema = schemaId ?: return null
-        return addon.takeIf { it.variants.values.any { v -> v.schemaId == schema } }
+        return addon.takeIf { KeyboardAddonStore.ownsSchema(it, schema) }
     }
 
     private fun unavailableReason(context: Context, addon: InstalledKeyboard): String? {
@@ -213,6 +213,13 @@ object KeyboardCatalog {
         // 音节编号错配，交给引擎自身处理即可。
         if (addon.variants.values.all { it.builtin }) return null
         if (File(context.filesDir, TABLE).isFile) return "custom-base"
+        // v3 的 prism 由当前部署的引擎数据现场生成：数据未就绪时无法
+        // 建会话，菜单要明确显示原因。
+        if (addon.formatVersion == DeclarativeKeyboard.FORMAT_VERSION &&
+            !EngineDataStore.isModeReady(context, addon.inputMode)
+        ) {
+            return "engine-data"
+        }
         // 应用升级可能换了随包 table：旧 prism 的音节编号会静默错配，
         // 必须在选用前拒绝（重装该包即可）。
         val shipped = shippedTableSha(context)

@@ -856,7 +856,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
     });
   }
   __name(translateStaticUi, "translateStaticUi");
-  const KEYBOARD_VERSION = "3.75.5";
+  const KEYBOARD_VERSION = "3.75.6";
   const PAIR_OPEN_SYMBOLS = /* @__PURE__ */ new Set(["(", "\uFF08", "[", "\u3010", "{", "\u300A", "\u300C", "\u300E"]);
   const EXCLUSIVE_VIEWS = {
     settings: { el: "settingsPanel", openClass: "open", close: "closeSettingsPanel", returnField: "settingsReturnLayer" },
@@ -10525,10 +10525,10 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       const raw = (this.lastRawInput || "").trim();
       if (!raw) return { prefix: "", segs: [] };
       let cut = raw.length;
-      while (cut > 0 && /[a-z\s']/.test(raw[cut - 1])) cut -= 1;
+      while (cut > 0 && this.addonCodeChar(raw[cut - 1])) cut -= 1;
       const prefix = raw.slice(0, cut).trim();
       const tail = raw.slice(cut).trim();
-      const segs = tail ? tail.split(/[\s']+/).filter((seg) => /^[a-z]+$/.test(seg)) : [];
+      const segs = tail ? tail.split(/[\s']+/).filter((seg) => /^[a-zA-Z]+$/.test(seg)) : [];
       return { prefix, segs };
     }
     /** 已固化的前导音节（只允许按段序推进，重置由组合生命周期管）。 */
@@ -10540,12 +10540,29 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       }
       return this._addonPicked;
     }
-    /** 固化段写成 vv+音节，其余段保留原始键码。 */
+    /** 点选固化前缀：v3 用大写 X（不在任何分组代表码里），v1 包的
+     *  prism 预编译了 vv 别名，沿用 vv。 */
+    addonPickPrefix() {
+      return this.keyboard && this.keyboard.pickPrefix || "vv";
+    }
+    /** 组合串里属于键码的字符（含点选前缀）。X 只作前缀出现，引擎
+     *  键盘不会打出大写字母。 */
+    addonCodeChar(ch) {
+      if (/[a-z\s']/.test(ch)) return true;
+      const pick = this.addonPickPrefix();
+      return pick.length === 1 && ch === pick;
+    }
+    /** 固化段写成 <pickPrefix>+音节，其余段保留原始键码。 */
     addonTokensFor(segs, picked) {
-      return segs.map((seg, index) => index < picked.length ? "vv" + picked[index] : seg);
+      const pick = this.addonPickPrefix();
+      return segs.map((seg, index) => index < picked.length ? pick + picked[index] : seg);
     }
     addonComposeLabel(segs, picked) {
-      return segs.map((seg, index) => index < picked.length ? picked[index] : seg).join(" ");
+      return segs.map((seg, index) => index < picked.length ? picked[index] : this.addonSegmentLabel(seg)).join(" ");
+    }
+    /** 段的可读文本：点选别名只显示音节，物理码原样。 */
+    addonSegmentLabel(seg) {
+      return this.addonPickedSyllable(seg) || seg;
     }
     /** 该投影段可能的完整音节（如 tu → tu/ti/yu/yi），以及段不完整
      *  时下一格的代表字母。 */
@@ -10578,17 +10595,19 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       return { full: listed, pre };
     }
     addonPickedSyllable(seg) {
-      return seg && seg.startsWith("vv") ? seg.slice(2) : "";
+      const pick = this.addonPickPrefix();
+      return seg && seg.startsWith(pick) ? seg.slice(pick.length) : "";
     }
     /** 音节 → 当前键盘的代表码（双拼先查当前方案键码）。 */
     addonSyllableCode(syllable) {
       const dpTable = this.mode === "double-pinyin" ? DP_SYLLABLE_CODES[dpScheme] || DP_SYLLABLE_CODES.ziranma : null;
       return this.groupCode(dpTable ? dpTable[syllable] || syllable : syllable);
     }
-    /** preedit 显示：去掉点选用的 vv 标记，用户只看到音节/键码。 */
+    /** preedit 显示：去掉点选用的标记，用户只看到音节/键码。 */
     addonDisplayText(raw) {
-      if (!this.keyboardCovers(this.mode) || !raw || !raw.includes("vv")) return raw;
-      return raw.replace(/vv\s*/g, "");
+      const pick = this.addonPickPrefix();
+      if (!this.keyboardCovers(this.mode) || !raw || !raw.includes(pick)) return raw;
+      return pick === "vv" ? raw.replace(/vv\s*/g, "") : raw.split(pick).join("");
     }
     /** 点选当前音节：该段固化，展开列立即推进到下一段。
      *
@@ -10657,7 +10676,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       if (prefix || index > 0) {
         const head = document.createElement("div");
         head.className = "expand-seg-label";
-        head.textContent = seg;
+        head.textContent = this.addonSegmentLabel(seg);
         column.append(head);
       }
       const make = /* @__PURE__ */ __name((syllable, isInitial) => {

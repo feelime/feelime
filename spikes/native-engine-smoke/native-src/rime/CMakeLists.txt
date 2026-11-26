@@ -53,7 +53,7 @@ set(X11Keysym "${CMAKE_CURRENT_SOURCE_DIR}/librime/include")
 add_subdirectory(librime EXCLUDE_FROM_ALL)
 
 if(NOT FEELIME_HOST_DEPLOYER)
-  add_library(feelime_rime SHARED feelime_rime_bridge.cpp)
+  add_library(feelime_rime SHARED feelime_rime_bridge.cpp feelime_prism_builder.cpp)
   target_include_directories(feelime_rime PRIVATE
     librime/src librime/include
     # #103 bridge 直调 Context 内部方法（BeginEditing/set_caret_pos），

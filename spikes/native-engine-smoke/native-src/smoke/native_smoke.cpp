@@ -2,11 +2,14 @@
 #include <unistd.h>
 
 #include <cstdint>
+#include <cstdio>
 #include <sstream>
 #include <string>
 
 extern "C" {
 const char* feelime_rime_version();
+int feelime_rime_build_prism(const char*, const char*, const char*, const char*,
+                             const char*, const char*, char*, unsigned long);
 int feelime_rime_has_required_api();
 int feelime_rime_initialize(const char*, const char*, const char*);
 int feelime_rime_start_maintenance(int);
@@ -176,6 +179,26 @@ Java_com_feelime_ime_nativeengine_NativeSmoke_rimeIsMaintenanceMode(
 extern "C" JNIEXPORT void JNICALL
 Java_com_feelime_ime_nativeengine_NativeSmoke_rimeJoinMaintenance(JNIEnv*, jclass) {
   feelime_rime_join_maintenance();
+}
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_feelime_ime_nativeengine_NativeSmoke_buildKeyboardPrism(
+    JNIEnv* env, jclass, jstring table_path, jstring base_prism_path,
+    jstring out_path, jstring mapping, jstring pick_prefix, jstring alphabet) {
+  const std::string table = from_java(env, table_path);
+  const std::string base = from_java(env, base_prism_path);
+  const std::string out = from_java(env, out_path);
+  const std::string map = from_java(env, mapping);
+  const std::string prefix = from_java(env, pick_prefix);
+  const std::string chars = from_java(env, alphabet);
+  char message[1024] = {};
+  const int rc = feelime_rime_build_prism(table.c_str(), base.c_str(), out.c_str(),
+                                          map.c_str(), prefix.c_str(), chars.c_str(),
+                                          message, sizeof(message));
+  if (rc != 0 && message[0] == '\0') {
+    std::snprintf(message, sizeof(message), "ERR build failed");
+  }
+  return env->NewStringUTF(message);
 }
 
 extern "C" JNIEXPORT jlong JNICALL

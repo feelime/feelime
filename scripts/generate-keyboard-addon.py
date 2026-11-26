@@ -88,10 +88,10 @@ def project(spelling: str, mapping: dict) -> str:
 def alias_rules(base: str, mapping: dict) -> tuple[list[str], dict[str, set[str]]]:
     """Add two kinds of alias spellings without losing the original:
 
-    - ``vv<syllable>``: the T9-style picker's exact-choice channel. Created
-      first, while each original spelling still maps to its true syllables,
-      so ``vvtu`` narrows to tu even though the projected code ``tu`` also
-      feeds ti/yi/yu.
+    - ``vv<syllable>``: the picker's exact-choice channel. Derived from a
+      canonical spelling that maps to that syllable alone, so ``vvai`` is
+      only 爱 even though the abbreviated spelling ``a`` fans out to the
+      whole a-family.
     - ``<projected group code>``: what the 14-key face types. Rime prism
       keeps every alias -> syllable edge, so one code can fan out to all
       syllables in its group.
@@ -106,10 +106,39 @@ def alias_rules(base: str, mapping: dict) -> tuple[list[str], dict[str, set[str]
         raise SystemExit(f"missing prism dump: {dump}")
     edges = parse_prism_dump(dump)
 
+    # Exact picker aliases: one spelling per syllable, taken from a base
+    # spelling that maps to that syllable *alone*. The old rule-per-edge
+    # version derived vvai from the abbreviated spelling "a" (which fans out
+    # to a/ai/an/ang/ao), so picking ai still offered 啊 first and a fixed
+    # segment carried the whole fan-out.
+    canonical: dict[str, str] = {}
+    for spelling, syllables in edges.items():
+        if len(syllables) != 1:
+            continue
+        syllable = next(iter(syllables))
+        current = canonical.get(syllable)
+        if current is None or (spelling != syllable, len(spelling)) < (
+            current != syllable, len(current)
+        ):
+            canonical[syllable] = spelling
+    # a/e/o have no spelling of their own: the abbreviation rule already
+    # folded them into the a-/e-/o- family keys. Take the smallest fan-out
+    # available for them; the picker still offers the intended syllable,
+    # it just cannot be narrowed to it alone.
+    all_syllables = {syllable for syllables in edges.values() for syllable in syllables}
+    fallback = {
+        syllable: min(
+            (spelling for spelling, syllables in edges.items() if syllable in syllables),
+            key=lambda spelling: (len(edges[spelling]), len(spelling), spelling),
+        )
+        for syllable in all_syllables - set(canonical)
+    }
+    if fallback:
+        print(f"  [{base}] inexact pick aliases: {sorted(fallback)}", file=sys.stderr)
+    chosen = {**canonical, **fallback}
     pick_rules = sorted({
         f"derive/^{spelling}$/vv{syllable}/"
-        for spelling, syllables in edges.items()
-        for syllable in syllables
+        for syllable, spelling in chosen.items()
     })
     projected = {spelling: project(spelling, mapping) for spelling in edges}
     projected = {k: v for k, v in projected.items() if v != k}
@@ -131,13 +160,12 @@ def alias_rules(base: str, mapping: dict) -> tuple[list[str], dict[str, set[str]
     rules = pick_rules + ordered
 
     # Independent expectation: physical code = union of syllables whose
-    # own spelling projects to it; pick alias = union of syllables that
-    # produced the alias.
+    # own spelling projects to it; a pick alias carries exactly one syllable.
     expected: dict[str, set[str]] = {k: set(v) for k, v in edges.items()}
     for spelling, syllables in edges.items():
         expected.setdefault(project(spelling, mapping), set()).update(syllables)
-        for syllable in syllables:
-            expected.setdefault(f"vv{syllable}", set()).update(syllables)
+    for syllable, spelling in chosen.items():
+        expected.setdefault(f"vv{syllable}", set()).update(edges[spelling])
 
     # Rime runs the rules in file order; our topo order is the file order.
     simulated: dict[str, set[str]] = {k: set(v) for k, v in edges.items()}

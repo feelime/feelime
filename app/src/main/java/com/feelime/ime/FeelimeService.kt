@@ -3127,7 +3127,8 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
             !coordinator.engineWarming &&
                 coordinator.currentKeyboardId == "addon:${addon.id}" &&
                 addon.inputMode == coordinator.currentMode &&
-                addon.variants.values.any { it.schemaId == coordinator.sessionSchemaId }
+                com.feelime.ime.engine.KeyboardAddonStore.ownsSchema(
+                    addon, coordinator.sessionSchemaId)
         }
         val keyboardPayload = faceAddon?.let { addon ->
             JSONObject()
@@ -3139,6 +3140,18 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
                 .put("inputMode", addon.inputMode.wireName)
                 .put("schemes", JSONArray(addon.variants.keys.toList()))
                 .put("formatVersion", addon.formatVersion)
+                // 点选固化的拼写前缀：v3 用大写 X（不在任何分组代表码里），
+                // v1 沿用 vv（其 prism 里预编译了 vv 别名）。
+                .put(
+                    "pickPrefix",
+                    if (addon.formatVersion >=
+                        com.feelime.ime.engine.DeclarativeKeyboard.FORMAT_VERSION
+                    ) {
+                        com.feelime.ime.engine.DeclarativeKeyboard.PICK_PREFIX
+                    } else {
+                        "vv"
+                    },
+                )
         } ?: JSONObject.NULL
         val keyboardCatalogNow = com.feelime.ime.engine.KeyboardCatalog
             .catalogJson(this, coordinator.currentKeyboardId)

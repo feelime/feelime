@@ -109,18 +109,21 @@ class KeyboardAgentOpsTest {
     }
 
     @Test
-    fun engineOpsRejectChangingTheGroupingOfAPackagedKeyboard() {
+    fun engineOpsAllowChangingTheGrouping() {
         val split = JSONArray()
             .put(JSONObject().put("keys", JSONArray(listOf("q", "w", "er", "ty", "ui", "op"))))
             .put(JSONObject().put("keys", JSONArray(listOf("as", "df", "gh", "jk", "l"))))
             .put(JSONObject().put("keys", JSONArray(listOf("zx", "cv", "bn", "m"))))
-        val error = assertThrows(AgentException::class.java) {
-            KeyboardAgent.applyEngineOps(
-                groupedEngineDraft(),
-                JSONArray().put(JSONObject().put("op", "replaceRows").put("value", split)),
-            )
-        }
-        assertEquals("LAYOUT_INVALID", error.code)
+        val updated = KeyboardAgent.applyEngineOps(
+            groupedEngineDraft(),
+            JSONArray().put(JSONObject().put("op", "replaceRows").put("value", split)),
+        )
+        assertEquals(2, updated.rev)
+        assertEquals(
+            26,
+            com.feelime.ime.engine.EngineKeyboardLayout.groups(updated.layout)
+                .sumOf { it.length },
+        )
     }
 
     @Test

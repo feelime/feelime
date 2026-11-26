@@ -58,6 +58,8 @@
       "origin": "this repository",
       "paths": [
         "spikes/native-engine-smoke/native-src/rime/feelime_rime_bridge.cpp",
+        "spikes/native-engine-smoke/native-src/rime/feelime_prism_builder.cpp",
+        "spikes/native-engine-smoke/native-src/rime/feelime_prism_builder.h",
         "spikes/native-engine-smoke/native-src/hunspell/feelime_hunspell_bridge.cpp",
         "spikes/native-engine-smoke/native-src/smoke/native_smoke.cpp",
         "spikes/native-engine-smoke/app/src/main/java/com/feelime/ime/nativeengine/ProtoWire.kt",
@@ -286,9 +288,9 @@
     {
       "apkPath": "lib/arm64-v8a/libfeelime_rime.so",
       "buildRecipe": "cmake-native",
-      "bytes": 4939976,
+      "bytes": 4962664,
       "path": "app/src/main/jniLibs/arm64-v8a/libfeelime_rime.so",
-      "sha256": "804fa15fcb88f6c94b5bf54c4721071262c4aca1acc336887cbbd0832a17d94c",
+      "sha256": "ec8f8b20c6db191fc8f3c769b5b72f0f649bb7d0be81928c5f691e9e8557f792",
       "sources": [
         "librime",
         "darts-clone",
@@ -306,9 +308,9 @@
     {
       "apkPath": "lib/arm64-v8a/libfeelime_smoke.so",
       "buildRecipe": "cmake-native",
-      "bytes": 52152,
+      "bytes": 53704,
       "path": "app/src/main/jniLibs/arm64-v8a/libfeelime_smoke.so",
-      "sha256": "e7e10a9b5c9e4999902710450001d46dcdc94f7d519e4b3e1f497163d16d66e9",
+      "sha256": "475b3b5ff1cdc8ce85e19cd0a27b80b1b0c5a161c2cc1dc6db8976e6b9e44a6c",
       "sources": [
         "feelime-original-adapters"
       ]

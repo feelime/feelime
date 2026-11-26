@@ -7,7 +7,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Test
 
-/** 分组布局与引擎来源：分组被 schema 编译固定，不能被布局编辑改掉。 */
+/** 分组布局与引擎来源：v3 起分组可任意编辑，导出时按分组生成 prism。 */
 class KeyboardDraftEngineTest {
 
     private fun draft(
@@ -39,19 +39,19 @@ class KeyboardDraftEngineTest {
     }
 
     @Test
-    fun groupedDraftRejectsSplittingAGroup() {
-        val groups = KeyboardTemplates.engineGroups(groupedLayout())
+    fun groupedDraftAllowsSplittingAGroup() {
         val split = GROUP14.toMutableList().also { it[0] = "q" }
-        // "qw" -> "q" 会漏掉 w；把 w 挪到别的键同样改变分组。
+        // "qw" 拆成 "q" 与独立的 "w"：v3 的 prism 按新分组现场生成，
+        // 不再要求与来源包一致。
         split.add("w")
-        val error = assertThrows(AddonException::class.java) {
-            draft(
-                groupedLayout(split),
-                engineBase = KeyboardTemplates.ENGINE_BASE_PINYIN14,
-                engineGroups = groups,
-            ).validateLayout()
-        }
-        assertEquals("BAD_LAYOUT", error.code)
+        val normalized = draft(
+            groupedLayout(split),
+            engineBase = KeyboardTemplates.ENGINE_BASE_PINYIN14,
+            engineGroups = KeyboardTemplates.engineGroups(groupedLayout()),
+        ).validateLayout()
+        val groups = com.feelime.ime.engine.EngineKeyboardLayout.groups(normalized)
+        assertEquals(15, groups.size)
+        assert(groups.contains("q") && groups.contains("w"))
     }
 
     @Test
@@ -71,11 +71,10 @@ class KeyboardDraftEngineTest {
     }
 
     @Test
-    fun stockSchemaRejectsGroupedKeys() {
-        val error = assertThrows(AddonException::class.java) {
-            draft(groupedLayout(), inputMode = "pinyin").validateLayout()
-        }
-        assertEquals("BAD_LAYOUT", error.code)
+    fun stockSchemaAllowsGroupedKeys() {
+        // 没有来源包也能定义分组：导出 v3 包时由设备生成配套 prism。
+        val normalized = draft(groupedLayout(), inputMode = "pinyin").validateLayout()
+        assertEquals(14, com.feelime.ime.engine.EngineKeyboardLayout.groups(normalized).size)
     }
 
     private fun letterLayout(): JSONObject {

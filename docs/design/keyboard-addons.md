@@ -103,9 +103,10 @@ schema_id/prism 引用、table 哈希、可选签名）→ staging 解压复核 
 - `scripts/generate-keyboard-addon.py --policy addons/*/policy.json`：
   按 variants 编译 schema/prism。投影不再用会覆盖原拼写的 xlit，而是
   为每个音节追加 derive 别名：保留原拼写（全拼/当前双拼方案的键码），
-  再加「组代表码」，以及点选专用的 `vv<音节>` 别名。`vv` 前缀不会出现
-  在任何代表码里，所以点 tu 对应的 yi 时发 `vvyi` 能唯一收窄，不会和
-  物理码 `tu` 同串两义；退格时先把 `vv` 段还原成点选前的物理码。
+  再加「组代表码」，以及点选专用的 `vv<音节>` 别名。点选别名从「只
+  映射到该音节」的拼写派生（v3 之外唯一可行的精确形）；a/e/o 没有
+  独立拼写（缩写规则已把它们并入 a-/e-/o- 族），这三个音节的别名仍是
+  族级扇出。退格时先把 `vv` 段还原成点选前的物理码。
   生成器按依赖顺序排 derive，逐条模拟并与独立投影做集合相等校验，
   防止级联别名把物理码候选集悄悄放大。写确定性 zip，并在
   `bundled/index.json` 里维护条目。
@@ -228,3 +229,32 @@ layout.json      {"formatVersion":2,"rows":[{"id","keys":[Key...]}]}
   导出的包在另一台设备上不需要 Provider/API key。
 - 风险边界：模型不能写任意桥方法、URL、脚本或动作链；显示与输出统一
   按文本插入 DOM；v1 的 `cklang` 定制入口保持独立，不互相覆盖。
+
+## 7. 声明式引擎键盘（formatVersion 3）
+
+v1 把分组编译成 schema/prism 随包发行，用户只能改键位顺序，分组一变
+就得重编；v3 把「分组」变成纯数据，**引擎产物在设备端现场生成**。
+
+```
+manifest.json    formatVersion 3, inputMode pinyin|double-pinyin
+                 variants: [{"scheme":"pinyin","base":"luna_pinyin"} ...]
+                 files: 只有 layout.json
+layout.json      {"formatVersion":3,"id","inputMode","rows","alts"}
+```
+
+- 安装/启用时 `DeclarativeKeyboard` 读取当前部署的随包 table 与 base
+  prism，把 base 的每条拼写按分组投影到代表码（`a→q` 这样的 26 字母
+  映射），再为每个音节加一条 `X<音节>` 精确点选别名，调用原生
+  `buildKeyboardPrism` 写出 `<schemaId>.prism.bin`；schema yaml 只改
+  `schema_id`、`translator/prism`，并把 `X` 加进 `speller/alphabet`
+  （有显式 `initials` 的方案一并加）。
+- `X` 在大写区，不属于任何物理代表码（a-z/`;`），任意分组都不会与
+  投影码撞车；v1 包的 `vv` 前缀仍按原协议工作（hello 的
+  `keyboard.pickPrefix` 区分）。
+- 生成物与当前 table/base prism 绑定：`<schemaId>.gen` 记录
+  table/prism 的长度与修改时间、映射和前缀，任一变化就重算；自定义
+  基底与随包 prism 不配套，v3 包在该状态下标记不可用。
+- 全拼跟随模糊音设置选择 base（有激活变体就用 `luna_pinyin_fuzzy`），
+  双拼不套模糊音；T9 仍是内置固定映射，不走 v3。
+- schema id 仍按「包 id 短哈希 + versionCode + scheme」命名；删除包时
+  只回收本包生成物。
