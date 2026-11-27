@@ -936,12 +936,11 @@
 </div>
 
 <div class="page" data-page="kbagent" hidden>
-  <header class="page-head">
+  <header class="page-head agent-page-head">
     <button type="button" class="page-back" data-back="keyboards" aria-label="返回键盘选择" data-i18n-aria="nav.back">‹</button>
     <h2 class="page-title" data-i18n="input.agent.title">AI 定制键盘</h2>
-  </header>
-  <main>
-    <!-- 两个 tab：对话（选键盘 → 聊需求 → 试打/安装）与模型服务。 -->
+    <!-- 两个 tab：对话（选键盘 → 聊需求 → 试打/安装）与模型服务。
+         贴在标题右侧，省掉单独一行。 -->
     <div class="agent-tabs" role="tablist" aria-label="AI 定制键盘" data-i18n-aria="input.agent.title">
       <button class="agent-tab" type="button" role="tab" id="agentTabChat"
               data-agent-tab="chat" aria-selected="true" aria-controls="agentPanelChat"
@@ -950,6 +949,8 @@
               data-agent-tab="provider" aria-selected="false" aria-controls="agentPanelProvider"
               data-i18n="input.agent.tabProvider">模型服务</button>
     </div>
+  </header>
+  <main>
 
     <div id="kbAgentAlert" class="agent-alert" role="alert" hidden></div>
 
@@ -1057,9 +1058,11 @@
           </summary>
           <div id="kbAgentPreview" class="agent-preview"></div>
           <div class="row">
-            <textarea id="kbAgentTrial" rows="2"
+            <!-- 只读展示：试按结果落在这里，供上一轮反馈；键盘输入只走
+                 上面的对话输入框，避免把试打框当成聊天框。 -->
+            <textarea id="kbAgentTrial" rows="2" readonly
                       data-i18n-placeholder="input.agent.trialHint"
-                      placeholder="在这里试打；试按操作会作为反馈附给下一轮"></textarea>
+                      placeholder="试按结果显示在这里（只读；操作会作为反馈附给下一轮）"></textarea>
           </div>
           <p class="hint" data-i18n="input.agent.interactionHint">点击预览里的按键采集试按事件；事件会随下一轮发给 AI，也可以复制或清空。</p>
           <div id="kbAgentInteractions" class="agent-interactions"></div>
@@ -1072,7 +1075,10 @@
           <div class="actions">
             <button id="kbAgentUndo" class="btn small" type="button"
                     data-i18n="input.agent.undo">撤销</button>
+            <button id="kbAgentHistory" class="btn small" type="button"
+                    data-i18n="input.agent.history">版本历史</button>
           </div>
+          <div id="kbAgentRevisionList" class="agent-revisions" hidden></div>
           <span class="save-note" id="kbAgentPreviewNote" role="status" aria-live="polite"></span>
         </details>
       </section>

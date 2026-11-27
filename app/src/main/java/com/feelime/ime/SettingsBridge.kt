@@ -5049,6 +5049,112 @@ class SettingsBridge(
         )
     }
 
+    @JavascriptInterface
+    fun listKeyboardDraftRevisions(payload: String, token: String): String {
+        if (!tokenOk(token)) return "[]"
+        val obj = runCatching { JSONObject(payload) }.getOrNull() ?: return "[]"
+        val draftId = obj.optString("draftId")
+        return runCatching {
+            val revisions = com.feelime.ime.agent.KeyboardDraftStore.revisions(context, draftId)
+            val currentRev = revisions.firstOrNull()?.rev ?: 0
+            JSONArray().apply {
+                revisions.forEach { revision ->
+                    put(
+                        JSONObject()
+                            .put("rev", revision.rev)
+                            .put("at", revision.updatedAt)
+                            .put("name", JSONObject().put("zh", revision.nameZh)
+                                .put("en", revision.nameEn))
+                            .put("short", JSONObject().put("zh", revision.shortZh)
+                                .put("en", revision.shortEn))
+                            .put("inputMode", revision.inputMode)
+                            .put("current", revision.rev == currentRev),
+                    )
+                }
+            }.toString()
+        }.getOrElse { "[]" }
+    }
+
+    /** 回退到某个历史版本，并把会话截断到该版本对应的一轮：返回的
+     *  removedUserText 是第一条被移除的提问，页面放回输入框供重新编辑。 */
+    @JavascriptInterface
+    fun restoreKeyboardDraftRevision(payload: String, token: String): String {
+        if (!tokenOk(token)) return ""
+        val obj = runCatching { JSONObject(payload) }.getOrNull() ?: return ""
+        val draftId = obj.optString("draftId")
+        val baseRev = obj.optInt("baseRev", 0)
+        val targetRev = obj.optInt("targetRev", 0)
+        val result = synchronized(agentCommitLock) {
+            if (agentInFlight.get() != null) {
+                pushEvent(
+                    JSONObject().put("type", "keyboardAgentError")
+                        .put("draftId", draftId)
+                        .put("code", "BUSY").put("message", "a request is still running"),
+                )
+                return ""
+            }
+            val current = com.feelime.ime.agent.KeyboardDraftStore.load(context, draftId)
+                ?: run {
+                    pushEvent(
+                        JSONObject().put("type", "keyboardAgentError")
+                            .put("draftId", draftId)
+                            .put("code", "NOT_FOUND")
+                            .put("message", "keyboard draft not found"),
+                    )
+                    return ""
+                }
+            if (current.rev != baseRev) {
+                pushEvent(
+                    JSONObject().put("type", "keyboardAgentError")
+                        .put("draftId", draftId)
+                        .put("code", "STALE_REV")
+                        .put("message", "the draft changed before the restore"),
+                )
+                return ""
+            }
+            com.feelime.ime.agent.AgentTurnJournal.recover(context, current)
+            // 补写半轮会推进 rev；那条日志补完后请求已过期，要报过期而不是
+            // 「版本不存在」，否则页面会以为历史档丢了。
+            if (com.feelime.ime.agent.KeyboardDraftStore.load(context, draftId)?.rev != baseRev) {
+                pushEvent(
+                    JSONObject().put("type", "keyboardAgentError")
+                        .put("draftId", draftId)
+                        .put("code", "STALE_REV")
+                        .put("message", "the draft changed before the restore"),
+                )
+                return ""
+            }
+            val restored = com.feelime.ime.agent.KeyboardDraftStore.restore(
+                context, draftId, baseRev, targetRev,
+            ) ?: run {
+                pushEvent(
+                    JSONObject().put("type", "keyboardAgentError")
+                        .put("draftId", draftId)
+                        .put("code", "NO_REVISION")
+                        .put("message", "the revision is no longer available"),
+                )
+                return ""
+            }
+            val (session, removedUserText) =
+                com.feelime.ime.agent.KeyboardAgentSessionStore.truncateToRevision(
+                    context, draftId, targetRev,
+                )
+            JSONObject()
+                .put("draft", restored.toJson().put("packageId", restored.packageId))
+                .put("session", session.toJson())
+                .put("removedUserText", removedUserText)
+                .put("targetRev", targetRev)
+                .put("installed", installedJson(restored) ?: JSONObject.NULL)
+        }
+        if (result.length() > 0) {
+            pushEvent(
+                JSONObject().put("type", "keyboardDraftChanged")
+                    .put("draft", result.getJSONObject("draft")),
+            )
+        }
+        return result.toString()
+    }
+
     private fun draftSummary(
         draft: com.feelime.ime.agent.KeyboardDraft,
     ): JSONObject = JSONObject()
@@ -5139,6 +5245,9 @@ class SettingsBridge(
             return@guarded
         }
         val userText = obj.optString("text").take(2000)
+        // 重发失败轮：失败时原生把用户消息补写进了会话，这里先摘掉
+        // 队尾的同一条，避免重发后同一句话出现两次（也避免历史里重复）。
+        val retryOf = obj.optString("retryOf").take(128)
         val interactions = obj.optJSONArray("interactions")
         val submitted = runCatching {
             agentWorker.execute {
@@ -5168,7 +5277,7 @@ class SettingsBridge(
                             "SESSION_UNSAVED", "the previous turn is not saved yet",
                         )
                     }
-                    val loaded = com.feelime.ime.agent.KeyboardAgentSessionStore.load(
+                    var loaded = com.feelime.ime.agent.KeyboardAgentSessionStore.load(
                         context, draftId,
                     )
                     if (requestedSession.isNotEmpty() &&
@@ -5177,6 +5286,10 @@ class SettingsBridge(
                         throw com.feelime.ime.agent.AgentException(
                             "STALE_REV", "the session changed before the request",
                         )
+                    }
+                    if (retryOf.isNotEmpty()) {
+                        loaded = com.feelime.ime.agent.KeyboardAgentSessionStore
+                            .dropTrailingUser(context, draftId, userText)
                     }
                     fresh to loaded
                 }
@@ -5256,6 +5369,7 @@ class SettingsBridge(
                         runCatching {
                             com.feelime.ime.agent.KeyboardAgentSessionStore.append(
                                 context, session, "user", userText, at = finishedAt,
+                                rev = baseRev,
                             )
                         }
                         pushEvent(
@@ -5277,6 +5391,8 @@ class SettingsBridge(
                             at = finishedAt,
                             turnId = requestId,
                             toolCount = turn.tools.length(),
+                            baseRev = baseRev,
+                            resultRev = saved.rev,
                         ).also { com.feelime.ime.agent.AgentTurnJournal.clear(context, draftId) }
                     } catch (error: Throwable) {
                         // 草稿已提交但会话写失败：通过 sessionSaved=false
@@ -5326,7 +5442,7 @@ class SettingsBridge(
                         com.feelime.ime.agent.KeyboardAgentSessionStore.load(
                             context, draftId,
                         ),
-                        "user", userText,
+                        "user", userText, rev = baseRev,
                     )
                 }
                 pushEvent(

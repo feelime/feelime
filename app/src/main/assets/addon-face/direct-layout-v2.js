@@ -35,6 +35,15 @@
         var sessions = {}; // Touch.identifier → 按压会话（支持双指）
         var popup = null;
         var destroyed = false;
+        // 直出 26 键的一键大写：shift 只在组件内结算，不发给原生。
+        var shiftOnce = false;
+        var shiftKeys = [];
+
+        function syncShift() {
+            shiftKeys.forEach(function (node) {
+                node.classList.toggle('shift-on', shiftOnce);
+            });
+        }
 
         root.classList.add('d2-root');
 
@@ -51,6 +60,20 @@
         }
 
         function apply(key, gesture, action, choiceId) {
+            if (action && action.type === 'edit' && action.name === 'shift') {
+                shiftOnce = !shiftOnce;
+                syncShift();
+                record(key, gesture, choiceId, { status: 'applied' });
+                return;
+            }
+            if (shiftOnce && gesture === 'tap' && key.up) {
+                // 有上滑大写字面时，shift + 点按等价于上滑；一次性。
+                action = key.up;
+            }
+            if (shiftOnce && gesture === 'tap') {
+                shiftOnce = false;
+                syncShift();
+            }
             if (!action || action.type === 'none') {
                 record(key, gesture, choiceId, { status: 'unbound' });
                 return;
@@ -88,6 +111,24 @@
                 dropSession(sessions[id], true);
             });
             closePopup();
+        }
+
+        /** 直出键在 touchend 里切层（符号/数字）：浏览器随后合成的
+         *  click 会按新层重新命中同一坐标（例如符号层的「ABC」），把
+         *  刚打开的层又切回去。吞掉紧随其后的这一次 click。 */
+        function swallowNextClick() {
+            var timer = 0;
+            function cleanup() {
+                document.removeEventListener('click', eat, true);
+                clearTimeout(timer);
+            }
+            function eat(event) {
+                event.preventDefault();
+                event.stopPropagation();
+                cleanup();
+            }
+            timer = setTimeout(cleanup, 500);
+            document.addEventListener('click', eat, true);
         }
 
         function openPopup(key, keyEl, ownerId) {
@@ -239,6 +280,7 @@
                 s.holdTimer = null;
                 s.keyEl.classList.remove('active-touch');
                 delete sessions[s.id];
+                swallowNextClick();
                 if (s.consumed) {
                     if (popup && popup.ownerId === s.id) closePopup();
                     return;
@@ -307,6 +349,10 @@
                 var label = el('span', 'kb-main d2-label');
                 label.textContent = key.label;
                 keyEl.appendChild(label);
+                if (key.tap && key.tap.type === 'edit' && key.tap.name === 'shift') {
+                    keyEl.classList.add('d2-shift');
+                    shiftKeys.push(keyEl);
+                }
                 rowEl.appendChild(keyEl);
             });
             rowsEl.push(rowEl);

@@ -117,6 +117,18 @@ class DirectKeyboardLayoutTest {
     }
 
     @Test
+    fun acceptsSystemActionsAndShift() {
+        val system = key().put("tap", JSONObject().put("type", "system").put("name", "symbols"))
+        DirectKeyboardLayout.validate(layout(system))
+        val shift = key().put("tap", JSONObject().put("type", "edit").put("name", "shift"))
+        DirectKeyboardLayout.validate(layout(shift))
+        val unknown = key().put("tap", JSONObject().put("type", "system").put("name", "reboot"))
+        assertThrows(AddonException::class.java) {
+            DirectKeyboardLayout.validate(layout(unknown))
+        }
+    }
+
+    @Test
     fun rejectsTooManyRowsAndChoices() {
         val rows = JSONArray()
         for (i in 0 until 5) {
@@ -125,14 +137,13 @@ class DirectKeyboardLayoutTest {
         assertThrows(AddonException::class.java) {
             DirectKeyboardLayout.validate(JSONObject().put("formatVersion", 2).put("rows", rows))
         }
-        // 3 行是上限：第 4 行必须被拒绝（宿主底行预算）。
+        // 4 行是上限：第四行就是自定义底行；第五行必须被拒绝。
         val four = JSONArray()
         for (i in 0 until 4) {
             four.put(JSONObject().put("id", "r$i").put("keys", JSONArray().put(key("k$i"))))
         }
-        assertThrows(AddonException::class.java) {
-            DirectKeyboardLayout.validate(JSONObject().put("formatVersion", 2).put("rows", four))
-        }
+        assertEquals(4, DirectKeyboardLayout.validate(
+            JSONObject().put("formatVersion", 2).put("rows", four)).length())
         val items = JSONArray()
         for (i in 0 until 9) {
             items.put(JSONObject().put("id", "c$i").put("label", "L").put("text", "t"))

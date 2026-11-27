@@ -68,7 +68,8 @@ object DeclarativeKeyboard {
         for (r in 0 until rows.length()) {
             val keys = rows.getJSONObject(r).optJSONArray("keys") ?: continue
             for (k in 0 until keys.length()) {
-                val group = keys.getString(k)
+                // 混排的直出键（emoji/系统键）不参与字母投影。
+                val group = keys.opt(k) as? String ?: continue
                 if (group.isEmpty()) {
                     throw AddonException("BAD_LAYOUT", "empty key group")
                 }

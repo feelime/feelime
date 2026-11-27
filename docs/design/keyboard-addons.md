@@ -136,13 +136,18 @@ layout.json      {"formatVersion":2,"rows":[{"id","keys":[Key...]}]}
 - `Key`：`id`（`^[a-z][a-z0-9_]{0,31}$`，全局唯一）、`label`（1-12 码点）、
   可选 `altText`（0-8，只显示，不自动绑定手势）、`width`（1-4，按权重分
   行宽）、`tap`（必填）、`up`/`down`/`hold`。
-- `Action`：`{"type":"text","text":"..."}`（1-128 码点）、
-  `{"type":"edit","name":"backspace"|"enter"}`、`{"type":"none"}`。
+- `Action`：`{"type":"text","text":"..."}`（1-128 码点，可含 emoji）、
+  `{"type":"edit","name":"backspace"|"enter"|"shift"}`、
+  `{"type":"system","name":"symbols"|"numpad"|"imeSwitch"}`、`{"type":"none"}`。
+  `shift` 只在直出键面有意义（组件本地结算，让下一次点按走该键的上滑
+  字面）；`system` 是宿主能力键（符号面板、数字键盘、中英快捷切换）。
 - `hold` 还可以是 `{"type":"choices","items":[{id,label,text}...]}`（1-8
   项，长按弹层滑选）。长按直接动作与长按候选互斥。
 - 封闭对象：未知字段直接拒绝；标签/文字拒绝控制字符、孤立代理项和
   双向覆写控制符；换行只能通过 enter 动作，不塞进文字。
-- 限额：rows 1-3（宿主底行另占一行）、每行 1-12 键、总键数 48、layout 64 KiB、包 128 KiB。
+- 限额：rows 1-4、每行 1-12 键、总键数 48、layout 64 KiB、包 128 KiB。
+  **四行布局自带底行**：123/空格/中英/回车由布局定义，可放在任意行也
+  可删掉，宿主不再补底行；1-3 行布局沿用旧语义，宿主照旧补底行。
   这些判定集中在 `engine/DirectKeyboardLayout.kt`，安装器与 Agent 草稿
   共用同一份实现。
 - v2 不产生 schema/prism，不依赖词库表配对；删除只回收包目录。
@@ -151,15 +156,19 @@ layout.json      {"formatVersion":2,"rows":[{"id","keys":[Key...]}]}
 
 ## 7. AI 键盘设计 Agent（多键盘 + 双 tab）
 
-设置页「键盘选择 → AI 定制键盘」分「对话」「模型服务」两个 tab。
-对话页先选一块自定义键盘，再开始聊天；每块键盘有自己的草稿、会话、
-试打反馈与撤销记录。
+设置页「键盘选择 → AI 定制键盘」分「对话」「模型服务」两个 tab，
+tab 贴在页头标题右侧（不单占一行）。对话页先选一块自定义键盘，再开始
+聊天；每块键盘有自己的草稿、会话、试打反馈与撤销记录。
 
 - 三种键盘：直出（`inputMode=direct`）、全拼（`pinyin`/`t9`）、双拼
   （`double-pinyin`）。直出用 v2 封闭动作布局；全拼/双拼/T9 用 v1
   分组字母布局，候选由 librime 按模式与当前双拼方案产生。全拼/双拼
   每键 1-2 个字母，整块只发组代表字母；T9 每键是同数字的 2-4 个字母
   （八组固定），点按发数字，由 T9 schema 的 xlit 还原音节。
+- 全拼/双拼布局的行里可以混排直出键（对象，schema 与 v2 的 `Key` 相同）：
+  emoji、短语、退格/回车、system 键都可以放在任意行，点按直接上屏，
+  不参与字母覆盖与 prism 投影。四行布局同样自带底行；T9 的九宫格
+  只接受固定八组字母，不混排直出键。
 - 草稿与模板：草稿按 ID 存 `noBackupFilesDir/keyboard-agent/drafts/<id>/`
   （`draft.json` + `session.json` + 可选 `pending-turn.json`）。创建分两
   步：先选键盘类型（直出/全拼/双拼），再选该类型的基础键位——直出
@@ -220,8 +229,19 @@ layout.json      {"formatVersion":2,"rows":[{"id","keys":[Key...]}]}
 - 预览：APK 内 `assets/addon-face/direct-layout-v2.{js,css}` 是正式 IME
   与设置页共用的唯一键面组件（手势识别、长按弹层、宽度、角标都在这里）。
   组件只接收已校验 rows 和有限 sink，不解释 HTML、不加载包内资源。
-  试打框接收 text/backspace/enter 并记录
-  `{keyId,gesture,choiceId,status,effect}`；下一次发送时随请求携带。
+  试打框是只读展示区（键盘输入只走对话输入框，避免两个输入区混淆），
+  按键结算记录 `{keyId,gesture,choiceId,status,effect}`；下一次发送时
+  随请求携带。
+- 失败重发：发送失败（网络/超时/服务端/过期）时用户消息保留在会话里，
+  气泡下方用小字显示原因与一个刷新图标的重试按钮；重发带 `retryOf`
+  （失败请求号），原生先摘掉失败时补写的队尾同一条用户消息，避免重试
+  后同一句话在会话里出现两次。取消不算失败，不显示重试。
+- 版本历史：每次写盘前把旧草稿归档到 `drafts/<id>/history/rev-<n>.json`
+  （最多 40 份），预览卡片里的「版本历史」列出全部版本。回退会生成一个
+  新 rev（历史只追加、不回写），布局与名称取目标版本、撤销快照保留回退
+  前布局；会话同时截断到目标版本对应的一轮（按消息上的 `rev` 判定），
+  被移除的第一条用户消息放回输入框供重新编辑。旧会话没有 `rev` 字段时
+  按 0 处理（早于所有有版本的轮次）。
 - 导出/安装：同一时刻只保留一个待完成的 SAF 导出（落盘一份字节 +
   元数据，进程重建后仍能收尾）；导出冻结当前 `(draft, rev)`，规范化布局 → 固定条目顺序和
   零时间戳生成 ZIP → 先跑安装器只验证入口 → SAF `CreateDocument` 写入

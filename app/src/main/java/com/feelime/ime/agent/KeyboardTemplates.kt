@@ -53,17 +53,21 @@ object KeyboardTemplates {
     }
 
     private fun directLayout(kind: String): JSONObject = when (kind) {
+        // 空白模板只留一个空格键作为可编辑起点；新建页不画它的预览
+        // （见 settings.js），避免把占位文案当成成品键帽。
         BLANK -> layoutOf(
-            row("r1", key("k1", "待设置", action = none())),
+            row("r1", spaceKey()),
         )
         QWERTY -> layoutOf(
             row("r1", *"qwertyuiop".map { letterKey(it) }.toTypedArray()),
             row("r2", *"asdfghjkl".map { letterKey(it) }.toTypedArray()),
             row(
                 "r3",
+                shiftKey(),
                 *"zxcvbnm".map { letterKey(it) }.toTypedArray(),
-                spaceKey(), backspaceKey(), enterKey(),
+                backspaceKey(),
             ),
+            bottomRow("r4"),
         )
         else -> throw AgentException("BAD_TEMPLATE", "unknown keyboard template")
     }.let { source ->
@@ -91,6 +95,7 @@ object KeyboardTemplates {
                     backspace = true,
                 ),
             )
+            rows.put(bottomRow("r4", withId = false))
         } else {
             rows.put(engineRow("qwertyuiop".map { it.toString() }))
             rows.put(
@@ -103,6 +108,7 @@ object KeyboardTemplates {
                     backspace = true,
                 ),
             )
+            rows.put(bottomRow("r4", withId = false))
         }
         val layout = JSONObject()
             .put("formatVersion", 1)
@@ -150,22 +156,39 @@ object KeyboardTemplates {
     private fun key(id: String, label: String, action: JSONObject): JSONObject =
         JSONObject().put("id", id).put("label", label).put("tap", action)
 
-    private fun none(): JSONObject = JSONObject().put("type", "none")
-
     private fun text(value: String): JSONObject =
         JSONObject().put("type", "text").put("text", value)
 
     private fun edit(name: String): JSONObject =
         JSONObject().put("type", "edit").put("name", name)
 
-    /** 所有字母/数字模板都保留分词（空格）、退格、回车（v2 最多 3 行，
-     *  所以并进最后一行）。 */
+    /** 四行模板自带底行，宿主不再补底行；这些按键也完全可再编辑。
+     *  引擎布局的行没有 id 字段，直接键仍带全局唯一 id。 */
+    private fun bottomRow(id: String, withId: Boolean = true): JSONObject {
+        val keys = JSONArray().apply {
+            put(key("b_sym", "123", system("symbols")).put("hold", system("numpad")))
+            put(key("b_dot", ".", text(".")))
+            put(spaceKey())
+            put(key("b_ime", "中/英", system("imeSwitch")))
+            put(key("b_enter", "回车", edit("enter")))
+        }
+        return JSONObject().put("keys", keys).apply {
+            if (withId) put("id", id)
+        }
+    }
+
     private fun spaceKey(): JSONObject =
         key("k_space", "空格", text(" ")).put("width", 3)
 
     private fun backspaceKey(): JSONObject = key("k_backspace", "退格", edit("backspace"))
 
     private fun enterKey(): JSONObject = key("k_enter", "回车", edit("enter"))
+
+    /** 直出 26 键的一键大写；组件在本地消费，不发给原生。 */
+    private fun shiftKey(): JSONObject = key("k_shift", "⇧", edit("shift"))
+
+    private fun system(name: String): JSONObject =
+        JSONObject().put("type", "system").put("name", name)
 
     private fun letterKey(letter: Char): JSONObject =
         JSONObject()

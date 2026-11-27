@@ -463,8 +463,17 @@ const I18N = {
     "input.agent.install": "\u5B89\u88C5",
     "input.agent.export": "\u5BFC\u51FA",
     "input.agent.preview": "\u9884\u89C8",
-    "input.agent.trialHint": "\u5728\u8FD9\u91CC\u8BD5\u6253\uFF1B\u8BD5\u6309\u64CD\u4F5C\u4F1A\u4F5C\u4E3A\u53CD\u9988\u9644\u7ED9\u4E0B\u4E00\u8F6E",
-    "input.agent.rev": "\u7B2C {rev} \u7248",
+    "input.agent.trialHint": "\u8BD5\u6309\u7ED3\u679C\u663E\u793A\u5728\u8FD9\u91CC\uFF08\u53EA\u8BFB\uFF1B\u64CD\u4F5C\u4F1A\u4F5C\u4E3A\u53CD\u9988\u9644\u7ED9\u4E0B\u4E00\u8F6E\uFF09",
+    "input.agent.rev": "v{rev}",
+    "input.agent.failed": "\u53D1\u9001\u5931\u8D25\uFF1A{reason}",
+    "input.agent.retry": "\u91CD\u8BD5",
+    "input.agent.history": "\u7248\u672C\u5386\u53F2",
+    "input.agent.historyHint": "\u6BCF\u6B21\u4FEE\u6539\u90FD\u4F1A\u81EA\u52A8\u7559\u4E00\u7248\uFF1B\u56DE\u9000\u4F1A\u628A\u5BF9\u8BDD\u9000\u56DE\u5230\u90A3\u4E00\u7248\uFF0C\u4E4B\u540E\u7684\u95EE\u7B54\u4F1A\u6536\u8D77\u3002",
+    "input.agent.historyEmpty": "\u8FD8\u6CA1\u6709\u5386\u53F2\u7248\u672C",
+    "input.agent.historyCurrent": "\u5F53\u524D",
+    "input.agent.restore": "\u56DE\u9000",
+    "input.agent.restoreConfirm": "\u56DE\u9000\u5230 v{rev}\uFF1F\u5BF9\u8BDD\u4F1A\u9000\u56DE\u5230\u8FD9\u4E00\u7248\uFF0C\u4E4B\u540E\u7684\u95EE\u7B54\u4F1A\u6536\u8D77\uFF0C\u88AB\u79FB\u9664\u7684\u7B2C\u4E00\u6761\u63D0\u95EE\u4F1A\u653E\u56DE\u8F93\u5165\u6846\u3002",
+    "input.agent.restored": "\u5DF2\u56DE\u9000\u5230 v{rev}",
     "input.agent.applied": "\u5DF2\u5E94\u7528 {count} \u5904\u4FEE\u6539",
     "input.agent.sessionUnsaved": "\u952E\u76D8\u5DF2\u66F4\u65B0\uFF0C\u4F46\u5BF9\u8BDD\u5386\u53F2\u4FDD\u5B58\u5931\u8D25\uFF1B\u672C\u6B21\u56DE\u590D\u91CD\u542F\u540E\u53EF\u80FD\u770B\u4E0D\u5230\u3002",
     "input.agent.installed": "\u5DF2\u5B89\u88C5\u5230\u672C\u673A\uFF0C\u53EF\u5728\u952E\u76D8\u9009\u62E9\u91CC\u542F\u7528",
@@ -1575,8 +1584,17 @@ const I18N = {
     "input.agent.install": "Install",
     "input.agent.export": "Export",
     "input.agent.preview": "Preview",
-    "input.agent.trialHint": "Type here; your taps are recorded and sent with the next message",
-    "input.agent.rev": "Revision {rev}",
+    "input.agent.trialHint": "Tap results appear here (read-only; taps are sent with the next message)",
+    "input.agent.rev": "v{rev}",
+    "input.agent.failed": "Failed: {reason}",
+    "input.agent.retry": "Retry",
+    "input.agent.history": "History",
+    "input.agent.historyHint": "Every change is saved; restoring rolls the conversation back to that version.",
+    "input.agent.historyEmpty": "No earlier versions yet",
+    "input.agent.historyCurrent": "Current",
+    "input.agent.restore": "Restore",
+    "input.agent.restoreConfirm": "Restore v{rev}? The conversation rolls back to that version; later turns are removed and the first removed message returns to the input box.",
+    "input.agent.restored": "Restored v{rev}",
     "input.agent.applied": "Applied {count} change(s)",
     "input.agent.sessionUnsaved": "The keyboard was updated, but the conversation history could not be saved.",
     "input.agent.installed": "Installed on this device; enable it in the keyboard list",
@@ -1585,7 +1603,7 @@ const I18N = {
     "input.agent.noProvider": "Configure and save the model provider first",
     "input.agent.emptyDraft": "No keyboard draft yet",
     "input.agent.tabChat": "Chat",
-    "input.agent.tabProvider": "Model service",
+    "input.agent.tabProvider": "Models",
     "input.agent.pickKeyboard": "Choose a keyboard to customize",
     "input.agent.pickKeyboardHint": "Each keyboard keeps its own draft, conversation and undo history. Pick one first.",
     "input.agent.newKeyboard": "+ New",
@@ -4857,6 +4875,8 @@ let agentKeyTypedOrigin = "";
 let agentRenameTarget = null;
 let agentTemplateLayouts = {};
 let agentAutoScroll = true;
+let agentFailures = {};
+let agentRevisions = [];
 function agentParseJson(text) {
   if (!text) return null;
   try {
@@ -4895,6 +4915,15 @@ function agentFormatTime(at) {
   }
 }
 __name(agentFormatTime, "agentFormatTime");
+function agentFormatStamp(at) {
+  if (!at) return "";
+  try {
+    return new Date(at).toLocaleString();
+  } catch (_error) {
+    return "";
+  }
+}
+__name(agentFormatStamp, "agentFormatStamp");
 function agentHostOf(url) {
   try {
     return new URL(url).host;
@@ -5119,6 +5148,7 @@ function agentOpenDraft(draftId) {
   agentRenderInteractions();
   agentRestoreInput();
   agentCancelRename();
+  agentResetRevisions();
   agentShowChat();
   agentRenderHeader();
   agentRenderLog();
@@ -5196,6 +5226,8 @@ function agentRenderTemplatePreview(kind) {
   const host = $("kbAgentTemplatePreview");
   if (!host) return;
   agentDestroyCreateFace();
+  host.hidden = kind === "blank";
+  if (host.hidden) return;
   const raw = typeof BRIDGE.getKeyboardTemplate === "function" ? BRIDGE.getKeyboardTemplate(kind, token) : "";
   const data = agentParseJson(raw);
   const rows = data && data.layout && data.layout.rows;
@@ -5251,6 +5283,7 @@ function agentCreateDraft(payload, noteId) {
   agentCancelRename();
   const trial = $("kbAgentTrial");
   if (trial) trial.value = "";
+  agentResetRevisions();
   agentShowChat();
   agentRenderHeader();
   agentRenderLog();
@@ -5347,6 +5380,41 @@ function agentMessageNode(message) {
   return row;
 }
 __name(agentMessageNode, "agentMessageNode");
+function agentFailureFooter(failure) {
+  const foot = document.createElement("div");
+  foot.className = "agent-fail";
+  const text = document.createElement("span");
+  text.className = "agent-fail-text";
+  text.textContent = t("input.agent.failed", { reason: failure.reason || "" });
+  const retry = document.createElement("button");
+  retry.type = "button";
+  retry.className = "agent-retry";
+  retry.title = t("input.agent.retry");
+  retry.setAttribute("aria-label", t("input.agent.retry"));
+  retry.textContent = "\u21BB";
+  retry.addEventListener("click", () => agentRetryFailed(failure.draftId));
+  foot.append(text, retry);
+  return foot;
+}
+__name(agentFailureFooter, "agentFailureFooter");
+function agentFailureRow(failure) {
+  const row = document.createElement("div");
+  row.className = "agent-msg-row agent-user";
+  const bubble = document.createElement("div");
+  bubble.className = "agent-msg agent-user";
+  bubble.textContent = failure.text || "";
+  row.append(bubble);
+  const at = agentFormatTime(failure.at);
+  if (at) {
+    const meta = document.createElement("div");
+    meta.className = "agent-meta";
+    meta.textContent = at;
+    row.append(meta);
+  }
+  row.append(agentFailureFooter(failure));
+  return row;
+}
+__name(agentFailureRow, "agentFailureRow");
 function agentRenderLog() {
   const log = $("kbAgentLog");
   if (!log) return;
@@ -5365,11 +5433,24 @@ function agentRenderLog() {
     log.append(details);
   }
   const messages = agentSession && Array.isArray(agentSession.messages) ? agentSession.messages : [];
+  let lastUserNode = null;
   messages.forEach((item) => {
     if (item && (item.role === "user" || item.role === "assistant") && item.text) {
-      log.append(agentMessageNode(item));
+      const node = agentMessageNode(item);
+      if (item.role === "user") lastUserNode = node;
+      log.append(node);
     }
   });
+  const failure = agentDraft ? agentFailures[agentDraft.draftId] : null;
+  if (failure) {
+    const last = messages[messages.length - 1];
+    const inSession = last && last.role === "user" && last.text === failure.text;
+    if (inSession && lastUserNode) {
+      lastUserNode.append(agentFailureFooter(failure));
+    } else {
+      log.append(agentFailureRow(failure));
+    }
+  }
   agentScrollToLatest(false);
 }
 __name(agentRenderLog, "agentRenderLog");
@@ -5542,6 +5623,18 @@ function agentSend() {
     return;
   }
   if (agentPending) return;
+  const input = $("kbAgentInput");
+  const text = input ? input.value.trim() : "";
+  if (!text) {
+    setNote("kbAgentNote", t("input.agent.inputRequired"));
+    agentShowAlert(t("input.agent.inputRequired"));
+    return;
+  }
+  agentStartTurn(text, "");
+}
+__name(agentSend, "agentSend");
+function agentStartTurn(text, retryOf) {
+  if (!agentDraft || agentPending) return;
   if (!agentProvider || !agentProvider.baseUrl || !agentProvider.model) {
     setNote("kbAgentNote", t("input.agent.noProvider"));
     agentShowAlert(t("input.agent.noProvider"));
@@ -5553,39 +5646,46 @@ function agentSend() {
     agentShowAlert(message);
     return;
   }
-  const input = $("kbAgentInput");
-  const text = input ? input.value.trim() : "";
-  if (!text) {
-    setNote("kbAgentNote", t("input.agent.inputRequired"));
-    agentShowAlert(t("input.agent.inputRequired"));
-    return;
-  }
+  const draftId = agentDraft.draftId;
   const requestId = "r" + Date.now() + "-" + Math.random().toString(36).slice(2, 8);
   agentSentInteractions = agentInteractions.slice();
   agentInteractions = [];
   agentRenderInteractions();
   agentPending = {
     requestId,
-    draftId: agentDraft.draftId,
+    draftId,
     baseRev: agentDraft.rev,
-    phaseText: t("input.agent.phaseWaiting")
+    phaseText: t("input.agent.phaseWaiting"),
+    text
   };
-  if (input) input.value = "";
+  delete agentFailures[draftId];
+  const input = $("kbAgentInput");
+  if (input && !retryOf) input.value = "";
+  agentRenderLog();
   agentAppendMessage("user", text);
   agentSetBusy(true);
   agentShowStatus(t("input.agent.phaseWaiting"));
   if (typeof BRIDGE.sendKeyboardAgentTurn !== "function") return;
-  BRIDGE.sendKeyboardAgentTurn(JSON.stringify({
+  const payload = {
     requestId,
-    draftId: agentDraft.draftId,
+    draftId,
     sessionId: agentSession ? agentSession.sessionId : "",
     baseRev: agentDraft.rev,
     model: agentProvider.model,
     text,
     interactions: agentSentInteractions
-  }), token);
+  };
+  if (retryOf) payload.retryOf = retryOf;
+  BRIDGE.sendKeyboardAgentTurn(JSON.stringify(payload), token);
 }
-__name(agentSend, "agentSend");
+__name(agentStartTurn, "agentStartTurn");
+function agentRetryFailed(draftId) {
+  if (!agentDraft || agentDraft.draftId !== draftId || agentPending) return;
+  const failure = agentFailures[draftId];
+  if (!failure || !failure.text) return;
+  agentStartTurn(failure.text, failure.requestId);
+}
+__name(agentRetryFailed, "agentRetryFailed");
 function agentStop() {
   if (!agentPending) return;
   const requestId = agentPending.requestId;
@@ -5731,7 +5831,7 @@ function agentMountEngineFace(host, layout, opts) {
   const alts = layout && layout.alts || {};
   const rows = Array.isArray(layout && layout.rows) ? layout.rows : [];
   const flat = rows.flatMap((row) => Array.isArray(row && row.keys) ? row.keys : []);
-  if (flat.some((group) => String(group).length > 2)) {
+  if (flat.some((group) => typeof group === "string" && group.length > 2)) {
     return agentMountT9Face(host, flat.map(String), opts);
   }
   const send = /* @__PURE__ */ __name((group) => {
@@ -5749,7 +5849,32 @@ function agentMountEngineFace(host, layout, opts) {
     rowEl.className = "agent-engine-row" + (row && row.indent ? " indent" : "") + (row && row.shift ? " shift" : "");
     const keys = Array.isArray(row && row.keys) ? row.keys : [];
     if (row && row.shift) rowEl.append(agentEngineSpecial("\u21E7"));
-    keys.forEach((group) => {
+    keys.forEach((entry) => {
+      if (entry && typeof entry === "object") {
+        const key2 = document.createElement("button");
+        key2.type = "button";
+        key2.className = "agent-engine-key agent-engine-direct";
+        key2.style.flexGrow = String(entry.width || 1);
+        const main2 = document.createElement("span");
+        main2.className = "agent-engine-direct-label";
+        main2.textContent = entry.label || "";
+        key2.append(main2);
+        key2.addEventListener("click", () => {
+          const action = entry.tap || { type: "none" };
+          const effect = action.type === "text" ? { inserted: String(action.text || ""), deletedCount: 0 } : action.type === "edit" && action.name === "backspace" ? { deletedCount: 1 } : null;
+          if (opts && typeof opts.onRecord === "function") {
+            opts.onRecord({
+              keyId: entry.id || entry.label || "direct",
+              gesture: "tap",
+              status: action.type === "none" ? "unbound" : "applied",
+              effect
+            });
+          }
+        });
+        rowEl.append(key2);
+        return;
+      }
+      const group = String(entry);
       const key = document.createElement("button");
       key.type = "button";
       key.className = "agent-engine-key";
@@ -6256,6 +6381,7 @@ function agentHandleReply(event) {
   if (!agentPending || requestId !== agentPending.requestId) return;
   agentPending = null;
   agentSentInteractions = null;
+  delete agentFailures[event.draftId || agentDraft.draftId];
   agentHideAlert();
   agentSetBusy(false);
   if (event.draft) {
@@ -6302,8 +6428,11 @@ function agentHandleError(event) {
   }
   if (event.draftId && agentDraft && event.draftId !== agentDraft.draftId) return;
   if (agentCancelledIds.delete(requestId)) return;
-  agentShowAlert(agentErrorText(event.code || "ERROR"));
+  const friendly = agentErrorText(event.code || "ERROR");
+  agentShowAlert(friendly);
   if (!agentPending || requestId !== agentPending.requestId) return;
+  const failedDraftId = agentPending.draftId;
+  const failedText = agentPending.text || "";
   agentPending = null;
   agentSetBusy(false);
   if (agentSentInteractions) {
@@ -6312,6 +6441,17 @@ function agentHandleError(event) {
     agentRenderInteractions();
   }
   setNote("kbAgentNote", text);
+  if (failedText) {
+    const reason = friendly === (event.code || "ERROR") && event.message ? event.message : friendly;
+    agentFailures[failedDraftId] = {
+      draftId: failedDraftId,
+      requestId,
+      text: failedText,
+      reason,
+      at: Date.now()
+    };
+    agentRenderLog();
+  }
 }
 __name(agentHandleError, "agentHandleError");
 function agentHandleProgress(event) {
@@ -6324,6 +6464,121 @@ function agentHandleProgress(event) {
   agentShowStatus(text);
 }
 __name(agentHandleProgress, "agentHandleProgress");
+function agentResetRevisions() {
+  agentRevisions = [];
+  const box = $("kbAgentRevisionList");
+  if (box) {
+    box.replaceChildren();
+    box.hidden = true;
+  }
+}
+__name(agentResetRevisions, "agentResetRevisions");
+function agentRenderRevisions() {
+  const box = $("kbAgentRevisionList");
+  if (!box) return;
+  box.replaceChildren();
+  box.hidden = false;
+  const hint = document.createElement("p");
+  hint.className = "hint";
+  hint.textContent = t("input.agent.historyHint");
+  box.append(hint);
+  if (!agentRevisions.length) {
+    const empty = document.createElement("div");
+    empty.className = "agent-meta";
+    empty.textContent = t("input.agent.historyEmpty");
+    box.append(empty);
+    return;
+  }
+  agentRevisions.forEach((item) => {
+    const row = document.createElement("div");
+    row.className = "agent-revision" + (item.current ? " current" : "");
+    const label = document.createElement("span");
+    label.className = "agent-revision-label";
+    const bits = [t("input.agent.rev", { rev: Number(item.rev) || 1 })];
+    const at = agentFormatStamp(item.at);
+    if (at) bits.push(at);
+    const name = agentLocalized(item.name);
+    if (name) bits.push(name);
+    label.textContent = bits.join(" \xB7 ");
+    row.append(label);
+    if (item.current) {
+      const badge = document.createElement("span");
+      badge.className = "agent-meta";
+      badge.textContent = t("input.agent.historyCurrent");
+      row.append(badge);
+    } else {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "btn small";
+      button.textContent = t("input.agent.restore");
+      button.addEventListener("click", () => agentConfirmRestore(item.rev));
+      row.append(button);
+    }
+    box.append(row);
+  });
+}
+__name(agentRenderRevisions, "agentRenderRevisions");
+function agentToggleHistory() {
+  const box = $("kbAgentRevisionList");
+  if (!agentDraft || !box) return;
+  if (!box.hidden) {
+    box.hidden = true;
+    return;
+  }
+  const raw = typeof BRIDGE.listKeyboardDraftRevisions === "function" ? BRIDGE.listKeyboardDraftRevisions(
+    JSON.stringify({ draftId: agentDraft.draftId }),
+    token
+  ) : "";
+  const parsed = agentParseJson(raw);
+  agentRevisions = Array.isArray(parsed) ? parsed : [];
+  agentRenderRevisions();
+  agentScrollToLatest(false);
+}
+__name(agentToggleHistory, "agentToggleHistory");
+function agentConfirmRestore(rev) {
+  if (!agentDraft) return;
+  showKbConfirm(t("input.agent.restoreConfirm", { rev }), () => {
+    agentRestoreRevision(rev);
+  });
+}
+__name(agentConfirmRestore, "agentConfirmRestore");
+function agentRestoreRevision(targetRev) {
+  if (!agentDraft || agentPending) return;
+  const draftId = agentDraft.draftId;
+  const raw = typeof BRIDGE.restoreKeyboardDraftRevision === "function" ? BRIDGE.restoreKeyboardDraftRevision(JSON.stringify({
+    draftId,
+    baseRev: agentDraft.rev,
+    targetRev
+  }), token) : "";
+  const data = agentParseJson(raw);
+  if (!data || !data.draft) {
+    return;
+  }
+  agentDraft = data.draft;
+  if (data.installed) agentInstalled = data.installed;
+  if (data.session && Array.isArray(data.session.messages)) {
+    agentSession = data.session;
+  }
+  delete agentFailures[draftId];
+  const input = $("kbAgentInput");
+  if (input) {
+    input.value = data.removedUserText || "";
+    agentInputByDraft[draftId] = input.value;
+  }
+  agentInteractions = [];
+  agentSentInteractions = null;
+  agentRenderInteractions();
+  agentRenderHeader();
+  agentRenderPreview();
+  agentRenderLog();
+  setNote("kbAgentNote", t("input.agent.restored", { rev: targetRev }));
+  const reload = typeof BRIDGE.listKeyboardDraftRevisions === "function" ? BRIDGE.listKeyboardDraftRevisions(JSON.stringify({ draftId }), token) : "";
+  const parsed = agentParseJson(reload);
+  agentRevisions = Array.isArray(parsed) ? parsed : [];
+  agentRenderRevisions();
+  agentRefreshList();
+}
+__name(agentRestoreRevision, "agentRestoreRevision");
 if ($("kbAgentAlert")) {
   $("kbAgentAlert").addEventListener("click", agentHideAlert);
 }
@@ -6384,6 +6639,9 @@ if ($("kbAgentUndo")) {
       baseRev: agentDraft.rev
     }));
   });
+}
+if ($("kbAgentHistory")) {
+  $("kbAgentHistory").addEventListener("click", agentToggleHistory);
 }
 if ($("kbAgentInstall")) {
   $("kbAgentInstall").addEventListener("click", () => {

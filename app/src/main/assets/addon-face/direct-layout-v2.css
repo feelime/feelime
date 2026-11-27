@@ -94,3 +94,8 @@
 .d2-popup-item.selected {
     background: var(--pressed, rgba(0, 0, 0, .12));
 }
+
+/* 一键大写：shift 在组件本地结算，只改后续一次点按的字面。 */
+.d2-root .d2-key.shift-on {
+    background: var(--pressed, rgba(0, 0, 0, .12));
+}

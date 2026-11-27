@@ -359,8 +359,17 @@ const I18N = {
         "input.agent.install": "安装",
         "input.agent.export": "导出",
         "input.agent.preview": "预览",
-        "input.agent.trialHint": "在这里试打；试按操作会作为反馈附给下一轮",
-        "input.agent.rev": "第 {rev} 版",
+        "input.agent.trialHint": "试按结果显示在这里（只读；操作会作为反馈附给下一轮）",
+        "input.agent.rev": "v{rev}",
+        "input.agent.failed": "发送失败：{reason}",
+        "input.agent.retry": "重试",
+        "input.agent.history": "版本历史",
+        "input.agent.historyHint": "每次修改都会自动留一版；回退会把对话退回到那一版，之后的问答会收起。",
+        "input.agent.historyEmpty": "还没有历史版本",
+        "input.agent.historyCurrent": "当前",
+        "input.agent.restore": "回退",
+        "input.agent.restoreConfirm": "回退到 v{rev}？对话会退回到这一版，之后的问答会收起，被移除的第一条提问会放回输入框。",
+        "input.agent.restored": "已回退到 v{rev}",
         "input.agent.applied": "已应用 {count} 处修改",
         "input.agent.sessionUnsaved": "键盘已更新，但对话历史保存失败；本次回复重启后可能看不到。",
         "input.agent.installed": "已安装到本机，可在键盘选择里启用",
@@ -1470,8 +1479,17 @@ const I18N = {
         "input.agent.install": "Install",
         "input.agent.export": "Export",
         "input.agent.preview": "Preview",
-        "input.agent.trialHint": "Type here; your taps are recorded and sent with the next message",
-        "input.agent.rev": "Revision {rev}",
+        "input.agent.trialHint": "Tap results appear here (read-only; taps are sent with the next message)",
+        "input.agent.rev": "v{rev}",
+        "input.agent.failed": "Failed: {reason}",
+        "input.agent.retry": "Retry",
+        "input.agent.history": "History",
+        "input.agent.historyHint": "Every change is saved; restoring rolls the conversation back to that version.",
+        "input.agent.historyEmpty": "No earlier versions yet",
+        "input.agent.historyCurrent": "Current",
+        "input.agent.restore": "Restore",
+        "input.agent.restoreConfirm": "Restore v{rev}? The conversation rolls back to that version; later turns are removed and the first removed message returns to the input box.",
+        "input.agent.restored": "Restored v{rev}",
         "input.agent.applied": "Applied {count} change(s)",
         "input.agent.sessionUnsaved": "The keyboard was updated, but the conversation history could not be saved.",
         "input.agent.installed": "Installed on this device; enable it in the keyboard list",
@@ -1480,7 +1498,7 @@ const I18N = {
         "input.agent.noProvider": "Configure and save the model provider first",
         "input.agent.emptyDraft": "No keyboard draft yet",
         "input.agent.tabChat": "Chat",
-        "input.agent.tabProvider": "Model service",
+        "input.agent.tabProvider": "Models",
         "input.agent.pickKeyboard": "Choose a keyboard to customize",
         "input.agent.pickKeyboardHint": "Each keyboard keeps its own draft, conversation and undo history. Pick one first.",
         "input.agent.newKeyboard": "+ New",
@@ -4875,6 +4893,10 @@ let agentKeyTypedOrigin = "";
 let agentRenameTarget = null;
 let agentTemplateLayouts = {};
 let agentAutoScroll = true;
+/** 发送失败的轮次（按草稿）：网络/服务出错时气泡下方显示原因和重试。 */
+let agentFailures = {};
+/** 当前草稿的历史版本列表（版本历史面板展开时加载）。 */
+let agentRevisions = [];
 
 function agentParseJson(text) {
     if (!text) return null;
@@ -4906,6 +4928,12 @@ function agentFormatTime(at) {
     try {
         return new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
     } catch (_error) { return ""; }
+}
+
+/** 历史版本的时间戳：跨天也要能区分，直接用本地日期时间。 */
+function agentFormatStamp(at) {
+    if (!at) return "";
+    try { return new Date(at).toLocaleString(); } catch (_error) { return ""; }
 }
 
 function agentHostOf(url) {
@@ -5143,6 +5171,7 @@ function agentOpenDraft(draftId) {
     agentRenderInteractions();
     agentRestoreInput();
     agentCancelRename();
+    agentResetRevisions();
     agentShowChat();
     agentRenderHeader();
     agentRenderLog();
@@ -5224,6 +5253,10 @@ function agentRenderTemplatePreview(kind) {
     const host = $("kbAgentTemplatePreview");
     if (!host) return;
     agentDestroyCreateFace();
+    // 空白模板没有可视内容（只有一个起始空格键），新建页不画预览，
+    // 免得占位/骨架被当成成品键帽。
+    host.hidden = kind === "blank";
+    if (host.hidden) return;
     const raw = typeof BRIDGE.getKeyboardTemplate === "function"
         ? BRIDGE.getKeyboardTemplate(kind, token) : "";
     const data = agentParseJson(raw);
@@ -5276,6 +5309,7 @@ function agentCreateDraft(payload, noteId) {
     agentCancelRename();
     const trial = $("kbAgentTrial");
     if (trial) trial.value = "";
+    agentResetRevisions();
     agentShowChat();
     agentRenderHeader();
     agentRenderLog();
@@ -5375,6 +5409,41 @@ function agentMessageNode(message) {
     return row;
 }
 
+function agentFailureFooter(failure) {
+    const foot = document.createElement("div");
+    foot.className = "agent-fail";
+    const text = document.createElement("span");
+    text.className = "agent-fail-text";
+    text.textContent = t("input.agent.failed", { reason: failure.reason || "" });
+    const retry = document.createElement("button");
+    retry.type = "button";
+    retry.className = "agent-retry";
+    retry.title = t("input.agent.retry");
+    retry.setAttribute("aria-label", t("input.agent.retry"));
+    retry.textContent = "↻";
+    retry.addEventListener("click", () => agentRetryFailed(failure.draftId));
+    foot.append(text, retry);
+    return foot;
+}
+
+function agentFailureRow(failure) {
+    const row = document.createElement("div");
+    row.className = "agent-msg-row agent-user";
+    const bubble = document.createElement("div");
+    bubble.className = "agent-msg agent-user";
+    bubble.textContent = failure.text || "";
+    row.append(bubble);
+    const at = agentFormatTime(failure.at);
+    if (at) {
+        const meta = document.createElement("div");
+        meta.className = "agent-meta";
+        meta.textContent = at;
+        row.append(meta);
+    }
+    row.append(agentFailureFooter(failure));
+    return row;
+}
+
 function agentRenderLog() {
     const log = $("kbAgentLog");
     if (!log) return;
@@ -5394,11 +5463,26 @@ function agentRenderLog() {
     }
     const messages = agentSession && Array.isArray(agentSession.messages)
         ? agentSession.messages : [];
+    let lastUserNode = null;
     messages.forEach(item => {
         if (item && (item.role === "user" || item.role === "assistant") && item.text) {
-            log.append(agentMessageNode(item));
+            const node = agentMessageNode(item);
+            if (item.role === "user") lastUserNode = node;
+            log.append(node);
         }
     });
+    // 失败轮次：原生失败路径已把用户消息写进会话，但页面手里的会话
+    // 还是旧的；有对应气泡就挂页脚，没有就补一个（刷新前不丢原文）。
+    const failure = agentDraft ? agentFailures[agentDraft.draftId] : null;
+    if (failure) {
+        const last = messages[messages.length - 1];
+        const inSession = last && last.role === "user" && last.text === failure.text;
+        if (inSession && lastUserNode) {
+            lastUserNode.append(agentFailureFooter(failure));
+        } else {
+            log.append(agentFailureRow(failure));
+        }
+    }
     agentScrollToLatest(false);
 }
 
@@ -5573,6 +5657,20 @@ function agentSend() {
         return;
     }
     if (agentPending) return;
+    const input = $("kbAgentInput");
+    const text = input ? input.value.trim() : "";
+    if (!text) {
+        setNote("kbAgentNote", t("input.agent.inputRequired"));
+        agentShowAlert(t("input.agent.inputRequired"));
+        return;
+    }
+    agentStartTurn(text, "");
+}
+
+/** 发送一轮对话；retryOf 非空表示重发之前失败的那条（原生会先移除
+ *  失败时补写的用户消息，避免会话里同一句话出现两次）。 */
+function agentStartTurn(text, retryOf) {
+    if (!agentDraft || agentPending) return;
     if (!agentProvider || !agentProvider.baseUrl || !agentProvider.model) {
         setNote("kbAgentNote", t("input.agent.noProvider"));
         agentShowAlert(t("input.agent.noProvider"));
@@ -5586,37 +5684,45 @@ function agentSend() {
         agentShowAlert(message);
         return;
     }
-    const input = $("kbAgentInput");
-    const text = input ? input.value.trim() : "";
-    if (!text) {
-        setNote("kbAgentNote", t("input.agent.inputRequired"));
-        agentShowAlert(t("input.agent.inputRequired"));
-        return;
-    }
+    const draftId = agentDraft.draftId;
     const requestId = "r" + Date.now() + "-" + Math.random().toString(36).slice(2, 8);
     agentSentInteractions = agentInteractions.slice();
     agentInteractions = [];
     agentRenderInteractions();
     agentPending = {
         requestId: requestId,
-        draftId: agentDraft.draftId,
+        draftId: draftId,
         baseRev: agentDraft.rev,
         phaseText: t("input.agent.phaseWaiting"),
+        text: text,
     };
-    if (input) input.value = "";
+    // 新一轮开始时旧的失败提示让位（重发也走这里，重绘后只剩新气泡）。
+    delete agentFailures[draftId];
+    const input = $("kbAgentInput");
+    if (input && !retryOf) input.value = "";
+    agentRenderLog();
     agentAppendMessage("user", text);
     agentSetBusy(true);
     agentShowStatus(t("input.agent.phaseWaiting"));
     if (typeof BRIDGE.sendKeyboardAgentTurn !== "function") return;
-    BRIDGE.sendKeyboardAgentTurn(JSON.stringify({
+    const payload = {
         requestId: requestId,
-        draftId: agentDraft.draftId,
+        draftId: draftId,
         sessionId: agentSession ? agentSession.sessionId : "",
         baseRev: agentDraft.rev,
         model: agentProvider.model,
         text: text,
         interactions: agentSentInteractions,
-    }), token);
+    };
+    if (retryOf) payload.retryOf = retryOf;
+    BRIDGE.sendKeyboardAgentTurn(JSON.stringify(payload), token);
+}
+
+function agentRetryFailed(draftId) {
+    if (!agentDraft || agentDraft.draftId !== draftId || agentPending) return;
+    const failure = agentFailures[draftId];
+    if (!failure || !failure.text) return;
+    agentStartTurn(failure.text, failure.requestId);
 }
 
 function agentStop() {
@@ -5704,6 +5810,8 @@ function agentTrialSink(action) {
         trial.setRangeText("\n", start, end, "end");
         return { status: "applied" };
     }
+    // 符号/数字/切换键盘在设置页试打框里没有对应物；记录为未绑定，
+    // 不伪造效果。
     return { status: "unbound" };
 }
 
@@ -5760,7 +5868,8 @@ function agentMountEngineFace(host, layout, opts) {
     const rows = Array.isArray(layout && layout.rows) ? layout.rows : [];
     const flat = rows.flatMap(row =>
         Array.isArray(row && row.keys) ? row.keys : []);
-    if (flat.some(group => String(group).length > 2)) {
+    // 只看字母组判断九宫格；混排的直出键对象不能被 String() 误判。
+    if (flat.some(group => typeof group === "string" && group.length > 2)) {
         return agentMountT9Face(host, flat.map(String), opts);
     }
     const send = group => {
@@ -5780,7 +5889,37 @@ function agentMountEngineFace(host, layout, opts) {
         const keys = Array.isArray(row && row.keys) ? row.keys : [];
         // 与真机键面一致：Shift/分词在左，退格在右。
         if (row && row.shift) rowEl.append(agentEngineSpecial("⇧"));
-        keys.forEach(group => {
+        keys.forEach(entry => {
+            if (entry && typeof entry === "object") {
+                // 混排直出键（emoji/短语/系统键）：与真机一样点按直接
+                // 结算，不经过拼音引擎。
+                const key = document.createElement("button");
+                key.type = "button";
+                key.className = "agent-engine-key agent-engine-direct";
+                key.style.flexGrow = String(entry.width || 1);
+                const main = document.createElement("span");
+                main.className = "agent-engine-direct-label";
+                main.textContent = entry.label || "";
+                key.append(main);
+                key.addEventListener("click", () => {
+                    const action = entry.tap || { type: "none" };
+                    const effect = action.type === "text"
+                        ? { inserted: String(action.text || ""), deletedCount: 0 }
+                        : action.type === "edit" && action.name === "backspace"
+                            ? { deletedCount: 1 } : null;
+                    if (opts && typeof opts.onRecord === "function") {
+                        opts.onRecord({
+                            keyId: entry.id || entry.label || "direct",
+                            gesture: "tap",
+                            status: action.type === "none" ? "unbound" : "applied",
+                            effect,
+                        });
+                    }
+                });
+                rowEl.append(key);
+                return;
+            }
+            const group = String(entry);
             const key = document.createElement("button");
             key.type = "button";
             key.className = "agent-engine-key";
@@ -6308,6 +6447,7 @@ function agentHandleReply(event) {
     if (!agentPending || requestId !== agentPending.requestId) return;
     agentPending = null;
     agentSentInteractions = null;
+    delete agentFailures[event.draftId || agentDraft.draftId];
     agentHideAlert();
     agentSetBusy(false);
     if (event.draft) {
@@ -6355,8 +6495,11 @@ function agentHandleError(event) {
     }
     if (event.draftId && agentDraft && event.draftId !== agentDraft.draftId) return;
     if (agentCancelledIds.delete(requestId)) return;
-    agentShowAlert(agentErrorText(event.code || "ERROR"));
+    const friendly = agentErrorText(event.code || "ERROR");
+    agentShowAlert(friendly);
     if (!agentPending || requestId !== agentPending.requestId) return;
+    const failedDraftId = agentPending.draftId;
+    const failedText = agentPending.text || "";
     agentPending = null;
     agentSetBusy(false);
     if (agentSentInteractions) {
@@ -6365,6 +6508,18 @@ function agentHandleError(event) {
         agentRenderInteractions();
     }
     setNote("kbAgentNote", text);
+    if (failedText) {
+        const reason = friendly === (event.code || "ERROR") && event.message
+            ? event.message : friendly;
+        agentFailures[failedDraftId] = {
+            draftId: failedDraftId,
+            requestId: requestId,
+            text: failedText,
+            reason: reason,
+            at: Date.now(),
+        };
+        agentRenderLog();
+    }
 }
 
 function agentHandleProgress(event) {
@@ -6375,6 +6530,130 @@ function agentHandleProgress(event) {
     const text = agentPhaseText(progress);
     agentPending.phaseText = text;
     agentShowStatus(text);
+}
+
+/* ---- 版本历史 ---- */
+
+function agentResetRevisions() {
+    agentRevisions = [];
+    const box = $("kbAgentRevisionList");
+    if (box) {
+        box.replaceChildren();
+        box.hidden = true;
+    }
+}
+
+function agentRenderRevisions() {
+    const box = $("kbAgentRevisionList");
+    if (!box) return;
+    box.replaceChildren();
+    box.hidden = false;
+    const hint = document.createElement("p");
+    hint.className = "hint";
+    hint.textContent = t("input.agent.historyHint");
+    box.append(hint);
+    if (!agentRevisions.length) {
+        const empty = document.createElement("div");
+        empty.className = "agent-meta";
+        empty.textContent = t("input.agent.historyEmpty");
+        box.append(empty);
+        return;
+    }
+    agentRevisions.forEach(item => {
+        const row = document.createElement("div");
+        row.className = "agent-revision" + (item.current ? " current" : "");
+        const label = document.createElement("span");
+        label.className = "agent-revision-label";
+        const bits = [t("input.agent.rev", { rev: Number(item.rev) || 1 })];
+        const at = agentFormatStamp(item.at);
+        if (at) bits.push(at);
+        const name = agentLocalized(item.name);
+        if (name) bits.push(name);
+        label.textContent = bits.join(" · ");
+        row.append(label);
+        if (item.current) {
+            const badge = document.createElement("span");
+            badge.className = "agent-meta";
+            badge.textContent = t("input.agent.historyCurrent");
+            row.append(badge);
+        } else {
+            const button = document.createElement("button");
+            button.type = "button";
+            button.className = "btn small";
+            button.textContent = t("input.agent.restore");
+            button.addEventListener("click", () => agentConfirmRestore(item.rev));
+            row.append(button);
+        }
+        box.append(row);
+    });
+}
+
+function agentToggleHistory() {
+    const box = $("kbAgentRevisionList");
+    if (!agentDraft || !box) return;
+    if (!box.hidden) {
+        box.hidden = true;
+        return;
+    }
+    const raw = typeof BRIDGE.listKeyboardDraftRevisions === "function"
+        ? BRIDGE.listKeyboardDraftRevisions(
+            JSON.stringify({ draftId: agentDraft.draftId }), token,
+        )
+        : "";
+    const parsed = agentParseJson(raw);
+    agentRevisions = Array.isArray(parsed) ? parsed : [];
+    agentRenderRevisions();
+    agentScrollToLatest(false);
+}
+
+function agentConfirmRestore(rev) {
+    if (!agentDraft) return;
+    showKbConfirm(t("input.agent.restoreConfirm", { rev: rev }), () => {
+        agentRestoreRevision(rev);
+    });
+}
+
+function agentRestoreRevision(targetRev) {
+    if (!agentDraft || agentPending) return;
+    const draftId = agentDraft.draftId;
+    const raw = typeof BRIDGE.restoreKeyboardDraftRevision === "function"
+        ? BRIDGE.restoreKeyboardDraftRevision(JSON.stringify({
+            draftId: draftId,
+            baseRev: agentDraft.rev,
+            targetRev: targetRev,
+        }), token)
+        : "";
+    const data = agentParseJson(raw);
+    if (!data || !data.draft) {
+        // 冲突或版本已不可用：原生已推 keyboardAgentError，界面保持原状。
+        return;
+    }
+    agentDraft = data.draft;
+    if (data.installed) agentInstalled = data.installed;
+    if (data.session && Array.isArray(data.session.messages)) {
+        agentSession = data.session;
+    }
+    delete agentFailures[draftId];
+    const input = $("kbAgentInput");
+    if (input) {
+        input.value = data.removedUserText || "";
+        agentInputByDraft[draftId] = input.value;
+    }
+    agentInteractions = [];
+    agentSentInteractions = null;
+    agentRenderInteractions();
+    agentRenderHeader();
+    agentRenderPreview();
+    agentRenderLog();
+    setNote("kbAgentNote", t("input.agent.restored", { rev: targetRev }));
+    // 回退本身也产生新版本，列表重新取一次。
+    const reload = typeof BRIDGE.listKeyboardDraftRevisions === "function"
+        ? BRIDGE.listKeyboardDraftRevisions(JSON.stringify({ draftId: draftId }), token)
+        : "";
+    const parsed = agentParseJson(reload);
+    agentRevisions = Array.isArray(parsed) ? parsed : [];
+    agentRenderRevisions();
+    agentRefreshList();
 }
 
 /* ---- 按钮绑定 ---- */
@@ -6436,6 +6715,9 @@ if ($("kbAgentUndo")) {
             draftId: agentDraft.draftId, baseRev: agentDraft.rev,
         }));
     });
+}
+if ($("kbAgentHistory")) {
+    $("kbAgentHistory").addEventListener("click", agentToggleHistory);
 }
 if ($("kbAgentInstall")) {
     $("kbAgentInstall").addEventListener("click", () => {

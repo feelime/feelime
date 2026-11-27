@@ -195,4 +195,56 @@ class EngineKeyboardLayoutTest {
         val second = EngineKeyboardLayout.normalize(layout).toString()
         assertEquals(first, second)
     }
+
+    @Test
+    fun acceptsMixedDirectKeysAndFourRows() {
+        val layout = valid()
+        layout.getJSONArray("rows").put(
+            JSONObject().put(
+                "keys",
+                JSONArray()
+                    .put(JSONObject().put("id", "b_sym").put("label", "123")
+                        .put("tap", JSONObject().put("type", "system").put("name", "symbols")))
+                    .put(JSONObject().put("id", "b_emoji").put("label", "😄")
+                        .put("tap", JSONObject().put("type", "text").put("text", "😄"))),
+            ),
+        )
+        val out = EngineKeyboardLayout.validate(layout)
+        assertEquals(4, out.rows.length())
+        val groups = EngineKeyboardLayout.groups(
+            JSONObject().put("formatVersion", 1).put("rows", out.rows))
+        assertEquals(26, groups.sumOf { it.length })
+    }
+
+    @Test
+    fun engineDirectKeysRejectShift() {
+        val layout = valid()
+        layout.getJSONArray("rows").put(
+            JSONObject().put(
+                "keys",
+                JSONArray().put(
+                    JSONObject().put("id", "b_shift").put("label", "⇧")
+                        .put("tap", JSONObject().put("type", "edit").put("name", "shift")),
+                ),
+            ),
+        )
+        rejected(layout, "engine keyboards do not support shift")
+    }
+
+    @Test
+    fun t9RejectsDirectKeys() {
+        val rows = JSONArray()
+        EngineKeyboardLayout.T9_GROUPS.chunked(3).forEach { group ->
+            rows.put(row(*group.toTypedArray()))
+        }
+        rows.put(JSONObject().put("keys", JSONArray().put(
+            JSONObject().put("id", "x").put("label", "X")
+                .put("tap", JSONObject().put("type", "text").put("text", "x")),
+        )))
+        rejected(
+            JSONObject().put("formatVersion", 1).put("rows", rows),
+            "t9 accepts letter groups only",
+            mode = EngineKeyboardLayout.MODE_T9,
+        )
+    }
 }

@@ -515,7 +515,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
         });
     }
 
-    const KEYBOARD_VERSION = '3.75.10';
+    const KEYBOARD_VERSION = '3.75.13';
     const PAIR_OPEN_SYMBOLS = new Set(['(', '（', '[', '【', '{', '《', '「', '『']);
     // #39-12 收口：整屏级互斥视图注册表（单一事实源）。统计浮层、
     // 定制面板两轮同款叠层事故的根因是互关调用散装在各个 toggle 里，
@@ -3012,9 +3012,15 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             const groupRowMetrics = definition => {
                 const config = typeof definition === 'string'
                     ? { keys: definition } : definition;
-                const groups = Array.isArray(config.keys)
+                // 直出键（对象）不参与分组等宽公式；整行都是直出键时
+                // 退回 1 单位，宽度交给按键自己的 width。
+                const groups = (Array.isArray(config.keys)
                     ? config.keys
-                    : String(config.keys).split('|');
+                    : String(config.keys).split('|'))
+                    .filter(entry => typeof entry === 'string');
+                if (groups.length === 0) {
+                    return { span: 1, units: 1, gaps: 0 };
+                }
                 // 用户裁定（2026-11-22）：同一排的字母键一律等宽——L/M
                 // 这类单字母组不再只占半格。组内字母数只影响键面文字。
                 const span = Math.max(1, ...groups.map(g => String(g).length));
@@ -3097,8 +3103,14 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                 // 码（组首字母），由派生 schema 的 xlit 投影解释组内其他
                 // 字母。普通 qwerty 行仍是逐字符键。
                 if (grouped) {
-                    config.keys.forEach(group =>
-                        row.append(this.groupKey(String(group), groupSpan || String(group).length)));
+                    config.keys.forEach(entry => {
+                        if (entry && typeof entry === 'object') {
+                            row.append(this.directActionKey(entry));
+                        } else {
+                            row.append(this.groupKey(String(entry),
+                                groupSpan || String(entry).length));
+                        }
+                    });
                 } else {
                     [...config.keys].forEach(key => row.append(this.letterKey(key)));
                 }
@@ -3106,9 +3118,16 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                 layer.append(row);
             });
             }
+            // 四行外挂布局自带底行（123/空格/中英/回车也在 rows 里，
+            // 可被用户摆到任意位置或删掉）；1-3 行的旧布局继续由宿主
+            // 补底行，保证切换/符号入口不丢。
+            const ownBottom = !!(this.keyboard && Array.isArray(this.keyboard.rows) &&
+                this.keyboard.rows.length >= 4 &&
+                (layoutName === 'addon' || layoutName === 'addon-v2'));
             // Bottom row:
             // [123] [punct] [space(+mic)] [中/英] [enter]; long-press the
             // toggle for the system IME picker (the old globe slot).
+            if (!ownBottom) {
             const bottom = this.row();
             // #113（默认关）：开=左下拆【符号】+【123】两键，123 直达数字
             // 键盘；两键恒用英文键盘宽（kb-unit-9 的 Shift/字母 calc，
@@ -3136,6 +3155,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             bottom.append(this.cnEnKey());
             bottom.append(this.enterKey());
             layer.append(bottom);
+            }
             this.updateLabels();
         }
 
@@ -3175,6 +3195,20 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                     if (action.type === 'edit' && action.name === 'enter') {
                         self.call(() => Native.enter(self.token));
                         return { status: 'applied' };
+                    }
+                    if (action.type === 'system') {
+                        if (action.name === 'symbols') {
+                            self.showSymbols();
+                            return { status: 'applied' };
+                        }
+                        if (action.name === 'numpad') {
+                            self.showNumpad();
+                            return { status: 'applied' };
+                        }
+                        if (action.name === 'imeSwitch') {
+                            self.toggleChineseEnglish();
+                            return { status: 'applied' };
+                        }
                     }
                     return { status: 'unbound' };
                 },
@@ -4537,6 +4571,125 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             button.addEventListener('click', () => this.sendKey(key));
             this.bindTouch(button);
             return button;
+        }
+
+        /** 外挂布局里混排的直出键（emoji/短语/系统键）：点按直接上屏，
+         *  不经过拼音引擎。手势语义与 v2 共用组件一致（上/下滑、
+         *  长按动作；choices 弹层只支持 v2 直出键盘）。 */
+        directActionKey(key) {
+            const button = document.createElement('button');
+            button.className = 'kb-key kb-direct';
+            button.dataset.role = 'direct';
+            button.style.flexGrow = String(key.width || 1);
+            const main = document.createElement('span');
+            main.className = 'kb-main';
+            main.textContent = key.label || '';
+            button.append(main);
+            let startX = 0;
+            let startY = 0;
+            let holdTimer = null;
+            let consumed = false;
+            const run = action => this.runDirectAction(action);
+            button.addEventListener('touchstart', event => {
+                const touch = event.changedTouches && event.changedTouches[0];
+                if (!touch) return;
+                startX = touch.clientX;
+                startY = touch.clientY;
+                consumed = false;
+                button.classList.add('active-touch');
+                if (key.hold && key.hold.type !== 'choices') {
+                    holdTimer = setTimeout(() => {
+                        holdTimer = null;
+                        consumed = true;
+                        run(key.hold);
+                    }, this.holdMs);
+                }
+            }, { passive: true });
+            button.addEventListener('touchmove', event => {
+                const touch = event.changedTouches && event.changedTouches[0];
+                if (!touch || !holdTimer) return;
+                if (Math.abs(touch.clientY - startY) > 12) {
+                    clearTimeout(holdTimer);
+                    holdTimer = null;
+                }
+            }, { passive: true });
+            button.addEventListener('touchend', event => {
+                const touch = event.changedTouches && event.changedTouches[0];
+                if (holdTimer) {
+                    clearTimeout(holdTimer);
+                    holdTimer = null;
+                }
+                button.classList.remove('active-touch');
+                if (consumed) return;
+                const dy = touch ? touch.clientY - startY : 0;
+                const dx = touch ? touch.clientX - startX : 0;
+                this.swallowNextClick();
+                if (Math.abs(dy) >= 24 && Math.abs(dy) >= Math.abs(dx)) {
+                    const action = dy < 0 ? key.up : key.down;
+                    if (action) {
+                        run(action);
+                        return;
+                    }
+                }
+                run(key.tap);
+            }, { passive: true });
+            button.addEventListener('touchcancel', () => {
+                if (holdTimer) clearTimeout(holdTimer);
+                holdTimer = null;
+                button.classList.remove('active-touch');
+            });
+            return button;
+        }
+
+        /** 直出键切层后吞掉浏览器合成的 click（否则新层同坐标的键
+         *  会再吃一次，例如符号层左下角 ABC 把符号层切回字母层）。 */
+        swallowNextClick() {
+            let timer = 0;
+            const cleanup = () => {
+                document.removeEventListener('click', eat, true);
+                clearTimeout(timer);
+            };
+            const eat = event => {
+                event.preventDefault();
+                event.stopPropagation();
+                cleanup();
+            };
+            timer = setTimeout(cleanup, 500);
+            document.addEventListener('click', eat, true);
+        }
+
+        /** 直出动作结算：文字提交/退格/回车/宿主能力键。 */
+        runDirectAction(action) {
+            if (!action || action.type === 'none') return { status: 'unbound' };
+            if (action.type === 'text') {
+                const text = String(action.text || '');
+                if (!text) return { status: 'noChange' };
+                this.call(() => Native.commitText(text, this.token));
+                return { status: 'applied', effect: { inserted: text, deletedCount: 0 } };
+            }
+            if (action.type === 'edit' && action.name === 'backspace') {
+                this.backspaceAction();
+                return { status: 'applied', effect: { deletedCount: 1 } };
+            }
+            if (action.type === 'edit' && action.name === 'enter') {
+                this.call(() => Native.enter(this.token));
+                return { status: 'applied' };
+            }
+            if (action.type === 'system') {
+                if (action.name === 'symbols') {
+                    this.showSymbols();
+                    return { status: 'applied' };
+                }
+                if (action.name === 'numpad') {
+                    this.showNumpad();
+                    return { status: 'applied' };
+                }
+                if (action.name === 'imeSwitch') {
+                    this.toggleChineseEnglish();
+                    return { status: 'applied' };
+                }
+            }
+            return { status: 'unbound' };
         }
 
         /** 分组键（外挂策略）：整块一个触区，data-key 是代表码；键面

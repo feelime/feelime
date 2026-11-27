@@ -22,7 +22,8 @@ import org.json.JSONObject
  */
 object EngineKeyboardLayout {
     const val FORMAT_VERSION = 1
-    const val MAX_ROWS = 3
+    // 4 行 = 自带底行（宿主不再补 123/空格/中英/回车）；1-3 行沿用旧语义。
+    const val MAX_ROWS = 4
     const val MAX_KEYS_PER_ROW = 12
     const val MAX_GROUP = 3
     const val MAX_ALT = 8
@@ -48,6 +49,7 @@ object EngineKeyboardLayout {
         val letters = HashMap<Char, String>()
         val reps = HashSet<Char>()
         val groupsOut = ArrayList<String>()
+        val keyIds = HashSet<String>()
         val rowsOut = JSONArray()
         for (r in 0 until rows.length()) {
             val row = rows.optJSONObject(r)
@@ -61,8 +63,30 @@ object EngineKeyboardLayout {
             val keysOut = JSONArray()
             for (k in 0 until keys.length()) {
                 val raw = keys.opt(k)
+                if (raw is JSONObject) {
+                    // 混排的直出键（emoji、短语、系统键）：不参与字母
+                    // 覆盖与 prism 投影，动作语义与 v2 直出键一致。
+                    if (mode == MODE_T9) {
+                        throw AddonException(
+                            "BAD_LAYOUT",
+                            "T9 layouts only accept letter groups",
+                        )
+                    }
+                    keysOut.put(
+                        DirectKeyboardLayout.validateKey(
+                            raw,
+                            keyIds,
+                            "row $r key $k",
+                            allowShift = false,
+                        ),
+                    )
+                    continue
+                }
                 if (raw !is String) {
-                    throw AddonException("BAD_LAYOUT", "row $r key $k must be a string")
+                    throw AddonException(
+                        "BAD_LAYOUT",
+                        "row $r key $k must be a letter group or a key object",
+                    )
                 }
                 if (raw.length !in 1..maxGroup) {
                     throw AddonException("BAD_LAYOUT", "row $r key $k must be 1-$maxGroup letters")
@@ -130,13 +154,16 @@ object EngineKeyboardLayout {
             .apply { if (out.alts.length() > 0) put("alts", out.alts) }
     }
 
-    /** 已校验布局的分组集合（逐键原样，按行序）。 */
+    /** 已校验布局的分组集合（只取字母组，按行序；直出键跳过）。 */
     fun groups(layout: JSONObject): List<String> {
         val rows = layout.getJSONArray("rows")
         val out = ArrayList<String>()
         for (r in 0 until rows.length()) {
             val keys = rows.getJSONObject(r).getJSONArray("keys")
-            for (k in 0 until keys.length()) out += keys.getString(k)
+            for (k in 0 until keys.length()) {
+                val value = keys.opt(k)
+                if (value is String) out += value
+            }
         }
         return out
     }

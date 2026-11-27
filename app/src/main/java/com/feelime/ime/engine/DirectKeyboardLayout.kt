@@ -15,15 +15,20 @@ import org.json.JSONObject
  */
 object DirectKeyboardLayout {
     const val FORMAT_VERSION = 2
-    // 宿主键面高度按「3 行主键 + 底行」预算；第 4 行会把底行推出
-    // 可视区（codex review P1）。
-    const val MAX_ROWS = 3
+    // 4 行 = 自带底行（宿主不再补 123/空格/中英/回车）；1-3 行沿用
+    // 旧语义，宿主底行照旧。四行总高与内置 26 键一致。
+    const val MAX_ROWS = 4
     const val MAX_KEYS_PER_ROW = 12
     const val MAX_KEYS_TOTAL = 48
     const val MAX_LABEL = 12
     const val MAX_ALT = 8
     const val MAX_LITERAL = 128
     const val MAX_CHOICES = 8
+
+    /** 宿主能力键：符号面板、数字键盘、中英/快捷切换。可以放在任意行，
+     *  也可以不放——四行布局由用户完全决定底行内容。 */
+    val SYSTEM_ACTIONS = setOf("symbols", "numpad", "imeSwitch")
+
     private val ID = Regex("^[a-z][a-z0-9_]{0,31}$")
 
     /** 校验并返回规范化后的 rows（默认 width=1 已显式写入）。 */
@@ -67,7 +72,13 @@ object DirectKeyboardLayout {
         return rowsOut
     }
 
-    private fun validateKey(key: JSONObject, seen: MutableSet<String>, where: String): JSONObject {
+    /** 也供引擎键盘（v1 布局里混排的直出键）复用。 */
+    internal fun validateKey(
+        key: JSONObject,
+        seen: MutableSet<String>,
+        where: String,
+        allowShift: Boolean = true,
+    ): JSONObject {
         rejectUnknown(
             key,
             setOf("id", "label", "altText", "width", "tap", "up", "down", "hold"),
@@ -100,6 +111,11 @@ object DirectKeyboardLayout {
             val action = key.optJSONObject(gesture)
                 ?: throw AddonException("BAD_LAYOUT", "$where $gesture is not an object")
             val validated = validateAction(action, "$where $gesture")
+            if (!allowShift && validated.optString("type") == "edit" &&
+                validated.optString("name") == "shift"
+            ) {
+                throw AddonException("BAD_LAYOUT", "$where shift is not supported here")
+            }
             // 候选弹层是长按专属：上/下滑与单击上的 choices 没有执行语义。
             if (validated.optString("type") == "choices" && gesture != "hold") {
                 throw AddonException("BAD_LAYOUT", "$where $gesture cannot use choices")
@@ -121,10 +137,20 @@ object DirectKeyboardLayout {
             "edit" -> {
                 rejectUnknown(action, setOf("type", "name"), where)
                 val name = string(action, "name", where)
-                if (name !in setOf("backspace", "enter")) {
+                // shift 只对直出键面的一键大写有意义；引擎键盘校验时
+                // 通过 allowShift=false 拒绝。
+                if (name !in setOf("backspace", "enter", "shift")) {
                     throw AddonException("BAD_LAYOUT", "$where has an unknown edit action")
                 }
                 JSONObject().put("type", "edit").put("name", name)
+            }
+            "system" -> {
+                rejectUnknown(action, setOf("type", "name"), where)
+                val name = string(action, "name", where)
+                if (name !in SYSTEM_ACTIONS) {
+                    throw AddonException("BAD_LAYOUT", "$where has an unknown system action")
+                }
+                JSONObject().put("type", "system").put("name", name)
             }
             "none" -> {
                 rejectUnknown(action, setOf("type"), where)

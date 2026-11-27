@@ -155,6 +155,8 @@ object AgentTurnJournal {
                         at = pending.at,
                         turnId = pending.requestId,
                         toolCount = pending.toolCount,
+                        baseRev = pending.baseRev,
+                        resultRev = pending.candidate.rev,
                     )
                 }.onFailure { return false }
             }

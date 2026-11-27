@@ -1801,6 +1801,28 @@ details[open] > .settings-disclosure > .settings-chevron { transform: rotate(180
     border-radius: 12px;
     background: var(--pill, rgba(0, 0, 0, .06));
 }
+/* 页头内联：标题右侧的紧凑胶囊，省掉一整行。 */
+.agent-page-head { gap: 6px; }
+.agent-page-head .page-title {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 18px;
+}
+.agent-page-head .agent-tabs {
+    flex: 0 0 auto;
+    margin: 0;
+    padding: 2px;
+    gap: 2px;
+    border-radius: 10px;
+}
+.agent-page-head .agent-tab {
+    flex: none;
+    padding: 5px 8px;
+    font-size: 12px;
+}
 .agent-tab {
     flex: 1;
     border: 0;
@@ -1976,6 +1998,58 @@ details[open] > .settings-disclosure > .settings-chevron { transform: rotate(180
     color: var(--card-sub, #8a8f98);
     font-size: 11px;
 }
+.agent-fail {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 3px;
+    padding: 0 4px;
+    color: var(--danger, #d64545);
+    font-size: 11px;
+}
+.agent-fail-text {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+.agent-retry {
+    flex: none;
+    padding: 0 4px;
+    border: 1px solid currentColor;
+    border-radius: 8px;
+    background: transparent;
+    color: inherit;
+    font-size: 13px;
+    line-height: 18px;
+    cursor: pointer;
+}
+.agent-retry:active { opacity: .6; }
+.agent-revisions {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin: 4px 0 2px;
+    padding: 6px 8px;
+    border: 1px dashed var(--line, #d8d8d8);
+    border-radius: 10px;
+    max-height: 240px;
+    overflow-y: auto;
+}
+.agent-revisions .hint { margin: 0; }
+.agent-revision {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 3px 0;
+    font-size: 12px;
+}
+.agent-revision-label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.agent-revision.current .agent-revision-label { font-weight: 600; }
 .agent-summary {
     margin: 2px 0 6px;
     padding: 6px 10px;
@@ -2065,6 +2139,11 @@ details[open] > .settings-disclosure > .settings-chevron { transform: rotate(180
     color: var(--muted);
     font-weight: 400;
 }
+/* 引擎键盘里混排的直出键：没有韵母角标，文字居中。 */
+.agent-engine-key.agent-engine-direct {
+    padding: 4px 2px;
+}
+.agent-engine-direct-label { font-size: 14px; font-weight: 600; }
 /* 九宫格预览：与安装后的 T9 键面同构（3×3，数字角标在上、字母贴底）。 */
 .agent-t9-face {
     display: grid;

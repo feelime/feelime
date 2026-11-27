@@ -986,6 +986,7 @@ object KeyboardAddonStore {
             throw AddonException("BAD_LAYOUT", "unexpected row count")
         }
         val seen = HashSet<Char>()
+        val keyIds = HashSet<String>()
         val t9 = inputMode == InputMode.T9
         val maxGroup = if (t9) 4 else 3
         val groups = ArrayList<String>()
@@ -996,10 +997,24 @@ object KeyboardAddonStore {
                 throw AddonException("BAD_LAYOUT", "unexpected key count")
             }
             for (k in 0 until keys.length()) {
-                val group = keys.optString(k)
-                if (group.isEmpty() || group.length > maxGroup) {
+                val raw = keys.opt(k)
+                if (raw is JSONObject) {
+                    // 引擎布局里混排的直出键：不参与字母覆盖，只校验动作。
+                    if (t9) {
+                        throw AddonException("BAD_LAYOUT", "T9 layouts only accept letter groups")
+                    }
+                    DirectKeyboardLayout.validateKey(
+                        raw,
+                        keyIds,
+                        "row $r key $k",
+                        allowShift = false,
+                    )
+                    continue
+                }
+                if (raw !is String || raw.isEmpty() || raw.length > maxGroup) {
                     throw AddonException("BAD_LAYOUT", "unexpected key group")
                 }
+                val group = raw
                 groups += group
                 for (c in group) {
                     if (c !in 'a'..'z' || !seen.add(c)) {

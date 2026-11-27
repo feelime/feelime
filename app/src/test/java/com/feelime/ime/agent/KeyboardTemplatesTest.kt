@@ -52,7 +52,8 @@ class KeyboardTemplatesTest {
             for (r in 0 until rows.length()) {
                 val keys = rows.getJSONObject(r).getJSONArray("keys")
                 for (k in 0 until keys.length()) {
-                    keys.getString(k).forEach { letters.add(it) }
+                    val value = keys.opt(k) as? String ?: continue
+                    value.forEach { letters.add(it) }
                 }
             }
             assertEquals(26, letters.size)
@@ -104,24 +105,23 @@ class KeyboardTemplatesTest {
 
     @Test
     fun letterTemplatesKeepSpaceBackspaceAndEnter() {
-        listOf(
-            KeyboardTemplates.QWERTY,
-        ).forEach { kind ->
-            val keys = rows(kind).getJSONObject(rows(kind).length() - 1)
-                .getJSONArray("keys")
-            val byLabel = (0 until keys.length()).associateBy {
-                keys.getJSONObject(it).getString("label")
-            }
-            assertEquals(" ",
-                keys.getJSONObject(byLabel.getValue("空格")).getJSONObject("tap")
-                    .getString("text"))
-            assertEquals("backspace",
-                keys.getJSONObject(byLabel.getValue("退格")).getJSONObject("tap")
-                    .getString("name"))
-            assertEquals("enter",
-                keys.getJSONObject(byLabel.getValue("回车")).getJSONObject("tap")
-                    .getString("name"))
+        val qwertyRows = rows(KeyboardTemplates.QWERTY)
+        val third = qwertyRows.getJSONObject(2).getJSONArray("keys")
+        val last = third.getJSONObject(third.length() - 1)
+        assertEquals("backspace", last.getJSONObject("tap").getString("name"))
+        val bottom = qwertyRows.getJSONObject(3).getJSONArray("keys")
+        val byLabel = (0 until bottom.length()).associateBy {
+            bottom.getJSONObject(it).getString("label")
         }
+        assertEquals(" ",
+            bottom.getJSONObject(byLabel.getValue("空格")).getJSONObject("tap")
+                .getString("text"))
+        assertEquals("enter",
+            bottom.getJSONObject(byLabel.getValue("回车")).getJSONObject("tap")
+                .getString("name"))
+        assertEquals("system",
+            bottom.getJSONObject(byLabel.getValue("123")).getJSONObject("tap")
+                .getString("type"))
     }
 
     @Test
@@ -134,13 +134,35 @@ class KeyboardTemplatesTest {
             .getJSONArray("keys").length())
         assertEquals(9, rows(KeyboardTemplates.QWERTY).getJSONObject(1)
             .getJSONArray("keys").length())
-        assertEquals(10, rows(KeyboardTemplates.QWERTY).getJSONObject(2)
+        // 第三行：Shift + zxcvbnm + Backspace（参考内置 26 键）；
+        // 第四行才是自带底行。
+        assertEquals(9, rows(KeyboardTemplates.QWERTY).getJSONObject(2)
+            .getJSONArray("keys").length())
+        assertEquals(5, rows(KeyboardTemplates.QWERTY).getJSONObject(3)
             .getJSONArray("keys").length())
     }
 
     @Test
-    fun blankTemplateStartsWithOneUnboundKey() {
+    fun blankTemplateStartsWithOneSpaceKey() {
         val only = key(KeyboardTemplates.BLANK, 0, 0)
-        assertEquals("none", only.getJSONObject("tap").getString("type"))
+        assertEquals("text", only.getJSONObject("tap").getString("type"))
+        assertEquals(" ", only.getJSONObject("tap").getString("text"))
+    }
+
+    @Test
+    fun directAndEngineTemplatesOwnTheirBottomRow() {
+        listOf(
+            KeyboardTemplates.QWERTY,
+            KeyboardTemplates.PINYIN26,
+            KeyboardTemplates.PINYIN14,
+            KeyboardTemplates.DP26,
+            KeyboardTemplates.DP14,
+        ).forEach { kind ->
+            assertEquals("$kind rows", 4, rows(kind).length())
+            val bottom = rows(kind).getJSONObject(3).getJSONArray("keys")
+            assertEquals("$kind bottom", 5, bottom.length())
+        }
+        // T9 是九宫格网格，底行仍由宿主提供。
+        assertEquals(3, rows(KeyboardTemplates.T9).length())
     }
 }

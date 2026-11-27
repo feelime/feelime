@@ -5729,6 +5729,96 @@ test('direct addon (v2): shared face mounts, host bottom row stays', {since: '3.
         'built-in direct renders the 26-key face');
 });
 
+test('four-row direct addon owns its bottom row; system keys dispatch', {since: '3.75.11'}, () => {
+    const w = new KeyboardWorld().build();
+    let mounted = null;
+    w.context.window.FeelimeDirectLayout = {
+        mount(root, rows, opts, sink) {
+            mounted = { rows, opts, sink };
+            // 真组件 mount 会先清空宿主层；桩必须同形，否则上一块键面
+            // 的底行会留在 DOM 里干扰断言。
+            root.replaceChildren();
+            const box = w.document.createElement('div');
+            box.className = 'd2-root';
+            root.appendChild(box);
+            return { destroy() {}, cancel() {} };
+        },
+    };
+    const v2 = {
+        id: 'addon:org.example.ownbottom',
+        formatVersion: 2,
+        inputMode: 'direct',
+        name: { zh: '四行', en: 'Four rows' },
+        short: { zh: '四', en: '4R' },
+        rows: [
+            { id: 'r1', keys: [{ id: 'a', label: 'A', tap: { type: 'text', text: 'A' } }] },
+            { id: 'r2', keys: [{ id: 'b', label: 'B', tap: { type: 'text', text: 'B' } }] },
+            { id: 'r3', keys: [{ id: 'c', label: 'C', tap: { type: 'text', text: 'C' } }] },
+            { id: 'r4', keys: [
+                { id: 'sym', label: '123', tap: { type: 'system', name: 'symbols' } },
+                { id: 'ime', label: '中/英', tap: { type: 'system', name: 'imeSwitch' } },
+            ] },
+        ],
+        alts: {},
+    };
+    w.hello({
+        mode: 'direct',
+        keyboardId: v2.id,
+        keyboards: catalogFor(v2),
+        keyboard: keyboardPayload(v2),
+    });
+    assert(mounted && mounted.rows.length === 4, 'four rows reach the shared component');
+    // 自带底行：宿主不再补 123/空格/中英/回车。
+    equal(w.$('spaceKey'), null, 'host space key is not appended');
+    equal(w.$('modeToggle'), null, 'host mode toggle is not appended');
+    equal(w.$('enterKey'), null, 'host enter key is not appended');
+    const symbols = mounted.sink({ type: 'system', name: 'symbols' });
+    equal(symbols.status, 'applied', 'symbols action is applied');
+    const ime = mounted.sink({ type: 'system', name: 'imeSwitch' });
+    equal(ime.status, 'applied', 'ime switch action is applied');
+    equal(mounted.sink({ type: 'system', name: 'reboot' }).status, 'unbound',
+        'unknown system actions never reach the bridge');
+});
+
+test('engine addon mixes direct keys and skips the host bottom row', {since: '3.75.11'}, () => {
+    const w = new KeyboardWorld().build();
+    const rows = [
+        { keys: [...'qwertyuiop'] },
+        { keys: [...'asdfghjkl'], indent: true },
+        { keys: [...'zxcvbnm'], shift: true, backspace: true },
+        { keys: [
+            { id: 'emoji', label: '😄', tap: { type: 'text', text: '😄' } },
+            { id: 'enter', label: '回车', tap: { type: 'edit', name: 'enter' } },
+        ] },
+    ];
+    const desc = {
+        id: 'org.example.mixed',
+        formatVersion: 1,
+        inputMode: 'pinyin',
+        name: { zh: '混排', en: 'Mixed' },
+        short: { zh: '混', en: 'MX' },
+        rows,
+        alts: {},
+    };
+    w.hello({
+        mode: 'pinyin',
+        keyboardId: 'addon:' + desc.id,
+        keyboards: catalogFor(desc),
+        keyboard: { ...keyboardPayload(desc), pickPrefix: '' },
+    });
+    const emoji = w.document.querySelector('#qwertyLayer .kb-direct');
+    assert(emoji, 'mixed direct key renders in the engine face');
+    equal(emoji.querySelector('.kb-main').textContent, '😄', 'direct key keeps its label');
+    equal(w.$('spaceKey'), null, 'four-row engine layout skips the host bottom row');
+    w.native.reset();
+    w.tap(emoji);
+    equal(w.native.of('commitText').slice(-1)[0].args[0], '😄',
+        'tapping a mixed direct key commits its text');
+    w.native.reset();
+    w.tap(w.document.querySelector('#qwertyLayer [data-key="q"]'));
+    equal(w.native.of('key').slice(-1)[0].args[0], 'q', 'letter groups still emit letters');
+});
+
 test('addon syllable picker: expanded column lists the code union and rewrites', {since: '3.74.3'}, () => {
     const w = fresh({ mode: 'pinyin' });
     w.hello({

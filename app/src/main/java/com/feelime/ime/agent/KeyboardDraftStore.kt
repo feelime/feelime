@@ -134,10 +134,14 @@ object KeyboardDraftStore {
     private const val DRAFTS = "drafts"
     private const val DRAFT_FILE = "draft.json"
     private const val MIGRATION_MARKER = "migration-v2.done"
+    private const val HISTORY = "history"
+    /** 每个草稿保留的历史版本数；再往前的版本只保留当前布局。 */
+    private const val MAX_HISTORY = 40
     private const val MAX_DRAFTS = 24
     const val LAST_DRAFT_PREF = "feelime_agent"
     const val LAST_DRAFT_KEY = "last_draft_id"
     private val lock = Any()
+    private val HISTORY_NAME = Regex("^rev-\\d+\\.json$")
 
     /** 列表只回元数据，按最近修改倒序；目录本身就是权威清单。 */
     fun list(context: Context): List<KeyboardDraft> = synchronized(lock) {
@@ -200,6 +204,48 @@ object KeyboardDraftStore {
             current.copy(
                 rev = current.rev + 1,
                 layout = undo,
+                undo = current.layout,
+                updatedAt = System.currentTimeMillis(),
+            ),
+        )
+    }
+
+    /** 全部保留中的版本（含当前），按 rev 倒序。当前版永远在列表里，
+     *  其余来自每次写盘前的自动归档。 */
+    fun revisions(context: Context, draftId: String): List<KeyboardDraft> = synchronized(lock) {
+        val current = load(context, draftId) ?: return emptyList()
+        val history = File(draftDir(context, draftId), HISTORY)
+            .listFiles { file -> file.isFile && HISTORY_NAME.matches(file.name) }
+            .orEmpty()
+            .mapNotNull { read(it) }
+            .filter { it.rev < current.rev }
+            .sortedByDescending { it.rev }
+        (listOf(current) + history).distinctBy { it.rev }
+    }
+
+    /** 回退到某个已归档版本：生成一个新 rev（历史只追加不回写），布局与
+     *  名称取目标版本，撤销快照保留回退前布局，用户仍可 undo 回来。 */
+    fun restore(
+        context: Context,
+        draftId: String,
+        baseRev: Int,
+        targetRev: Int,
+    ): KeyboardDraft? = synchronized(lock) {
+        val current = load(context, draftId) ?: return null
+        if (current.rev != baseRev || targetRev !in 1 until current.rev) return null
+        val archived = read(File(File(draftDir(context, draftId), HISTORY), "rev-$targetRev.json"))
+            ?: return null
+        val layout = runCatching { current.validateLayout(archived.layout) }.getOrNull()
+            ?: return null
+        writeIn(
+            draftDir(context, draftId),
+            current.copy(
+                rev = current.rev + 1,
+                nameZh = archived.nameZh,
+                nameEn = archived.nameEn,
+                shortZh = archived.shortZh,
+                shortEn = archived.shortEn,
+                layout = layout,
                 undo = current.layout,
                 updatedAt = System.currentTimeMillis(),
             ),
@@ -412,6 +458,11 @@ object KeyboardDraftStore {
     private fun writeIn(dir: File, draft: KeyboardDraft): KeyboardDraft {
         dir.mkdirs()
         val file = File(dir, DRAFT_FILE)
+        // 覆盖前把旧版本归档：历史只增不减，回退/审计都靠它。
+        if (file.isFile) {
+            val previous = read(file)
+            if (previous != null && previous.rev != draft.rev) archive(dir, previous)
+        }
         val tmp = File(dir, "$DRAFT_FILE.tmp")
         val stamped = draft.copy(
             updatedAt = draft.updatedAt.takeIf { it > 0 } ?: System.currentTimeMillis(),
@@ -423,6 +474,25 @@ object KeyboardDraftStore {
             throw IllegalStateException("cannot persist the keyboard draft")
         }
         return stamped
+    }
+
+    /** 归档一份旧布局。写入失败只是丢一档历史，不能阻断当前提交。 */
+    private fun archive(dir: File, draft: KeyboardDraft) {
+        val history = File(dir, HISTORY).apply { mkdirs() }
+        val target = File(history, "rev-${draft.rev}.json")
+        if (target.isFile) return
+        val tmp = File(history, "rev-${draft.rev}.json.tmp")
+        runCatching {
+            tmp.writeText(draft.toJson().toString())
+            if (!tmp.renameTo(target)) tmp.delete()
+        }
+        // 归档只影响历史，数量上限按 rev 排序回收最旧的一份。
+        val files = history.listFiles { file -> file.isFile && HISTORY_NAME.matches(file.name) }
+            .orEmpty()
+            .sortedBy { it.name.substringAfter("rev-").substringBefore('.').toIntOrNull() ?: 0 }
+        if (files.size > MAX_HISTORY) {
+            files.take(files.size - MAX_HISTORY).forEach { it.delete() }
+        }
     }
 
     private fun root(context: Context) = File(context.noBackupFilesDir, ROOT)

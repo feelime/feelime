@@ -857,7 +857,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
     });
   }
   __name(translateStaticUi, "translateStaticUi");
-  const KEYBOARD_VERSION = "3.75.10";
+  const KEYBOARD_VERSION = "3.75.13";
   const PAIR_OPEN_SYMBOLS = /* @__PURE__ */ new Set(["(", "\uFF08", "[", "\u3010", "{", "\u300A", "\u300C", "\u300E"]);
   const EXCLUSIVE_VIEWS = {
     settings: { el: "settingsPanel", openClass: "open", close: "closeSettingsPanel", returnField: "settingsReturnLayer" },
@@ -3083,7 +3083,10 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       const layout = (layoutName === "addon" || layoutName === "addon-v2") && this.keyboard ? { rows: this.keyboard.rows } : LAYOUTS[layoutName] || LAYOUTS.qwerty;
       const groupRowMetrics = /* @__PURE__ */ __name((definition) => {
         const config = typeof definition === "string" ? { keys: definition } : definition;
-        const groups = Array.isArray(config.keys) ? config.keys : String(config.keys).split("|");
+        const groups = (Array.isArray(config.keys) ? config.keys : String(config.keys).split("|")).filter((entry) => typeof entry === "string");
+        if (groups.length === 0) {
+          return { span: 1, units: 1, gaps: 0 };
+        }
         const span = Math.max(1, ...groups.map((g) => String(g).length));
         return {
           span,
@@ -3127,7 +3130,16 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
             row.append(this.isChineseMode() && separator ? this.specialKey("sep", separator.t, () => this.runCustomCell(separator), "kb-wide-1_4 kb-mod sep") : this.isChineseMode() ? this.mode === "double-pinyin" && (dpScheme === "sogou" || dpScheme === "ziguang") ? this.specialKey("sep", "ing", () => this.call(() => Native.key(";", this.token)), "kb-wide-1_4 kb-mod sep") : this.specialKey("sep", t("\u5206\u8BCD"), () => this.call(() => Native.key("'", this.token)), "kb-wide-1_4 kb-mod sep") : this.specialKey("shift", ICONS.shift, () => this.toggleShift(), "kb-wide-1_4 kb-mod shift", "lock"));
           }
           if (grouped) {
-            config.keys.forEach((group) => row.append(this.groupKey(String(group), groupSpan || String(group).length)));
+            config.keys.forEach((entry) => {
+              if (entry && typeof entry === "object") {
+                row.append(this.directActionKey(entry));
+              } else {
+                row.append(this.groupKey(
+                  String(entry),
+                  groupSpan || String(entry).length
+                ));
+              }
+            });
           } else {
             [...config.keys].forEach((key) => row.append(this.letterKey(key)));
           }
@@ -3135,36 +3147,39 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
           layer.append(row);
         });
       }
-      const bottom = this.row();
-      if (this.bottomSymSplit) {
-        bottom.append(this.specialKey(
-          "symbols",
-          t("\u7B26\u53F7"),
-          () => this.showSymbols(),
-          "kb-mod kb-special kb-unit-9"
-        ));
-        bottom.append(this.specialKey(
-          "numpad",
-          "123",
-          () => this.showNumpad(),
-          "kb-special kb-bottom-num kb-unit-9"
-        ));
-      } else {
-        bottom.append(this.specialKey(
-          "symbols",
-          "123",
-          () => this.numberFirst ? this.showNumpad() : this.showSymbols(),
-          "kb-wide-2_1 kb-special",
-          this.numberFirst ? "symbols" : "numpad"
-        ));
+      const ownBottom = !!(this.keyboard && Array.isArray(this.keyboard.rows) && this.keyboard.rows.length >= 4 && (layoutName === "addon" || layoutName === "addon-v2"));
+      if (!ownBottom) {
+        const bottom = this.row();
+        if (this.bottomSymSplit) {
+          bottom.append(this.specialKey(
+            "symbols",
+            t("\u7B26\u53F7"),
+            () => this.showSymbols(),
+            "kb-mod kb-special kb-unit-9"
+          ));
+          bottom.append(this.specialKey(
+            "numpad",
+            "123",
+            () => this.showNumpad(),
+            "kb-special kb-bottom-num kb-unit-9"
+          ));
+        } else {
+          bottom.append(this.specialKey(
+            "symbols",
+            "123",
+            () => this.numberFirst ? this.showNumpad() : this.showSymbols(),
+            "kb-wide-2_1 kb-special",
+            this.numberFirst ? "symbols" : "numpad"
+          ));
+        }
+        bottom.append(this.letterKey("."));
+        const space = this.spaceKey();
+        space.dataset.key = " ";
+        bottom.append(space);
+        bottom.append(this.cnEnKey());
+        bottom.append(this.enterKey());
+        layer.append(bottom);
       }
-      bottom.append(this.letterKey("."));
-      const space = this.spaceKey();
-      space.dataset.key = " ";
-      bottom.append(space);
-      bottom.append(this.cnEnKey());
-      bottom.append(this.enterKey());
-      layer.append(bottom);
       this.updateLabels();
     }
     /** 挂载 v2 直出键面。动作白名单与原生语义一一对应：文字提交、
@@ -3201,6 +3216,20 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
           if (action.type === "edit" && action.name === "enter") {
             self2.call(() => Native.enter(self2.token));
             return { status: "applied" };
+          }
+          if (action.type === "system") {
+            if (action.name === "symbols") {
+              self2.showSymbols();
+              return { status: "applied" };
+            }
+            if (action.name === "numpad") {
+              self2.showNumpad();
+              return { status: "applied" };
+            }
+            if (action.name === "imeSwitch") {
+              self2.toggleChineseEnglish();
+              return { status: "applied" };
+            }
           }
           return { status: "unbound" };
         }
@@ -4373,6 +4402,122 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       button.addEventListener("click", () => this.sendKey(key));
       this.bindTouch(button);
       return button;
+    }
+    /** 外挂布局里混排的直出键（emoji/短语/系统键）：点按直接上屏，
+     *  不经过拼音引擎。手势语义与 v2 共用组件一致（上/下滑、
+     *  长按动作；choices 弹层只支持 v2 直出键盘）。 */
+    directActionKey(key) {
+      const button = document.createElement("button");
+      button.className = "kb-key kb-direct";
+      button.dataset.role = "direct";
+      button.style.flexGrow = String(key.width || 1);
+      const main = document.createElement("span");
+      main.className = "kb-main";
+      main.textContent = key.label || "";
+      button.append(main);
+      let startX = 0;
+      let startY = 0;
+      let holdTimer = null;
+      let consumed = false;
+      const run = /* @__PURE__ */ __name((action) => this.runDirectAction(action), "run");
+      button.addEventListener("touchstart", (event) => {
+        const touch = event.changedTouches && event.changedTouches[0];
+        if (!touch) return;
+        startX = touch.clientX;
+        startY = touch.clientY;
+        consumed = false;
+        button.classList.add("active-touch");
+        if (key.hold && key.hold.type !== "choices") {
+          holdTimer = setTimeout(() => {
+            holdTimer = null;
+            consumed = true;
+            run(key.hold);
+          }, this.holdMs);
+        }
+      }, { passive: true });
+      button.addEventListener("touchmove", (event) => {
+        const touch = event.changedTouches && event.changedTouches[0];
+        if (!touch || !holdTimer) return;
+        if (Math.abs(touch.clientY - startY) > 12) {
+          clearTimeout(holdTimer);
+          holdTimer = null;
+        }
+      }, { passive: true });
+      button.addEventListener("touchend", (event) => {
+        const touch = event.changedTouches && event.changedTouches[0];
+        if (holdTimer) {
+          clearTimeout(holdTimer);
+          holdTimer = null;
+        }
+        button.classList.remove("active-touch");
+        if (consumed) return;
+        const dy = touch ? touch.clientY - startY : 0;
+        const dx = touch ? touch.clientX - startX : 0;
+        this.swallowNextClick();
+        if (Math.abs(dy) >= 24 && Math.abs(dy) >= Math.abs(dx)) {
+          const action = dy < 0 ? key.up : key.down;
+          if (action) {
+            run(action);
+            return;
+          }
+        }
+        run(key.tap);
+      }, { passive: true });
+      button.addEventListener("touchcancel", () => {
+        if (holdTimer) clearTimeout(holdTimer);
+        holdTimer = null;
+        button.classList.remove("active-touch");
+      });
+      return button;
+    }
+    /** 直出键切层后吞掉浏览器合成的 click（否则新层同坐标的键
+     *  会再吃一次，例如符号层左下角 ABC 把符号层切回字母层）。 */
+    swallowNextClick() {
+      let timer = 0;
+      const cleanup = /* @__PURE__ */ __name(() => {
+        document.removeEventListener("click", eat, true);
+        clearTimeout(timer);
+      }, "cleanup");
+      const eat = /* @__PURE__ */ __name((event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        cleanup();
+      }, "eat");
+      timer = setTimeout(cleanup, 500);
+      document.addEventListener("click", eat, true);
+    }
+    /** 直出动作结算：文字提交/退格/回车/宿主能力键。 */
+    runDirectAction(action) {
+      if (!action || action.type === "none") return { status: "unbound" };
+      if (action.type === "text") {
+        const text = String(action.text || "");
+        if (!text) return { status: "noChange" };
+        this.call(() => Native.commitText(text, this.token));
+        return { status: "applied", effect: { inserted: text, deletedCount: 0 } };
+      }
+      if (action.type === "edit" && action.name === "backspace") {
+        this.backspaceAction();
+        return { status: "applied", effect: { deletedCount: 1 } };
+      }
+      if (action.type === "edit" && action.name === "enter") {
+        this.call(() => Native.enter(this.token));
+        return { status: "applied" };
+      }
+      if (action.type === "system") {
+        if (action.name === "symbols") {
+          this.showSymbols();
+          return { status: "applied" };
+        }
+        if (action.name === "numpad") {
+          this.showNumpad();
+          return { status: "applied" };
+        }
+        if (action.name === "imeSwitch") {
+          this.toggleChineseEnglish();
+          return { status: "applied" };
+        }
+      }
+      return { status: "unbound" };
     }
     /** 分组键（外挂策略）：整块一个触区，data-key 是代表码；键面
      *  显示组内全部字母（如 QW）。单键韵母小字会误导（组内两键的

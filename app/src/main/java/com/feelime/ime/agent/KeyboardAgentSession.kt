@@ -25,6 +25,9 @@ data class AgentMessage(
     val durationMs: Long = 0L,
     val usage: AgentUsage? = null,
     val toolCount: Int = 0,
+    /** 这轮对话对应的草稿版本：user=提问时的 baseRev，assistant=产出
+     *  的 resultRev。回退版本时按它截断会话；旧数据为 0。 */
+    val rev: Int = 0,
 )
 
 data class AgentTotals(
@@ -78,6 +81,7 @@ data class AgentSession(
         .put("messages", JSONArray().apply {
             messages.forEach {
                 put(JSONObject().put("role", it.role).put("text", it.text).apply {
+                    if (it.rev > 0) put("rev", it.rev)
                     if (it.at > 0) put("at", it.at)
                     if (it.durationMs > 0) put("durationMs", it.durationMs)
                     if (it.toolCount > 0) put("toolCount", it.toolCount)
@@ -129,6 +133,7 @@ data class AgentSession(
                                 at = item.optLong("at", 0L),
                                 durationMs = item.optLong("durationMs", 0L),
                                 toolCount = item.optInt("toolCount", 0),
+                                rev = item.optInt("rev", 0),
                                 usage = item.optJSONObject("usage")?.let { usage ->
                                     AgentUsage(
                                         input = usage.optInt("input", 0),
@@ -210,12 +215,13 @@ object KeyboardAgentSessionStore {
         role: String,
         text: String,
         at: Long = System.currentTimeMillis(),
+        rev: Int = 0,
     ): AgentSession = synchronized(lock) {
         val clean = text.trim().take(4000)
         if (clean.isEmpty()) return session
         val latest = latest(context, session)
         cap(
-            latest.copy(messages = latest.messages + AgentMessage(role, clean, at = at)),
+            latest.copy(messages = latest.messages + AgentMessage(role, clean, at = at, rev = rev)),
         ).let { write(context, session.draftId, it) }
     }
 
@@ -230,12 +236,14 @@ object KeyboardAgentSessionStore {
         at: Long = System.currentTimeMillis(),
         turnId: String = "",
         toolCount: Int = 0,
+        baseRev: Int = 0,
+        resultRev: Int = 0,
     ): AgentSession = synchronized(lock) {
         val latest = latest(context, session)
         // 恢复日志与 worker 可能先后写同一轮：turnId 已落盘就不再重复入账。
         if (turnId.isNotEmpty() && latest.lastTurnId == turnId) return latest
         val messages = latest.messages +
-            AgentMessage("user", userText.trim().take(4000), at = at) +
+            AgentMessage("user", userText.trim().take(4000), at = at, rev = baseRev) +
             AgentMessage(
                 "assistant",
                 reply.trim().take(4000),
@@ -243,6 +251,7 @@ object KeyboardAgentSessionStore {
                 durationMs = durationMs.coerceAtLeast(0L),
                 usage = usage,
                 toolCount = toolCount.coerceAtLeast(0),
+                rev = resultRev,
             )
         write(
             context,
@@ -282,6 +291,76 @@ object KeyboardAgentSessionStore {
                 compacted = latest.compacted + result.compacted,
             ),
         )
+    }
+
+    /** 重发失败的轮次前，摘掉失败时补写的队尾用户消息（内容必须完全
+     *  一致，避免误删别的轮次）；会话没有这条时原样返回。 */
+    fun dropTrailingUser(
+        context: Context,
+        draftId: String,
+        text: String,
+    ): AgentSession = synchronized(lock) {
+        val latest = load(context, draftId)
+        val last = latest.messages.lastOrNull() ?: return latest
+        if (last.role != "user" || last.text != text.trim().take(4000)) return latest
+        val next = latest.copy(messages = latest.messages.dropLast(1))
+        write(context, draftId, next)
+        next
+    }
+
+    /** 版本回退时把会话退到某一版：保留到「产出 <= targetRev 的最后一轮
+     *  助手回复」为止，返回被移除的第一条用户消息（放回输入框重新编辑）。
+     *  旧会话没有 rev 字段时退化为移除最后一轮问答。 */
+    fun truncateToRevision(
+        context: Context,
+        draftId: String,
+        targetRev: Int,
+    ): Pair<AgentSession, String> = synchronized(lock) {
+        val latest = load(context, draftId)
+        val messages = latest.messages
+        if (messages.isEmpty()) return latest to ""
+        var keep = -1
+        for (index in messages.indices.reversed()) {
+            val item = messages[index]
+            // rev=0 是升级前的旧消息，早于所有有版本的轮次，按可保留处理。
+            if (item.role == "assistant" && item.rev <= targetRev) {
+                keep = index
+                break
+            }
+        }
+        val hasRevs = messages.any { it.rev > 0 }
+        if (!hasRevs) {
+            // 旧数据：去掉最后一轮完整问答。
+            val last = messages.lastIndex
+            keep = if (last >= 1 && messages[last].role == "assistant" &&
+                messages[last - 1].role == "user"
+            ) last - 2 else last
+        }
+        if (keep >= messages.lastIndex) return latest to ""
+        val kept = messages.subList(0, keep + 1).toList()
+        val removed = messages.subList(keep + 1, messages.size)
+        val removedUserText = removed.firstOrNull { it.role == "user" }?.text ?: ""
+        // 从当前累计里减掉被移除轮次的用量；重算会丢掉已压缩摘要那部分。
+        var totals = latest.totals
+        removed.filter { it.role == "assistant" }.forEach { message ->
+            val usage = message.usage ?: return@forEach
+            totals = totals.copy(
+                input = (totals.input - usage.input).coerceAtLeast(0L),
+                output = (totals.output - usage.output).coerceAtLeast(0L),
+                reportedCalls = (totals.reportedCalls - usage.reportedCalls).coerceAtLeast(0),
+                missingCalls = (totals.missingCalls - usage.missingCalls).coerceAtLeast(0),
+                turns = (totals.turns -
+                    if (usage.reportedCalls + usage.missingCalls > 0) 1 else 0)
+                    .coerceAtLeast(0),
+            )
+        }
+        val next = latest.copy(
+            messages = kept,
+            totals = totals,
+            lastTurnId = "",
+        )
+        write(context, draftId, next)
+        next to removedUserText
     }
 
     /** 读磁盘最新会话；draftId 不一致（草稿重置）时保留调用方的新会话。 */
