@@ -210,6 +210,8 @@ class FakeEngine : TextEngine {
     var stamp: EngineStamp? = null
     var revision = 0L
     var composing = ""
+    /** 分组键盘的显示串变换（真引擎由 RimeTextEngine 剥 X/vv）。 */
+    var displayComposing: (String) -> String = { it }
     val requests = mutableListOf<EngineRequest>()
     var onStart: (EngineRequest, (EngineEvent) -> Unit) -> Unit = { request, emit ->
         emit(state(request.stamp, Phase.LOADING))
@@ -299,7 +301,10 @@ class FakeEngine : TextEngine {
         revision += 1
         return EngineEvent(
             stamp, revision, phase,
-            EngineState(composing, composing, emptyList(), false, false, commit),
+            EngineState(
+                composing, composing, emptyList(), false, false, commit,
+                displayComposing = displayComposing(composing),
+            ),
             consumed, code,
         )
     }
@@ -1992,6 +1997,31 @@ class TextInputCoordinatorTest {
         c.key('i'.code)
         assertTrue(editor.operations.contains("setComposing:ni"))
         assertTrue(editor.operations.none { it.startsWith("commitText") })
+    }
+
+    @Test
+    fun ownAppEditorMirrorsTheDisplayCompositionWithoutPickMarkers() {
+        // v3 分组键盘回显 Xni：X 是引擎消歧别名，自研编辑框（设置页
+        // 搜索框）只能看到「ni」。原生随状态下发 displayComposing，
+        // coordinator 的组合镜像与长度簿记都用这条。
+        editor = RecordingEditor()
+        events = mutableListOf()
+        fake = FakeEngine().apply {
+            displayComposing = { text -> text.removePrefix("X") }
+        }
+        val c = TextInputCoordinator(
+            editor = editor,
+            listener = { events.add(it) },
+            engineFactory = { _, _ -> fake },
+            ownAppEditor = { true },
+        )
+        c.onEditorStarted(sensitive = false)
+        c.selectMode(InputMode.PINYIN)
+        c.key('X'.code)
+        c.key('n'.code)
+        c.key('i'.code)
+        assertTrue(editor.operations.contains("setComposing:ni"))
+        assertTrue(editor.operations.none { it == "setComposing:Xni" })
     }
 
     @Test

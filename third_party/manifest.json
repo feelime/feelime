@@ -288,9 +288,9 @@
     {
       "apkPath": "lib/arm64-v8a/libfeelime_rime.so",
       "buildRecipe": "cmake-native",
-      "bytes": 4963560,
+      "bytes": 4963272,
       "path": "app/src/main/jniLibs/arm64-v8a/libfeelime_rime.so",
-      "sha256": "4178392941ba33816ac3aea481cc3fa93524bb47b8d64cffe7748c9ba53c104a",
+      "sha256": "c33b9217f950a2d3b2239862a2079ca4bc5d4b772f9456e0778aa1a551939228",
       "sources": [
         "librime",
         "darts-clone",
@@ -351,9 +351,9 @@
     {
       "apkPath": "lib/x86_64/libfeelime_rime.so",
       "buildRecipe": "cmake-native",
-      "bytes": 5012944,
+      "bytes": 5012528,
       "path": "spikes/native-engine-smoke/app/src/main/jniLibs/x86_64/libfeelime_rime.so",
-      "sha256": "7c61ae04f0ab29afa9c3b6e0534fc17cd7c3ea19049558fa1a033d96b25ae2cb",
+      "sha256": "5fc06766ca3fc354191dbb64050041d146157f5d0860b0028963959b0765712b",
       "sources": [
         "librime",
         "darts-clone",

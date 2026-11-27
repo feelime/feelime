@@ -50,7 +50,9 @@ const ADDON_DP = JSON.parse(zipEntryText(
     path.join(BUNDLED_DIR, 'org.feelime.group14.doublepinyin.zip'), 'layout.json'));
 
 function keyboardPayload(desc) {
-    return { ...desc, id: 'addon:' + desc.id };
+    // 与生产 hello 同形：随包演示包都是 v3，点选别名前缀固定为大写 X。
+    // v1（vv 别名/无别名 builtin）由需要覆盖的用例显式覆盖 pickPrefix。
+    return { ...desc, id: 'addon:' + desc.id, pickPrefix: 'X' };
 }
 
 function catalogFor(...descs) {
@@ -5749,12 +5751,13 @@ test('addon syllable picker: expanded column lists the code union and rewrites',
     w.native.reset();
     w.tap([...w.$('expandVariants').querySelectorAll('.expand-variant')]
         .find(el => el.textContent === 'yi'));
-    equal(w.native.of('setComposition').slice(-1)[0].args[0], 'vvyi',
-        'picking yi feeds the vv-marked exact syllable so the engine can narrow');
+    equal(w.native.of('setComposition').slice(-1)[0].args[0], 'Xyi',
+        'picking yi feeds the X-marked exact syllable so the engine can narrow');
     // 点选最后一段后不再有「下一段」，但左列不收起：停在已选段并把它
     // 标成 current，用户仍可回选/改选（旧行为会整列收起，展开层跳一格）。
     w.engineState({
-        mode: 'pinyin', revision: 2, composing: true, rawInput: 'vvyi',
+        mode: 'pinyin', revision: 2, composing: true, rawInput: 'Xyi',
+        inputKeys: 'Xyi',
         candidates: [{ id: 'b', text: '一' }], hasPreviousPage: false, hasNextPage: false,
     });
     equal(w.$('expandVariants').hidden, false,
@@ -5785,19 +5788,21 @@ test('addon syllable picker: a spaced engine echo ends the replay wait at once',
         .find(el => el.textContent === 'ni');
     assert(ni, 'first segment lists ni');
     w.tap(ni);
-    equal(w.native.of('setComposition').slice(-1)[0].args[0], 'vvnigao',
-        'picking rewrites the first segment and keeps the rest');
+    equal(w.native.of('setComposition').slice(-1)[0].args[0], "Xni'gao",
+        'picking rewrites the first segment, pins its boundary and keeps the rest');
     equal(w.context.window.Feelime.debugState().vr, 1, 'replay guard is up');
-    // 引擎回声在音节边界插空格（vvni gao），点选目标是连续键流
-    // （vvnigao）；按带标点的字面比较会等 1500ms 兜底，候选一直灰着。
+    // 引擎回声 preedit 在音节边界插空格（Xni gao），inputKeys 才是
+    // 发出的原始键流（Xni'gao）；按 inputKeys 比对立即收尾。
     w.engineState({
-        mode: 'pinyin', revision: 2, composing: true, rawInput: 'vvni gao',
-        inputKeys: 'vvnigao',
+        mode: 'pinyin', revision: 2, composing: true, rawInput: 'Xni gao',
+        inputKeys: "Xni'gao",
         candidates: [{ id: 'b', text: '你好' }], hasPreviousPage: false, hasNextPage: false,
     });
     equal(w.context.window.Feelime.debugState().vr, 0,
         'the spaced target echo ends the replay wait immediately');
     equal(w.$('expandVariants').hidden, false, 'the next segment keeps its picker');
+    equal(w.$('expandPreedit').textContent, 'ni gao',
+        'the expanded preedit follows the latest echo, not the previous pick');
 });
 
 
@@ -5830,8 +5835,8 @@ test('addon syllable picker: a bare-code echo still splits into syllables', {sin
     w.native.reset();
     w.tap([...w.$('expandVariants').querySelectorAll('.expand-variant')]
         .find(el => el.textContent === 'ni'));
-    equal(w.native.of('setComposition').slice(-1)[0].args[0], 'Xnig',
-        'picking rewrites the first segment and keeps the trailing g');
+    equal(w.native.of('setComposition').slice(-1)[0].args[0], "Xni'g",
+        'picking rewrites the first segment, pins the alias boundary, keeps g');
 });
 
 test('single-char tab keeps paging until a single character arrives', {since: '3.75.9'}, () => {
@@ -5899,12 +5904,12 @@ test('addon syllable picker: picking freezes the segment and advances to the nex
     w.native.reset();
     w.tap([...w.$('expandVariants').querySelectorAll('.expand-variant')]
         .find(el => el.textContent === 'yi'));
-    equal(w.native.of('setComposition').slice(-1)[0].args[0], 'vvyitu',
-        'picking rewrites only the current segment and keeps the rest');
+    equal(w.native.of('setComposition').slice(-1)[0].args[0], "Xyi'tu",
+        'picking rewrites only the current segment, pins its boundary, keeps the rest');
     // 回声：第一段固化，左列只展示第二段，不再回头让用户重选第一段。
     w.engineState({
-        mode: 'pinyin', revision: 2, composing: true, rawInput: 'vvyi tu',
-        inputKeys: 'vvyitu',
+        mode: 'pinyin', revision: 2, composing: true, rawInput: 'Xyi tu',
+        inputKeys: "Xyi'tu",
         candidates: [], hasPreviousPage: false, hasNextPage: false,
     });
     const next = variants();
@@ -5926,7 +5931,7 @@ test('addon syllable picker: a committed-character prefix is committed before th
         .map(el => el.textContent);
     w.engineState({
         mode: 'pinyin', revision: 1, composing: true, rawInput: '你tu',
-        inputKeys: 'vvyitu',
+        inputKeys: 'nitu',
         candidates: [], hasPreviousPage: false, hasNextPage: false,
     });
     w.tap(w.$('composeExpand'));
@@ -5937,7 +5942,7 @@ test('addon syllable picker: a committed-character prefix is committed before th
         .find(el => el.textContent === 'yi'));
     const call = w.native.of('commitCompositionPrefix').slice(-1)[0];
     equal(call.args[0], '你', 'the visible committed prefix is passed through');
-    equal(call.args[1], 'vvyi', 'the remaining code is recomposed');
+    equal(call.args[1], 'Xyi', 'the remaining code is recomposed');
 });
 
 test('addon syllable picker: double pinyin uses the active scheme code table', {since: '3.74.3'}, () => {
@@ -5963,10 +5968,11 @@ test('addon syllable picker: double pinyin uses the active scheme code table', {
     w.native.reset();
     w.tap([...w.$('expandVariants').querySelectorAll('.expand-variant')]
         .find(el => el.textContent === 'ni'));
-    equal(w.native.of('setComposition').slice(-1)[0].args[0], 'vvni',
-        'picking ni feeds the vv-marked exact syllable alias');
+    equal(w.native.of('setComposition').slice(-1)[0].args[0], 'Xni',
+        'picking ni feeds the X-marked exact syllable alias');
     w.engineState({
-        mode: 'double-pinyin', revision: 2, composing: true, rawInput: 'vvni',
+        mode: 'double-pinyin', revision: 2, composing: true, rawInput: 'Xni',
+        inputKeys: 'Xni',
         candidates: [{ id: 'b', text: '你' }], hasPreviousPage: false, hasNextPage: false,
     });
     equal(w.$('expandVariants').hidden, false,
@@ -6023,6 +6029,132 @@ test('addon syllable picker: physical codes keep abbreviation edges and prefixes
     wp.tap(e);
     equal(wp.native.of('setComposition').slice(-1)[0].args[0], 'qe',
         'next-key hint appends instead of replacing the segment');
+});
+
+test('addon picker: semicolon codes are key input, never a committed prefix', {since: '3.75.10'}, () => {
+    // 搜狗/紫光的宽键发 `;`（b; → bing）。旧实现按「非小写字母」切
+    // 已确认前缀，把 `b;` 当汉字前缀提交到编辑框，字面码就上屏了。
+    const w = fresh({ mode: 'double-pinyin' });
+    w.hello({
+        mode: 'double-pinyin', dpScheme: 'sogou',
+        keyboardId: 'addon:' + ADDON_DP.id,
+        keyboards: catalogFor(ADDON_DP),
+        keyboard: keyboardPayload(ADDON_DP),
+    });
+    w.engineState({
+        mode: 'double-pinyin', revision: 1, composing: true, rawInput: 'b; g',
+        inputKeys: 'b;g',
+        candidates: [{ id: 'a', text: '并' }], hasPreviousPage: false, hasNextPage: false,
+    });
+    w.tap(w.$('composeExpand'));
+    const variants = () => [...w.$('expandVariants').querySelectorAll('.expand-variant')]
+        .map(el => el.textContent);
+    assert(variants().includes('bing'), 'b; lists its exact syllable');
+    w.native.reset();
+    w.tap([...w.$('expandVariants').querySelectorAll('.expand-variant')]
+        .find(el => el.textContent === 'bing'));
+    equal(w.native.of('commitCompositionPrefix').length, 0,
+        'the semicolon code is not committed as text');
+    equal(w.native.of('setComposition').slice(-1)[0].args[0], "Xbing'g",
+        'the picked syllable replays as keys and keeps the tail');
+});
+
+test('addon picker: a displayed ü segment is still key input', {since: '3.75.10'}, () => {
+    // 全拼 preedit 会把 n/l 后的 v 显示成 ü（Xlü）；旧实现把它当已确认
+    // 文本，点选后 commitCompositionPrefix(Xlü, …) 直接把标记写进编辑框。
+    const w = fresh({ mode: 'pinyin' });
+    w.hello({
+        mode: 'pinyin',
+        keyboardId: 'addon:' + ADDON_P.id,
+        keyboards: catalogFor(ADDON_P),
+        keyboard: keyboardPayload(ADDON_P),
+    });
+    w.engineState({
+        mode: 'pinyin', revision: 1, composing: true, rawInput: 'Xlü gao',
+        inputKeys: "Xlv'gao",
+        candidates: [{ id: 'a', text: '绿' }], hasPreviousPage: false, hasNextPage: false,
+    });
+    w.tap(w.$('composeExpand'));
+    w.native.reset();
+    const lv = [...w.$('expandVariants').querySelectorAll('.expand-variant')]
+        .find(el => el.textContent === 'lv');
+    assert(lv, 'the displayed ü segment still resolves its syllable');
+    w.tap(lv);
+    equal(w.native.of('commitCompositionPrefix').length, 0,
+        'the ü spelling is not committed as a literal prefix');
+    equal(w.native.of('setComposition').slice(-1)[0].args[0], "Xlv'gao",
+        'replaying uses the real spelling and keeps the tail');
+});
+
+test('addon picker: a v1 builtin keyboard without aliases keeps classic parsing', {since: '3.75.10'}, () => {
+    // 26 键重排包引用随包原 schema，没有 vv/X 别名；旧 hello 统一发 vv
+    // 会让左列把 vv 打进普通全拼（零候选）。没有 pickPrefix 时点选
+    // 通道必须整个关闭，交给普通展开逻辑。
+    const w = fresh({ mode: 'pinyin' });
+    w.hello({
+        mode: 'pinyin',
+        keyboardId: 'addon:' + ADDON_P.id,
+        keyboards: catalogFor(ADDON_P),
+        keyboard: { ...ADDON_P, id: 'addon:' + ADDON_P.id },
+    });
+    w.engineState({
+        mode: 'pinyin', revision: 1, composing: true, rawInput: 'ni hao',
+        inputKeys: 'nihao',
+        candidates: [{ id: 'a', text: '你好' }], hasPreviousPage: false, hasNextPage: false,
+    });
+    w.tap(w.$('composeExpand'));
+    const labels = [...w.$('expandVariants').querySelectorAll('.expand-variant')]
+        .map(el => el.textContent);
+    assert(!labels.includes('ni') || !labels.includes('hao'),
+        'the syllable picker is not enabled without an alias channel');
+});
+
+test('addon picker: the preedit shows the marker-free display string', {since: '3.75.10'}, () => {
+    // 原生随状态下发 displayComposing（已剥 X/vv）；键盘与自研编辑框
+    // 用同一份，用户不该看到 Xni/Xhao 这类内部标记。
+    const w = fresh({ mode: 'pinyin' });
+    w.hello({
+        mode: 'pinyin',
+        keyboardId: 'addon:' + ADDON_P.id,
+        keyboards: catalogFor(ADDON_P),
+        keyboard: keyboardPayload(ADDON_P),
+    });
+    w.engineState({
+        mode: 'pinyin', revision: 1, composing: true, rawInput: 'Xni Xhao',
+        displayComposing: 'ni hao', inputKeys: "Xni'Xhao",
+        candidates: [{ id: 'a', text: '你好' }], hasPreviousPage: false, hasNextPage: false,
+    });
+    equal(w.$('preeditLine').textContent, 'ni hao',
+        'the bar preedit uses the display string');
+    w.tap(w.$('composeExpand'));
+    equal(w.$('expandPreedit').textContent, 'ni hao',
+        'the expanded preedit uses the display string');
+});
+
+test('addon picker: fuzzy mask expands the syllable edges', {since: '3.75.10'}, () => {
+    // 模糊音开启时 v3 prism 按模糊 base 生成；左列若只查严格表，
+    // 打 sha 就看不到容错音节 sa（平翘舌互通）。
+    const run = mask => {
+        const w = fresh({ mode: 'pinyin' });
+        w.hello({
+            mode: 'pinyin',
+            keyboardId: 'addon:' + ADDON_P.id,
+            keyboards: catalogFor(ADDON_P),
+            keyboard: keyboardPayload(ADDON_P),
+            fuzzyMask: mask,
+        });
+        // 物理键发的是投影码：sha 的三键在 14 键布局上就是 a/g/a。
+        w.engineState({
+            mode: 'pinyin', revision: 1, composing: true, rawInput: 'aga',
+            inputKeys: 'aga',
+            candidates: [{ id: 'a', text: '沙' }], hasPreviousPage: false, hasNextPage: false,
+        });
+        w.tap(w.$('composeExpand'));
+        return [...w.$('expandVariants').querySelectorAll('.expand-variant')]
+            .map(el => el.textContent);
+    };
+    assert(!run(0).includes('sa'), 'strict mode keeps sha only');
+    assert(run(1).includes('sa'), 'ping-qiao-she fuzzy adds the sa reading');
 });
 
 test('addon keyboard: only the matching input mode overrides the letter layer', {since: '3.73.135'}, () => {

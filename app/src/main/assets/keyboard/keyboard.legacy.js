@@ -857,7 +857,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
     });
   }
   __name(translateStaticUi, "translateStaticUi");
-  const KEYBOARD_VERSION = "3.75.9";
+  const KEYBOARD_VERSION = "3.75.10";
   const PAIR_OPEN_SYMBOLS = /* @__PURE__ */ new Set(["(", "\uFF08", "[", "\u3010", "{", "\u300A", "\u300C", "\u300E"]);
   const EXCLUSIVE_VIEWS = {
     settings: { el: "settingsPanel", openClass: "open", close: "closeSettingsPanel", returnField: "settingsReturnLayer" },
@@ -2799,8 +2799,8 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
      *  （无组合）时，退格等效 × ——清联想恢复工具栏、不动编辑框；
      *  其余情况照旧走原生删除（回执透传给 #34 回滑恢复）。 */
     backspaceAction(hwSeq, hwGen) {
-      if (this.keyboardCovers(this.mode) && this.composing) {
-        const { prefix, segs } = this.addonDisplaySegments();
+      if (this.addonPickEnabled() && this.composing) {
+        const { prefix, segs, seps } = this.addonDisplaySegments();
         const picked = this.addonPicked();
         const pick = this._addonPick;
         if (!prefix && pick && picked.length && pick.index === picked.length - 1) {
@@ -2808,7 +2808,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
           const tokens = this.addonTokensFor(segs, picked);
           tokens[pick.index] = pick.seg || "";
           this._addonPick = null;
-          const restore = tokens.filter(Boolean).join("");
+          const restore = this.addonJoinTokens(segs, tokens, picked, seps);
           if (restore) this.switchToVariant(restore);
           else this.call(() => Native.clearComposing(this.token));
           return true;
@@ -10512,10 +10512,11 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
     renderExpanded() {
       const strip = document.getElementById("expandGrid");
       const expandPreeditEl = document.getElementById("expandPreedit");
-      expandPreeditEl.textContent = this.mode === "t9" ? this.t9Reading() || this.t9PreeditLabel(this.lastRawInput) : this.addonDisplayText(this.lastRawInput || "");
+      expandPreeditEl.textContent = this.mode === "t9" ? this.t9Reading() || this.t9PreeditLabel(this.lastRawInput) : this.addonPickEnabled() && this.lastDisplayInput ? this.lastDisplayInput : this.addonDisplayText(this.lastRawInput || "");
       this.renderPreeditCaret(expandPreeditEl, expandPreeditEl.textContent);
       strip.replaceChildren();
       this.expandRendered = 0;
+      this.expandRenderedIds = [];
       this.renderVariants();
       this.appendExpandedCandidates();
     }
@@ -10525,23 +10526,37 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
      * 只有末尾的纯小写码段还能继续点选。 */
     addonDisplaySegments() {
       const raw = (this.lastRawInput || "").trim();
-      if (!raw) return { prefix: "", segs: [] };
+      if (!raw) return { prefix: "", segs: [], seps: [] };
       let cut = raw.length;
       while (cut > 0 && this.addonCodeChar(raw[cut - 1])) cut -= 1;
       const prefix = raw.slice(0, cut).trim();
       const tail = raw.slice(cut).trim();
-      let segs = tail ? tail.split(/[\s']+/).filter((seg) => /^[a-zA-Z]+$/.test(seg)) : [];
+      const pieces = tail ? tail.match(/[^\s']+/g) || [] : [];
+      const rawSeps = tail ? tail.match(/[\s']+/g) || [] : [];
+      let segs = [];
+      let seps = [];
+      pieces.forEach((piece, index) => {
+        if (![...piece].every((ch) => this.addonCodeChar(ch))) return;
+        segs.push(piece);
+        seps.push(segs.length === 1 ? "" : rawSeps[index - 1] || "");
+      });
       if (segs.length === 1 && !/[\s']/.test(tail) && this.addonPickPrefix() === "X") {
         const only = segs[0];
         if (only.includes("X")) {
           const split = only.split(/(?=X)/).filter(Boolean);
-          if (split.length > 1) segs = split;
+          if (split.length > 1) {
+            segs = split;
+            seps = split.map(() => "");
+          }
         } else {
           const split = this.addonSplitCode(only);
-          if (split) segs = split;
+          if (split) {
+            segs = split;
+            seps = split.map(() => "");
+          }
         }
       }
-      return { prefix, segs };
+      return { prefix, segs, seps };
     }
     /** 裸码（无引擎分段空格）→ 投影拼写切分。
      *
@@ -10549,9 +10564,57 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
      * 段数最少时采用；取不到就返回 null，保持原有整段行为。段数
      * 相同时优先首段更长（bug 的自然码 b|ug 与 bu|g 取 bu|g）。
      */
+    /** 当前键盘会话真正的基底音节关系（spelling → syllables）。
+     *
+     * 全拼模糊开启时，设备端是按模糊 base prism 投影的；左列却查
+     * 严格表会漏掉模糊派生边（sa→sha 等）。这里按与模糊 prism 同源
+     * 的派生规则把严格表展开，掩码变了就重建。双拼不套模糊音。 */
+    addonEdges() {
+      const strict = this.mode === "double-pinyin" ? PRISM_EDGES[dpScheme] || PRISM_EDGES.ziranma : PRISM_EDGES.luna;
+      const mask = this.mode === "pinyin" ? this.fuzzyMask || 0 : 0;
+      if (!mask) return strict;
+      if (this._fuzzyEdges && this._fuzzyEdgesMask === mask) return this._fuzzyEdges;
+      const rules = [];
+      if (mask & 1) rules.push([/^([zcs])h/, "$1"], [/^([zcs])([^h])/, "$1h$2"]);
+      if (mask & 2) rules.push([/^n/, "l"], [/^l/, "n"]);
+      if (mask & 4) rules.push([/^f/, "h"], [/^h/, "f"]);
+      if (mask & 8) rules.push([/^r/, "l"], [/^l/, "r"]);
+      if (mask & 16) rules.push(
+        [/ang$/, "an"],
+        [/an$/, "ang"],
+        [/eng$/, "en"],
+        [/en$/, "eng"],
+        [/ing$/, "in"],
+        [/in$/, "ing"]
+      );
+      const out = {};
+      Object.entries(strict).forEach(([spelling, syllables]) => {
+        let states = [spelling];
+        rules.forEach(([pattern, replacement]) => {
+          const next = states.slice();
+          states.forEach((value) => {
+            if (!pattern.test(value)) return;
+            const derived = value.replace(pattern, replacement);
+            if (!next.includes(derived)) next.push(derived);
+          });
+          states = next;
+        });
+        states.forEach((value) => {
+          const list = out[value] || (out[value] = /* @__PURE__ */ new Set());
+          syllables.forEach((syllable) => list.add(syllable));
+        });
+      });
+      const table = {};
+      Object.keys(out).forEach((key) => {
+        table[key] = [...out[key]].sort();
+      });
+      this._fuzzyEdges = table;
+      this._fuzzyEdgesMask = mask;
+      return table;
+    }
     addonSplitCode(code) {
       if (!code) return null;
-      const edges = this.mode === "double-pinyin" ? PRISM_EDGES[dpScheme] || PRISM_EDGES.ziranma : PRISM_EDGES.luna;
+      const edges = this.addonEdges();
       const keys = new Set(
         Object.keys(edges).map((spelling) => this.groupCode(spelling))
       );
@@ -10579,25 +10642,55 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       }
       return this._addonPicked;
     }
-    /** 点选固化前缀：v3 用大写 X（不在任何分组代表码里），v1 包的
-     *  prism 预编译了 vv 别名，沿用 vv。 */
+    /** 点选固化前缀：v3 用大写 X（不在任何分组代表码里），有自编译
+     *  变体的 v1 包用 vv；空串=该键盘没有别名通道（v1 builtin 26
+     *  键重排引用原 schema，不能把 vv 打进普通全拼）。 */
     addonPickPrefix() {
-      return this.keyboard && this.keyboard.pickPrefix || "vv";
+      return this.keyboard && this.keyboard.pickPrefix || "";
+    }
+    /** 当前会话是否启用点选别名（键面分组 + 实际存在别名）。 */
+    addonPickEnabled() {
+      return this.keyboardCovers(this.mode) && !!this.addonPickPrefix();
     }
     /** 组合串里属于键码的字符（含点选前缀）。X 只作前缀出现，引擎
-     *  键盘不会打出大写字母。 */
+     *  键盘不会打出大写字母；ü 是引擎对 v 的显示形式，`;` 只在真正
+     *  用它的双拼方案里算键（否则它是标点）。 */
     addonCodeChar(ch) {
-      if (/[a-z\s']/.test(ch)) return true;
+      if (/[a-zü\s']/.test(ch)) return true;
+      if (ch === ";" && this.addonHasSemicolon()) return true;
       const pick = this.addonPickPrefix();
       return pick.length === 1 && ch === pick;
+    }
+    addonHasSemicolon() {
+      const key = this.mode + "|" + (dpScheme || "") + "|" + (this.fuzzyMask || 0);
+      if (this._addonSemicolonKey !== key) {
+        this._addonSemicolonKey = key;
+        this._addonSemicolon = Object.keys(this.addonEdges()).some((spelling) => spelling.includes(";"));
+      }
+      return this._addonSemicolon;
     }
     /** 固化段写成 <pickPrefix>+音节，其余段保留原始键码。 */
     addonTokensFor(segs, picked) {
       const pick = this.addonPickPrefix();
-      return segs.map((seg, index) => index < picked.length ? pick + picked[index] : seg);
+      return segs.map((seg, index) => typeof picked[index] === "string" && picked[index] ? pick + picked[index] : seg);
+    }
+    /** 拼接键流并保住段边界：已固化段两侧必须显式分隔，否则
+     *  Xni + u 会被引擎读成另一个合法别名 Xniu（牛 ≠ 你）；用户
+     *  输入过的撇号原样保留。 */
+    addonJoinTokens(segs, tokens, picked, seps = []) {
+      const alias = /* @__PURE__ */ __name((index) => typeof picked[index] === "string" && !!picked[index], "alias");
+      let out = "";
+      tokens.forEach((token, index) => {
+        if (index > 0) {
+          const explicit = (seps[index] || "").includes("'");
+          if (explicit || alias(index) || alias(index - 1)) out += "'";
+        }
+        out += token;
+      });
+      return out;
     }
     addonComposeLabel(segs, picked) {
-      return segs.map((seg, index) => index < picked.length ? picked[index] : this.addonSegmentLabel(seg)).join(" ");
+      return segs.map((seg, index) => typeof picked[index] === "string" && picked[index] ? picked[index] : this.addonSegmentLabel(seg)).join(" ");
     }
     /** 段的可读文本：点选别名只显示音节，物理码原样。 */
     addonSegmentLabel(seg) {
@@ -10607,7 +10700,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
      *  时下一格的代表字母。 */
     addonSegmentSyllables(seg) {
       if (!seg) return { full: [], pre: [] };
-      const edges = this.mode === "double-pinyin" ? PRISM_EDGES[dpScheme] || PRISM_EDGES.ziranma : PRISM_EDGES.luna;
+      const edges = this.addonEdges();
       const picked = this.addonPickedSyllable(seg);
       const code = picked ? this.addonSyllableCode(picked) : seg;
       const full = /* @__PURE__ */ new Set();
@@ -10639,13 +10732,16 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
     }
     /** 音节 → 当前键盘的代表码（双拼先查当前方案键码）。 */
     addonSyllableCode(syllable) {
+      const normalized = String(syllable || "").replace(/ü/g, "v");
       const dpTable = this.mode === "double-pinyin" ? DP_SYLLABLE_CODES[dpScheme] || DP_SYLLABLE_CODES.ziranma : null;
-      return this.groupCode(dpTable ? dpTable[syllable] || syllable : syllable);
+      return this.groupCode(
+        dpTable ? dpTable[normalized] || normalized : normalized
+      );
     }
     /** preedit 显示：去掉点选用的标记，用户只看到音节/键码。 */
     addonDisplayText(raw) {
       const pick = this.addonPickPrefix();
-      if (!this.keyboardCovers(this.mode) || !raw || !raw.includes(pick)) return raw;
+      if (!this.addonPickEnabled() || !raw || !raw.includes(pick)) return raw;
       return pick === "vv" ? raw.replace(/vv\s*/g, "") : raw.split(pick).join("");
     }
     /** 点选当前音节：该段固化，展开列立即推进到下一段。
@@ -10657,13 +10753,13 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
         this._addonQueuedPick = { kind: "syllable", value: syllable, index };
         return;
       }
-      const { prefix, segs } = this.addonDisplaySegments();
+      const { prefix, segs, seps } = this.addonDisplaySegments();
       const picked = prefix ? [] : this.addonPicked().slice();
       const at = Number.isInteger(index) ? index : picked.length;
       const seg = segs[at] || "";
       const nextPicked = picked.slice(0, at).concat([syllable]);
       const tokens = this.addonTokensFor(segs, nextPicked);
-      const keys = tokens.join("");
+      const keys = this.addonJoinTokens(segs, tokens, nextPicked, seps);
       const label = this.addonComposeLabel(segs, nextPicked);
       this._addonPicked = nextPicked;
       this._addonPick = { index: at, seg };
@@ -10675,13 +10771,14 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
         this._addonQueuedPick = { kind: "initial", value: rep, index };
         return;
       }
-      const { prefix, segs } = this.addonDisplaySegments();
+      const { prefix, segs, seps } = this.addonDisplaySegments();
       const picked = prefix ? [] : this.addonPicked().slice();
       const at = Number.isInteger(index) ? index : prefix ? 0 : segs.length - 1;
       const seg = segs[at] || "";
       const nextSegs = segs.slice();
       nextSegs[at] = seg + rep;
-      const keys = this.addonTokensFor(nextSegs, picked).join("");
+      const tokens = this.addonTokensFor(nextSegs, picked);
+      const keys = this.addonJoinTokens(nextSegs, tokens, picked, seps);
       const label = this.addonComposeLabel(nextSegs, picked);
       this._addonPick = { index: at, seg };
       this.addonSendComposition(prefix, keys, label, nextSegs, picked);
@@ -10806,7 +10903,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
         return;
       }
       const raw = this.mode === "pinyin" ? (this.lastRawInput || "").trim().replace(/ +/g, "'") : (this.lastRawInput || "").replace(/ /g, "");
-      if (this.keyboardCovers(this.mode)) {
+      if (this.addonPickEnabled()) {
         const { prefix, segs } = this.addonDisplaySegments();
         this.renderAddonOptions(segs, this.addonPicked(), prefix);
         return;
@@ -10839,13 +10936,13 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       this.variantReplaying = true;
       this.variantWasExpanded = this.expanded;
       this.variantTarget = keys;
-      if (this.mode !== "t9" && !this.keyboardCovers(this.mode)) {
+      if (this.mode !== "t9" && !this.addonPickEnabled()) {
         document.querySelectorAll("#expandVariants .expand-variant").forEach((el) => {
           el.classList.toggle("current", el.textContent === keys);
         });
       }
       document.getElementById("expandGrid").classList.add("reloading");
-      document.getElementById("expandPreedit").textContent = keys;
+      document.getElementById("expandPreedit").textContent = this.addonDisplayText(keys);
       if (typeof Native.setComposition === "function") {
         this.call(() => Native.setComposition(keys, this.token));
       } else {
@@ -10911,8 +11008,17 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       const strip = document.getElementById("expandGrid");
       const ordered = this.englishOrderedPool(this.expandCandidates || []);
       const visible = ordered.filter((candidate) => this.expandTab !== "single" || [...candidate.text].length === 1);
+      const ids = visible.map((candidate) => String(candidate.id));
+      const rendered = this.expandRenderedIds || [];
+      const prefixOk = rendered.length <= ids.length && rendered.every((id, index) => ids[index] === id);
+      if (!prefixOk && rendered.length) {
+        const left = strip.scrollLeft;
+        this.renderExpanded();
+        strip.scrollLeft = left;
+        return;
+      }
       visible.forEach((candidate, index) => {
-        if (index < this.expandRendered) return;
+        if (index < rendered.length) return;
         const button = document.createElement("button");
         button.className = index === 0 ? "expand-candidate first" : "expand-candidate";
         button.textContent = candidate.text;
@@ -10931,6 +11037,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
         strip.append(button);
         this.expandRendered += 1;
       });
+      this.expandRenderedIds = ids;
       if (!visible.length) {
         let empty = strip.querySelector(".expand-empty");
         if (!empty) {
@@ -11144,6 +11251,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
         this.updateCaseKeyVisual();
       }
       if (this.composing && rawInput !== void 0) this.lastRawInput = rawInput;
+      this.lastDisplayInput = this.composing && typeof state.displayComposing === "string" ? state.displayComposing : "";
       if (!this.composing) {
         this._addonPicked = [];
         this._addonQueuedPick = null;
@@ -11180,8 +11288,15 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       this.wildcardInFlight = false;
       document.body.classList.toggle("composing", this.composing);
       const preedit = document.getElementById("preeditLine");
-      preedit.textContent = this.composing ? this.mode === "t9" ? this.t9Reading() || this.t9PreeditLabel(this.lastRawInput) : this.addonDisplayText(this.lastRawInput) : "";
+      preedit.textContent = this.composing ? this.mode === "t9" ? this.t9Reading() || this.t9PreeditLabel(this.lastRawInput) : this.addonPickEnabled() && this.lastDisplayInput ? this.lastDisplayInput : this.addonDisplayText(this.lastRawInput) : "";
       this.renderPreeditCaret(preedit, preedit.textContent);
+      if (this.expanded) {
+        const expandedPreedit = document.getElementById("expandPreedit");
+        if (expandedPreedit) {
+          expandedPreedit.textContent = preedit.textContent;
+          this.renderPreeditCaret(expandedPreedit, expandedPreedit.textContent);
+        }
+      }
       if (!this.composing) {
         this.t9ConfirmedLen = 0;
         this._t9ConfirmedText = "";
@@ -12080,6 +12195,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
         }
         translateStaticUi();
       }
+      this.fuzzyMask = Number.isInteger(payload.fuzzyMask) ? Math.max(0, Math.min(31, payload.fuzzyMask)) : 0;
       this.token = payload.pageGenerationToken;
       {
         const avail = /* @__PURE__ */ __name((r) => Object.keys(MODES).map((n) => MODES[n].strictReady ? r[n] === true ? 1 : 0 : !MODES[n].engine || r[n] !== false ? 1 : 0).join(""), "avail");
@@ -12621,11 +12737,15 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
         this.updateEngineStatus();
       }
       if (this.variantReplaying && payload.composing) {
-        const echoed = payload.rawInput || payload.composing || "";
-        const explicitDelimiter = this.variantTarget.includes("'");
-        const canon = /* @__PURE__ */ __name((value) => (explicitDelimiter ? value.trim().replace(/\s+/g, "'") : value.replace(/\s+/g, "")).replace(/ü/g, "v"), "canon");
-        if (this.variantTarget && canon(echoed) === canon(this.variantTarget))
-          this.finishVariantReplay();
+        const exact = typeof payload.inputKeys === "string" ? payload.inputKeys : "";
+        let done = !!this.variantTarget && exact !== "" && exact === this.variantTarget;
+        if (!done) {
+          const echoed = payload.rawInput || payload.composing || "";
+          const explicitDelimiter = this.variantTarget.includes("'");
+          const canon = /* @__PURE__ */ __name((value) => (explicitDelimiter ? value.trim().replace(/\s+/g, "'") : value.replace(/\s+/g, "")).replace(/ü/g, "v"), "canon");
+          done = !!this.variantTarget && canon(echoed) === canon(this.variantTarget);
+        }
+        if (done) this.finishVariantReplay();
       }
       if (!payload.composing) {
         this._autoCollapseKey = null;

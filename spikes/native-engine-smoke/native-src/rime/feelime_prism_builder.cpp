@@ -47,14 +47,34 @@ DescriptorKey descriptor_key(const std::string& syllable,
                          props.is_correction, props.credibility, props.tips);
 }
 
-// Appends a spelling, dropping exact duplicates so the prism does not carry
-// the same descriptor twice after projection collisions.
+// Runtime strength of a spelling descriptor. Projection can collapse a normal
+// spelling and its correction (bing / bign -> the same grouped code); both
+// carry the same syllable, and librime scores the spelling it finds first.
+// Keeping the correction edge would silently downgrade the normal one, so a
+// same-syllable collision keeps the stronger descriptor.
+using SpellingRank = std::tuple<int, int, double>;
+
+SpellingRank spelling_rank(const SpellingProperties& props) {
+  return std::make_tuple(
+      props.is_correction ? 0 : 1,
+      props.type == rime::kNormalSpelling ? 1 : 0,
+      props.credibility);
+}
+
+// Appends a spelling, dropping exact duplicates and collapsing same-syllable
+// collisions to the strongest descriptor (the projected code is the only
+// lookup key, so the weaker duplicate can never be reached on its own).
 void add_spelling(Script* script, const std::string& key,
                   const Spelling& spelling) {
   auto& list = (*script)[key];
-  const auto key_id = descriptor_key(spelling.str, spelling.properties);
-  for (const auto& existing : list) {
-    if (descriptor_key(existing.str, existing.properties) == key_id) return;
+  for (auto& existing : list) {
+    if (existing.str == spelling.str) {
+      if (spelling_rank(spelling.properties) >
+          spelling_rank(existing.properties)) {
+        existing = spelling;
+      }
+      return;
+    }
   }
   list.push_back(spelling);
 }

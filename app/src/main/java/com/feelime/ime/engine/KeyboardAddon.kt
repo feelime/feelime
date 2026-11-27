@@ -308,6 +308,9 @@ object KeyboardAddonStore {
                 if (it != pkgDir && it.isDirectory) it.deleteRecursively()
             }
             cache = null
+            // 新键盘的字面码副本（自造词/英文词按布局投影）要立刻存在，
+            // 否则首次选用会话打不出这些词，得等下次重启/改词才补。
+            CustomPhraseStore.refresh(context)
             return verified.copy(dir = pkgDir, source = source)
         } catch (error: Throwable) {
             staging.deleteRecursively()
@@ -335,6 +338,8 @@ object KeyboardAddonStore {
         File(root, "packages/${safeId(id)}").deleteRecursively()
         markDeleted(context, id)
         cache = null
+        // 回收该键盘布局的字面码副本（其余键盘的表不动）。
+        CustomPhraseStore.refresh(context)
         return true
     }
 

@@ -13,6 +13,10 @@ import org.json.JSONObject
 class RimeTextEngine(
     context: Context,
     private val schemaId: String,
+    /** 分组键盘的点选别名前缀（v3=X、v1=vv、内置=null）。引擎回显的
+     *  preedit 会带回这个前缀；它只服务于引擎消歧，任何对外文本（宿主
+     *  编辑器镜像、回车提交、键盘显示）都必须先剥掉。 */
+    private val pickPrefix: String? = null,
 ) : NativeTextEngine() {
     private val appContext = context.applicationContext
     private var session = 0L
@@ -132,10 +136,13 @@ class RimeTextEngine(
             }
             is EngineCommand.EnterRaw -> synchronized(gate) {
                 viewPage = 0
+                // 提交前先记下组合串：回车吃掉的原始输入+标记就是
+                // harvested 的内容，提交后 state 已空、无从比对。
+                val before = lastState
                 NativeSmoke.rimeProcessKey(session, ENTER, 0)
-                val committed = commitHarvest()
-                if (committed == null) {
-                    val state = parseState()
+                val harvested = commitHarvest()
+                val state = parseState()
+                if (harvested == null) {
                     if (state.composing.isNotEmpty()) {
                         // The pruned data ships no Return key binding: clear the
                         // composition and commit the raw preedit ourselves so
@@ -145,14 +152,21 @@ class RimeTextEngine(
                         emit(
                             event(
                                 Phase.READY,
-                                lastState.copy(commit = state.composing),
+                                lastState.copy(commit = state.displayComposing),
                             ),
                         )
                         return@synchronized
                     }
                 }
-                lastState = parseState()
-                emit(event(Phase.READY, if (committed != null) lastState.copy(commit = committed) else lastState))
+                // 回车可能提交「原始组合串」也可能提交高亮候选。只有前者
+                // 需要剥点选标记；候选文本（如英文 Xbox）原样落屏。
+                val committed = harvested?.let { text ->
+                    val rawCommit = text == before.inputKeys ||
+                        text.replace(" ", "") == before.composing.replace(" ", "")
+                    if (rawCommit) displayText(text) else text
+                }
+                lastState = state
+                emit(event(Phase.READY, if (committed != null) state.copy(commit = committed) else state))
             }
             is EngineCommand.Backspace -> synchronized(gate) {
                 val t0 = android.os.SystemClock.elapsedRealtime()
@@ -352,6 +366,45 @@ class RimeTextEngine(
         return committed.takeIf { it.isNotEmpty() }
     }
 
+    /** 去掉点选别名前缀：X 只出现在别名段首（后接小写字母/ü）；
+     *  v1 的 vv 只在段首（空格/撇号后）成立。宿主组合镜像、回车提交
+     *  与键盘显示共用这一口径，用户永远看不到内部标记。 */
+    private fun displayText(text: String): String {
+        val prefix = pickPrefix ?: return text
+        if (prefix.isEmpty() || !text.contains(prefix)) return text
+        if (prefix.length == 1) {
+            val marker = prefix[0]
+            val out = StringBuilder(text.length)
+            for (i in text.indices) {
+                val ch = text[i]
+                val next = text.getOrNull(i + 1)
+                if (ch == marker &&
+                    (next != null && (next in 'a'..'z' || next == 'ü'))
+                ) continue
+                out.append(ch)
+            }
+            return out.toString()
+        }
+        val out = StringBuilder(text.length)
+        var atStart = true
+        var i = 0
+        while (i < text.length) {
+            if (atStart && text.startsWith(prefix, i) &&
+                i + prefix.length < text.length &&
+                text[i + prefix.length] in 'a'..'z'
+            ) {
+                i += prefix.length
+                atStart = false
+                continue
+            }
+            val ch = text[i]
+            out.append(ch)
+            atStart = ch == ' ' || ch == '\'' || ch == '’'
+            i += 1
+        }
+        return out.toString()
+    }
+
     private fun parseState(page: JSONObject? = null): EngineState {
         // 只读通道：按应用视图页读取（键后恒为第 0 页，翻页只动 viewPage）。
         var json = page ?: JSONObject(NativeSmoke.rimeContextAtPage(session, viewPage, displayCaret))
@@ -408,6 +461,8 @@ class RimeTextEngine(
             // 的 c>=text.length 守卫直接不渲染（AVD 定罪）。
             inputCaret = if (displayCaret in 0 until rawLen) displayCaret else -1,
             preeditCaret = if (displayCaret in 0 until rawLen) displayCaret else -1,
+            inputKeys = inputKeys,
+            displayComposing = displayText(preedit),
         )
     }
 

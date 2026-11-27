@@ -24,6 +24,8 @@ import org.json.JSONArray
 object DeclarativeKeyboard {
     const val FORMAT_VERSION = 3
     const val PICK_PREFIX = "X"
+    /** 生成规则版本：builder 语义/别名策略变化时 bump，让 .gen 失效重编。 */
+    private const val GEN_VERSION = 2
 
     /** base prism 可能用到的键字符；不含 X，避免把拾取别名当源拼写枚举。 */
     private const val BASE_ALPHABET = "abcdefghijklmnopqrstuvwxyz;"
@@ -47,6 +49,15 @@ object DeclarativeKeyboard {
 
     fun schemaId(packageId: String, versionCode: Int, scheme: String): String =
         "kb_" + sha256(packageId.toByteArray()).take(10) + "_v" + versionCode + "_" + scheme
+
+    /** 会话实际可用的点选别名前缀；null=该键盘没有别名通道。
+     *  v1 builtin（26 键重排，引用随包原 schema）没有预编译 vv 别名，
+     *  仍按普通 26 键解析；有自编译变体的 v1 分组包才走 vv。 */
+    fun pickPrefix(addon: InstalledKeyboard): String? = when {
+        addon.formatVersion >= FORMAT_VERSION -> PICK_PREFIX
+        addon.variants.values.any { !it.builtin } -> "vv"
+        else -> null
+    }
 
     fun schemaId(addon: InstalledKeyboard, scheme: String): String =
         schemaId(addon.id, addon.versionCode, scheme)
@@ -119,12 +130,17 @@ object DeclarativeKeyboard {
             val markerFile = File(build, "$id.gen")
             // table/prism 的替换会改变音节编号与拼写空间；用长度+修改时间
             // 判断部署是否换代，避免每次切键盘都重算 19MB 表的哈希。
+            // 输入内容摘要 + 生成器版本一起进 marker：同长同 mtime 换内容
+            // （只改 YAML/升级 builder）也必须重编；产物只算「存在且非空」
+            // 不足以证明是完整一代。
             val marker = listOf(
                 table.length(), table.lastModified(),
                 base, basePrism.length(), basePrism.lastModified(),
+                sha256(baseSchema.readBytes()).take(16), GEN_VERSION,
                 map, PICK_PREFIX,
             ).joinToString("|")
-            if (markerFile.isFile && prismFile.isFile && schemaFile.isFile &&
+            if (markerFile.isFile && prismFile.isFile && prismFile.length() > 0 &&
+                schemaFile.isFile && schemaFile.length() > 0 &&
                 runCatching { markerFile.readText() }.getOrDefault("") == marker
             ) {
                 continue
@@ -207,6 +223,19 @@ object DeclarativeKeyboard {
             lines[schemaLine] = "  schema_id: $schemaId"
         } else {
             lines.add(schemaRange.first + 1, "  schema_id: $schemaId")
+        }
+        // 自造词/英文词表的码列没有随分组投影：14 键上物理键 hao 发出
+        // 的是代表码 gao，原码 hao 永远查不到。为每份生成 schema 单独
+        // 落一份按当前布局投影过的 custom_phrase 副本（CustomPhraseStore
+        // 派生），这里只切 user_dict 名，不把投影码塞进全局表污染 26 键。
+        runCatching {
+            val custom = blockRange(lines, "custom_phrase:")
+            for (i in custom.first + 1 until custom.second) {
+                if (lines[i].trimStart().startsWith("user_dict:")) {
+                    val indent = lines[i].takeWhile { it == ' ' }
+                    lines[i] = "${indent}user_dict: custom_phrase_$schemaId"
+                }
+            }
         }
         val translator = blockRange(lines, "translator:")
         var prismLine = -1

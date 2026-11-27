@@ -39,7 +39,9 @@ object CustomPhraseStore {
     // 5（2026-09-27）：内置英文源词面统一小写（english-words.txt 去
     // capitalize + DAILY/COLLIDING 字面量小写化）。txt 是生成缓存不随
     // APK 重装刷新——升 DERIVE_VERSION 让 load 触发重派生 + 引擎重载。
-    private const val DERIVE_VERSION = 5
+    // 6（2026-11-27）：v3 分组键盘按布局投影的词表副本
+    // custom_phrase_<schemaId>.txt（字面码不投影时 14 键永远打不出自造词）。
+    private const val DERIVE_VERSION = 6
 
     /** 预设符号词（issue #17 原始需求：箭头/对错/心星手势/动物/天象/
      * 性别符号；用户可在设置的三级页增删改）。 */
@@ -281,6 +283,20 @@ object CustomPhraseStore {
      *  读-重派生-写若与设置页保存交错，旧状态会覆盖用户的新保存
      *  （codex 评审 P2-5）。 */
     @Synchronized
+    /** 键盘安装/删除后补派生布局副本（用户数据不动，只重算 txt 通道）。 */
+    fun refresh(context: Context) {
+        runCatching {
+            val state = load(context)
+            save(
+                context, state.enabled, state.items, state.imported, state.user,
+                englishEnabled = state.englishEnabled,
+                symbolRanks = state.symbolRanks,
+                rankAll = state.rankAll,
+                symbolFreqSort = state.symbolFreqSort,
+            )
+        }
+    }
+
     fun load(context: Context): State {
         val file = jsonFile(context)
         if (!file.isFile) {
@@ -425,6 +441,7 @@ object CustomPhraseStore {
         } else emptyList()
         if (deriving.isEmpty() && english.isEmpty()) {
             txt.delete()
+            layoutTxts(context, emptyList())
             return
         }
         val lines = ArrayList<String>()
@@ -449,6 +466,47 @@ object CustomPhraseStore {
         // 字面序列就是它本身）。
         lines.addAll(english)
         txt.writeText(lines.joinToString("\n", postfix = "\n"))
+        layoutTxts(context, lines)
+    }
+
+    /** 为每块 v3 分组键盘的每个方案派生一份按布局投影过的词表：
+     *  `custom_phrase_<schemaId>.txt`（生成 schema 的 user_dict 指到这里）。
+     *  直接写全局表会让 26 键用户也看到投影码；按 schema 隔离后，只有
+     *  真正用这块键盘的会话读得到。未安装/已删除的键盘文件一并清掉。 */
+    private fun layoutTxts(context: Context, lines: List<String>) {
+        val dir = File(context.filesDir, "rime-user")
+        val keep = HashSet<String>()
+        runCatching {
+            for (addon in KeyboardAddonStore.installed(context)) {
+                if (addon.formatVersion != DeclarativeKeyboard.FORMAT_VERSION) continue
+                if (addon.inputMode != InputMode.PINYIN &&
+                    addon.inputMode != InputMode.DOUBLE_PINYIN) continue
+                val map = DeclarativeKeyboard.mapping(addon.rows)
+                val projected = lines.mapNotNull { line ->
+                    val fields = line.split("\t")
+                    if (fields.size < 2) return@mapNotNull null
+                    val code = fields[1]
+                    if (code.isEmpty() || !code.all { it in 'a'..'z' }) return@mapNotNull null
+                    val out = code.map { c -> map[c - 'a'] }.joinToString("")
+                    "${fields[0]}\t$out\t${fields.getOrElse(2) { "1" }}"
+                }.distinct()
+                for (scheme in addon.variants.keys) {
+                    val id = DeclarativeKeyboard.schemaId(addon, scheme)
+                    keep.add(id)
+                    val file = File(dir, "custom_phrase_$id.txt")
+                    if (projected.isEmpty()) file.delete()
+                    else file.writeText(projected.joinToString("\n", postfix = "\n"))
+                }
+            }
+        }
+        // 清理已卸载/降级键盘遗留的副本（只动本通道的固定前缀）。
+        dir.listFiles()?.forEach { file ->
+            val name = file.name
+            if (name.startsWith("custom_phrase_kb_") && name.endsWith(".txt")) {
+                val id = name.removePrefix("custom_phrase_").removeSuffix(".txt")
+                if (id !in keep) file.delete()
+            }
+        }
     }
 
     /** #29-3：内置英文表 -> txt 行，双轨落表（扩容二轮 2026-09-27，用户

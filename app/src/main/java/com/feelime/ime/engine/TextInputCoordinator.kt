@@ -2000,8 +2000,12 @@ class TextInputCoordinator(
                     // Own-app editors (settings textareas) mirror the span:
                     // invisible composition there reads as a dead keyboard.
                     if (mirrorsComposing()) {
-                        expectReplacement(event.state.composing.length)
-                        editor.setComposing(event.state.composing)
+                        // 宿主编辑器只镜像显示串：引擎回显里的 X/vv 是
+                        // 点选别名，写进搜索框就是「Xni Xhao」这种内部
+                        // 标记；长度簿记也必须与真正写入的串同源。
+                        val shown = event.state.displayComposing
+                        expectReplacement(shown.length)
+                        editor.setComposing(shown)
                     }
                 }
                 if (event.state.commit == null && event.state.composing.isEmpty()) {
@@ -2035,7 +2039,8 @@ class TextInputCoordinator(
                     editor.commitText(text)
                 }
                 composingActive = event.state.commit == null && event.state.composing.isNotEmpty()
-                composingRaw = if (composingActive) event.state.composing else ""
+                // 落到编辑器的字面组合必须是显示串（无点选标记）。
+                composingRaw = if (composingActive) event.state.displayComposing else ""
                 lastEventSeq = if (seq != 0L) seq else lastEventSeq
                 // #H：本事件的 hw tag 在应用点结算——补交（上分支）已完成，
                 // 状态一致，listener 推送载荷的 hwDoneSeq 即刻生效。

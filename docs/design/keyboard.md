@@ -379,7 +379,11 @@ update/），完整设置页在 `app/src/main/assets/settings/`。
   方案全部规范拼式行（拼式并集来自生成器产出的 APK 资产
   custom-phrase-codes.json，音节集合取 luna prism 第二列，424 个规范音节
   ——第一列混有简拼/纠错拼式，不能当音节）。跨方案码行字面共存=「别的
-  按键序列也能打出该词」的附加候选，不会错词。
+  按键序列也能打出该词」的附加候选，不会错词。v3 分组键盘的物理码是
+  布局投影后的代表码（14 键 `hao` 实发 `gao`），生成 schema 的
+  `custom_phrase.user_dict` 指向 `custom_phrase_<schemaId>`，
+  `CustomPhraseStore` 额外按该布局投影写一份副本；全局表保持 26 键
+  语义，不被分组码污染。
 - **位次三层（issue #81 二轮定稿）**：引擎侧 custom_phrase 组受
   initial_quality 0/1 悬崖支配（≥0.9 恒第 1、≤0.5 沉底，weight 不影响跨
   流位置），精确位次不可达；且 custom_phrase 词条不入 userdb——引擎不

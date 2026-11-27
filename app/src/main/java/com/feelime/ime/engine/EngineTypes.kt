@@ -42,6 +42,12 @@ data class EngineState(
     // 第一期限 rime 的全拼/双拼（JS 侧 PREEDIT_SCRUB_MODES 白名单）。
     val inputCaret: Int = -1,
     val preeditCaret: Int = -1,
+    /** 只读：原始键流（native context->input，含点选别名前缀、不含
+     *  preedit 的显示空格）。回放完成判定按这条字节流比对。 */
+    val inputKeys: String = rawInput,
+    /** 显示用 preedit：已去掉 X/vv 点选前缀。键盘 UI 与宿主编辑器
+     *  镜像组合时只能用这条；composing 本身保留原始串供解析。 */
+    val displayComposing: String = composing,
 )
 
 data class EngineRequest(

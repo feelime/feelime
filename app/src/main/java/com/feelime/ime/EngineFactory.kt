@@ -37,7 +37,13 @@ object EngineFactory {
                 if (resolved.mode == InputMode.DIRECT) return DirectTextEngine()
                 throw IllegalStateException("keyboard ${resolved.id} has no schema")
             }
-            return RimeTextEngine(context, schema)
+            return RimeTextEngine(
+                context,
+                schema,
+                resolved.addon?.let {
+                    com.feelime.ime.engine.DeclarativeKeyboard.pickPrefix(it)
+                },
+            )
         }
         return when (mode) {
             InputMode.DIRECT -> DirectTextEngine()

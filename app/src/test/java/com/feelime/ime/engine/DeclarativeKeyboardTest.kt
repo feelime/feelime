@@ -152,6 +152,53 @@ class DeclarativeKeyboardTest {
     }
 
     @Test
+    fun rewriteSchemaPointsCustomPhraseAtTheLayoutCopy() {
+        // 字面码不随布局投影时，14 键上自造词（hao 实际发 gao）永远查不到。
+        // 生成 schema 的 custom_phrase 指向按布局投影的副本，全局表不动。
+        val source = """
+            custom_phrase:
+              db_class: stabledb
+              user_dict: custom_phrase
+              initial_quality: 1
+            schema:
+              schema_id: luna_pinyin
+            speller:
+              alphabet: zyxwvutsrqponmlkjihgfedcba
+            translator:
+              dictionary: luna_pinyin
+              user_dict: feelime_dp
+        """.trimIndent() + "\n"
+        val out = DeclarativeKeyboard.rewriteSchema(source, "kb_test_v3_pinyin")
+        assertTrue(out.contains("  user_dict: custom_phrase_kb_test_v3_pinyin\n"))
+        // 翻译器的学习词库不能被一起改掉。
+        assertTrue(out.contains("  user_dict: feelime_dp\n"))
+    }
+
+    @Test
+    fun pickPrefixOnlyForKeyboardsThatReallyShipAliases() {
+        fun addon(format: Int, builtin: Boolean): InstalledKeyboard {
+            val variant = KeyboardVariant(
+                scheme = "pinyin", schemaId = "luna_pinyin",
+                schemaFile = "", prismFile = "",
+                schemaSha256 = "", prismSha256 = "", builtin = builtin,
+            )
+            return InstalledKeyboard(
+                id = "test", versionCode = 1, versionName = "1.0.0",
+                nameZh = "测试", nameEn = "Test", shortZh = "测", shortEn = "T",
+                inputMode = InputMode.PINYIN,
+                variants = linkedMapOf("pinyin" to variant),
+                rows = JSONArray(), formatVersion = format,
+                dir = java.io.File("/tmp"), source = "agent", signature = "none",
+                installedAt = 0,
+            )
+        }
+        assertEquals("X", DeclarativeKeyboard.pickPrefix(addon(3, builtin = false)))
+        assertEquals("vv", DeclarativeKeyboard.pickPrefix(addon(1, builtin = false)))
+        // v1 builtin 26 键重排引用原 schema：没有 vv 别名，必须留空。
+        assertEquals(null, DeclarativeKeyboard.pickPrefix(addon(1, builtin = true)))
+    }
+
+    @Test
     fun rewriteSchemaReplacesAnExistingPrismReference() {
         val source = """
             schema:

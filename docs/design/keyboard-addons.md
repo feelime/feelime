@@ -250,11 +250,24 @@ layout.json      {"formatVersion":3,"id","inputMode","rows","alts"}
   `schema_id`、`translator/prism`，并把 `X` 加进 `speller/alphabet`
   （有显式 `initials` 的方案一并加）。
 - `X` 在大写区，不属于任何物理代表码（a-z/`;`），任意分组都不会与
-  投影码撞车；v1 包的 `vv` 前缀仍按原协议工作（hello 的
-  `keyboard.pickPrefix` 区分）。
+  投影码撞车；有自编译变体的 v1 包仍用 `vv` 前缀。hello 的
+  `keyboard.pickPrefix` 按「该键盘是否真有别名」下发：v1 builtin
+  26 键重排引用随包原 schema，没有 vv 别名，明确不下发，键盘关闭
+  点选通道、按普通 26 键解析（否则 `vv` 会打进普通全拼，零候选）。
+- **点选别名只存在于引擎内部**：引擎回显的 preedit（如 `Xni Xhao`）
+  原串供键盘解析分段，Kotlin 另算一份去掉 `X`/`vv` 的
+  `displayComposing` 下发给宿主编辑器镜像和键盘显示；回车提交原始
+  组合串时也先剥标记（提交候选文本时不动）。用户在任何输入框里都
+  看不到 X。
+- **自造词/英文词按布局各落一份**：生成 schema 的 `custom_phrase`
+  指向 `custom_phrase_<schemaId>`，`CustomPhraseStore` 在派发全局
+  `custom_phrase.txt` 的同时，把每条码按当前布局投影写到该文件
+  （14 键上 `hao` 的物理流是 `gao`，原码不投影永远查不到）；全局表
+  不受污染，26 键用户看不到分组码。
 - 生成物与当前 table/base prism 绑定：`<schemaId>.gen` 记录
-  table/prism 的长度与修改时间、映射和前缀，任一变化就重算；自定义
-  基底与随包 prism 不配套，v3 包在该状态下标记不可用。
+  table/prism 的长度与修改时间、base schema 内容摘要、生成规则版本、
+  映射和前缀，任一变化就重算；产物存在且非空才算命中。自定义基底与
+  随包 prism 不配套，v3 包在该状态下标记不可用。
 - 全拼跟随模糊音设置选择 base（有激活变体就用 `luna_pinyin_fuzzy`），
   双拼不套模糊音；T9 仍是内置固定映射，不走 v3。
 - schema id 仍按「包 id 短哈希 + versionCode + scheme」命名；删除包时

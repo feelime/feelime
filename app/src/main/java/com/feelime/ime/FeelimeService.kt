@@ -1147,6 +1147,10 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
                     .put("mode", event.stamp.mode.wireName)
                     .put("composing", event.state.composing)
                     .put("rawInput", event.state.rawInput)
+                    // 显示串（无 X/vv 点选标记）与原始键流分开下发：
+                    // 键盘渲染用 displayComposing，回放完成判定用 inputKeys。
+                    .put("displayComposing", event.state.displayComposing)
+                    .put("inputKeys", event.state.inputKeys)
                     .put("commit", event.state.commit ?: "")
                     .put(
                         "candidates",
@@ -3141,17 +3145,13 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
                 .put("schemes", JSONArray(addon.variants.keys.toList()))
                 .put("formatVersion", addon.formatVersion)
                 // 点选固化的拼写前缀：v3 用大写 X（不在任何分组代表码里），
-                // v1 沿用 vv（其 prism 里预编译了 vv 别名）。
-                .put(
-                    "pickPrefix",
-                    if (addon.formatVersion >=
-                        com.feelime.ime.engine.DeclarativeKeyboard.FORMAT_VERSION
-                    ) {
-                        com.feelime.ime.engine.DeclarativeKeyboard.PICK_PREFIX
-                    } else {
-                        "vv"
-                    },
-                )
+                // 有自编译变体的 v1 包沿用 vv。v1 builtin（26 键重排，
+                // 引用原 schema）没有别名，明确不下发——键面/展开列据此
+                // 关闭点选通道，不能把 vv 打进普通全拼。
+                .apply {
+                    com.feelime.ime.engine.DeclarativeKeyboard.pickPrefix(addon)
+                        ?.let { put("pickPrefix", it) }
+                }
         } ?: JSONObject.NULL
         val keyboardCatalogNow = com.feelime.ime.engine.KeyboardCatalog
             .catalogJson(this, coordinator.currentKeyboardId)
@@ -3164,6 +3164,9 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
             .put("theme", systemTheme())
             .put("uiLanguage", UiLanguage.choice(this))
             .put("uiLocale", UiLanguage.locale(this))
+            // 全拼模糊掩码：v3 分组 prism 按模糊 base 投影，键盘左列的
+            // 音节索引必须按同一套派生展开（静态严格表会漏边）。
+            .put("fuzzyMask", com.feelime.ime.engine.FuzzyPinyin.mask(this))
             .put("orientation", if (landscape) "landscape" else "portrait")
             // Content stays above the system navigation/gesture area in
             // either orientation; the native view carries the extra space.
