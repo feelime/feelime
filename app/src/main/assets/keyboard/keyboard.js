@@ -408,6 +408,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
         "拖动排序": "Drag to reorder",
         "暂无单字": "No single-character candidates",
         "暂无候选": "No candidates",
+        "正在加载候选…": "Loading candidates…",
         "剪贴板已开启，复制的内容将在这里显示": "Copied text will appear here.",
         "暂无常用语，点右上角「＋添加」": "No saved phrases. Tap Add to create one.",
         "…（内容过长）": "… (text truncated)",
@@ -514,7 +515,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
         });
     }
 
-    const KEYBOARD_VERSION = '3.75.8';
+    const KEYBOARD_VERSION = '3.75.9';
     const PAIR_OPEN_SYMBOLS = new Set(['(', '（', '[', '【', '{', '《', '「', '『']);
     // #39-12 收口：整屏级互斥视图注册表（单一事实源）。统计浮层、
     // 定制面板两轮同款叠层事故的根因是互关调用散装在各个 toggle 里，
@@ -2543,6 +2544,10 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                     document.querySelectorAll('[data-expand-tab]').forEach(el => (
                         el.classList.toggle('active', el === button)));
                     this.renderExpanded();
+                    // 单字/词频共用一个池：当前 tab 没有可见项时网格不会
+                    // 产生滚动事件，靠滚动追页的链路永远不启动，深页里
+                    // 的单字就成了「暂无单字」假空态。切 tab 后主动追页。
+                    this.maybeLoadMoreCandidates();
                 });
             });
             this.bindTouch(document.getElementById('composeClear'));
@@ -11884,10 +11889,58 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             while (cut > 0 && this.addonCodeChar(raw[cut - 1])) cut -= 1;
             const prefix = raw.slice(0, cut).trim();
             const tail = raw.slice(cut).trim();
-            const segs = tail
+            let segs = tail
                 ? tail.split(/[\s']+/).filter(seg => /^[a-zA-Z]+$/.test(seg))
                 : [];
+            // 引擎回声的分段空格来自「当前首选候选」的显示格式：首选是
+            // 英文/字面码（如默认英文表里的 bug）时 preedit 退化成裸码
+            // 「bug」，左列把整串当一个段，只剩下一键提示。v3 的回显
+            // 没有空格时按投影拼写表补一条切分；有空格仍以引擎分段为准。
+            if (segs.length === 1 && !/[\s']/.test(tail) &&
+                this.addonPickPrefix() === 'X') {
+                const only = segs[0];
+                if (only.includes('X')) {
+                    // 已点选串（X 开头每段）：按 X 边界还原段序。
+                    const split = only.split(/(?=X)/).filter(Boolean);
+                    if (split.length > 1) segs = split;
+                } else {
+                    const split = this.addonSplitCode(only);
+                    if (split) segs = split;
+                }
+            }
             return { prefix, segs };
+        }
+
+        /** 裸码（无引擎分段空格）→ 投影拼写切分。
+         *
+         * 只在整串都能由「当前 base 的拼写投影」拼成、且该切分唯一或
+         * 段数最少时采用；取不到就返回 null，保持原有整段行为。段数
+         * 相同时优先首段更长（bug 的自然码 b|ug 与 bu|g 取 bu|g）。
+         */
+        addonSplitCode(code) {
+            if (!code) return null;
+            const edges = this.mode === 'double-pinyin'
+                ? (PRISM_EDGES[dpScheme] || PRISM_EDGES.ziranma)
+                : PRISM_EDGES.luna;
+            const keys = new Set(
+                Object.keys(edges).map(spelling => this.groupCode(spelling)));
+            const best = new Array(code.length + 1).fill(null);
+            best[0] = [];
+            for (let i = 0; i < code.length; i++) {
+                if (!best[i]) continue;
+                for (let j = code.length; j > i; j--) {
+                    if (!keys.has(code.slice(i, j))) continue;
+                    const next = best[i].concat(code.slice(i, j));
+                    const old = best[j];
+                    if (!old || next.length < old.length ||
+                        (next.length === old.length &&
+                         next[0].length > old[0].length)) {
+                        best[j] = next;
+                    }
+                }
+            }
+            return best[code.length] && best[code.length].length > 1
+                ? best[code.length] : null;
         }
 
         /** 已固化的前导音节（只允许按段序推进，重置由组合生命周期管）。 */
@@ -12335,11 +12388,27 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             // Empty state lives here so a reset->append sequence can never
             // strand a stale placeholder next to freshly added candidates.
             if (!visible.length) {
-                if (!strip.querySelector('.expand-empty')) {
-                    const empty = document.createElement('div');
+                let empty = strip.querySelector('.expand-empty');
+                if (!empty) {
+                    empty = document.createElement('div');
                     empty.className = 'expand-empty';
-                    empty.textContent = this.expandTab === 'single' ? t("暂无单字") : t("暂无候选");
                     strip.append(empty);
+                }
+                // 还有后页就先说「正在加载」：单字可能在第几十页，直接
+                // 报「暂无单字」是假空态。候选耗尽后 append 会再进来把
+                // 文案改成真正的空态。
+                empty.textContent = this.expandHasNext
+                    ? t("正在加载候选…")
+                    : (this.expandTab === 'single' ? t("暂无单字") : t("暂无候选"));
+                // 空网格自身不会产生滚动事件，主动续取直到命中可见项
+                // 或候选耗尽；切 tab / 收起 / 新组合后条件自然失效。
+                if (this.expanded && this.expandHasNext && !this.loadingMore) {
+                    setTimeout(() => {
+                        if (this.expanded && this.expandHasNext &&
+                            this.expandTab === 'single') {
+                            this.maybeLoadMoreCandidates();
+                        }
+                    }, 0);
                 }
             } else {
                 const empty = strip.querySelector('.expand-empty');
@@ -14596,10 +14665,15 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             // composition) keep the auto-collapse suppressed until then.
             if (this.variantReplaying && payload.composing) {
                 const echoed = payload.rawInput || payload.composing || '';
-                // 回声按「键流」比对：拼音引擎会在音节边界插空格，目标串用
-                // 撇号分段；v3 点选串还带大写前缀。带标点的字面比较会让
-                // 目标回声永远对不上，只能等 1500ms 兜底（候选灰 1-2s）。
-                const canon = value => value.replace(/[\s']/g, '');
+                // 回声按「键流」比对：拼音引擎会在音节边界插空格，
+                // preedit_format 还会把 n/l 后的 v 显示成 ü。目标串带
+                // 撇号时撇号是用户输入的显式分词符，空白与撇号同义、
+                // 但「没有分隔」不能冒充（Xni'u ≠ Xniu）；目标串不带
+                // 分隔时空白只是引擎显示格式（XniXhao = Xni Xhao）。
+                const explicitDelimiter = this.variantTarget.includes("'");
+                const canon = value => (explicitDelimiter
+                    ? value.trim().replace(/\s+/g, "'")
+                    : value.replace(/\s+/g, '')).replace(/ü/g, 'v');
                 if (this.variantTarget && canon(echoed) === canon(this.variantTarget))
                     this.finishVariantReplay();
             }

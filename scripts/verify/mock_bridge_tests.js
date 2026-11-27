@@ -5800,6 +5800,85 @@ test('addon syllable picker: a spaced engine echo ends the replay wait at once',
     equal(w.$('expandVariants').hidden, false, 'the next segment keeps its picker');
 });
 
+
+test('addon syllable picker: a bare-code echo still splits into syllables', {since: '3.75.9'}, () => {
+    // 默认英文表里的 bug → bug 会让引擎首选变成无音节跨度的英文词，
+    // preedit 退化成裸码「bug」；左列不能把整串当一个段（那样只有
+    // bign/nign 投影出的下一键 b），要按投影拼写补切回 bu|g。
+    const w = fresh({ mode: 'pinyin' });
+    w.hello({
+        mode: 'pinyin',
+        keyboardId: 'addon:' + ADDON_P.id,
+        keyboards: catalogFor(ADDON_P),
+        keyboard: { ...keyboardPayload(ADDON_P), pickPrefix: 'X' },
+    });
+    w.engineState({
+        mode: 'pinyin', revision: 1, composing: true, rawInput: 'bug',
+        inputKeys: 'bug',
+        candidates: [{ id: 'a', text: '不过' }], hasPreviousPage: false, hasNextPage: false,
+    });
+    w.tap(w.$('composeExpand'));
+    const variants = () => [...w.$('expandVariants').querySelectorAll('.expand-variant')]
+        .map(el => el.textContent);
+    for (const syllable of ['bi', 'bu', 'ni', 'nu']) {
+        assert(variants().includes(syllable), `syllable ${syllable} listed`);
+    }
+    assert(!variants().includes('b') ||
+        ![...w.$('expandVariants').querySelectorAll('.expand-variant')]
+            .find(el => el.textContent === 'b').classList.contains('is-initial'),
+        'the bare code is split instead of showing only the next-key hint');
+    w.native.reset();
+    w.tap([...w.$('expandVariants').querySelectorAll('.expand-variant')]
+        .find(el => el.textContent === 'ni'));
+    equal(w.native.of('setComposition').slice(-1)[0].args[0], 'Xnig',
+        'picking rewrites the first segment and keeps the trailing g');
+});
+
+test('single-char tab keeps paging until a single character arrives', {since: '3.75.9'}, () => {
+    const w = fresh({ mode: 'pinyin' });
+    w.engineState({
+        mode: 'pinyin', revision: 1, composing: true, rawInput: 'bug',
+        candidates: [
+            { id: 'a', text: '不过' }, { id: 'b', text: '不会' },
+            { id: 'c', text: '不好' },
+        ],
+        hasPreviousPage: false, hasNextPage: true,
+    });
+    w.tap(w.$('composeExpand'));
+    // 开层时 tooShort 预取会把 loadingMore 拉高；mock 没有真实回声，
+    // 等 900ms 兜底解除后再切 tab，模拟稳定态。
+    w.clock.advance(900);
+    w.native.reset();
+    w.tap([...w.document.querySelectorAll('[data-expand-tab]')]
+        .find(el => el.dataset.expandTab === 'single'));
+    w.clock.advance(0);
+    equal(w.native.of('pageNext').length >= 1, true,
+        'switching to an empty single-char tab fetches the next page');
+    equal(w.$('expandGrid').querySelector('.expand-empty').textContent,
+        '正在加载候选…', 'loading state replaces the premature empty state');
+    // 下一页回声带来一个单字：空态消失，按钮可点。
+    w.engineState({
+        mode: 'pinyin', revision: 2, composing: true, rawInput: 'bug',
+        candidates: [{ id: 's', text: '你' }],
+        hasPreviousPage: true, hasNextPage: false,
+    });
+    const texts = [...w.document.querySelectorAll('#expandGrid .expand-candidate')]
+        .map(el => el.textContent);
+    assert(texts.includes('你'), 'the deep single character renders');
+    equal(w.$('expandGrid').querySelector('.expand-empty'), null,
+        'the loading/empty placeholder is gone');
+    // 真正耗尽（没有后页、也没有单字）才显示「暂无单字」。
+    w.engineState({
+        mode: 'pinyin', revision: 3, composing: true, rawInput: 'bugx',
+        candidates: [{ id: 'w', text: '不想' }],
+        hasPreviousPage: false, hasNextPage: false,
+    });
+    w.tap([...w.document.querySelectorAll('[data-expand-tab]')]
+        .find(el => el.dataset.expandTab === 'single'));
+    equal(w.$('expandGrid').querySelector('.expand-empty').textContent,
+        '暂无单字', 'the true empty state stays after pages are exhausted');
+});
+
 test('addon syllable picker: picking freezes the segment and advances to the next one', {since: '3.75.4'}, () => {
     const w = fresh({ mode: 'pinyin' });
     w.hello({

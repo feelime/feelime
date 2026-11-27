@@ -750,6 +750,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
     "\u62D6\u52A8\u6392\u5E8F": "Drag to reorder",
     "\u6682\u65E0\u5355\u5B57": "No single-character candidates",
     "\u6682\u65E0\u5019\u9009": "No candidates",
+    "\u6B63\u5728\u52A0\u8F7D\u5019\u9009\u2026": "Loading candidates\u2026",
     "\u526A\u8D34\u677F\u5DF2\u5F00\u542F\uFF0C\u590D\u5236\u7684\u5185\u5BB9\u5C06\u5728\u8FD9\u91CC\u663E\u793A": "Copied text will appear here.",
     "\u6682\u65E0\u5E38\u7528\u8BED\uFF0C\u70B9\u53F3\u4E0A\u89D2\u300C\uFF0B\u6DFB\u52A0\u300D": "No saved phrases. Tap Add to create one.",
     "\u2026\uFF08\u5185\u5BB9\u8FC7\u957F\uFF09": "\u2026 (text truncated)",
@@ -856,7 +857,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
     });
   }
   __name(translateStaticUi, "translateStaticUi");
-  const KEYBOARD_VERSION = "3.75.8";
+  const KEYBOARD_VERSION = "3.75.9";
   const PAIR_OPEN_SYMBOLS = /* @__PURE__ */ new Set(["(", "\uFF08", "[", "\u3010", "{", "\u300A", "\u300C", "\u300E"]);
   const EXCLUSIVE_VIEWS = {
     settings: { el: "settingsPanel", openClass: "open", close: "closeSettingsPanel", returnField: "settingsReturnLayer" },
@@ -2749,6 +2750,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
           this.expandTab = button.dataset.expandTab;
           document.querySelectorAll("[data-expand-tab]").forEach((el) => el.classList.toggle("active", el === button));
           this.renderExpanded();
+          this.maybeLoadMoreCandidates();
         });
       });
       this.bindTouch(document.getElementById("composeClear"));
@@ -10528,8 +10530,45 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       while (cut > 0 && this.addonCodeChar(raw[cut - 1])) cut -= 1;
       const prefix = raw.slice(0, cut).trim();
       const tail = raw.slice(cut).trim();
-      const segs = tail ? tail.split(/[\s']+/).filter((seg) => /^[a-zA-Z]+$/.test(seg)) : [];
+      let segs = tail ? tail.split(/[\s']+/).filter((seg) => /^[a-zA-Z]+$/.test(seg)) : [];
+      if (segs.length === 1 && !/[\s']/.test(tail) && this.addonPickPrefix() === "X") {
+        const only = segs[0];
+        if (only.includes("X")) {
+          const split = only.split(/(?=X)/).filter(Boolean);
+          if (split.length > 1) segs = split;
+        } else {
+          const split = this.addonSplitCode(only);
+          if (split) segs = split;
+        }
+      }
       return { prefix, segs };
+    }
+    /** 裸码（无引擎分段空格）→ 投影拼写切分。
+     *
+     * 只在整串都能由「当前 base 的拼写投影」拼成、且该切分唯一或
+     * 段数最少时采用；取不到就返回 null，保持原有整段行为。段数
+     * 相同时优先首段更长（bug 的自然码 b|ug 与 bu|g 取 bu|g）。
+     */
+    addonSplitCode(code) {
+      if (!code) return null;
+      const edges = this.mode === "double-pinyin" ? PRISM_EDGES[dpScheme] || PRISM_EDGES.ziranma : PRISM_EDGES.luna;
+      const keys = new Set(
+        Object.keys(edges).map((spelling) => this.groupCode(spelling))
+      );
+      const best = new Array(code.length + 1).fill(null);
+      best[0] = [];
+      for (let i = 0; i < code.length; i++) {
+        if (!best[i]) continue;
+        for (let j = code.length; j > i; j--) {
+          if (!keys.has(code.slice(i, j))) continue;
+          const next = best[i].concat(code.slice(i, j));
+          const old = best[j];
+          if (!old || next.length < old.length || next.length === old.length && next[0].length > old[0].length) {
+            best[j] = next;
+          }
+        }
+      }
+      return best[code.length] && best[code.length].length > 1 ? best[code.length] : null;
     }
     /** 已固化的前导音节（只允许按段序推进，重置由组合生命周期管）。 */
     addonPicked() {
@@ -10893,11 +10932,19 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
         this.expandRendered += 1;
       });
       if (!visible.length) {
-        if (!strip.querySelector(".expand-empty")) {
-          const empty = document.createElement("div");
+        let empty = strip.querySelector(".expand-empty");
+        if (!empty) {
+          empty = document.createElement("div");
           empty.className = "expand-empty";
-          empty.textContent = this.expandTab === "single" ? t("\u6682\u65E0\u5355\u5B57") : t("\u6682\u65E0\u5019\u9009");
           strip.append(empty);
+        }
+        empty.textContent = this.expandHasNext ? t("\u6B63\u5728\u52A0\u8F7D\u5019\u9009\u2026") : this.expandTab === "single" ? t("\u6682\u65E0\u5355\u5B57") : t("\u6682\u65E0\u5019\u9009");
+        if (this.expanded && this.expandHasNext && !this.loadingMore) {
+          setTimeout(() => {
+            if (this.expanded && this.expandHasNext && this.expandTab === "single") {
+              this.maybeLoadMoreCandidates();
+            }
+          }, 0);
         }
       } else {
         const empty = strip.querySelector(".expand-empty");
@@ -12575,7 +12622,8 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       }
       if (this.variantReplaying && payload.composing) {
         const echoed = payload.rawInput || payload.composing || "";
-        const canon = /* @__PURE__ */ __name((value) => value.replace(/[\s']/g, ""), "canon");
+        const explicitDelimiter = this.variantTarget.includes("'");
+        const canon = /* @__PURE__ */ __name((value) => (explicitDelimiter ? value.trim().replace(/\s+/g, "'") : value.replace(/\s+/g, "")).replace(/ü/g, "v"), "canon");
         if (this.variantTarget && canon(echoed) === canon(this.variantTarget))
           this.finishVariantReplay();
       }
