@@ -94,6 +94,7 @@ class MockSettingsNative {
     setAsrToggles(...a) { this._rec('setAsrToggles', a); }
     setAsrIdleUnload(...a) { this._rec('setAsrIdleUnload', a); }
     setAsrEngine(...a) { this._rec('setAsrEngine', a); }
+    setAsrRecognitionMode(...a) { this._rec('setAsrRecognitionMode', a); }
     importBgImage(...a) { this._rec('importBgImage', a); }
     saveCustom(...a) { this._rec('saveCustom', a); }
     checkUpdate(...a) { this._rec('checkUpdate', a); }
@@ -3572,6 +3573,23 @@ test('ASR engine selector saves through the bridge and explains the effective en
     equal(selected().join(','), 'default', 'unknown value reads as default');
     world.push({ ...BASE_STATE, uiLanguage: 'en', uiLocale: 'en', asr: { stripPeriod: true, hotwords: '', engine: 'xasr', engineReady: false } });
     assert(world.$('asrEngineHint').textContent.includes('not downloaded'), 'English fallback hint');
+});
+
+test('ASR modes save through custom buttons and explain Standard sentence-only hotwords', () => {
+    const world = new SettingsWorld();
+    world.push({ ...BASE_STATE, asr: { engine: 'default', mode: 'final_only', hotwords: '天气' } });
+    const buttons = [...world.$('asrMode').querySelectorAll('.seg-btn')];
+    equal(buttons.filter(b => b.classList.contains('selected')).map(b => b.dataset.value), ['final_only'], 'native mode selected');
+    assert(world.$('hotwordsSummary').textContent.includes('暂不生效'), 'Standard sentence-only limitation');
+    assert(!world.$('hotwords').disabled, 'saved words can still be edited');
+    equal(world.$('hotwords').value, '天气', 'saved words preserved');
+    const streaming = buttons.find(b => b.dataset.value === 'streaming_only');
+    world.$('asrMode').listeners.find(l => l.type === 'click').handler({ target: streaming });
+    equal(world.lastCall('setAsrRecognitionMode').args, ['streaming_only', world.token], 'mode bridge call');
+    world.push({ ...BASE_STATE, asr: { engine: 'xasr', engineReady: true, mode: 'final_only' } });
+    assert(!world.$('hotwordsSummary').textContent.includes('暂不生效'), 'X-ASR sentence-only supports hotwords');
+    world.push({ ...BASE_STATE, uiLanguage: 'en', uiLocale: 'en', asr: { engine: 'default', mode: 'final_only' } });
+    assert(world.$('hotwordsSummary').textContent.includes('not active'), 'English limitation');
 });
 
 test('a model without an official archive hides the import action', () => {

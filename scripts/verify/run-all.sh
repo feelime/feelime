@@ -163,6 +163,10 @@ fi
 # （gradle daemon、ssh 控制连接）都会把锁拖过 gate 生命周期，之后这台设备
 # 的所有 gate 永远拿不到锁。
 GATE_LOCK="/tmp/feelime-gate-${FEELIME_ADB_SERIAL}.lock"
+if [[ "${FEELIME_DEVICE_NO_APP_RESET:-0}" == "1" ]]; then
+    echo "run-all requires a resettable device; use an isolated emulator for the gate." >&2
+    exit 2
+fi
 if [[ "$LOCK_HELD" != "1" ]]; then
     exec 9>"$GATE_LOCK"
     flock -n 9 || { echo "another gate/driver holds $GATE_LOCK - refusing to interleave" >&2; exit 3; }
@@ -589,6 +593,7 @@ run_local_css() {
 }
 
 run_local_mock() {
+    python3 "$HERE/test_device_no_reset.py"
     node "$HERE/mock_bridge_tests.js"
     node "$HERE/mock_settings_tests.js"
     bash "$HERE/mock_baseline_tests.sh"

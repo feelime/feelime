@@ -61,12 +61,9 @@ internal fun streamingRecognizerConfig(source: ModelSource, hotwordVocab: String
     )
 }
 
-/** Streaming preview of the XASR engine (issue #124): the X-ASR
- *  Zipformer2-transducer, zh/en bilingual, sherpa endpointing like DEFAULT.
- *  Hotwords are pretokenized in Kotlin (AsrHotwords.encodeXasr), so no
- *  modelingUnit/bpeVocab is set - sherpa looks the "▁"-leading pieces up
- *  directly instead of running its own (broken-for-CJK) BPE encoder. */
-internal fun xasrStreamingConfig(source: ModelSource): OnlineRecognizerConfig {
+/** X-ASR streaming transducer. The raw, CJK-separated hotword protocol and
+ * text BPE vocabulary also work on the pinned sherpa-onnx 1.13.6. */
+internal fun xasrStreamingConfig(source: ModelSource, hotwordVocab: String): OnlineRecognizerConfig {
     fun path(file: String) = source.pathFor("xasr-streaming/$file")
     return OnlineRecognizerConfig(
         featConfig = FeatureConfig(sampleRate = SAMPLE_RATE_ASR, featureDim = 80),
@@ -80,6 +77,8 @@ internal fun xasrStreamingConfig(source: ModelSource): OnlineRecognizerConfig {
             numThreads = 1,
             provider = "cpu",
             modelType = "zipformer2",
+            modelingUnit = "bpe",
+            bpeVocab = hotwordVocab,
         ),
         endpointConfig = EndpointConfig(
             rule1 = EndpointRule(false, 2.4f, 0f),
@@ -91,7 +90,7 @@ internal fun xasrStreamingConfig(source: ModelSource): OnlineRecognizerConfig {
         // Same as DEFAULT: a narrow beam can drop the hotword path before the
         // boost is applied (see streamingRecognizerConfig for the #79 trace).
         maxActivePaths = 16,
-        hotwordsScore = 5.0f,
+        hotwordsScore = 1.5f,
     )
 }
 
@@ -179,7 +178,12 @@ class AsrEngine(
      *  ~100ms，推 loading 会让语音浮层「闪一下」（用户实测），引擎
      *  已热时 UI 直接从 idle 到聆听。 */
     @Synchronized fun isWarm(): Boolean =
-        recognizer != null && loadedModels == selectedModels()
+        chainReady() && loadedModels == selectedModels()
+
+    private fun chainReady(): Boolean = loadedModels?.mode?.isReady(
+        streamingReady = recognizer != null,
+        finalReady = finalPassRecognizer?.isReady == true,
+    ) == true
 
     /** 记下这次录音真正跑的引擎（可能是回落后的 DEFAULT）：切换引擎时链
      *  已在内存就不会重新加载，用户在键盘上看不出差别，设置页读这两项
@@ -285,7 +289,7 @@ class AsrEngine(
      * changes must take effect without restarting the IME service. */
     private fun ensureRecognizer(): Boolean {
         val selected = selectedModels()
-        if (recognizer != null && loadedModels == selected) return true
+        if (chainReady() && loadedModels == selected) return true
         // onLoading 只在真要加载时推（缓存命中的热启动不推）——例行
         // 等待 ~100ms 就转聆听，推 loading 只会让浮层「闪一下」（用户
         // 实测）。startVoice 侧同口径（isWarm 时跳过 loading 态推送）。
@@ -370,10 +374,17 @@ class AsrEngine(
             )
         }
         if (selected.mode.usesFinal) {
-            finalPassRecognizer = runCatching {
-                FinalPassRecognizer(context, modelStore, selected.sourceFor("asr-final"))
-            }.onFailure { Log.w(TAG, "Final-pass model unavailable; using streaming result", it) }
-                .getOrNull()
+            val source = selected.sourceFor("asr-final")
+            if (selected.mode == AsrRecognitionMode.FINAL_ONLY) {
+                checkNotNull(source) { t(context, "整句识别模型未安装，请先在语音识别设置中下载", "Download the sentence recognition model in Speech recognition settings first.") }
+                finalPassRecognizer = FinalPassRecognizer(context, modelStore, source)
+                check(finalPassRecognizer?.isReady == true) { "整句识别模型未就绪" }
+            } else {
+                finalPassRecognizer = source?.let {
+                    runCatching { FinalPassRecognizer(context, modelStore, it) }
+                        .onFailure { Log.w(TAG, "Final-pass model unavailable; using streaming result", it) }.getOrNull()
+                }
+            }
             postProcessor = TranscriptPostProcessor(context, modelStore, selected.sourceFor("punctuation"))
         } else {
             postProcessor = TranscriptPostProcessor(context, modelStore, null)
@@ -383,15 +394,14 @@ class AsrEngine(
     /** The XASR set (issue #124): streaming X-ASR Zipformer2 preview and the
      *  offline X-ASR finalizer, loaded per [AsrModelSnapshot.mode]. Null when
      *  the chain is up, else why it is not - the caller then runs DEFAULT.
-     *  Every native handle is stored in its member as soon as it exists, so a
-     *  later step failing still has releaseRecognizerChain() free the earlier
-     *  ones. X-ASR punctuates itself: no punctuation model in this chain. */
+     *  Every native handle is stored in its member as soon as it exists.
+     *  The distributed non-punct models use the shared punctuation model. */
     private fun loadXasrChain(selected: AsrModelSnapshot): String? {
         if (selected.mode.usesStreaming) {
             val source = selected.sourceFor(AsrEngineKind.XASR.streamingRole)
                 ?: return "streaming model missing"
             recognizer = runCatching {
-                OnlineRecognizer(modelAssetManager(context, source), xasrStreamingConfig(source))
+                OnlineRecognizer(modelAssetManager(context, source), xasrStreamingConfig(source, AsrHotwords.xasrVocabPath(context, source)))
             }.onFailure { Log.w(TAG, "X-ASR streaming unavailable", it) }
                 .getOrNull() ?: return "X-ASR streaming failed to load"
         }
@@ -403,7 +413,7 @@ class AsrEngine(
             }.onFailure { Log.w(TAG, "X-ASR offline unavailable", it) }
                 .getOrNull() ?: return "X-ASR offline failed to load"
         }
-        postProcessor = TranscriptPostProcessor(context, modelStore, null)
+        postProcessor = TranscriptPostProcessor(context, modelStore, selected.sourceFor("punctuation"))
         return null
     }
 
@@ -502,8 +512,6 @@ class AsrEngine(
                     val refined = refine(endpointSamples, rawPartial, hotwords.phrases)
                     val finalText = checkNotNull(postProcessor).final(
                         refined,
-                        punctuated = loadedEngine == AsrEngineKind.XASR,
-                        keepCase = loadedEngine == AsrEngineKind.XASR,
                     )
                     Log.i(TAG, "endpoint")
                     transcriptLog(finalText.length) { "endpoint stream=[$rawPartial] refined=[$refined] final=[$finalText]" }
@@ -517,6 +525,8 @@ class AsrEngine(
             }
 
             if (released.get() || cancelRequested.get()) return
+            // The 960 ms model still has right-context audio buffered at Stop.
+            if (loadedEngine == AsrEngineKind.XASR) stream.acceptWaveform(FloatArray(SAMPLE_RATE), SAMPLE_RATE)
             stream.inputFinished()
             decodeReady(stream)
             val tail = checkNotNull(recognizer).getResult(stream).text.trim()
@@ -524,8 +534,6 @@ class AsrEngine(
             val refined = refine(utterance.takeAndClear(), streamTail, hotwords.phrases)
             val finalText = checkNotNull(postProcessor).final(
                 refined,
-                punctuated = loadedEngine == AsrEngineKind.XASR,
-                keepCase = loadedEngine == AsrEngineKind.XASR,
             )
             Log.i(TAG, "stopped")
             transcriptLog(finalText.length) { "stopped stream=[$streamTail] refined=[$refined] final=[$finalText]" }
@@ -552,15 +560,21 @@ class AsrEngine(
      *  model or the decode failed. X-ASR's raw output is cleaned the CyIME
      *  way (token spacing between CJK removed, marks kept); the DEFAULT
      *  Paraformer text is returned as-is for the hotword-preserving choice. */
-    private fun runFinalPass(samples: FloatArray): String? {
-        val finalPass = finalPassRecognizer ?: return null
-        val result = runCatching { finalPass.recognize(samples) }
+    private fun runFinalPass(samples: FloatArray, hotwords: String = "", required: Boolean = false): String? {
+        if (samples.isEmpty()) return ""
+        val finalPass = finalPassRecognizer
+        if (required) check(finalPass?.isReady == true) { "整句识别模型未就绪，请重新下载" }
+        if (finalPass == null) return null
+        val result = runCatching { finalPass.recognize(samples, hotwords) }
             .onSuccess { result ->
                 val audioMs = samples.size * 1_000L / SAMPLE_RATE
                 Log.i(TAG, "final-pass audioMs=$audioMs elapsedMs=${result.elapsedMs}")
                 transcriptLog(result.text.length) { "final-pass text=[${result.text}]" }
             }
-            .onFailure { Log.w(TAG, "Final-pass recognition failed; using streaming result", it) }
+            .onFailure {
+                if (required) throw IllegalStateException(t(context, "整句识别失败，请重试", "Sentence recognition failed. Try again."), it)
+                Log.w(TAG, "Final-pass recognition failed; using streaming result", it)
+            }
             .getOrNull()
             ?: return null
         return if (loadedEngine == AsrEngineKind.XASR) cyimeCleanModelText(result.text, keepMarks = true)
@@ -568,9 +582,6 @@ class AsrEngine(
     }
 
     private fun refine(samples: FloatArray, streamingText: String, phrases: List<String> = emptyList()): String {
-        // Avoid repeatedly running the offline model on rule-1 endpoints while
-        // the microphone is open in a quiet room.
-        if (streamingText.isBlank()) return ""
         if (samples.size < MIN_FINAL_PASS_SAMPLES) return streamingText
         val final = runFinalPass(samples) ?: return streamingText
         // Both engines keep the offline correction unless it drops a hotword
@@ -643,48 +654,45 @@ class AsrEngine(
             }
         }, "feelime-audio").also { it.start() }
 
-    /** FINAL_ONLY mode: no streaming preview, just the whole-sentence model
-     *  at stop. Everything runs on this worker; the capture queue buffers the
-     *  audio that arrives while the finalizer (only at stop) is busy. */
+    /** Final-only recordings use bounded utterances. Capture keeps running
+     * while a completed utterance is decoded; Stop drains the tail. */
     private fun recordFinalOnlyLoop() {
-        check(
-            ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
-                PackageManager.PERMISSION_GRANTED,
-        ) { "请先在 Feelime 设置页授予麦克风权限" }
+        check(ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
+            PackageManager.PERMISSION_GRANTED) { "请先在 Feelime 设置页授予麦克风权限" }
         val activePostProcessor = checkNotNull(postProcessor)
+        val source = checkNotNull(loadedModels?.sourceFor(loadedEngine.finalRole)) { "整句识别模型未安装" }
+        val hotwords = if (loadedEngine == AsrEngineKind.XASR)
+            AsrHotwords.encodeXasr(context, source, final = true).streamText else ""
         val activeRecorder = newRecorder()
         recorder = activeRecorder
         val queue = AsrAudioQueue(MAX_PENDING_CHUNKS)
         audioQueue = queue
         var captureThread: Thread? = null
-        val utterance = FloatSampleBuffer(MAX_UTTERANCE_SAMPLES)
+        val utterances = AsrFinalOnlyBuffer(SAMPLE_RATE)
+        var previousFinal = ""
+        fun emit(samples: FloatArray) {
+            if (samples.isEmpty() || released.get() || cancelRequested.get()) return
+            val text = activePostProcessor.final(checkNotNull(runFinalPass(samples, hotwords, required = true)))
+            if (text.isNotBlank() && !released.get() && !cancelRequested.get()) {
+                listener.onFinal(AsrSegmentSpacing.forNext(previousFinal, text))
+                previousFinal = text
+            }
+        }
         try {
             activeRecorder.startRecording()
             check(activeRecorder.recordingState == AudioRecord.RECORDSTATE_RECORDING) { "麦克风启动失败" }
             running.set(true)
-            if (stopRequested.get() || cancelRequested.get()) {
-                running.set(false)
-                return
-            }
+            if (stopRequested.get() || cancelRequested.get()) { running.set(false); return }
             captureThread = startCapture(activeRecorder, queue)
             noteRecordingEngine()
             listener.onListening()
-
             while (!released.get() && !cancelRequested.get()) {
                 val pcm = queue.take() ?: break
-                utterance.append(FloatArray(pcm.size) { pcm[it] / 32768.0f })
+                for (segment in utterances.append(FloatArray(pcm.size) { pcm[it] / 32768.0f })) emit(segment)
             }
-
             if (released.get() || cancelRequested.get()) return
+            emit(utterances.takeAndClear())
             Log.i(TAG, "stopped")
-            val final = runFinalPass(utterance.takeAndClear()) ?: ""
-            val finalText = activePostProcessor.final(
-                final,
-                punctuated = loadedEngine == AsrEngineKind.XASR,
-                keepCase = loadedEngine == AsrEngineKind.XASR,
-            )
-            transcriptLog(finalText.length) { "final=[$finalText]" }
-            if (finalText.isNotBlank()) listener.onFinal(finalText)
             listener.onPartial("")
         } finally {
             running.set(false)

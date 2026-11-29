@@ -584,17 +584,18 @@ const I18N = {
         "voice.asr.engine.default": "标准引擎",
         "voice.asr.engine.xasr": "X-ASR 引擎",
         "voice.asr.engine.hintDefault": "标准引擎：流式识别边说边出字，停下后用 Paraformer 纠错整句，再补标点。支持热词。",
-        "voice.asr.engine.hintXasr": "X-ASR 引擎：开源的 X-ASR 中英双语模型，流式出预览、停顿时用整句模型定稿，自带标点。支持热词。",
+        "voice.asr.engine.hintXasr": "X-ASR 引擎：开源的 X-ASR 中英双语模型，流式出预览、停顿时用整句模型定稿，再恢复标点。支持热词；数字热词请写成汉字读音。",
         "voice.asr.engine.hintMissing": "X-ASR 引擎的语音模型尚未下载，当前仍用标准引擎。请在下方下载「X-ASR 引擎语音模型」。",
         "voice.asr.engine.hintLoadFailed": "X-ASR 引擎的语音模型上次加载失败；再次加载失败时会改用标准引擎。可以删除后重新下载，或切回标准引擎。",
         "voice.asr.mode.label": "识别方式",
         "voice.asr.mode.twoPass": "两段式",
         "voice.asr.mode.streamingOnly": "只流式",
         "voice.asr.mode.finalOnly": "只整句",
-        "voice.asr.mode.hint": "两段式最准确、占内存最多；只流式/只整句各只加载一个模型，适合小内存设备。切换后按需下载对应模型。",
+        "voice.asr.mode.hint": "两段式边说边出字，再做整句纠错；只流式不加载整句和标点模型；只整句不加载流式模型，停顿或结束时出字，长录音自动分段。切换后按需下载。",
         "voice.asr.lastEngine.never": "还没有录过音。切换引擎后下次录音生效；引擎已在内存时直接开始，不会重新加载。",
         "voice.asr.lastEngine.used": "上次录音用的是：{engine}（{time}）。切换引擎后下次录音生效；引擎已在内存时直接开始，不会重新加载。",
         "voice.asr.hotwordsLabel": "热词（一行一个，可填中文或英文；识别优先考虑这些词）",
+        "voice.asr.hotwordsFinalOnly": "热词（标准引擎的只整句模式暂不生效；已保存的热词会保留）",
         "voice.asr.hotwordsWeightHint": "某个词总识别错？在词后面加「:数字」加大纠正力度，如 姚程:10。范围 1~20（最多一位小数），不填用默认力度；数字过大可能出现重复词或误识别其他词，调小即可。",
         "voice.asr.hotwordsPlaceholder": "例如：\n倪妮\n姚程:10 ← 总识别错时加权重\nGPU",
         "action.saveAsr": "保存识别设置",
@@ -1485,17 +1486,18 @@ const I18N = {
         "voice.asr.engine.default": "Standard engine",
         "voice.asr.engine.xasr": "X-ASR engine",
         "voice.asr.engine.hintDefault": "Standard engine: streaming recognition shows words as you speak, Paraformer corrects each full sentence after a pause, then punctuation is added. Hotwords supported.",
-        "voice.asr.engine.hintXasr": "X-ASR engine: the open-source bilingual X-ASR models. Streaming preview as you speak, and the whole-sentence model writes the final text at each pause, with its own punctuation. Hotwords supported.",
+        "voice.asr.engine.hintXasr": "X-ASR engine: the open-source bilingual X-ASR models. Streaming preview as you speak, and the whole-sentence model finalizes each pause, followed by punctuation restoration. Hotwords supported; spell digits out in hotwords.",
         "voice.asr.engine.hintMissing": "The X-ASR engine's speech models are not downloaded; the standard engine is still in use. Download “X-ASR engine speech models” below.",
         "voice.asr.engine.hintLoadFailed": "The X-ASR engine's speech models failed to load last time; if it fails again, the standard engine is used instead. Delete and download it again, or switch back to the standard engine.",
         "voice.asr.mode.label": "Recognition mode",
         "voice.asr.mode.twoPass": "Two-pass",
         "voice.asr.mode.streamingOnly": "Streaming only",
         "voice.asr.mode.finalOnly": "Sentence only",
-        "voice.asr.mode.hint": "Two-pass is the most accurate and uses the most memory. Streaming-only and sentence-only each load one model, for low-memory devices. Switching downloads the matching models.",
+        "voice.asr.mode.hint": "Two-pass previews and then corrects each sentence. Streaming-only skips the sentence and punctuation models. Sentence-only skips streaming, outputs at pauses or Stop, and splits long recordings. Download only the models needed.",
         "voice.asr.lastEngine.never": "No recording yet. A switch takes effect on the next recording; an engine already in memory starts at once without reloading.",
         "voice.asr.lastEngine.used": "Last recording used: {engine} ({time}). A switch takes effect on the next recording; an engine already in memory starts at once without reloading.",
         "voice.asr.hotwordsLabel": "Hotwords (one per line; Chinese or English; recognition gives these words priority)",
+        "voice.asr.hotwordsFinalOnly": "Hotwords (not active in Standard sentence-only mode; saved words are kept)",
         "voice.asr.hotwordsWeightHint": "A word keeps being misrecognized? Append \":number\" for a stronger pull, e.g. 姚程:10. Range 1-20 (one decimal at most), omitted = default strength; too high may duplicate the word or misrecognize others - lower it then.",
         "voice.asr.hotwordsPlaceholder": "For example:\n倪妮\n姚程:10 ← stronger pull when misrecognized\nGPU",
         "action.saveAsr": "Save recognition options",
@@ -3518,7 +3520,9 @@ function renderAsr(state) {
     $("asrIdleUnload").checked = asr.idleUnload === true;
     // Both engines take hotwords (#124): the editor stays open and editable
     // under either engine.
-    $("hotwordsSummary").textContent = t("voice.asr.hotwordsLabel");
+    const effectiveEngine = engine === "xasr" && !xasrOff && !xasrFailed ? "xasr" : "default";
+    $("hotwordsSummary").textContent = t(mode === "final_only" && effectiveEngine === "default"
+        ? "voice.asr.hotwordsFinalOnly" : "voice.asr.hotwordsLabel");
     const field = $("hotwords");
     field.disabled = false;
     if ((asr.hotwords || "") === field.value) asrHotwordsDirty = false;

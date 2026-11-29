@@ -5,6 +5,7 @@ Drives the IME over adb on device A (PLK110). The assertion oracle is the
 native EditText inside SetupActivity, read via uiautomator dump; keyboard
 geometry is derived from screenshots by detecting the dark key grid.
 """
+import os
 import re
 import shlex
 import subprocess
@@ -55,6 +56,10 @@ RESULTS = []
 
 
 def adb(*args, timeout=30):
+    if os.environ.get("FEELIME_DEVICE_NO_APP_RESET") == "1" and re.search(
+        r"\b(?:am\s+force-stop|pm\s+clear)\b", " ".join(args)
+    ):
+        raise RuntimeError("App reset is disabled for this device (FEELIME_DEVICE_NO_APP_RESET=1)")
     out = subprocess.run(
         ["adb", "-s", SERIAL, *args], capture_output=True, timeout=timeout
     )
@@ -1234,9 +1239,10 @@ def prepare():
     # 就假失败（#modeToggle not visible 实录，ace 与 AVD 同签名）。
     # SharedPreferences 进程活着不重读文件，必须先 force-stop 再落盘；
     # force-stop 切走默认 IME 的坑由下方 ime set 覆盖。
-    shell(f"am force-stop {PKG}")
-    time.sleep(0.5)
-    pin_hwkb_form()
+    if os.environ.get("FEELIME_DEVICE_NO_APP_RESET") != "1":
+        shell(f"am force-stop {PKG}")
+        time.sleep(0.5)
+        pin_hwkb_form()
     shell("svc power stayon true")
     shell("input keyevent KEYCODE_WAKEUP")
     shell("wm dismiss-keyguard")
@@ -1316,6 +1322,8 @@ def clear_field(kb=None):
 
 def app_hard_reset():
     """Nuclear option when input connections die: restart app + IME."""
+    if os.environ.get("FEELIME_DEVICE_NO_APP_RESET") == "1":
+        raise RuntimeError("Hard reset is disabled for this device; use prepare() without restarting the app")
     # Wake first: screencap of an asleep screen is a tiny PNG that fails
     # the size check in screenshot() and kills every pixel-based helper.
     shell("svc power stayon true")

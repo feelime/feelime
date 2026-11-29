@@ -512,3 +512,30 @@ tag 存在且 HEAD 即该 tag（从 tag worktree 构建）、工作区干净、`
 create/upload` 零调用；完整正确清单（绝对/相对路径各一）门闸放行并恰好
 调用一次 create 与 upload。post-upload 的远端 digest 核验依赖真实 gh api，
 不在该测试的断言范围。
+
+### X-ASR 本地兼容性回归
+
+先跑 `:app:testDirectDebugUnitTest --tests 'com.feelime.ime.AsrHotwordsTest'`，
+它将实际 Kotlin 热词编码输出到 `app/build/asr-xasr-hotwords.txt`。随后用
+安装了与 App AAR **相同版本** sherpa-onnx 的 Python 执行
+`scripts/verify/asr_xasr_compat_verify.py --streaming-dir <流式模型目录>
+--offline-dir <整句模型目录> --wav <16kHz单声道录音>`。
+脚本检查依赖版本、模型文件哈希、真实 Kotlin 编码能否被 native 接受，
+并打印补齐尾部后的转写。版本失配或 native 跳过热词直接失败，不能用
+较新版主机依赖的成功结果代替 Android 验收。
+
+改动识别模式时还须验证：短句说完立即停止；只整句录音超过 24 秒且尾段
+仍出字；只整句连续两次录音第二次无模型重载；必需模型缺失时录音前报错；
+两个引擎 × 三种模式的卡片、实际加载模型与热词提示对应。
+
+真机明确禁止重置应用时，验证驱动必须设置 `FEELIME_DEVICE_NO_APP_RESET=1`。
+`device_verify.prepare()` 会跳过强停与磁盘偏好修改；任何经过该模块的
+`am force-stop` / `pm clear` 和 `app_hard_reset()` 都在调用 adb 前报错。
+保护回归：`python3 scripts/verify/test_device_no_reset.py`。这一模式不用于
+需要清空基线的完整门禁，完整门禁应在允许重置的独立模拟器上跑。
+
+X-ASR 模型已就绪并已选中该引擎时，可在设备锁内运行
+`python3 scripts/verify/device_asr_modes_verify.py`（显式给 `FEELIME_PKG` 与
+`FEELIME_ADB_SERIAL`）。它检查三种模式的真实麦克风启动/停止、模型卡片
+裁剪，以及只整句第二次启动不重载模型；结束时恢复原识别方式。加载日志
+按每轮单独采集，避免 Android 环形日志覆盖早期记录而误报重载次数。

@@ -1145,16 +1145,12 @@ class SettingsBridge(
             DefaultModelSet.ID to DefaultModelSet.members(modelStore.manifest(), mode),
             XasrModelSet.ID to XasrModelSet.members(modelStore.manifest(), mode),
         )
-        val idToSet = sets.flatMap { (setId, members) -> members.map { it.id to setId } }.toMap()
-        val emitted = mutableSetOf<String>()
+        // Hide every managed member, including roles unused in this mode.
+        // Punctuation is shared by the two sets and may appear in both cards.
+        val managedIds = (DefaultModelSet.members(modelStore.manifest()) + XasrModelSet.members(modelStore.manifest())).map { it.id }.toSet()
+        for ((id, members) in sets) put(setJson(id, modelSetTitle(id), members))
         for (model in modelStore.manifest().models) {
-            val setId = idToSet[model.id]
-            if (setId != null) {
-                if (!emitted.add(setId)) continue
-                put(setJson(setId, modelSetTitle(setId), sets.first { it.first == setId }.second))
-                continue
-            }
-            put(modelJson(model, modelStore.state(model)))
+            if (model.id !in managedIds) put(modelJson(model, modelStore.state(model)))
         }
     }
 
@@ -1218,8 +1214,8 @@ class SettingsBridge(
             "标准引擎语音模型（流式识别 + 整句纠错 + 标点）",
             "Standard engine speech models (streaming + sentence correction + punctuation)")
         XasrModelSet.ID -> t(context,
-            "X-ASR 引擎语音模型（X-ASR 流式 + 整句）",
-            "X-ASR engine speech models (X-ASR streaming + sentence)")
+            "X-ASR 引擎语音模型（流式识别 + 整句 + 标点）",
+            "X-ASR engine speech models (streaming + sentence + punctuation)")
         else -> ""
     }
 
@@ -1608,7 +1604,7 @@ class SettingsBridge(
     private fun modelStoreSpeedRunning(): Boolean = modelStore.speedTestInFlight()
 
     /** 双拼方案切换（docs/design/double-pinyin.md §2）：落盘偏好并广播，
-     * IME 在当前双拼会话上换 schema 重建；hello 会把 X-ASR 引擎推给键盘。 */
+     * IME 在当前双拼会话上换 schema 重建；hello 会把新方案推给键盘。 */
     @JavascriptInterface
     fun setDoublePinyinScheme(value: String, token: String) = guarded(token) {
         if (!com.feelime.ime.engine.DoublePinyinScheme.set(context, value)) {
@@ -3641,6 +3637,7 @@ class SettingsBridge(
     fun setAsrRecognitionMode(value: String, token: String) = guarded(token) {
         asrPrefs().edit()
             .putString(AsrSettings.KEY_RECOGNITION_MODE, AsrRecognitionMode.fromValue(value).value)
+            .remove(AsrSettings.KEY_ENGINE_LOAD_FAILURE)
             .commit()
         pushState()
     }
@@ -3653,7 +3650,13 @@ class SettingsBridge(
         // whole save and keeps the previous prefs.
         val lines = hotwords.lines()
         val parsed = try {
-            AsrHotwords.parseHotwordLines(lines)
+            val parsed = AsrHotwords.parseHotwordLines(lines)
+            if (AsrEngineKind.fromValue(asrPrefs().getString(AsrSettings.KEY_ENGINE, null)) == AsrEngineKind.XASR) {
+                val final = currentAsrMode() == AsrRecognitionMode.FINAL_ONLY
+                val role = if (final) AsrEngineKind.XASR.finalRole else AsrEngineKind.XASR.streamingRole
+                modelStore.sourceFor(role)?.let { AsrHotwords.encodeXasr(context, it, lines, final) }
+            }
+            parsed
         } catch (error: IllegalArgumentException) {
             pushEvent(
                 JSONObject()

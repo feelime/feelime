@@ -143,4 +143,3 @@ internal fun cyimeCleanModelText(text: String, detectedLanguage: String = "", ke
     }
     return cyimeCleanText(joined, keepMarks)
 }
-

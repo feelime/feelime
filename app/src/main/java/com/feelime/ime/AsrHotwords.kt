@@ -54,18 +54,35 @@ object AsrHotwords {
         return encodeWords(words, vocab)
     }
 
-    /** X-ASR (#124) hotwords: the model's sentencepiece tokenizer holds CJK as
-     *  one "▁"+hanzi piece per character and English as BPE subwords. sherpa's
-     *  own bpe encoder (simple-sentencepiece) breaks on this model's
-     *  mostly-zero piece scores, so the pieces are cut here against the
-     *  downloaded tokens.txt and handed to createStream pretokenized
-     *  ("▁"-leading), which sherpa looks up directly. A glyph with no piece
-     *  (digits, rare hanzi) is dropped instead of failing the recording - the
-     *  rest of the phrase still biases. */
-    fun encodeXasr(context: Context, source: ModelSource, words: List<String> = load(context)): EncodedHotwords {
-        if (words.isEmpty()) return EncodedHotwords("", emptyList())
-        val vocab = readXasrTokens(context, source).decodeToString().lineSequence()
-            .map { it.substringBefore(' ') }.toSet()
+    internal const val XASR_BPE_ASSET = "asr-hotwords/xasr-bpe.vocab"
+    internal const val XASR_BPE_SHA256 = "41309f1f587d09c669a38571d744696a846266116b1282dd0a75fed3af06bbb4"
+    internal const val XASR_TOKENS_SHA256 = "ad0df596d9cc60c90795409549ccf7d1c4f901bdc060dd6b2b067d9ef2fddfaf"
+
+    /** sherpa 1.13.6 expects a text BPE vocabulary and raw words. Each Chinese
+     * character must be its own word: encoding 天气 together loses the second
+     * word-start marker. English runs retain the model's BPE scores. */
+    fun xasrVocabPath(context: Context, source: ModelSource, final: Boolean = false): String {
+        check(sha256(readXasrTokens(context, source, final)) == XASR_TOKENS_SHA256) {
+            "X-ASR 热词词表不匹配，请重新下载语音模型"
+        }
+        val bytes = context.assets.open(XASR_BPE_ASSET).use { it.readBytes() }
+        check(sha256(bytes) == XASR_BPE_SHA256) { "X-ASR 热词词表校验失败，请重新安装应用" }
+        if (source is ModelSource.Assets) return XASR_BPE_ASSET
+        val target = File(context.filesDir, XASR_BPE_ASSET)
+        target.parentFile!!.mkdirs()
+        if (!target.isFile || !target.readBytes().contentEquals(bytes)) {
+            val temporary = File(target.parentFile, "xasr-bpe.vocab.tmp")
+            temporary.writeBytes(bytes)
+            check(temporary.renameTo(target)) { "无法准备 X-ASR 热词词表" }
+        }
+        return target.absolutePath
+    }
+
+    fun encodeXasr(context: Context, source: ModelSource, words: List<String> = load(context), final: Boolean = false): EncodedHotwords {
+        if (words.all(String::isBlank)) return EncodedHotwords("", emptyList())
+        val tokens = readXasrTokens(context, source, final)
+        check(sha256(tokens) == XASR_TOKENS_SHA256) { "X-ASR 热词词表不匹配，请重新下载语音模型" }
+        val vocab = tokens.decodeToString().lineSequence().map { it.substringBefore(' ') }.toSet()
         return encodeXasrWords(words, vocab)
     }
 
@@ -159,73 +176,40 @@ object AsrHotwords {
         )
     }
 
-    /** X-ASR encoding of the parsed lines: each phrase is cut into pieces here
-     *  (see [encodeXasrPhrase]) and the pieces are joined pretokenized. The
-     *  plain phrase list is kept for the shared EncodedHotwords shape even
-     *  though X-ASR's finalizer does not run [selectFinalText]. */
+    /** Keep native tokenization on sherpa 1.13.6: separate CJK characters,
+     * leave Latin words intact, and reject unencodable input with its line. */
     internal fun encodeXasrWords(words: List<String>, vocab: Set<String>): EncodedHotwords {
         val parsed = parseHotwordLines(words)
         return EncodedHotwords(
             streamText = parsed.joinToString("/") { line ->
-                encodeXasrPhrase(line.word, vocab) +
-                    (line.weight?.let { " :${formatWeight(it)}" } ?: "")
+                val phrase = encodeXasrPhrase(line.word, vocab)
+                phrase + (line.weight?.let { " :${formatWeight(it)}" } ?: "")
             },
             phrases = parsed.map { it.word },
         )
     }
 
-    /** One X-ASR hotword → pretokenized piece sequence ("▁天 ▁气" for 天气).
-     *  Each CJK char is its own "▁"+hanzi piece; other runs are cut by greedy
-     *  longest-prefix BPE. Glyphs with no piece are skipped. */
     internal fun encodeXasrPhrase(word: String, vocab: Set<String>): String {
-        val out = StringBuilder()
-        var i = 0
-        while (i < word.length) {
-            val cp = word.codePointAt(i)
-            val count = Character.charCount(cp)
-            if (cp == 0x20) { // a space is not a piece; drop it
-                i += count
-                continue
-            }
-            if (isCjk(cp)) {
-                val piece = "▁${String(Character.toChars(cp))}"
-                if (piece in vocab) out.append(piece).append(' ')
-                i += count
-            } else {
-                val start = i
-                while (i < word.length) {
-                    val p = word.codePointAt(i)
-                    if (p == 0x20 || isCjk(p)) break
-                    i += Character.charCount(p)
+        val words = mutableListOf<String>()
+        val latin = StringBuilder()
+        fun flushLatin() {
+            if (latin.isNotEmpty()) { words += latin.toString(); latin.setLength(0) }
+        }
+        for (cp in word.codePoints().toArray()) {
+            val glyph = String(Character.toChars(cp))
+            when {
+                cp == 32 -> flushLatin()
+                isCjk(cp) -> {
+                    flushLatin()
+                    require("▁$glyph" in vocab) { "X-ASR 热词不支持「$glyph」，请改用词表内的字或读音" }
+                    words += glyph
                 }
-                encodeLatinRun("▁${word.substring(start, i)}", vocab, out)
+                cp in 'A'.code..'Z'.code || cp == 39 || cp == 45 -> latin.append(glyph)
+                else -> throw IllegalArgumentException("X-ASR 热词不支持「$glyph」，数字请写成汉字读音")
             }
         }
-        return out.toString().trim()
-    }
-
-    /** Greedy longest-prefix cut of one non-CJK run against [vocab]; the
-     *  leading "▁" marks the run's start (an English word). Unmatched code
-     *  points (digits, stray punctuation) and a bare "▁" (an empty word-start
-     *  piece left over from a run with no encodable content) are skipped. */
-    private fun encodeLatinRun(run: String, vocab: Set<String>, out: StringBuilder) {
-        var i = 0
-        while (i < run.length) {
-            var best: String? = null
-            for (end in run.length downTo i + 1) {
-                val candidate = run.substring(i, end)
-                if (candidate in vocab) {
-                    best = candidate
-                    break
-                }
-            }
-            if (best == null || best == "▁") {
-                i += Character.charCount(run.codePointAt(i))
-            } else {
-                out.append(best).append(' ')
-                i += best.length
-            }
-        }
+        flushLatin()
+        return words.joinToString(" ")
     }
 
     /** CJK Unified Ideographs (basic + extension A) and compatibility forms -
@@ -261,9 +245,11 @@ object AsrHotwords {
 
     /** X-ASR tokens live in the downloaded model dir (importable=false, so
      *  the Assets branch never fires in practice; kept for symmetry). */
-    private fun readXasrTokens(context: Context, source: ModelSource): ByteArray =
-        if (source is ModelSource.Assets) context.assets.open("xasr-streaming/tokens.txt").use { it.readBytes() }
-        else File(source.pathFor("xasr-streaming/tokens.txt")).readBytes()
+    private fun readXasrTokens(context: Context, source: ModelSource, final: Boolean): ByteArray {
+        val path = if (final) "xasr-final/tokens.txt" else "xasr-streaming/tokens.txt"
+        return if (source is ModelSource.Assets) context.assets.open(path).use { it.readBytes() }
+        else File(source.pathFor(path)).readBytes()
+    }
 
     private fun sha256(bytes: ByteArray): String =
         MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }

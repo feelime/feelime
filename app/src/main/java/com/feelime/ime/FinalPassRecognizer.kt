@@ -12,9 +12,8 @@ import com.k2fsa.sherpa.onnx.OfflineTransducerModelConfig
 
 /** Re-decodes a complete utterance with a stronger model: the bilingual
  *  Paraformer (DEFAULT) or, for the XASR set (issue #124), the offline
- *  X-ASR Zipformer2 transducer (Gilgamesh-J/X-ASR, Apache-2.0). X-ASR
- *  punctuates and cases its English itself; its text is returned raw and
- *  cleaned by the caller (AsrEngine's xasr path).
+ *  X-ASR Zipformer2 transducer (Gilgamesh-J/X-ASR, Apache-2.0). The distributed X-ASR
+ *  model has no punctuation; both engines use TranscriptPostProcessor.
  *  Model source (design §12.3): the model comes from APK assets (full builds) or the
  *  verified filesDir download (thin builds); with neither present the
  *  constructor stays a no-op and recognize() reports the model as missing -
@@ -32,20 +31,20 @@ class FinalPassRecognizer(
             if (it is ModelSource.Assets) context.assets else null,
             when (engine) {
                 AsrEngineKind.DEFAULT -> paraformerConfig(it)
-                AsrEngineKind.XASR -> xasrOfflineConfig(it)
+                AsrEngineKind.XASR -> xasrOfflineConfig(it, AsrHotwords.xasrVocabPath(context, it, final = true))
             },
         )
     }
+
+    val isReady: Boolean get() = recognizer != null
 
     fun recognize(samples: FloatArray, hotwords: String = ""): Result {
         val active = checkNotNull(recognizer) { "整句纠错模型未安装" }
         if (samples.isEmpty()) return Result("", 0)
         val started = SystemClock.elapsedRealtime()
-        // Hotwords are best-effort here - a paraformer without contextual
-        // support ignores (or rejects) them; reject falls back. X-ASR keeps
-        // greedy search (upstream benchmark protocol) instead of re-biasing;
-        // its hotwords survive the pass via AsrEngine.refine's selectFinalText.
-        val stream = if (hotwords.isEmpty() || engine != AsrEngineKind.DEFAULT) {
+        // X-ASR accepts raw BPE hotwords in both recording modes. Paraformer
+        // has no contextual decoder; its two-pass path preserves stream hotwords.
+        val stream = if (hotwords.isEmpty()) {
             active.createStream()
         } else {
             runCatching { active.createStream(hotwords) }
@@ -88,12 +87,9 @@ private fun paraformerConfig(source: ModelSource) = OfflineRecognizerConfig(
     ),
 )
 
-/** XASR's X-ASR offline finalizer (issue #124): Zipformer2 transducer, greedy
- *  search (upstream's benchmark protocol), two threads since it only runs at a
- *  pause. Punctuates itself. No contextual biasing here - the streaming pass
- *  biases, and AsrEngine.refine keeps the streaming text when this greedy pass
- *  drops a hotword (selectFinalText). */
-private fun xasrOfflineConfig(source: ModelSource) = OfflineRecognizerConfig(
+/** Use contextual decoding so sentence-only recordings can apply hotwords
+ * without loading a streaming model. */
+private fun xasrOfflineConfig(source: ModelSource, hotwordVocab: String) = OfflineRecognizerConfig(
     featConfig = FeatureConfig(sampleRate = 16_000, featureDim = 80),
     modelConfig = OfflineModelConfig(
         transducer = OfflineTransducerModelConfig(
@@ -104,6 +100,10 @@ private fun xasrOfflineConfig(source: ModelSource) = OfflineRecognizerConfig(
         tokens = source.pathFor("xasr-final/tokens.txt"),
         numThreads = 2,
         provider = "cpu",
+        modelingUnit = "bpe",
+        bpeVocab = hotwordVocab,
     ),
-    decodingMethod = "greedy_search",
+    decodingMethod = "modified_beam_search",
+    maxActivePaths = 16,
+    hotwordsScore = 1.5f,
 )

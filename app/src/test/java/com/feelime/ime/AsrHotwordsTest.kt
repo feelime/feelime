@@ -129,42 +129,30 @@ class AsrHotwordsTest {
         assertEquals(15.0, parsed[0].weight)
     }
 
-    // ---- X-ASR (#124) pretokenization ----
+    // X-ASR protocol on the pinned sherpa-onnx 1.13.6: native BPE encoding.
+    private val xasrVocab = setOf("▁天", "▁气", "▁下", "▁雨", "▁姚", "▁程", "▁雾")
 
-    // 仿 X-ASR 的 sentencepiece 结构：CJK 一字一 piece（▁+字），英文全大写
-    // 词首（▁HE）+ 大写 subword（LL/O）。与发布频道的非 punct tokenizer 一致。
-    private val xasrVocab = setOf(
-        "▁天", "▁气", "▁下", "▁雨", "▁姚", "▁程", "▁雾", "▁星", "▁期", "▁",
-        "▁F", "▁C", "▁G", "▁P", "▁HE", "▁WE", "▁DEAD", "▁TODAY",
-        "E", "EL", "I", "X", "LI", "HA", "T", "TH", "U", "B", "LL", "O", "A", "ER", "Y", "ON", "LINE", "DE", "CLA",
-    )
-
-    @Test fun xasrCjkIsOnePiecePerHanzi() {
-        assertEquals("▁天 ▁气", AsrHotwords.encodeXasrPhrase("天气", xasrVocab))
-        assertEquals("▁下 ▁雨", AsrHotwords.encodeXasrPhrase("下雨", xasrVocab))
-        assertEquals("▁姚 ▁程", AsrHotwords.encodeXasrPhrase("姚程", xasrVocab))
+    @Test fun xasrSeparatesHanziButKeepsEnglishWordsForNativeBpe() {
+        assertEquals("天 气", AsrHotwords.encodeXasrPhrase("天气", xasrVocab))
+        assertEquals("姚 程 FELIX", AsrHotwords.encodeXasrPhrase("姚程FELIX", xasrVocab))
+        assertEquals("HELLO WORLD", AsrHotwords.encodeXasrPhrase("HELLO WORLD", xasrVocab))
+        val encoded = AsrHotwords.encodeXasrWords(listOf("天气:15", "hello"), xasrVocab)
+        assertEquals("天 气 :15/HELLO", encoded.streamText)
+        assertEquals(listOf("天气", "HELLO"), encoded.phrases)
     }
 
-    @Test fun xasrUppercaseLatinRunIsCutByGreedyLongestPrefix() {
-        assertEquals("▁F EL I X", AsrHotwords.encodeXasrPhrase("FELIX", xasrVocab))
-        assertEquals("▁HE LL O", AsrHotwords.encodeXasrPhrase("HELLO", xasrVocab))
+    @Test fun xasrRejectsUnsupportedGlyphsInsteadOfBiasingAPartialWord() {
+        for (word in listOf("雾凇", "FELIX2", "123", "😀")) {
+            assertThrows(IllegalArgumentException::class.java) { AsrHotwords.encodeXasrPhrase(word, xasrVocab) }
+        }
     }
 
-    @Test fun xasrMixedRunsAndDroppedGlyphs() {
-        assertEquals("▁姚 ▁程 ▁F EL I X", AsrHotwords.encodeXasrPhrase("姚程FELIX", xasrVocab))
-        // 凇 无 piece：跳过，剩下的 雾 仍编码
-        assertEquals("▁雾", AsrHotwords.encodeXasrPhrase("雾凇", xasrVocab))
-        // 数字无 piece：跳过
-        assertEquals("▁F EL I X", AsrHotwords.encodeXasrPhrase("FELIX2", xasrVocab))
-        // 全不支持字符（裸 ▁ 也是无内容的词首 piece）：空 phrase
-        assertEquals("", AsrHotwords.encodeXasrPhrase("123", xasrVocab))
-    }
-
-    @Test fun xasrUppercasesAndSerializesWeight() {
-        // parseHotwordLines 统一大写化：X-ASR 的英文 piece 全是大写（▁HE + LL/O），
-        // 大写化后 greedy 才能命中词首/subword。
-        val encoded = AsrHotwords.encodeXasrWords(listOf("天气:15", "Felix"), xasrVocab)
-        assertEquals("▁天 ▁气 :15/▁F EL I X", encoded.streamText)
-        assertEquals(listOf("天气", "FELIX"), encoded.phrases)
+    @Test fun exportProductionHotwordProtocolForPinnedNativeCompatibilityTest() {
+        val vocab = File("src/main/assets/asr-hotwords/xasr-bpe.vocab").readLines()
+            .map { it.substringBefore('\t') }.toSet()
+        val output = File("build/asr-xasr-hotwords.txt")
+        output.parentFile!!.mkdirs()
+        output.writeText(AsrHotwords.encodeXasrWords(listOf("天气:15", "hello:7", "电脑"), vocab).streamText)
+        assertTrue(output.readText().startsWith("天 气 :15/HELLO :7/电 脑"))
     }
 }

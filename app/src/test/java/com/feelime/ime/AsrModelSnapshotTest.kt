@@ -59,7 +59,7 @@ class AsrModelSnapshotTest {
         assertNotEquals(first, next)
     }
 
-    private val xasrRoles = AsrEngineKind.XASR.rolesFor(AsrRecognitionMode.TWO_PASS)
+    private val xasrRoles = listOf("asr-xasr-streaming", "asr-xasr-final")
 
     /** Both engines' roles present: the DEFAULT roles plus the XASR set
      *  (issue #124). */
@@ -190,11 +190,11 @@ class AsrModelSnapshotTest {
         assertEquals(listOf("asr-final", "punctuation"),
             AsrEngineKind.DEFAULT.rolesFor(AsrRecognitionMode.FINAL_ONLY))
 
-        assertEquals(listOf("asr-xasr-streaming", "asr-xasr-final"),
+        assertEquals(listOf("asr-xasr-streaming", "asr-xasr-final", "punctuation"),
             AsrEngineKind.XASR.rolesFor(AsrRecognitionMode.TWO_PASS))
         assertEquals(listOf("asr-xasr-streaming"),
             AsrEngineKind.XASR.rolesFor(AsrRecognitionMode.STREAMING_ONLY))
-        assertEquals(listOf("asr-xasr-final"),
+        assertEquals(listOf("asr-xasr-final", "punctuation"),
             AsrEngineKind.XASR.rolesFor(AsrRecognitionMode.FINAL_ONLY))
     }
 
@@ -207,4 +207,11 @@ class AsrModelSnapshotTest {
         assertNull(streamingOnly.sourceFor("asr-final"))
         assertNull(streamingOnly.sourceFor("punctuation"))
     }
+    @Test fun finalOnlyChainStaysWarmWithoutStreamingRecognizer() {
+        org.junit.Assert.assertTrue(AsrRecognitionMode.FINAL_ONLY.isReady(false, true))
+        org.junit.Assert.assertFalse(AsrRecognitionMode.FINAL_ONLY.isReady(true, false))
+        org.junit.Assert.assertTrue(AsrRecognitionMode.TWO_PASS.isReady(true, false))
+        org.junit.Assert.assertFalse(AsrRecognitionMode.STREAMING_ONLY.isReady(false, true))
+    }
+
 }

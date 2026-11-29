@@ -1,27 +1,21 @@
 package com.feelime.ime
 
-/** Which models a recording runs. DEFAULT is the shipped chain
- *  (streaming Zipformer preview with hotwords → Paraformer full-sentence
- *  correction → punctuation model). XASR (issue #124) swaps in the
- *  open-source X-ASR pair: a streaming Zipformer2-transducer preview and the
- *  offline X-ASR transducer as the finalizer. Both are zh/en bilingual and
- *  carry hotwords - the streaming pass biases them (modified_beam_search) and
- *  the offline pass keeps them via selectFinalText; the finalizer punctuates
- *  itself, so XASR has no punctuation model. */
+/** Standard and X-ASR bilingual recognition chains. The distributed X-ASR
+ * models have no sentence marks; both engines share the punctuation model. */
 enum class AsrEngineKind(val value: String) {
     DEFAULT("default"),
     XASR("xasr");
 
     val streamingRole: String get() = if (this == XASR) "asr-xasr-streaming" else "asr-streaming"
     val finalRole: String get() = if (this == XASR) "asr-xasr-final" else "asr-final"
-    val punctuationRole: String? get() = if (this == XASR) null else "punctuation"
+    val punctuationRole: String get() = "punctuation"
 
     /** The roles a recording of this engine loads under [mode]. */
     fun rolesFor(mode: AsrRecognitionMode): List<String> = buildList {
         if (mode.usesStreaming) add(streamingRole)
         if (mode.usesFinal) {
             add(finalRole)
-            punctuationRole?.let(::add)
+            add(punctuationRole)
         }
     }
 
@@ -39,7 +33,7 @@ enum class AsrEngineKind(val value: String) {
 
 /** How a recording runs, orthogonal to the engine: two-pass (streaming
  *  preview + whole-sentence final pass), streaming-only, or final-only. The
- *  last two let low-memory devices load a single model instead of both. */
+ *  last two let low-memory devices skip the unused recognition model. */
 enum class AsrRecognitionMode(val value: String) {
     TWO_PASS("two_pass"),
     STREAMING_ONLY("streaming_only"),
@@ -47,6 +41,10 @@ enum class AsrRecognitionMode(val value: String) {
 
     val usesStreaming: Boolean get() = this != FINAL_ONLY
     val usesFinal: Boolean get() = this != STREAMING_ONLY
+
+    // A two-pass chain can still use streaming if the optional finalizer fails.
+    fun isReady(streamingReady: Boolean, finalReady: Boolean): Boolean =
+        if (this == FINAL_ONLY) finalReady else streamingReady
 
     companion object {
         fun fromValue(value: String?): AsrRecognitionMode =
