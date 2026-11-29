@@ -63,6 +63,7 @@ object AsrHotwords {
     /** sherpa 1.13.6 expects a text BPE vocabulary and raw words. Each Chinese
      * character must be its own word: encoding 天气 together loses the second
      * word-start marker. English runs retain the model's BPE scores. */
+    @Synchronized
     fun xasrVocabPath(context: Context, source: ModelSource, final: Boolean = false): String {
         check(sha256(readXasrTokens(context, source, final)) == XASR_TOKENS_SHA256) {
             "X-ASR 热词词表不匹配，请重新下载语音模型"

@@ -515,6 +515,19 @@ create/upload` 零调用；完整正确清单（绝对/相对路径各一）门�
 
 ### X-ASR 本地兼容性回归
 
+冷加载 A/B：debug-only `AsrLoadBenchmarkActivity` 在独立的
+`:asrBenchmark` 进程构造相同的模型链，记录校验/各模型/整体初始化时间、
+20ms 采样的 RSS 峰值，并回放私有 WAV 后只退出该测试进程。设备锁内执行
+`device_asr_load_verify.py --wav <私有16kHz录音> --expected <预期整句>
+--output <仓库外JSON>`，显式指定 `FEELIME_PKG`、`FEELIME_ADB_SERIAL`。
+默认交替跑 `1,3,2,2,3,1` 个加载线程，每轮须有不同 PID，转写与标点结果
+均须一致；不强停输入法，不清除模型与偏好。RSS 含共享页，仅比较同机
+同构建的新进程，20ms 采样不保证捕获更短的峰值。
+采用并行方案前还须运行 `AsrModelLoadsTest`：验证任务重叠、单模型不额外
+起线程、一路失败或等待线程被中断时仍等待所有构造结束。生产日志中的
+`Model part` 与 `Models ready` 分别给出分项和整体耗时；热启动不应再次
+出现这些日志。测得收益只归于初始化阶段，不能当成推理速度提升。
+
 先跑 `:app:testDirectDebugUnitTest --tests 'com.feelime.ime.AsrHotwordsTest'`，
 它将实际 Kotlin 热词编码输出到 `app/build/asr-xasr-hotwords.txt`。随后用
 安装了与 App AAR **相同版本** sherpa-onnx 的 Python 执行

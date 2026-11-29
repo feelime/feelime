@@ -10,5 +10,9 @@
         <activity
             android:name=".ModelSmokeTestActivity"
             android:exported="true" />
+        <activity
+            android:name=".AsrLoadBenchmarkActivity"
+            android:process=":asrBenchmark"
+            android:exported="true" />
     </application>
 </manifest>

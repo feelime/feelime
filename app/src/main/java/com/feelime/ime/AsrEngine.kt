@@ -396,24 +396,48 @@ class AsrEngine(
      *  Every native handle is stored in its member as soon as it exists.
      *  The distributed non-punct models use the shared punctuation model. */
     private fun loadXasrChain(selected: AsrModelSnapshot): String? {
+        // Resolve the immutable snapshot before starting independent native
+        // constructors. Each job owns a different field; failure cleanup and
+        // fallback wait for every job to finish (including stop/release).
+        val streamingSource = selected.sourceFor(AsrEngineKind.XASR.streamingRole)
+        val finalSource = selected.sourceFor(AsrEngineKind.XASR.finalRole)
+        if (selected.mode.usesStreaming && streamingSource == null) return "streaming model missing"
+        if (selected.mode.usesFinal && finalSource == null) return "final model missing"
+        val jobs = mutableListOf<() -> Unit>()
+        fun job(label: String, block: () -> Unit) {
+            jobs += {
+                val started = SystemClock.elapsedRealtime()
+                try { block() }
+                finally { Log.i(TAG, "Model part $label finished in ${SystemClock.elapsedRealtime() - started} ms") }
+            }
+        }
         if (selected.mode.usesStreaming) {
-            val source = selected.sourceFor(AsrEngineKind.XASR.streamingRole)
-                ?: return "streaming model missing"
-            recognizer = runCatching {
-                OnlineRecognizer(modelAssetManager(context, source), xasrStreamingConfig(source, AsrHotwords.xasrVocabPath(context, source)))
-            }.onFailure { Log.w(TAG, "X-ASR streaming unavailable", it) }
-                .getOrNull() ?: return "X-ASR streaming failed to load"
+            job("streaming") {
+                val source = checkNotNull(streamingSource)
+                recognizer = runCatching {
+                    OnlineRecognizer(modelAssetManager(context, source), xasrStreamingConfig(source, AsrHotwords.xasrVocabPath(context, source)))
+                }.onFailure { Log.w(TAG, "X-ASR streaming unavailable", it) }
+                    .getOrElse { throw IllegalStateException("X-ASR streaming failed to load", it) }
+            }
         }
         if (selected.mode.usesFinal) {
-            val source = selected.sourceFor(AsrEngineKind.XASR.finalRole)
-                ?: return "final model missing"
-            finalPassRecognizer = runCatching {
-                FinalPassRecognizer(context, modelStore, source, AsrEngineKind.XASR)
-            }.onFailure { Log.w(TAG, "X-ASR offline unavailable", it) }
-                .getOrNull() ?: return "X-ASR offline failed to load"
+            job("final") {
+                finalPassRecognizer = runCatching {
+                    FinalPassRecognizer(context, modelStore, checkNotNull(finalSource), AsrEngineKind.XASR)
+                }.onFailure { Log.w(TAG, "X-ASR offline unavailable", it) }
+                    .getOrElse { throw IllegalStateException("X-ASR offline failed to load", it) }
+            }
         }
-        postProcessor = TranscriptPostProcessor(context, modelStore, selected.sourceFor("punctuation"))
-        return null
+        if (selected.mode.usesFinal) {
+            job("punctuation") {
+                postProcessor = TranscriptPostProcessor(context, modelStore, selected.sourceFor("punctuation"))
+            }
+        } else {
+            postProcessor = TranscriptPostProcessor(context, modelStore, null)
+        }
+        return runCatching { runAsrModelLoads(jobs) }.exceptionOrNull()?.let {
+            it.message ?: "X-ASR models failed to load"
+        }
     }
 
     private fun recordLoop() {
