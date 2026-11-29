@@ -129,6 +129,10 @@ def main():
         d.shell("input keyevent KEYCODE_WAKEUP")
         d.shell("wm dismiss-keyguard")
         check(ui.launch_settings(), "settings page ready")
+        d.shell("ime enable " + d.IME_SVC)
+        d.shell("ime set " + d.IME_SVC)
+        check(d.shell("settings get secure default_input_method").strip() == d.IME_SVC,
+              "system default IME is the package under test")
         original = ui.sev("({scheme:lastState.dpScheme, keyboard:lastState.keyboardId, form:lastState.hwkbForm})") or {}
         native("setHwkbForm", "full")
         pinyin = create("pinyin14", "V3 verification Pinyin")

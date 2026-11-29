@@ -857,7 +857,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
     });
   }
   __name(translateStaticUi, "translateStaticUi");
-  const KEYBOARD_VERSION = "3.75.14";
+  const KEYBOARD_VERSION = "3.75.15";
   const PAIR_OPEN_SYMBOLS = /* @__PURE__ */ new Set(["(", "\uFF08", "[", "\u3010", "{", "\u300A", "\u300C", "\u300E"]);
   const EXCLUSIVE_VIEWS = {
     settings: { el: "settingsPanel", openClass: "open", close: "closeSettingsPanel", returnField: "settingsReturnLayer" },
@@ -2995,8 +2995,9 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
         (this.keyboard.rows || []).forEach((row) => {
           const groups = Array.isArray(row.keys) ? row.keys : String(row.keys || "").split("|");
           groups.forEach((group) => {
-            const rep = String(group)[0];
-            for (const ch of String(group)) map[ch] = rep;
+            if (typeof group !== "string" || !group) return;
+            const rep = group[0];
+            for (const ch of group) map[ch] = rep;
           });
         });
         this._groupMap = map;

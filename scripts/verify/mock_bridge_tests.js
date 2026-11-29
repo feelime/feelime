@@ -5882,11 +5882,14 @@ test('addon syllable picker: expanded column lists the code union and rewrites',
 
 test('addon syllable picker: a spaced engine echo ends the replay wait at once', {since: '3.75.7'}, () => {
     const w = fresh({ mode: 'pinyin' });
+    const mixed = { ...ADDON_P, rows: [...ADDON_P.rows, { keys: [
+        { id: 'space', label: '空格', tap: { type: 'text', text: ' ' } },
+    ] }] };
     w.hello({
         mode: 'pinyin',
         keyboardId: 'addon:' + ADDON_P.id,
         keyboards: catalogFor(ADDON_P),
-        keyboard: keyboardPayload(ADDON_P),
+        keyboard: keyboardPayload(mixed),
     });
     // 14 键全拼：n/i 同组，物理键发 bu；h/a/o 投影成 gao。
     w.engineState({

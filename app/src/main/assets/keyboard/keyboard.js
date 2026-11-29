@@ -515,7 +515,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
         });
     }
 
-    const KEYBOARD_VERSION = '3.75.14';
+    const KEYBOARD_VERSION = '3.75.15';
     const PAIR_OPEN_SYMBOLS = new Set(['(', '（', '[', '【', '{', '《', '「', '『']);
     // #39-12 收口：整屏级互斥视图注册表（单一事实源）。统计浮层、
     // 定制面板两轮同款叠层事故的根因是互关调用散装在各个 toggle 里，
@@ -2894,8 +2894,11 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                     const groups = Array.isArray(row.keys)
                         ? row.keys : String(row.keys || '').split('|');
                     groups.forEach(group => {
-                        const rep = String(group)[0];
-                        for (const ch of String(group)) map[ch] = rep;
+                        // 混排直出键是动作对象，不参与字母映射。String(object)
+                        // 会把 [object Object] 的字符误登记，覆盖 b/e/o 等字母。
+                        if (typeof group !== 'string' || !group) return;
+                        const rep = group[0];
+                        for (const ch of group) map[ch] = rep;
                     });
                 });
                 this._groupMap = map;

@@ -619,7 +619,7 @@ run_local_mock() {
     node "$HERE/mock_bridge_tests.js"
     node "$HERE/mock_settings_tests.js"
     node "$HERE/calculator_tests.js"
-    bash "$HERE/mock_baseline_tests.sh"
+    # 3.20.0 历史源码仅用于调试测试框架兼容性；不验证当前产品，按需手跑。
     # 桥面契约（#115 教训）：JS 点名的每个桥方法，原生必须有
     # @JavascriptInterface。WebView 漏注解是静默失败，mock 夹具还会
     # 自带假实现把问题盖住——只有静态对表能兜住。

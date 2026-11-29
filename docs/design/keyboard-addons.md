@@ -292,7 +292,6 @@ layout.json      {"formatVersion":3,"id","inputMode","rows","alts"}
   `package.formatVersion: 3` 的 policy 由生成器直接出 v3 zip，不再需要
   deployer 现场。
 
-生成方案保留大写 `X` 作为点选码前缀：除了 speller 字母表，recognizer 的
-大写英文规则也须排除起始 `X`，否则 `Xni'gao` 会被整串当作英文，无法继续
-选择下一音节。内置方案保持原规则；生成规则版本递增会使已有 `.gen` 失效，
-用户再次选用时自动重建。
+字母投影只处理字符串分组。四行键盘里的直出键是对象，不得先转成
+`[object Object]` 再参与投影，否则其中的字母会覆盖原映射，导致音节
+选择、常用语和动态词等前端查表与真实引擎不一致。

@@ -87,7 +87,7 @@ python3 scripts/generate-keyboard-data.py --check    # 键位图与 schema 一�
 python3 scripts/generate-phrase-initials.py --check  # 常用语默认输入码表
 node scripts/verify/mock_bridge_tests.js     # 键盘桥接功能套件
 node scripts/verify/mock_settings_tests.js   # 设置页调用面
-bash scripts/verify/mock_baseline_tests.sh   # 旧代键盘基线钉数（漂移即红）
+bash scripts/verify/mock_baseline_tests.sh   # 仅修改测试框架兼容性时按需跑，不进日常门禁
 node scripts/verify/bridge_surface_check.js  # 桥面契约：JS 点名的方法原生必须暴露
 ANDROID_HOME=… ./gradlew testDebugUnitTest   # 应用 JVM 套件（direct/play 两 flavor）
 ./gradlew --settings-file spikes/native-engine-smoke/settings.gradle.kts \
