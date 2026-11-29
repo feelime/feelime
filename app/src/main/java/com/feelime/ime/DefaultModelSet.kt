@@ -1,20 +1,23 @@
 package com.feelime.ime
 
-/** 默认方案的三件模型（流式识别、整句纠错、标点）在设置页作为一个整体出现：
+/** 标准引擎的三件模型（流式识别、整句纠错、标点）在设置页作为一个整体出现：
  *  一张卡片、点一次下载、一个总进度。清单、安装目录、安装记录、下载地址都
  *  不动——已经下过其中几个的人只补缺的，旧版本照旧认得原来的目录。
  *
  *  没有做成字面的 ZIP（用户 2026-11-23 提的是「打成一个 zip 包，一次下载，
  *  超过 100M 分片，用户无感，UI 简化」）：这 7 个文件没有一个超过 100MB，
  *  分片用不上；整包要多占一份解压空间，坏一卷整套重下，还要迁移旧安装。
- *  用户能感知到的三件事（一次点击、一个进度、一张卡片）这里都有。 */
+ *  用户能感知到的三件事（一次点击、一个进度、一张卡片）这里都有。
+ *
+ *  [members] 按当前识别模式裁剪：只流式就只列流式，只整句就只列整句 + 标点，
+ *  小内存设备不用下载用不到的模型（issue #124）。 */
 object DefaultModelSet {
     /** 设置页 state.models 里这一张卡片的 id；桥面的下载/删除也认它。 */
     const val ID = "default-set"
 
-    /** 成员按 role 找（默认方案的三个 role，顺序即下载顺序），id 不在这里再写一遍。 */
-    fun members(manifest: ModelManifest): List<ModelSpec> =
-        AsrEngineKind.ROLES.mapNotNull(manifest::byRole)
+    /** 成员按 role 找（标准引擎的三个 role，顺序即下载顺序），按 [mode] 裁剪。 */
+    fun members(manifest: ModelManifest, mode: AsrRecognitionMode = AsrRecognitionMode.TWO_PASS): List<ModelSpec> =
+        AsrEngineKind.DEFAULT.rolesFor(mode).mapNotNull(manifest::byRole)
 
     /** 这一件要不要走网络：随包带的和已下载的跳过。 */
     fun needsDownload(state: ModelStore.State): Boolean =
@@ -54,4 +57,20 @@ object DefaultModelSet {
             downloadBytes = members.filter { needsDownload(it.second) }.sumOf { it.first.totalDownloadBytes },
         )
     }
+}
+
+/** X-ASR 引擎（issue #124）的两件模型（流式 + 整句）在设置页作为一张
+ *  卡片。下载/删除/进度逻辑与 [DefaultModelSet] 共用，只有成员、id 和标题
+ *  不同；X-ASR 自带标点，没有标点这一件。 */
+object XasrModelSet {
+    /** 设置页 state.models 里这一张卡片的 id。 */
+    const val ID = "xasr-set"
+
+    fun members(manifest: ModelManifest, mode: AsrRecognitionMode = AsrRecognitionMode.TWO_PASS): List<ModelSpec> =
+        AsrEngineKind.XASR.rolesFor(mode).mapNotNull(manifest::byRole)
+
+    fun needsDownload(state: ModelStore.State): Boolean = DefaultModelSet.needsDownload(state)
+
+    fun summarize(members: List<Pair<ModelSpec, ModelStore.State>>): DefaultModelSet.Summary =
+        DefaultModelSet.summarize(members)
 }

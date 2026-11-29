@@ -86,68 +86,100 @@
       "title": "中英标点恢复"
     },
     {
-      "id": "cyime-zh-en",
-      "role": "asr-cyime",
-      "version": "cyime-1.15.104",
+      "id": "x-asr-streaming-zh-en",
+      "role": "asr-xasr-streaming",
+      "version": "2026-06-05",
       "importable": false,
       "files": [
         {
-          "path": "cyime/paraformer-encoder.int8.onnx",
-          "downloadPath": "paraformer-encoder.int8.onnx.gz",
+          "path": "xasr-streaming/encoder.int8.onnx",
+          "downloadPath": "encoder.int8.onnx.gz",
           "gunzip": true,
-          "downloadSha256": "2d6655dbc431e505aae99ccb47ac582bb647aa85583f1e83ad44564de1253aaf",
-          "downloadBytes": 152077746,
+          "downloadSha256": "a248de8b743b74da7265ff3781c1262cb04eafa416dfcd965984117ef2416f1d",
+          "downloadBytes": 116775490,
           "downloadParts": 2,
-          "sha256": "81a70226a8934e6ed92aa1d4fc486b428b5398e2f2619ed4897b7294cab90e9a",
-          "bytes": 165462184
+          "sha256": "732981dbfc00a14e376d4b1eb78c48ff35f95f80484513c64f23ed167d78c836",
+          "bytes": 155276576
         },
         {
-          "path": "cyime/paraformer-decoder.int8.onnx",
-          "downloadPath": "paraformer-decoder.int8.onnx",
-          "sha256": "f3cca9f77bb9d93c8fcbfb63ae617b6b1ee96818df3aa3b151c40658fe38594f",
-          "bytes": 71664561
-        },
-        {
-          "path": "cyime/paraformer-tokens.txt",
-          "downloadPath": "paraformer-tokens.txt",
-          "sha256": "59aba8873a2ed1e122c25fee421e25f283b63290efbde85c1f01a853d83cb6e6",
-          "bytes": 75756
-        },
-        {
-          "path": "cyime/xasr-encoder.int8.onnx",
-          "downloadPath": "xasr-encoder.int8.onnx.gz",
-          "gunzip": true,
-          "downloadSha256": "3d25521b161ac9181621ece455124d462e58332699d52d013e0ab670f05fdd12",
-          "downloadBytes": 119818710,
-          "downloadParts": 2,
-          "sha256": "7f6aa62056efd8af9da13e0faa81cd3f284d2fb2e3b63de56fd2dfd3450910dc",
-          "bytes": 161015713
-        },
-        {
-          "path": "cyime/xasr-decoder.onnx",
-          "downloadPath": "xasr-decoder.onnx",
-          "sha256": "72f47405d3c1033bebccbef82f90071e7b4ba3e71b9c986f2b74244b25723aed",
+          "path": "xasr-streaming/decoder.onnx",
+          "downloadPath": "decoder.onnx",
+          "sha256": "fd2ac10c5936a1411f7a68e669e8cfec882b17791dd2ca44ab9baf69bb8ab855",
           "bytes": 11309084
         },
         {
-          "path": "cyime/xasr-joiner.int8.onnx",
-          "downloadPath": "xasr-joiner.int8.onnx",
-          "sha256": "aedb7fa697b2ab43f20499826fff7c997eea7d67db77be97769aeeeb726e63b3",
+          "path": "xasr-streaming/joiner.int8.onnx",
+          "downloadPath": "joiner.int8.onnx",
+          "sha256": "82e88dad29301e29144565cd3b7347fa163f07ddb30ea60346b7c4c536adf4ba",
           "bytes": 2581422
         },
         {
-          "path": "cyime/xasr-tokens.txt",
-          "downloadPath": "xasr-tokens.txt",
-          "sha256": "b818a60878b9aae978cbb8ad594acbd403d76d1af2e31ef4197c84e2dbdba27c",
-          "bytes": 58806
+          "path": "xasr-streaming/tokens.txt",
+          "downloadPath": "tokens.txt",
+          "sha256": "ad0df596d9cc60c90795409549ccf7d1c4f901bdc060dd6b2b067d9ef2fddfaf",
+          "bytes": 59240
+        },
+        {
+          "path": "xasr-streaming/bpe.model",
+          "downloadPath": "bpe.model",
+          "sha256": "f3858eb428e082d7e89f13b0711c7a2ce195fa98dd5b80879645d346fb3e01e7",
+          "bytes": 359499
         }
       ],
       "sources": {
-        "gitee": "https://gitee.com/feelime/distribution/releases/download/asr-cyime-zh-en/",
-        "github": "https://github.com/feelime/distribution/releases/download/asr-cyime-zh-en/",
-        "ghproxy": "https://gh-proxy.com/https://github.com/feelime/distribution/releases/download/asr-cyime-zh-en/"
+        "gitee": "https://gitee.com/feelime/distribution/releases/download/asr-xasr-streaming/",
+        "github": "https://github.com/feelime/distribution/releases/download/asr-xasr-streaming/",
+        "ghproxy": "https://gh-proxy.com/https://github.com/feelime/distribution/releases/download/asr-xasr-streaming/"
       },
-      "title": "CyIME 语音模型整套"
+      "title": "新方案流式识别（X-ASR 中英）"
+    },
+    {
+      "id": "x-asr-offline-zh-en",
+      "role": "asr-xasr-final",
+      "version": "2026-06-03",
+      "importable": false,
+      "files": [
+        {
+          "path": "xasr-final/encoder-epoch-99-avg-1.int8.onnx",
+          "downloadPath": "encoder-epoch-99-avg-1.int8.onnx.gz",
+          "gunzip": true,
+          "downloadSha256": "b68f1c5ca13dbe72b1f3d5b2660597ecff363ab1133d63f2237cfe29c1114676",
+          "downloadBytes": 120211023,
+          "downloadParts": 2,
+          "sha256": "fea6a8d0066b327401b603a7deff24e685379f523771bafd5127aa572018951c",
+          "bytes": 161015628
+        },
+        {
+          "path": "xasr-final/decoder-epoch-99-avg-1.onnx",
+          "downloadPath": "decoder-epoch-99-avg-1.onnx",
+          "sha256": "fd2ac10c5936a1411f7a68e669e8cfec882b17791dd2ca44ab9baf69bb8ab855",
+          "bytes": 11309084
+        },
+        {
+          "path": "xasr-final/joiner-epoch-99-avg-1.int8.onnx",
+          "downloadPath": "joiner-epoch-99-avg-1.int8.onnx",
+          "sha256": "82e88dad29301e29144565cd3b7347fa163f07ddb30ea60346b7c4c536adf4ba",
+          "bytes": 2581422
+        },
+        {
+          "path": "xasr-final/tokens.txt",
+          "downloadPath": "tokens.txt",
+          "sha256": "ad0df596d9cc60c90795409549ccf7d1c4f901bdc060dd6b2b067d9ef2fddfaf",
+          "bytes": 59240
+        },
+        {
+          "path": "xasr-final/bpe.model",
+          "downloadPath": "bpe.model",
+          "sha256": "f3858eb428e082d7e89f13b0711c7a2ce195fa98dd5b80879645d346fb3e01e7",
+          "bytes": 359499
+        }
+      ],
+      "sources": {
+        "gitee": "https://gitee.com/feelime/distribution/releases/download/asr-xasr-final/",
+        "github": "https://github.com/feelime/distribution/releases/download/asr-xasr-final/",
+        "ghproxy": "https://gh-proxy.com/https://github.com/feelime/distribution/releases/download/asr-xasr-final/"
+      },
+      "title": "新方案整句识别（X-ASR 中英）"
     }
   ]
 }

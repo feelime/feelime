@@ -1,30 +1,66 @@
 package com.feelime.ime
 
-/** Which recognizers a recording runs. DEFAULT is the shipped chain
+/** Which models a recording runs. DEFAULT is the shipped chain
  *  (streaming Zipformer preview with hotwords → Paraformer full-sentence
- *  correction → punctuation model). CYIME (issue #120) swaps the whole set
- *  for CyIME's: silero-VAD segmentation, a streaming Paraformer preview and
- *  the offline X-ASR transducer as the finalizer, which punctuates itself -
- *  no hotwords, no punctuation model. Kept as a parallel engine so the two
- *  can be compared on real speech. */
+ *  correction → punctuation model). XASR (issue #124) swaps in the
+ *  open-source X-ASR pair: a streaming Zipformer2-transducer preview and the
+ *  offline X-ASR transducer as the finalizer. Both are zh/en bilingual and
+ *  carry hotwords - the streaming pass biases them (modified_beam_search) and
+ *  the offline pass keeps them via selectFinalText; the finalizer punctuates
+ *  itself, so XASR has no punctuation model. */
 enum class AsrEngineKind(val value: String) {
     DEFAULT("default"),
-    CYIME("cyime");
+    XASR("xasr");
+
+    val streamingRole: String get() = if (this == XASR) "asr-xasr-streaming" else "asr-streaming"
+    val finalRole: String get() = if (this == XASR) "asr-xasr-final" else "asr-final"
+    val punctuationRole: String? get() = if (this == XASR) null else "punctuation"
+
+    /** The roles a recording of this engine loads under [mode]. */
+    fun rolesFor(mode: AsrRecognitionMode): List<String> = buildList {
+        if (mode.usesStreaming) add(streamingRole)
+        if (mode.usesFinal) {
+            add(finalRole)
+            punctuationRole?.let(::add)
+        }
+    }
 
     companion object {
-        const val CYIME_ROLE = "asr-cyime"
-        val ROLES = listOf("asr-streaming", "asr-final", "punctuation")
+        /** DEFAULT's three roles, for the DefaultModelSet card. */
+        val DEFAULT_ROLES = listOf("asr-streaming", "asr-final", "punctuation")
 
-        fun fromValue(value: String?): AsrEngineKind = entries.firstOrNull { it.value == value } ?: DEFAULT
+        fun fromValue(value: String?): AsrEngineKind = when (value) {
+            // "cyime" is issue #120's old value, migrated to XASR.
+            "xasr", "cyime" -> XASR
+            else -> DEFAULT
+        }
+    }
+}
+
+/** How a recording runs, orthogonal to the engine: two-pass (streaming
+ *  preview + whole-sentence final pass), streaming-only, or final-only. The
+ *  last two let low-memory devices load a single model instead of both. */
+enum class AsrRecognitionMode(val value: String) {
+    TWO_PASS("two_pass"),
+    STREAMING_ONLY("streaming_only"),
+    FINAL_ONLY("final_only");
+
+    val usesStreaming: Boolean get() = this != FINAL_ONLY
+    val usesFinal: Boolean get() = this != STREAMING_ONLY
+
+    companion object {
+        fun fromValue(value: String?): AsrRecognitionMode =
+            entries.firstOrNull { it.value == value } ?: TWO_PASS
     }
 }
 
 /** One immutable model choice for an entire recording. A downloaded optional
- * role becoming available, backend switch, or manifest revision invalidates
- * the cached recognizer chain before the next recording starts. */
+ * role becoming available, backend switch, mode change, or manifest revision
+ * invalidates the cached recognizer chain before the next recording starts. */
 internal data class AsrModelSnapshot(
     val backend: ModelBackend,
     val engine: AsrEngineKind,
+    val mode: AsrRecognitionMode,
     val roles: List<Role>,
 ) {
     data class Role(
@@ -37,17 +73,18 @@ internal data class AsrModelSnapshot(
 
     fun sourceFor(role: String): ModelSource? = roles.firstOrNull { it.name == role }?.source
 
-    /** The engine this recording can actually run: a selected CyIME set that
-     *  is not installed falls back to DEFAULT (voice must keep working). */
+    /** The engine this recording can actually run: a selected XASR set that
+     *  is missing any role it needs falls back to DEFAULT (voice must keep
+     *  working). */
     fun effectiveEngine(): AsrEngineKind {
-        if (engine == AsrEngineKind.CYIME && sourceFor(AsrEngineKind.CYIME_ROLE) == null) {
+        if (engine == AsrEngineKind.XASR && engine.rolesFor(mode).any { sourceFor(it) == null }) {
             return AsrEngineKind.DEFAULT
         }
         return engine
     }
 
     /** The snapshot a chain built from this one is cached as, where [loaded]
-     *  is the engine that really came up. A CyIME set that failed to load is
+     *  is the engine that really came up. A XASR set that failed to load is
      *  not cached under its own selection: the next recording retries it, so
      *  switching away and back, or a re-download, needs no other signal. A set
      *  that is merely not installed is cached as selected - there is nothing
@@ -58,22 +95,31 @@ internal data class AsrModelSnapshot(
      *  capture might already list a model installed while the chain loaded. */
     fun cachedAs(loaded: AsrEngineKind): AsrModelSnapshot =
         if (loaded == effectiveEngine()) this
-        else AsrModelSnapshot(backend, AsrEngineKind.DEFAULT, roles.filter { it.name in AsrEngineKind.ROLES })
+        else AsrModelSnapshot(
+            backend, AsrEngineKind.DEFAULT, mode,
+            roles.filter { it.name in AsrEngineKind.DEFAULT.rolesFor(mode) },
+        )
 
     companion object {
         fun capture(
             backend: ModelBackend,
             manifest: ModelManifest,
             engine: AsrEngineKind = AsrEngineKind.DEFAULT,
+            mode: AsrRecognitionMode = AsrRecognitionMode.TWO_PASS,
             sourceFor: (String) -> ModelSource?,
         ): AsrModelSnapshot {
-            // DEFAULT never touches the CyIME role: capturing it would
-            // invalidate the warm chain whenever it is installed/removed.
-            // CYIME captures both sets because it may fall back to DEFAULT.
-            val names = if (engine == AsrEngineKind.CYIME) AsrEngineKind.ROLES + AsrEngineKind.CYIME_ROLE else AsrEngineKind.ROLES
+            // DEFAULT never touches the XASR roles: capturing them would
+            // invalidate the warm chain whenever they are installed/removed.
+            // XASR captures both sets because it may fall back to DEFAULT.
+            val names = if (engine == AsrEngineKind.XASR) {
+                (AsrEngineKind.DEFAULT.rolesFor(mode) + AsrEngineKind.XASR.rolesFor(mode)).distinct()
+            } else {
+                AsrEngineKind.DEFAULT.rolesFor(mode)
+            }
             return AsrModelSnapshot(
                 backend,
                 engine,
+                mode,
                 names.map { name ->
                     val spec = manifest.byRole(name)
                     Role(name, sourceFor(name), spec?.id, spec?.version, spec?.files?.toList().orEmpty())

@@ -766,11 +766,11 @@ class SettingsBridge(
     @Volatile private var closed = false
     private var modelDownloadNetwork: ModelDownloadNetwork? = null
 
-    /** 一次「整套下载」（[DefaultModelSet]）：还没开跑的成员、总进度、贯穿
-     *  整轮的会话。已下完的成员按各自的下载大小计入 doneBytes，页面只看到
-     *  一个进度条。流量确认只做一次；中途换网由 [ModelDownloadNetwork.check]
-     *  拦下整轮（见 finishModelDownload）。 */
-    private class ModelSetDownload(val queue: ArrayDeque<ModelSpec>, val totalBytes: Long, val session: ModelDownloadNetwork) {
+    /** 一次「整套下载」（[DefaultModelSet] / [XasrModelSet]）：还没开跑的
+     *  成员、总进度、贯穿整轮的会话。已下完的成员按各自的下载大小计入
+     *  doneBytes，页面只看到一个进度条。流量确认只做一次；中途换网由
+     *  [ModelDownloadNetwork.check] 拦下整轮（见 finishModelDownload）。 */
+    private class ModelSetDownload(val id: String, val queue: ArrayDeque<ModelSpec>, val totalBytes: Long, val session: ModelDownloadNetwork) {
         var doneBytes = 0L
     }
     private var modelSetDownload: ModelSetDownload? = null
@@ -787,13 +787,13 @@ class SettingsBridge(
         }
     }
 
-    /** The engine records a CyIME load failure, or which engine the last
+    /** The engine records a XASR load failure, or which engine the last
      *  recording really ran, from the ASR worker while this page may be open
      *  elsewhere (its own input test): re-push, so the engine hint, the
      *  "last recording used" line and the hotwords field say which engine is
      *  in effect when the user navigates back within the page. */
     private val asrStateListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-        if (key == AsrSettings.KEY_CYIME_LOAD_FAILURE || key == AsrSettings.KEY_LAST_ENGINE) {
+        if (key == AsrSettings.KEY_ENGINE_LOAD_FAILURE || key == AsrSettings.KEY_LAST_ENGINE) {
             if (!closed) pushState()
         }
     }
@@ -1079,15 +1079,17 @@ class SettingsBridge(
                 .put("itn", asrPrefs().getBoolean(AsrSettings.KEY_ITN, false))
                 .put("idleUnload", asrPrefs().getBoolean(AsrSettings.KEY_IDLE_UNLOAD, false))
                 .put("hotwords", asrPrefs().getString(AsrSettings.KEY_HOTWORDS, "") ?: "")
-                // engine = saved choice; engineReady = the CyIME set's model
-                // files are present (the same lookup AsrModelSnapshot
+                // engine = saved choice; mode = how a recording runs (which
+                // models to load). engineReady = every XASR role the mode
+                // needs is present (the same lookup AsrModelSnapshot
                 // .effectiveEngine() uses to decide the fallback);
                 // engineLoadFailed = they are present but the engine fell
                 // back to DEFAULT at load (AsrEngine records it). Together
                 // they say which engine the next recording really runs.
                 .put("engine", AsrEngineKind.fromValue(asrPrefs().getString(AsrSettings.KEY_ENGINE, null)).value)
-                .put("engineReady", modelStore.sourceFor(AsrEngineKind.CYIME_ROLE) != null)
-                .put("engineLoadFailed", asrPrefs().contains(AsrSettings.KEY_CYIME_LOAD_FAILURE))
+                .put("mode", currentAsrMode().value)
+                .put("engineReady", AsrEngineKind.XASR.rolesFor(currentAsrMode()).all { modelStore.sourceFor(it) != null })
+                .put("engineLoadFailed", asrPrefs().contains(AsrSettings.KEY_ENGINE_LOAD_FAILURE))
                 // lastEngine / lastEngineAt = the engine the last recording
                 // really ran and when it started listening (AsrEngine notes
                 // them together; lastEngineAt 0 = no recording yet). A switch
@@ -1136,15 +1138,20 @@ class SettingsBridge(
     }
 
     private fun modelsJson(): JSONArray = JSONArray().apply {
-        val members = DefaultModelSet.members(modelStore.manifest())
-        val memberIds = members.map { it.id }.toSet()
-        var setEmitted = false
+        // 标准引擎与 X-ASR 引擎各自合成一张卡片，排在第一个成员原来的位置；
+        // 成员按当前识别模式裁剪（只流式/只整句不用下载整套）。
+        val mode = currentAsrMode()
+        val sets = listOf(
+            DefaultModelSet.ID to DefaultModelSet.members(modelStore.manifest(), mode),
+            XasrModelSet.ID to XasrModelSet.members(modelStore.manifest(), mode),
+        )
+        val idToSet = sets.flatMap { (setId, members) -> members.map { it.id to setId } }.toMap()
+        val emitted = mutableSetOf<String>()
         for (model in modelStore.manifest().models) {
-            // 默认方案的三件合成一张卡片，排在第一个成员原来的位置。
-            if (model.id in memberIds) {
-                if (setEmitted) continue
-                setEmitted = true
-                put(defaultSetJson(members))
+            val setId = idToSet[model.id]
+            if (setId != null) {
+                if (!emitted.add(setId)) continue
+                put(setJson(setId, modelSetTitle(setId), sets.first { it.first == setId }.second))
                 continue
             }
             put(modelJson(model, modelStore.state(model)))
@@ -1171,12 +1178,12 @@ class SettingsBridge(
             })
     }
 
-    private fun defaultSetJson(members: List<ModelSpec>): JSONObject {
+    private fun setJson(id: String, title: String, members: List<ModelSpec>): JSONObject {
         val states = members.map { it to modelStore.state(it) }
         val summary = DefaultModelSet.summarize(states)
         // 整轮下载失败记在整套名下；单件导入失败记在那一件名下，卡片也要看
         // 到（errorMember 指明是哪一件，页面在文案前点名）。
-        var error = modelStore.lastDownloadError(DefaultModelSet.ID)
+        var error = modelStore.lastDownloadError(id)
         var errorMember: ModelSpec? = null
         if (error == null) {
             errorMember = members.firstOrNull { modelStore.lastDownloadError(it.id) != null }
@@ -1185,14 +1192,14 @@ class SettingsBridge(
                 !DefaultModelSet.needsDownload(modelStore.state(it)) && modelStore.lastDownloadError(it.id) == null
             }
         ) {
-            // 整轮下载失败后，用户靠「导入单个模型」把缺的补齐了：三件都好、
-            // 成员也没有失败记录，整套名下的旧错误就没有意义了，顺手清掉。
-            modelStore.clearDownloadError(DefaultModelSet.ID)
+            // 整轮下载失败后，用户靠「导入单个模型」把缺的补齐了：成员都好、
+            // 也没有失败记录，整套名下的旧错误就没有意义了，顺手清掉。
+            modelStore.clearDownloadError(id)
             error = null
         }
         return JSONObject()
-            .put("id", DefaultModelSet.ID)
-            .put("title", defaultSetTitle())
+            .put("id", id)
+            .put("title", title)
             .put("sizeBytes", summary.sizeBytes)
             .put("downloadBytes", summary.downloadBytes)
             .put("importable", members.any { it.importable })
@@ -1206,15 +1213,21 @@ class SettingsBridge(
             })
     }
 
-    private fun defaultSetTitle() = t(context,
-        "默认方案语音模型（流式识别 + 整句纠错 + 标点）",
-        "Default plan speech models (streaming + sentence correction + punctuation)")
+    private fun modelSetTitle(id: String): String = when (id) {
+        DefaultModelSet.ID -> t(context,
+            "标准引擎语音模型（流式识别 + 整句纠错 + 标点）",
+            "Standard engine speech models (streaming + sentence correction + punctuation)")
+        XasrModelSet.ID -> t(context,
+            "X-ASR 引擎语音模型（X-ASR 流式 + 整句）",
+            "X-ASR engine speech models (X-ASR streaming + sentence)")
+        else -> ""
+    }
 
     private fun modelTitle(model: ModelSpec): String = when (model.id) {
         "streaming-zipformer-bilingual-zh-en" -> t(context, "流式语音识别（中英）", "Streaming speech recognition (Chinese/English)")
         "paraformer-zh-small" -> t(context, "整句纠错识别", "Full-sentence correction")
-        "cyime-zh-en" -> t(context, "新方案语音模型（流式 Paraformer + X-ASR 整句）",
-            "New plan speech models (streaming Paraformer + X-ASR)")
+        "x-asr-streaming-zh-en" -> t(context, "X-ASR 引擎流式识别（X-ASR 中英）", "X-ASR engine streaming recognition (X-ASR zh/en)")
+        "x-asr-offline-zh-en" -> t(context, "X-ASR 引擎整句识别（X-ASR 中英）", "X-ASR engine sentence recognition (X-ASR zh/en)")
         "offline-punct-zh-en",
         "online-punct-en" -> t(context, "中英标点恢复", "Chinese-English punctuation restoration") // Keep old downloaded manifests readable during migration.
         else -> model.title
@@ -1277,6 +1290,9 @@ class SettingsBridge(
 
     private fun asrPrefs() = context.getSharedPreferences(AsrSettings.PREFS, Context.MODE_PRIVATE)
 
+    private fun currentAsrMode(): AsrRecognitionMode =
+        AsrRecognitionMode.fromValue(asrPrefs().getString(AsrSettings.KEY_RECOGNITION_MODE, null))
+
     private fun networkDecision(): NetworkDownloadDecision {
         val manager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
             ?: return NetworkDownloadDecision.NO_NETWORK
@@ -1323,7 +1339,7 @@ class SettingsBridge(
         val listener = object : ModelStore.Listener {
             override fun onProgress(modelId: String, doneBytes: Long, totalBytes: Long) {
                 // 整套只有一个进度条：已下完成员的字节 + 这一件的进度，事件里点名这一件。
-                if (set != null) pushModelProgress(DefaultModelSet.ID, set.doneBytes + doneBytes, set.totalBytes, modelTitle(model))
+                if (set != null) pushModelProgress(set.id, set.doneBytes + doneBytes, set.totalBytes, modelTitle(model))
                 else modelListener.onProgress(modelId, doneBytes, totalBytes)
             }
 
@@ -1339,13 +1355,13 @@ class SettingsBridge(
                 pushState()
                 // 整套：这一件一开跑就先把名字发出去（lastPercent 此刻是 -1，必发），
                 // 页面不会拿上一件的进度撑到这一件的第一个字节。
-                if (set != null) pushModelProgress(DefaultModelSet.ID, set.doneBytes, set.totalBytes, modelTitle(model))
+                if (set != null) pushModelProgress(set.id, set.doneBytes, set.totalBytes, modelTitle(model))
             }
         } finally {
             if (!accepted) {
                 endModelDownload(session, set)
                 // 整套开跑时撞上别的模型正在导入（单件路径原来只是静默不动）。
-                if (set != null) pushModelError(DefaultModelSet.ID, "MODEL_IMPORT_BUSY")
+                if (set != null) pushModelError(set.id, "MODEL_IMPORT_BUSY")
             }
         }
     }
@@ -1362,7 +1378,7 @@ class SettingsBridge(
     ): Unit = synchronized(lifecycleLock) {
         val changed = runCatching { session.check() }.isFailure
         val cancelled = session.cancelledByUser
-        val reportId = if (set != null) DefaultModelSet.ID else model.id
+        val reportId = if (set != null) set.id else model.id
         if (set != null && modelSetDownload === set && !cancelled && !changed && error == null &&
             state == ModelStore.State.INSTALLED
         ) {
@@ -1390,24 +1406,24 @@ class SettingsBridge(
     }
 
     /** 整套下载开跑：按当下还缺的成员排队（已经下好的不重下）。 */
-    private fun startModelSetDownload(allowMetered: Boolean): Unit = synchronized(lifecycleLock) {
+    private fun startModelSetDownload(setId: String, allowMetered: Boolean): Unit = synchronized(lifecycleLock) {
         if (closed || modelDownloadNetwork != null) return
-        val queue = modelSetQueue()
+        val queue = modelSetQueue(setId)
         if (queue.isEmpty()) {
             pushState()
             return
         }
-        val session = openDownloadSession(DefaultModelSet.ID, allowMetered) ?: return
-        val set = ModelSetDownload(ArrayDeque(queue), queue.sumOf { it.totalDownloadBytes }, session)
+        val session = openDownloadSession(setId, allowMetered) ?: return
+        val set = ModelSetDownload(setId, ArrayDeque(queue), queue.sumOf { it.totalDownloadBytes }, session)
         modelSetDownload = set
-        modelStore.clearDownloadError(DefaultModelSet.ID)
+        modelStore.clearDownloadError(setId)
         startModelDownload(set.queue.removeFirst(), set = set)
     }
 
     /** 用户点「下载」并过了流量确认之后开跑：整套 id 走整套，其余按单件。 */
     private fun startRequestedDownload(id: String, allowMetered: Boolean) {
-        if (id == DefaultModelSet.ID) {
-            startModelSetDownload(allowMetered)
+        if (isModelSet(id)) {
+            startModelSetDownload(id, allowMetered)
             return
         }
         val model = modelStore.manifest().models.firstOrNull { it.id == id } ?: return
@@ -1416,18 +1432,24 @@ class SettingsBridge(
 
     /** 流量确认卡上的名字和字节数：整套 = 还缺的成员合计。 */
     private fun downloadRequest(id: String): ModelDownloadRequest? {
-        if (id != DefaultModelSet.ID) {
+        if (!isModelSet(id)) {
             return modelStore.manifest().models.firstOrNull { it.id == id }?.let { modelRequest(it) }
         }
-        val pending = modelSetQueue()
+        val pending = modelSetQueue(id)
         if (pending.isEmpty()) return null
-        return ModelDownloadRequest(DefaultModelSet.ID, defaultSetTitle(), pending.sumOf { it.totalDownloadBytes })
+        return ModelDownloadRequest(id, modelSetTitle(id), pending.sumOf { it.totalDownloadBytes })
     }
+
+    private fun isModelSet(id: String): Boolean = id == DefaultModelSet.ID || id == XasrModelSet.ID
 
     /** 整套还要走一遍下载的成员：没装好的，加上带着失败记录的（比如单个
      *  成员导入失败后点卡片上的「重新下载」）——download 会逐文件复核、重写
      *  安装记录并清掉旧错误，和单张卡片的「重新下载」做的是同一件事。 */
-    private fun modelSetQueue(): List<ModelSpec> = DefaultModelSet.members(modelStore.manifest()).filter {
+    private fun modelSetQueue(setId: String): List<ModelSpec> = when (setId) {
+        DefaultModelSet.ID -> DefaultModelSet.members(modelStore.manifest(), currentAsrMode())
+        XasrModelSet.ID -> XasrModelSet.members(modelStore.manifest(), currentAsrMode())
+        else -> emptyList()
+    }.filter {
         DefaultModelSet.needsDownload(modelStore.state(it)) || modelStore.lastDownloadError(it.id) != null
     }
 
@@ -1586,7 +1608,7 @@ class SettingsBridge(
     private fun modelStoreSpeedRunning(): Boolean = modelStore.speedTestInFlight()
 
     /** 双拼方案切换（docs/design/double-pinyin.md §2）：落盘偏好并广播，
-     * IME 在当前双拼会话上换 schema 重建；hello 会把新方案推给键盘。 */
+     * IME 在当前双拼会话上换 schema 重建；hello 会把 X-ASR 引擎推给键盘。 */
     @JavascriptInterface
     fun setDoublePinyinScheme(value: String, token: String) = guarded(token) {
         if (!com.feelime.ime.engine.DoublePinyinScheme.set(context, value)) {
@@ -3051,10 +3073,11 @@ class SettingsBridge(
 
     @JavascriptInterface
     fun downloadModel(id: String, token: String) = guarded(token) {
-        // 整套 id（DefaultModelSet.ID）也走这里：按还缺的成员合计确认流量。
-        // 没什么可下时也推一次状态：三件都好后卡片上残留的整套错误在这时清掉。
+        // 整套 id（DefaultModelSet.ID / XasrModelSet.ID）也走这里：按还缺的
+        // 成员合计确认流量。没什么可下时也推一次状态：成员都好后卡片上残留的
+        // 整套错误在这时清掉。
         val request = downloadRequest(id) ?: run {
-            if (id == DefaultModelSet.ID) pushState()
+            if (isModelSet(id)) pushState()
             return@guarded
         }
         val result = modelDownloadGate.request(request, networkDecision())
@@ -3081,7 +3104,7 @@ class SettingsBridge(
         val model = modelStore.manifest().models.firstOrNull { it.id == id }
         when {
             // 整套没有「一包导入」：页面让用户挑单个成员导入。
-            id == DefaultModelSet.ID -> pushModelError(id, "MODEL_IMPORT_FAILED", IMPORT_NOT_OFFERED)
+            isModelSet(id) -> pushModelError(id, "MODEL_IMPORT_FAILED", IMPORT_NOT_OFFERED)
             model == null -> pushModelError(id, "MODEL_IMPORT_FAILED", "未知模型")
             !model.importable -> pushModelError(id, "MODEL_IMPORT_FAILED", IMPORT_NOT_OFFERED)
             else -> host.openModelDocument(id)
@@ -3560,9 +3583,12 @@ class SettingsBridge(
 
     @JavascriptInterface
     fun deleteModel(id: String, token: String) = guarded(token) {
-        // 整套卡片的「删除」= 三个成员一起删。
-        val models = if (id == DefaultModelSet.ID) DefaultModelSet.members(modelStore.manifest())
-            else listOfNotNull(modelStore.manifest().models.firstOrNull { it.id == id })
+        // 整套卡片的「删除」= 成员一起删。
+        val models = when {
+            id == DefaultModelSet.ID -> DefaultModelSet.members(modelStore.manifest(), currentAsrMode())
+            id == XasrModelSet.ID -> XasrModelSet.members(modelStore.manifest(), currentAsrMode())
+            else -> listOfNotNull(modelStore.manifest().models.firstOrNull { it.id == id })
+        }
         if (models.isEmpty()) return@guarded
         synchronized(lifecycleLock) {
             // 整套正在下的时候删除（删整套或其中一件）：整轮停下。否则队列里
@@ -3598,14 +3624,23 @@ class SettingsBridge(
         pushState()
     }
 
-    /** 识别引擎选择（#120）：只认已知取值，未知值按 default 落盘；
+    /** 识别引擎选择（#124）：只认已知取值，未知值按 default 落盘；
      * 模型未装时引擎侧自行回落（AsrModelSnapshot.effectiveEngine）。 */
     @JavascriptInterface
     fun setAsrEngine(value: String, token: String) = guarded(token) {
         asrPrefs().edit()
             .putString(AsrSettings.KEY_ENGINE, AsrEngineKind.fromValue(value).value)
             // A fresh choice gets a fresh attempt; a later load failure records itself again.
-            .remove(AsrSettings.KEY_CYIME_LOAD_FAILURE)
+            .remove(AsrSettings.KEY_ENGINE_LOAD_FAILURE)
+            .commit()
+        pushState()
+    }
+
+    /** 识别模式选择（#124）：两段式 / 只流式 / 只整句，只认已知取值。 */
+    @JavascriptInterface
+    fun setAsrRecognitionMode(value: String, token: String) = guarded(token) {
+        asrPrefs().edit()
+            .putString(AsrSettings.KEY_RECOGNITION_MODE, AsrRecognitionMode.fromValue(value).value)
             .commit()
         pushState()
     }

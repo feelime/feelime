@@ -41,16 +41,15 @@ commons-io 2.20.0、commons-lang3 3.18.0（均为 Apache-2.0）。对应许可�
 NOTICE、上游来源和产物 SHA-256 随源码保存于 third_party/model-archive.json
 与 third_party/licenses/。
 
-可选下载的「新方案」语音模型（设置页「语音识别引擎」的新方案所用；中英
-流式 Paraformer 与 X-ASR 整句识别，均为 int8 导出，Apache-2.0）分别来自
-k2-fsa/csukuangfj 的
-sherpa-onnx-streaming-paraformer-bilingual-zh-en 与 Gilgamesh-J/X-ASR，
-均经 k2-fsa/sherpa-onnx 模型发布页打包，未修改；不随安装包分发，由用户在
-设置页按需下载，文件指纹记录在 models/manifest.json。
+可选下载的「X-ASR 引擎」语音模型（设置页「语音识别引擎」的 X-ASR 引擎
+所用；中英流式与整句两套 X-ASR 识别模型，均为 int8 导出，Apache-2.0）来自
+Gilgamesh-J/X-ASR（sherpa-onnx-x-asr-960ms-streaming-zipformer-transducer-zh-en
+与 sherpa-onnx-x-asr-zipformer-transducer-zh-en），均经 k2-fsa/sherpa-onnx
+模型发布页打包，未修改；不随安装包分发，由用户在设置页按需下载，文件指纹
+记录在 models/manifest.json。
 随包的语音端点检测模型 silero_vad.onnx（Silero VAD，MIT）来自
 snakers4/silero-vad，经 k2-fsa/sherpa-onnx 模型发布页分发，未修改。
-「新方案」识别引擎（参考 CyIME 的听写方案）的切段、文字清理与整段重识别
-流程移植自
+「X-ASR 引擎」的文字清理流程移植自
 Cyletix/CyIME（GPL-3.0，https://github.com/Cyletix/CyIME），与本应用
 同许可证；许可证全文见仓库 LICENSE。
 Model download networking: OkHttp 4.12.0 and Okio JVM 3.6.0, Square, Inc.

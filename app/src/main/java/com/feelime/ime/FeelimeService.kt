@@ -3305,21 +3305,6 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
         pushState(partial = "")
     }
 
-    /** The cyime engine's end-of-input re-read (#120): what is on screen is
-     *  this session's own composing span (or buffer), so the whole transcript
-     *  can still be swapped before the stop commits it. */
-    override fun onTranscript(text: String) = onMain {
-        val session = voiceSession ?: return@onMain
-        if (!acceptAsrResults || session.cancelled ||
-            session.editorGeneration != inputConnectionGeneration || text.isBlank()
-        ) return@onMain
-        session.finalizedText = text
-        session.text = text
-        renderVoiceText(session)
-        currentPartial = ""
-        pushState(partial = "")
-    }
-
     override fun onLevel(level: Float) = onMain {
         this.level = level
         if (acceptAsrResults && state == VoiceState.LISTENING) {

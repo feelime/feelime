@@ -1362,15 +1362,15 @@ select.ck-row2-ctl { flex: 1; padding: 8px 30px 8px 10px;
     background: none; color: var(--accent-text, #2563eb); font-size: 14px;
     padding: 7px 14px; cursor: pointer; }
 .ck-common-list { margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--border, #ddd); }
-.ck-seg { display: flex; flex-wrap: nowrap; gap: 6px; min-width: 0; }
-.ck-seg-btn {
+.seg, .ck-seg { display: flex; flex-wrap: nowrap; gap: 6px; min-width: 0; }
+.seg-btn, .ck-seg-btn {
     border: 1px solid var(--border, #ccc); border-radius: 9px;
     min-height: 34px; padding: 0 10px; background: var(--card, #fff); color: inherit;
     font-size: 13.5px; cursor: pointer; flex: 1 1 0; min-width: 0;
     display: inline-flex; align-items: center; justify-content: center;
     transition: border-color .12s, background .12s, color .12s;
 }
-.ck-seg-btn.selected { border-color: var(--accent, #3b82f6);
+.seg-btn.selected, .ck-seg-btn.selected { border-color: var(--accent, #3b82f6);
     background: var(--accent, #3b82f6); color: var(--accent-ink, #fff); font-weight: 600; }
 .ck-seg-btn.ck-blue   { background: rgba(59, 130, 246, .32); border-color: rgba(59, 130, 246, .60); }
 .ck-seg-btn.ck-blue.selected   { background: rgba(59, 130, 246, .85); color: #fff; }

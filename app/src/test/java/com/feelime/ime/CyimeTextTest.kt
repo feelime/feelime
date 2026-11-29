@@ -1,20 +1,12 @@
 package com.feelime.ime
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** CyIME's text cleanup, transcript stitching and re-read chunking (ported
- *  from SpeechSegmentationTest / SpeechPunctuationTest /
- *  WholeSessionRereadTest / NoisySecondPassTest), plus the raw output shapes
- *  of the two models of the set. */
+/** CyIME's text cleanup (ported from SpeechSegmentationTest /
+ *  SpeechPunctuationTest / NoisySecondPassTest), plus the raw output shapes
+ *  of the X-ASR model of the XASR set. */
 class CyimeTextTest {
-    private fun pause() = SegmentBoundary.PAUSE
-    private fun limit() = SegmentBoundary.LIMIT
-    private fun stop() = SegmentBoundary.STOP
-
     // ---- cleanup, marks dropped (model punctuation becomes spacing) ----
 
     @Test
@@ -43,18 +35,6 @@ class CyimeTextTest {
         assertEquals("嗯", cyimeCleanModelText("嗯。", "<|zh|>"))
         assertEquals("Yeah 可以", cyimeCleanModelText("Yeah，可以。", "<|zh|>"))
         assertEquals("Yeah", cyimeCleanModelText("Yeah")) // Missing metadata is not proof of silence.
-    }
-
-    @Test
-    fun `second pass and region assembly preserve decimals and dictated names`() {
-        val t = CyimeTranscript()
-        t.update(1, "零点零五")
-        val corrected = cyimeCleanModelText("<|zh|>0.05 句 号。")
-        assertEquals("0.05句号", corrected)
-        assertEquals("0.05句号", t.update(1, corrected, pause()))
-        val result = t.update(2, "5-2=3，问号。", stop())
-        assertEquals("0.05句号 5-2=3 问号", result)
-        assertEquals(result, cyimeCleanText(result))
     }
 
     // ---- cleanup with marks kept (whole-sentence finalization) ----
@@ -95,109 +75,13 @@ class CyimeTextTest {
     }
 
     @Test
-    fun `raw X-ASR and Paraformer output come out as CyIME commits them`() {
+    fun `raw X-ASR output comes out as CyIME commits it`() {
         // X-ASR: cased English, marks followed by a space, ASCII and full-width commas mixed.
         assertEquals("昨天是 Monday, today is 礼拜二，the day after tomorrow 是星期三。",
             cyimeCleanModelText("昨天是 Monday, today is 礼拜二， the day after tomorrow 是星期三。", keepMarks = true))
-        // Streaming Paraformer: lowercase, no punctuation.
-        assertEquals("昨天是 monday today is 零八二 the day after tomorrow 是星期",
-            cyimeCleanModelText("昨天是 monday today is 零八二 the day after tomorrow 是星期", keepMarks = true))
-        // Repeated cleanup is idempotent, as region text is cleaned more than once.
+        // Repeated cleanup is idempotent, as the same text is cleaned more than once.
         val once = cyimeCleanModelText("这是第一种， 第二种叫呃与 always， always 什么意思啊？", keepMarks = true)
         assertEquals("这是第一种，第二种叫呃与 always, always 什么意思啊？", once)
         assertEquals(once, cyimeCleanText(once, keepMarks = true))
-    }
-
-    // ---- region stitching ----
-
-    @Test
-    fun `late correction replaces its own region without repeating the next phrase`() {
-        val t = CyimeTranscript()
-        t.update(1, "错误预览", pause())
-        t.update(2, "下一句话", pause())
-        assertEquals("正确结果 下一句话", t.update(1, "正确结果", pause()))
-        assertEquals("正确结果 下一句话", t.update(2, "下一句话", pause()))
-    }
-
-    @Test
-    fun `forced window cut does not insert a fake Chinese word boundary`() {
-        val t = CyimeTranscript()
-        t.update(1, "都不会", limit())
-        assertEquals("都不会打字了", t.update(2, "打字了", pause()))
-        assertEquals("都不会打字了 怎么", t.update(3, "怎么", stop()))
-    }
-
-    @Test
-    fun `empty final removes only the unsupported preview`() {
-        val t = CyimeTranscript()
-        t.update(1, "第一句", pause())
-        t.update(2, "错误的日语预览", pause())
-        assertEquals("第一句", t.update(2, ""))
-    }
-
-    @Test
-    fun `regions never repeat a mark and need no space after a mark`() {
-        val t = CyimeTranscript(keepMarks = true)
-        t.update(1, "今天天气不错。", pause())
-        assertEquals("今天天气不错，我们出去吧。", t.update(2, "。我们出去吧。", pause()))
-        val preview = CyimeTranscript(keepMarks = true)
-        preview.update(1, "第一句。", pause())
-        assertEquals("第一句，第二句还在说", preview.update(2, "第二句还在说")) // streaming preview has no marks yet
-    }
-
-    @Test
-    fun `a pause inside a sentence does not leave a full stop behind`() {
-        val t = CyimeTranscript(keepMarks = true)
-        t.update(1, "你之前好好给我保证了，说的。", pause())
-        t.update(2, "不用流式，用整句识别。", pause())
-        t.update(3, "那肯定是哪里有问题的？", pause())
-        assertEquals("你之前好好给我保证了，说的，不用流式，用整句识别，那肯定是哪里有问题的？你看这能看吗。",
-            t.update(4, "你看这能看吗。", pause())) // the latest segment keeps its stop; ？ always stays
-        val english = CyimeTranscript(keepMarks = true)
-        english.update(1, "hello world.", pause())
-        assertEquals("hello world, next one.", english.update(2, "next one.", limit()))
-    }
-
-    @Test
-    fun `pause segments shown while speaking keep no mark of their own`() {
-        // A lone pause segment always ends with a mark; only marks inside a segment, ？！ and the
-        // final stop stay, and the end-of-input re-read decides the sentence marks.
-        val t = CyimeTranscript(keepMarks = true, pauseMarks = false)
-        t.update(1, "你之前好好给我保证了，说的。", pause())
-        t.update(2, "不用流式，用整句识别。", limit())
-        t.update(3, "那肯定是哪里有问题的？", pause())
-        assertEquals("你之前好好给我保证了，说的 不用流式，用整句识别那肯定是哪里有问题的？你看这能看吗。",
-            t.update(4, "你看这能看吗。", stop()))
-        val streaming = CyimeTranscript(keepMarks = true, pauseMarks = false)
-        streaming.update(1, "第一句。", pause())
-        assertEquals("第一句 第二句还在说", streaming.update(2, "第二句还在说"))
-        val english = CyimeTranscript(keepMarks = true, pauseMarks = false)
-        english.update(1, "hello world.", pause())
-        assertEquals("hello world next one.", english.update(2, "next one.", stop()))
-    }
-
-    // ---- end-of-input re-read ----
-
-    @Test
-    fun `long input is cut at the last pause before 28 s and covers every sample once`() {
-        val s = 16000
-        assertEquals(
-            listOf(0 to 25 * s, 25 * s to 40 * s, 40 * s to 60 * s, 60 * s to 70 * s),
-            wholeSessionChunks(70 * s, listOf(12 * s, 25 * s, 40 * s, 60 * s)),
-        )
-        assertEquals(listOf(0 to 28 * s, 28 * s to 56 * s, 56 * s to 70 * s), wholeSessionChunks(70 * s, emptyList()))
-        assertEquals(listOf(0 to 5 * s), wholeSessionChunks(5 * s, listOf(2 * s)))
-    }
-
-    @Test
-    fun `a second pass that heard almost nothing keeps the visible text`() {
-        assertTrue(secondPassLostText("今天下午三点开会", ""))
-        assertTrue(secondPassLostText("今天下午三点开会", "嗯。"))
-        assertFalse(secondPassLostText("今天下午三点开会", "今天下午开会。"))
-        // 已显示的不到 4 个字：照旧听第二遍（噪音里流式模型冒出的一两个字要能被清掉）。
-        assertFalse(secondPassLostText("嗯啊", ""))
-        // 标点、空格不算字。
-        assertFalse(secondPassLostText("你好，世界。", "你好世界"))
-        assertNotEquals(0L, WHOLE_SESSION_BUDGET_MS)
     }
 }

@@ -571,7 +571,7 @@ const I18N = {
         "voice.mic.permission": "麦克风权限",
         "voice.mic.hint": "语音输入必需，全程本地处理",
         "voice.mic.action": "去授权",
-        "voice.models.note": "完整安装包已内置默认方案的模型；精简安装包在此点一次即可下齐默认方案的三件（流式识别、整句纠错、标点），已就绪的会跳过，支持断点续传、逐文件校验。新方案的模型不随安装包分发，在此下载后可在上方切换。",
+        "voice.models.note": "完整安装包已内置标准引擎的模型；精简安装包在此点一次即可下齐标准引擎的三件（流式识别、整句纠错、标点），已就绪的会跳过，支持断点续传、逐文件校验。X-ASR 引擎的模型不随安装包分发，在此下载后可在上方切换。",
         "voice.asr.title": "语音识别设置",
         "voice.asr.badge": "识别",
         "voice.asr.stripPeriod": "去掉句尾句号",
@@ -581,13 +581,17 @@ const I18N = {
         "voice.asr.numItn": "数字写成阿拉伯数字",
         "voice.asr.numItnHint": "数量、日期、金额、小数自动转换（三个 → 3个）；默认关闭",
         "voice.asr.engine.label": "语音识别引擎",
-        "voice.asr.engine.default": "默认方案",
-        "voice.asr.engine.cyime": "新方案",
-        "voice.asr.engine.hintDefault": "默认方案：流式识别边说边出字，停下后用 Paraformer 纠错整句，再补标点。支持热词。",
-        "voice.asr.engine.hintCyime": "新方案：参考 CyIME 的听写方案，用 silero VAD 切分段落，流式 Paraformer 出预览，停顿时由 X-ASR 定稿整句，结束时把整段再识别一遍、补回标点。不支持热词。",
-        "voice.asr.engine.hintMissing": "新方案的语音模型尚未下载，当前仍用默认方案。请在下方下载「新方案语音模型」。",
-        "voice.asr.engine.hintLoadFailed": "新方案的语音模型上次加载失败；再次加载失败时会改用默认方案。可以删除后重新下载，或切回默认方案。",
-        "voice.asr.engine.hotwordsUnsupported": "热词（新方案不支持热词；已保存的热词会保留，切回默认方案后继续生效）",
+        "voice.asr.engine.default": "标准引擎",
+        "voice.asr.engine.xasr": "X-ASR 引擎",
+        "voice.asr.engine.hintDefault": "标准引擎：流式识别边说边出字，停下后用 Paraformer 纠错整句，再补标点。支持热词。",
+        "voice.asr.engine.hintXasr": "X-ASR 引擎：开源的 X-ASR 中英双语模型，流式出预览、停顿时用整句模型定稿，自带标点。支持热词。",
+        "voice.asr.engine.hintMissing": "X-ASR 引擎的语音模型尚未下载，当前仍用标准引擎。请在下方下载「X-ASR 引擎语音模型」。",
+        "voice.asr.engine.hintLoadFailed": "X-ASR 引擎的语音模型上次加载失败；再次加载失败时会改用标准引擎。可以删除后重新下载，或切回标准引擎。",
+        "voice.asr.mode.label": "识别方式",
+        "voice.asr.mode.twoPass": "两段式",
+        "voice.asr.mode.streamingOnly": "只流式",
+        "voice.asr.mode.finalOnly": "只整句",
+        "voice.asr.mode.hint": "两段式最准确、占内存最多；只流式/只整句各只加载一个模型，适合小内存设备。切换后按需下载对应模型。",
         "voice.asr.lastEngine.never": "还没有录过音。切换引擎后下次录音生效；引擎已在内存时直接开始，不会重新加载。",
         "voice.asr.lastEngine.used": "上次录音用的是：{engine}（{time}）。切换引擎后下次录音生效；引擎已在内存时直接开始，不会重新加载。",
         "voice.asr.hotwordsLabel": "热词（一行一个，可填中文或英文；识别优先考虑这些词）",
@@ -755,7 +759,6 @@ const I18N = {
         "model.importFormat": "仅支持与内置清单对应的官方模型 tar.bz2 或 zip 归档。",
         "model.title.streaming": "流式语音识别（中英）",
         "model.title.final": "整句纠错识别",
-        "model.title.cyime": "新方案语音模型（流式 Paraformer + X-ASR 整句）",
         "model.title.punctuation": "中英标点恢复",
         "model.consent.title": "确认下载流量",
         "model.consent.badge": "流量提示",
@@ -1469,7 +1472,7 @@ const I18N = {
         "voice.mic.permission": "Microphone permission",
         "voice.mic.hint": "Required for voice input; processing stays on this device",
         "voice.mic.action": "Allow",
-        "voice.models.note": "The full package bundles the default plan's models; smaller packages download the default plan's three models here with one tap (streaming, sentence correction, punctuation; ones already in place are skipped), with resume and per-file verification. The new plan's models are not bundled: download them here, then switch above.",
+        "voice.models.note": "The full package bundles the standard engine's models; smaller packages download the standard engine's three models here with one tap (streaming, sentence correction, punctuation; ones already in place are skipped), with resume and per-file verification. The X-ASR engine's models are not bundled: download them here, then switch above.",
         "voice.asr.title": "Voice recognition options",
         "voice.asr.badge": "Recognition",
         "voice.asr.stripPeriod": "Remove final periods",
@@ -1479,13 +1482,17 @@ const I18N = {
         "voice.asr.numItn": "Write numbers as digits",
         "voice.asr.numItnHint": "Quantities, dates, amounts and decimals convert automatically (三个 → 3个); off by default",
         "voice.asr.engine.label": "Speech recognition engine",
-        "voice.asr.engine.default": "Default plan",
-        "voice.asr.engine.cyime": "New plan",
-        "voice.asr.engine.hintDefault": "Default plan: streaming recognition shows words as you speak, Paraformer corrects each full sentence after a pause, then punctuation is added. Hotwords supported.",
-        "voice.asr.engine.hintCyime": "New plan: modeled on CyIME's dictation design. Silero VAD splits the speech, a streaming Paraformer previews each part, X-ASR writes each sentence at the pause, and when you stop the whole recording is decoded once more to restore the punctuation. No hotword support.",
-        "voice.asr.engine.hintMissing": "The new plan's speech models are not downloaded; the default plan is still in use. Download “New plan speech models” below.",
-        "voice.asr.engine.hintLoadFailed": "The new plan's speech models failed to load last time; if it fails again, the default plan is used instead. Delete and download it again, or switch back to the default plan.",
-        "voice.asr.engine.hotwordsUnsupported": "Hotwords (the new plan does not support them; your saved words are kept and apply again once you switch back to the default plan)",
+        "voice.asr.engine.default": "Standard engine",
+        "voice.asr.engine.xasr": "X-ASR engine",
+        "voice.asr.engine.hintDefault": "Standard engine: streaming recognition shows words as you speak, Paraformer corrects each full sentence after a pause, then punctuation is added. Hotwords supported.",
+        "voice.asr.engine.hintXasr": "X-ASR engine: the open-source bilingual X-ASR models. Streaming preview as you speak, and the whole-sentence model writes the final text at each pause, with its own punctuation. Hotwords supported.",
+        "voice.asr.engine.hintMissing": "The X-ASR engine's speech models are not downloaded; the standard engine is still in use. Download “X-ASR engine speech models” below.",
+        "voice.asr.engine.hintLoadFailed": "The X-ASR engine's speech models failed to load last time; if it fails again, the standard engine is used instead. Delete and download it again, or switch back to the standard engine.",
+        "voice.asr.mode.label": "Recognition mode",
+        "voice.asr.mode.twoPass": "Two-pass",
+        "voice.asr.mode.streamingOnly": "Streaming only",
+        "voice.asr.mode.finalOnly": "Sentence only",
+        "voice.asr.mode.hint": "Two-pass is the most accurate and uses the most memory. Streaming-only and sentence-only each load one model, for low-memory devices. Switching downloads the matching models.",
         "voice.asr.lastEngine.never": "No recording yet. A switch takes effect on the next recording; an engine already in memory starts at once without reloading.",
         "voice.asr.lastEngine.used": "Last recording used: {engine} ({time}). A switch takes effect on the next recording; an engine already in memory starts at once without reloading.",
         "voice.asr.hotwordsLabel": "Hotwords (one per line; Chinese or English; recognition gives these words priority)",
@@ -1653,7 +1660,6 @@ const I18N = {
         "model.importFormat": "Only official tar.bz2 or zip archives matching the built-in model list are accepted.",
         "model.title.streaming": "Streaming speech recognition (Chinese/English)",
         "model.title.final": "Full-sentence correction",
-        "model.title.cyime": "New plan speech models (streaming Paraformer + X-ASR)",
         "model.title.punctuation": "Chinese-English punctuation restoration",
         "model.consent.title": "Confirm download",
         "model.consent.badge": "Data notice",
@@ -2036,7 +2042,6 @@ function modelTitle(model) {
     const key = {
         "streaming-zipformer-bilingual-zh-en": "model.title.streaming",
         "paraformer-zh-small": "model.title.final",
-        "cyime-zh-en": "model.title.cyime",
         "offline-punct-zh-en": "model.title.punctuation",
         "online-punct-en": "model.title.punctuation", // Legacy model ID.
     }[String(model && model.id || "")];
@@ -3473,9 +3478,6 @@ function hideModelConsent() {
 // finishing, another setting changing) would otherwise overwrite the
 // unsaved text with the old prefs while the error note still shows.
 let asrHotwordsDirty = false;
-/** 上次渲染时「新方案实际生效」的状态：只在它变化时动热词折叠块，用户
- *  手动展开后在引擎状态变化前一直保持展开。 */
-let hotwordsFoldFor = null;
 
 /** 上次录音时间的短显示：当天只给时刻，跨天带上月日。 */
 function clockLabel(epochMs) {
@@ -3489,39 +3491,36 @@ function clockLabel(epochMs) {
 
 function renderAsr(state) {
     const asr = state.asr || {};
-    const engine = asr.engine === "cyime" ? "cyime" : "default";
-    if (document.activeElement !== $("asrEngine")) $("asrEngine").value = engine;
-    // The native side falls back to the default engine while the new plan's
+    const engine = asr.engine === "xasr" ? "xasr" : "default";
+    $("asrEngine").querySelectorAll(".seg-btn").forEach(b => b.classList.toggle("selected", b.dataset.value === engine));
+    // The native side falls back to the default engine while the X-ASR engine's
     // model files are missing, and also when they are present but failed to
     // load; the hint says which engine is really in effect. engineReady is
-    // the "new plan's models present" flag - only an explicit true counts.
-    const cyimeOff = engine === "cyime" && asr.engineReady !== true;
-    const cyimeFailed = engine === "cyime" && asr.engineReady === true && asr.engineLoadFailed === true;
-    $("asrEngineHint").textContent = t(engine !== "cyime" ? "voice.asr.engine.hintDefault"
-        : cyimeOff ? "voice.asr.engine.hintMissing"
-        : cyimeFailed ? "voice.asr.engine.hintLoadFailed"
-        : "voice.asr.engine.hintCyime");
+    // the "X-ASR engine's models present" flag - only an explicit true counts.
+    const xasrOff = engine === "xasr" && asr.engineReady !== true;
+    const xasrFailed = engine === "xasr" && asr.engineReady === true && asr.engineLoadFailed === true;
+    $("asrEngineHint").textContent = t(engine !== "xasr" ? "voice.asr.engine.hintDefault"
+        : xasrOff ? "voice.asr.engine.hintMissing"
+        : xasrFailed ? "voice.asr.engine.hintLoadFailed"
+        : "voice.asr.engine.hintXasr");
     // The engine native really ran on the last recording, noted when that
     // recording started listening: a switch that did not reload anything
     // still switched (a chain already in memory starts at once).
     $("asrLastEngine").textContent = asr.lastEngine && Number(asr.lastEngineAt) > 0
         ? t("voice.asr.lastEngine.used", {
-            engine: t(asr.lastEngine === "cyime" ? "voice.asr.engine.cyime" : "voice.asr.engine.default"),
+            engine: t(asr.lastEngine === "xasr" ? "voice.asr.engine.xasr" : "voice.asr.engine.default"),
             time: clockLabel(asr.lastEngineAt) || "?",
         })
         : t("voice.asr.lastEngine.never");
+    // Recognition mode: which models a recording loads (two-pass / streaming-only / final-only).
+    const mode = asr.mode === "streaming_only" ? "streaming_only" : asr.mode === "final_only" ? "final_only" : "two_pass";
+    $("asrMode").querySelectorAll(".seg-btn").forEach(b => b.classList.toggle("selected", b.dataset.value === mode));
     $("asrIdleUnload").checked = asr.idleUnload === true;
-    // Neither model of the new plan takes hotwords: while it is really in
-    // effect the editor folds away and its title says why (a missing or
-    // unloadable set falls back to the default engine, where hotwords apply).
-    const cyimeOn = engine === "cyime" && asr.engineReady === true && asr.engineLoadFailed !== true;
-    if (hotwordsFoldFor !== cyimeOn) {
-        hotwordsFoldFor = cyimeOn;
-        $("hotwordsBox").open = !cyimeOn;
-    }
-    $("hotwordsSummary").textContent = t(cyimeOn ? "voice.asr.engine.hotwordsUnsupported" : "voice.asr.hotwordsLabel");
+    // Both engines take hotwords (#124): the editor stays open and editable
+    // under either engine.
+    $("hotwordsSummary").textContent = t("voice.asr.hotwordsLabel");
     const field = $("hotwords");
-    field.disabled = cyimeOn;
+    field.disabled = false;
     if ((asr.hotwords || "") === field.value) asrHotwordsDirty = false;
     if (document.activeElement !== field && !asrHotwordsDirty) field.value = asr.hotwords || "";
     if (document.activeElement !== $("stripPeriod")) $("stripPeriod").checked = !!asr.stripPeriod;
@@ -4818,7 +4817,14 @@ $("modelConsentConfirm").addEventListener("click", () => {
 });
 
 let asrHotwordsSubmitted = null;
-$("asrEngine").addEventListener("change", event => call("setAsrEngine", event.target.value));
+$("asrEngine").addEventListener("click", event => {
+    const b = event.target.closest(".seg-btn");
+    if (b) call("setAsrEngine", b.dataset.value);
+});
+$("asrMode").addEventListener("click", event => {
+    const b = event.target.closest(".seg-btn");
+    if (b) call("setAsrRecognitionMode", b.dataset.value);
+});
 $("asrIdleUnload").addEventListener("change", event => call("setAsrIdleUnload", event.target.checked));
 $("hotwords").addEventListener("input", () => { asrHotwordsDirty = true; });
 // toggle 拨动即生效（与 #39-2 同案：此前只随「保存识别设置」提交，拨了

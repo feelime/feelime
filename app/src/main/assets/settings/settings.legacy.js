@@ -676,7 +676,7 @@ const I18N = {
     "voice.mic.permission": "\u9EA6\u514B\u98CE\u6743\u9650",
     "voice.mic.hint": "\u8BED\u97F3\u8F93\u5165\u5FC5\u9700\uFF0C\u5168\u7A0B\u672C\u5730\u5904\u7406",
     "voice.mic.action": "\u53BB\u6388\u6743",
-    "voice.models.note": "\u5B8C\u6574\u5B89\u88C5\u5305\u5DF2\u5185\u7F6E\u9ED8\u8BA4\u65B9\u6848\u7684\u6A21\u578B\uFF1B\u7CBE\u7B80\u5B89\u88C5\u5305\u5728\u6B64\u70B9\u4E00\u6B21\u5373\u53EF\u4E0B\u9F50\u9ED8\u8BA4\u65B9\u6848\u7684\u4E09\u4EF6\uFF08\u6D41\u5F0F\u8BC6\u522B\u3001\u6574\u53E5\u7EA0\u9519\u3001\u6807\u70B9\uFF09\uFF0C\u5DF2\u5C31\u7EEA\u7684\u4F1A\u8DF3\u8FC7\uFF0C\u652F\u6301\u65AD\u70B9\u7EED\u4F20\u3001\u9010\u6587\u4EF6\u6821\u9A8C\u3002\u65B0\u65B9\u6848\u7684\u6A21\u578B\u4E0D\u968F\u5B89\u88C5\u5305\u5206\u53D1\uFF0C\u5728\u6B64\u4E0B\u8F7D\u540E\u53EF\u5728\u4E0A\u65B9\u5207\u6362\u3002",
+    "voice.models.note": "\u5B8C\u6574\u5B89\u88C5\u5305\u5DF2\u5185\u7F6E\u6807\u51C6\u5F15\u64CE\u7684\u6A21\u578B\uFF1B\u7CBE\u7B80\u5B89\u88C5\u5305\u5728\u6B64\u70B9\u4E00\u6B21\u5373\u53EF\u4E0B\u9F50\u6807\u51C6\u5F15\u64CE\u7684\u4E09\u4EF6\uFF08\u6D41\u5F0F\u8BC6\u522B\u3001\u6574\u53E5\u7EA0\u9519\u3001\u6807\u70B9\uFF09\uFF0C\u5DF2\u5C31\u7EEA\u7684\u4F1A\u8DF3\u8FC7\uFF0C\u652F\u6301\u65AD\u70B9\u7EED\u4F20\u3001\u9010\u6587\u4EF6\u6821\u9A8C\u3002X-ASR \u5F15\u64CE\u7684\u6A21\u578B\u4E0D\u968F\u5B89\u88C5\u5305\u5206\u53D1\uFF0C\u5728\u6B64\u4E0B\u8F7D\u540E\u53EF\u5728\u4E0A\u65B9\u5207\u6362\u3002",
     "voice.asr.title": "\u8BED\u97F3\u8BC6\u522B\u8BBE\u7F6E",
     "voice.asr.badge": "\u8BC6\u522B",
     "voice.asr.stripPeriod": "\u53BB\u6389\u53E5\u5C3E\u53E5\u53F7",
@@ -686,13 +686,17 @@ const I18N = {
     "voice.asr.numItn": "\u6570\u5B57\u5199\u6210\u963F\u62C9\u4F2F\u6570\u5B57",
     "voice.asr.numItnHint": "\u6570\u91CF\u3001\u65E5\u671F\u3001\u91D1\u989D\u3001\u5C0F\u6570\u81EA\u52A8\u8F6C\u6362\uFF08\u4E09\u4E2A \u2192 3\u4E2A\uFF09\uFF1B\u9ED8\u8BA4\u5173\u95ED",
     "voice.asr.engine.label": "\u8BED\u97F3\u8BC6\u522B\u5F15\u64CE",
-    "voice.asr.engine.default": "\u9ED8\u8BA4\u65B9\u6848",
-    "voice.asr.engine.cyime": "\u65B0\u65B9\u6848",
-    "voice.asr.engine.hintDefault": "\u9ED8\u8BA4\u65B9\u6848\uFF1A\u6D41\u5F0F\u8BC6\u522B\u8FB9\u8BF4\u8FB9\u51FA\u5B57\uFF0C\u505C\u4E0B\u540E\u7528 Paraformer \u7EA0\u9519\u6574\u53E5\uFF0C\u518D\u8865\u6807\u70B9\u3002\u652F\u6301\u70ED\u8BCD\u3002",
-    "voice.asr.engine.hintCyime": "\u65B0\u65B9\u6848\uFF1A\u53C2\u8003 CyIME \u7684\u542C\u5199\u65B9\u6848\uFF0C\u7528 silero VAD \u5207\u5206\u6BB5\u843D\uFF0C\u6D41\u5F0F Paraformer \u51FA\u9884\u89C8\uFF0C\u505C\u987F\u65F6\u7531 X-ASR \u5B9A\u7A3F\u6574\u53E5\uFF0C\u7ED3\u675F\u65F6\u628A\u6574\u6BB5\u518D\u8BC6\u522B\u4E00\u904D\u3001\u8865\u56DE\u6807\u70B9\u3002\u4E0D\u652F\u6301\u70ED\u8BCD\u3002",
-    "voice.asr.engine.hintMissing": "\u65B0\u65B9\u6848\u7684\u8BED\u97F3\u6A21\u578B\u5C1A\u672A\u4E0B\u8F7D\uFF0C\u5F53\u524D\u4ECD\u7528\u9ED8\u8BA4\u65B9\u6848\u3002\u8BF7\u5728\u4E0B\u65B9\u4E0B\u8F7D\u300C\u65B0\u65B9\u6848\u8BED\u97F3\u6A21\u578B\u300D\u3002",
-    "voice.asr.engine.hintLoadFailed": "\u65B0\u65B9\u6848\u7684\u8BED\u97F3\u6A21\u578B\u4E0A\u6B21\u52A0\u8F7D\u5931\u8D25\uFF1B\u518D\u6B21\u52A0\u8F7D\u5931\u8D25\u65F6\u4F1A\u6539\u7528\u9ED8\u8BA4\u65B9\u6848\u3002\u53EF\u4EE5\u5220\u9664\u540E\u91CD\u65B0\u4E0B\u8F7D\uFF0C\u6216\u5207\u56DE\u9ED8\u8BA4\u65B9\u6848\u3002",
-    "voice.asr.engine.hotwordsUnsupported": "\u70ED\u8BCD\uFF08\u65B0\u65B9\u6848\u4E0D\u652F\u6301\u70ED\u8BCD\uFF1B\u5DF2\u4FDD\u5B58\u7684\u70ED\u8BCD\u4F1A\u4FDD\u7559\uFF0C\u5207\u56DE\u9ED8\u8BA4\u65B9\u6848\u540E\u7EE7\u7EED\u751F\u6548\uFF09",
+    "voice.asr.engine.default": "\u6807\u51C6\u5F15\u64CE",
+    "voice.asr.engine.xasr": "X-ASR \u5F15\u64CE",
+    "voice.asr.engine.hintDefault": "\u6807\u51C6\u5F15\u64CE\uFF1A\u6D41\u5F0F\u8BC6\u522B\u8FB9\u8BF4\u8FB9\u51FA\u5B57\uFF0C\u505C\u4E0B\u540E\u7528 Paraformer \u7EA0\u9519\u6574\u53E5\uFF0C\u518D\u8865\u6807\u70B9\u3002\u652F\u6301\u70ED\u8BCD\u3002",
+    "voice.asr.engine.hintXasr": "X-ASR \u5F15\u64CE\uFF1A\u5F00\u6E90\u7684 X-ASR \u4E2D\u82F1\u53CC\u8BED\u6A21\u578B\uFF0C\u6D41\u5F0F\u51FA\u9884\u89C8\u3001\u505C\u987F\u65F6\u7528\u6574\u53E5\u6A21\u578B\u5B9A\u7A3F\uFF0C\u81EA\u5E26\u6807\u70B9\u3002\u652F\u6301\u70ED\u8BCD\u3002",
+    "voice.asr.engine.hintMissing": "X-ASR \u5F15\u64CE\u7684\u8BED\u97F3\u6A21\u578B\u5C1A\u672A\u4E0B\u8F7D\uFF0C\u5F53\u524D\u4ECD\u7528\u6807\u51C6\u5F15\u64CE\u3002\u8BF7\u5728\u4E0B\u65B9\u4E0B\u8F7D\u300CX-ASR \u5F15\u64CE\u8BED\u97F3\u6A21\u578B\u300D\u3002",
+    "voice.asr.engine.hintLoadFailed": "X-ASR \u5F15\u64CE\u7684\u8BED\u97F3\u6A21\u578B\u4E0A\u6B21\u52A0\u8F7D\u5931\u8D25\uFF1B\u518D\u6B21\u52A0\u8F7D\u5931\u8D25\u65F6\u4F1A\u6539\u7528\u6807\u51C6\u5F15\u64CE\u3002\u53EF\u4EE5\u5220\u9664\u540E\u91CD\u65B0\u4E0B\u8F7D\uFF0C\u6216\u5207\u56DE\u6807\u51C6\u5F15\u64CE\u3002",
+    "voice.asr.mode.label": "\u8BC6\u522B\u65B9\u5F0F",
+    "voice.asr.mode.twoPass": "\u4E24\u6BB5\u5F0F",
+    "voice.asr.mode.streamingOnly": "\u53EA\u6D41\u5F0F",
+    "voice.asr.mode.finalOnly": "\u53EA\u6574\u53E5",
+    "voice.asr.mode.hint": "\u4E24\u6BB5\u5F0F\u6700\u51C6\u786E\u3001\u5360\u5185\u5B58\u6700\u591A\uFF1B\u53EA\u6D41\u5F0F/\u53EA\u6574\u53E5\u5404\u53EA\u52A0\u8F7D\u4E00\u4E2A\u6A21\u578B\uFF0C\u9002\u5408\u5C0F\u5185\u5B58\u8BBE\u5907\u3002\u5207\u6362\u540E\u6309\u9700\u4E0B\u8F7D\u5BF9\u5E94\u6A21\u578B\u3002",
     "voice.asr.lastEngine.never": "\u8FD8\u6CA1\u6709\u5F55\u8FC7\u97F3\u3002\u5207\u6362\u5F15\u64CE\u540E\u4E0B\u6B21\u5F55\u97F3\u751F\u6548\uFF1B\u5F15\u64CE\u5DF2\u5728\u5185\u5B58\u65F6\u76F4\u63A5\u5F00\u59CB\uFF0C\u4E0D\u4F1A\u91CD\u65B0\u52A0\u8F7D\u3002",
     "voice.asr.lastEngine.used": "\u4E0A\u6B21\u5F55\u97F3\u7528\u7684\u662F\uFF1A{engine}\uFF08{time}\uFF09\u3002\u5207\u6362\u5F15\u64CE\u540E\u4E0B\u6B21\u5F55\u97F3\u751F\u6548\uFF1B\u5F15\u64CE\u5DF2\u5728\u5185\u5B58\u65F6\u76F4\u63A5\u5F00\u59CB\uFF0C\u4E0D\u4F1A\u91CD\u65B0\u52A0\u8F7D\u3002",
     "voice.asr.hotwordsLabel": "\u70ED\u8BCD\uFF08\u4E00\u884C\u4E00\u4E2A\uFF0C\u53EF\u586B\u4E2D\u6587\u6216\u82F1\u6587\uFF1B\u8BC6\u522B\u4F18\u5148\u8003\u8651\u8FD9\u4E9B\u8BCD\uFF09",
@@ -860,7 +864,6 @@ const I18N = {
     "model.importFormat": "\u4EC5\u652F\u6301\u4E0E\u5185\u7F6E\u6E05\u5355\u5BF9\u5E94\u7684\u5B98\u65B9\u6A21\u578B tar.bz2 \u6216 zip \u5F52\u6863\u3002",
     "model.title.streaming": "\u6D41\u5F0F\u8BED\u97F3\u8BC6\u522B\uFF08\u4E2D\u82F1\uFF09",
     "model.title.final": "\u6574\u53E5\u7EA0\u9519\u8BC6\u522B",
-    "model.title.cyime": "\u65B0\u65B9\u6848\u8BED\u97F3\u6A21\u578B\uFF08\u6D41\u5F0F Paraformer + X-ASR \u6574\u53E5\uFF09",
     "model.title.punctuation": "\u4E2D\u82F1\u6807\u70B9\u6062\u590D",
     "model.consent.title": "\u786E\u8BA4\u4E0B\u8F7D\u6D41\u91CF",
     "model.consent.badge": "\u6D41\u91CF\u63D0\u793A",
@@ -1575,7 +1578,7 @@ const I18N = {
     "voice.mic.permission": "Microphone permission",
     "voice.mic.hint": "Required for voice input; processing stays on this device",
     "voice.mic.action": "Allow",
-    "voice.models.note": "The full package bundles the default plan's models; smaller packages download the default plan's three models here with one tap (streaming, sentence correction, punctuation; ones already in place are skipped), with resume and per-file verification. The new plan's models are not bundled: download them here, then switch above.",
+    "voice.models.note": "The full package bundles the standard engine's models; smaller packages download the standard engine's three models here with one tap (streaming, sentence correction, punctuation; ones already in place are skipped), with resume and per-file verification. The X-ASR engine's models are not bundled: download them here, then switch above.",
     "voice.asr.title": "Voice recognition options",
     "voice.asr.badge": "Recognition",
     "voice.asr.stripPeriod": "Remove final periods",
@@ -1585,13 +1588,17 @@ const I18N = {
     "voice.asr.numItn": "Write numbers as digits",
     "voice.asr.numItnHint": "Quantities, dates, amounts and decimals convert automatically (\u4E09\u4E2A \u2192 3\u4E2A); off by default",
     "voice.asr.engine.label": "Speech recognition engine",
-    "voice.asr.engine.default": "Default plan",
-    "voice.asr.engine.cyime": "New plan",
-    "voice.asr.engine.hintDefault": "Default plan: streaming recognition shows words as you speak, Paraformer corrects each full sentence after a pause, then punctuation is added. Hotwords supported.",
-    "voice.asr.engine.hintCyime": "New plan: modeled on CyIME's dictation design. Silero VAD splits the speech, a streaming Paraformer previews each part, X-ASR writes each sentence at the pause, and when you stop the whole recording is decoded once more to restore the punctuation. No hotword support.",
-    "voice.asr.engine.hintMissing": "The new plan's speech models are not downloaded; the default plan is still in use. Download \u201CNew plan speech models\u201D below.",
-    "voice.asr.engine.hintLoadFailed": "The new plan's speech models failed to load last time; if it fails again, the default plan is used instead. Delete and download it again, or switch back to the default plan.",
-    "voice.asr.engine.hotwordsUnsupported": "Hotwords (the new plan does not support them; your saved words are kept and apply again once you switch back to the default plan)",
+    "voice.asr.engine.default": "Standard engine",
+    "voice.asr.engine.xasr": "X-ASR engine",
+    "voice.asr.engine.hintDefault": "Standard engine: streaming recognition shows words as you speak, Paraformer corrects each full sentence after a pause, then punctuation is added. Hotwords supported.",
+    "voice.asr.engine.hintXasr": "X-ASR engine: the open-source bilingual X-ASR models. Streaming preview as you speak, and the whole-sentence model writes the final text at each pause, with its own punctuation. Hotwords supported.",
+    "voice.asr.engine.hintMissing": "The X-ASR engine's speech models are not downloaded; the standard engine is still in use. Download \u201CX-ASR engine speech models\u201D below.",
+    "voice.asr.engine.hintLoadFailed": "The X-ASR engine's speech models failed to load last time; if it fails again, the standard engine is used instead. Delete and download it again, or switch back to the standard engine.",
+    "voice.asr.mode.label": "Recognition mode",
+    "voice.asr.mode.twoPass": "Two-pass",
+    "voice.asr.mode.streamingOnly": "Streaming only",
+    "voice.asr.mode.finalOnly": "Sentence only",
+    "voice.asr.mode.hint": "Two-pass is the most accurate and uses the most memory. Streaming-only and sentence-only each load one model, for low-memory devices. Switching downloads the matching models.",
     "voice.asr.lastEngine.never": "No recording yet. A switch takes effect on the next recording; an engine already in memory starts at once without reloading.",
     "voice.asr.lastEngine.used": "Last recording used: {engine} ({time}). A switch takes effect on the next recording; an engine already in memory starts at once without reloading.",
     "voice.asr.hotwordsLabel": "Hotwords (one per line; Chinese or English; recognition gives these words priority)",
@@ -1759,7 +1766,6 @@ const I18N = {
     "model.importFormat": "Only official tar.bz2 or zip archives matching the built-in model list are accepted.",
     "model.title.streaming": "Streaming speech recognition (Chinese/English)",
     "model.title.final": "Full-sentence correction",
-    "model.title.cyime": "New plan speech models (streaming Paraformer + X-ASR)",
     "model.title.punctuation": "Chinese-English punctuation restoration",
     "model.consent.title": "Confirm download",
     "model.consent.badge": "Data notice",
@@ -2137,7 +2143,6 @@ function modelTitle(model) {
   const key = {
     "streaming-zipformer-bilingual-zh-en": "model.title.streaming",
     "paraformer-zh-small": "model.title.final",
-    "cyime-zh-en": "model.title.cyime",
     "offline-punct-zh-en": "model.title.punctuation",
     "online-punct-en": "model.title.punctuation"
     // Legacy model ID.
@@ -3399,7 +3404,6 @@ function hideModelConsent() {
 }
 __name(hideModelConsent, "hideModelConsent");
 let asrHotwordsDirty = false;
-let hotwordsFoldFor = null;
 function clockLabel(epochMs) {
   const at = new Date(Number(epochMs));
   if (!epochMs || Number.isNaN(at.getTime())) return "";
@@ -3411,24 +3415,21 @@ function clockLabel(epochMs) {
 __name(clockLabel, "clockLabel");
 function renderAsr(state) {
   const asr = state.asr || {};
-  const engine = asr.engine === "cyime" ? "cyime" : "default";
-  if (document.activeElement !== $("asrEngine")) $("asrEngine").value = engine;
-  const cyimeOff = engine === "cyime" && asr.engineReady !== true;
-  const cyimeFailed = engine === "cyime" && asr.engineReady === true && asr.engineLoadFailed === true;
-  $("asrEngineHint").textContent = t(engine !== "cyime" ? "voice.asr.engine.hintDefault" : cyimeOff ? "voice.asr.engine.hintMissing" : cyimeFailed ? "voice.asr.engine.hintLoadFailed" : "voice.asr.engine.hintCyime");
+  const engine = asr.engine === "xasr" ? "xasr" : "default";
+  $("asrEngine").querySelectorAll(".seg-btn").forEach((b) => b.classList.toggle("selected", b.dataset.value === engine));
+  const xasrOff = engine === "xasr" && asr.engineReady !== true;
+  const xasrFailed = engine === "xasr" && asr.engineReady === true && asr.engineLoadFailed === true;
+  $("asrEngineHint").textContent = t(engine !== "xasr" ? "voice.asr.engine.hintDefault" : xasrOff ? "voice.asr.engine.hintMissing" : xasrFailed ? "voice.asr.engine.hintLoadFailed" : "voice.asr.engine.hintXasr");
   $("asrLastEngine").textContent = asr.lastEngine && Number(asr.lastEngineAt) > 0 ? t("voice.asr.lastEngine.used", {
-    engine: t(asr.lastEngine === "cyime" ? "voice.asr.engine.cyime" : "voice.asr.engine.default"),
+    engine: t(asr.lastEngine === "xasr" ? "voice.asr.engine.xasr" : "voice.asr.engine.default"),
     time: clockLabel(asr.lastEngineAt) || "?"
   }) : t("voice.asr.lastEngine.never");
+  const mode = asr.mode === "streaming_only" ? "streaming_only" : asr.mode === "final_only" ? "final_only" : "two_pass";
+  $("asrMode").querySelectorAll(".seg-btn").forEach((b) => b.classList.toggle("selected", b.dataset.value === mode));
   $("asrIdleUnload").checked = asr.idleUnload === true;
-  const cyimeOn = engine === "cyime" && asr.engineReady === true && asr.engineLoadFailed !== true;
-  if (hotwordsFoldFor !== cyimeOn) {
-    hotwordsFoldFor = cyimeOn;
-    $("hotwordsBox").open = !cyimeOn;
-  }
-  $("hotwordsSummary").textContent = t(cyimeOn ? "voice.asr.engine.hotwordsUnsupported" : "voice.asr.hotwordsLabel");
+  $("hotwordsSummary").textContent = t("voice.asr.hotwordsLabel");
   const field = $("hotwords");
-  field.disabled = cyimeOn;
+  field.disabled = false;
   if ((asr.hotwords || "") === field.value) asrHotwordsDirty = false;
   if (document.activeElement !== field && !asrHotwordsDirty) field.value = asr.hotwords || "";
   if (document.activeElement !== $("stripPeriod")) $("stripPeriod").checked = !!asr.stripPeriod;
@@ -4582,7 +4583,14 @@ $("modelConsentConfirm").addEventListener("click", () => {
   call("confirmModelDownload", id, true);
 });
 let asrHotwordsSubmitted = null;
-$("asrEngine").addEventListener("change", (event) => call("setAsrEngine", event.target.value));
+$("asrEngine").addEventListener("click", (event) => {
+  const b = event.target.closest(".seg-btn");
+  if (b) call("setAsrEngine", b.dataset.value);
+});
+$("asrMode").addEventListener("click", (event) => {
+  const b = event.target.closest(".seg-btn");
+  if (b) call("setAsrRecognitionMode", b.dataset.value);
+});
 $("asrIdleUnload").addEventListener("change", (event) => call("setAsrIdleUnload", event.target.checked));
 $("hotwords").addEventListener("input", () => {
   asrHotwordsDirty = true;

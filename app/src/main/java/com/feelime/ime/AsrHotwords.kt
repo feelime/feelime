@@ -54,6 +54,21 @@ object AsrHotwords {
         return encodeWords(words, vocab)
     }
 
+    /** X-ASR (#124) hotwords: the model's sentencepiece tokenizer holds CJK as
+     *  one "▁"+hanzi piece per character and English as BPE subwords. sherpa's
+     *  own bpe encoder (simple-sentencepiece) breaks on this model's
+     *  mostly-zero piece scores, so the pieces are cut here against the
+     *  downloaded tokens.txt and handed to createStream pretokenized
+     *  ("▁"-leading), which sherpa looks up directly. A glyph with no piece
+     *  (digits, rare hanzi) is dropped instead of failing the recording - the
+     *  rest of the phrase still biases. */
+    fun encodeXasr(context: Context, source: ModelSource, words: List<String> = load(context)): EncodedHotwords {
+        if (words.isEmpty()) return EncodedHotwords("", emptyList())
+        val vocab = readXasrTokens(context, source).decodeToString().lineSequence()
+            .map { it.substringBefore(' ') }.toSet()
+        return encodeXasrWords(words, vocab)
+    }
+
     /** Encoded hotwords: [streamText] goes to createStream (sherpa protocol:
      * '/'-separated phrases, an explicit per-word boost as a trailing " :N");
      * [phrases] is the plain word list for final-pass hotword preservation.
@@ -104,6 +119,9 @@ object AsrHotwords {
             require(value.none { it == '/' || it == '#' || it == '<' || it == '>' || it.isISOControl() }) {
                 "第 ${index + 1} 行热词含不支持的分隔符，请只填写词语"
             }
+            // Both engines normalize to uppercase before encoding: the DEFAULT
+            // tokenizer is case-insensitive, and X-ASR's English pieces are all
+            // uppercase (▁THE + ED/ING subwords), so this matches both models.
             val normalized = word.trim().replace(Regex("\\s+"), " ").uppercase(Locale.ROOT)
             require(normalized.isNotEmpty() && normalized.length <= MAX_CHARS_PER_LINE) {
                 "第 ${index + 1} 行热词为空或过长"
@@ -141,6 +159,80 @@ object AsrHotwords {
         )
     }
 
+    /** X-ASR encoding of the parsed lines: each phrase is cut into pieces here
+     *  (see [encodeXasrPhrase]) and the pieces are joined pretokenized. The
+     *  plain phrase list is kept for the shared EncodedHotwords shape even
+     *  though X-ASR's finalizer does not run [selectFinalText]. */
+    internal fun encodeXasrWords(words: List<String>, vocab: Set<String>): EncodedHotwords {
+        val parsed = parseHotwordLines(words)
+        return EncodedHotwords(
+            streamText = parsed.joinToString("/") { line ->
+                encodeXasrPhrase(line.word, vocab) +
+                    (line.weight?.let { " :${formatWeight(it)}" } ?: "")
+            },
+            phrases = parsed.map { it.word },
+        )
+    }
+
+    /** One X-ASR hotword → pretokenized piece sequence ("▁天 ▁气" for 天气).
+     *  Each CJK char is its own "▁"+hanzi piece; other runs are cut by greedy
+     *  longest-prefix BPE. Glyphs with no piece are skipped. */
+    internal fun encodeXasrPhrase(word: String, vocab: Set<String>): String {
+        val out = StringBuilder()
+        var i = 0
+        while (i < word.length) {
+            val cp = word.codePointAt(i)
+            val count = Character.charCount(cp)
+            if (cp == 0x20) { // a space is not a piece; drop it
+                i += count
+                continue
+            }
+            if (isCjk(cp)) {
+                val piece = "▁${String(Character.toChars(cp))}"
+                if (piece in vocab) out.append(piece).append(' ')
+                i += count
+            } else {
+                val start = i
+                while (i < word.length) {
+                    val p = word.codePointAt(i)
+                    if (p == 0x20 || isCjk(p)) break
+                    i += Character.charCount(p)
+                }
+                encodeLatinRun("▁${word.substring(start, i)}", vocab, out)
+            }
+        }
+        return out.toString().trim()
+    }
+
+    /** Greedy longest-prefix cut of one non-CJK run against [vocab]; the
+     *  leading "▁" marks the run's start (an English word). Unmatched code
+     *  points (digits, stray punctuation) and a bare "▁" (an empty word-start
+     *  piece left over from a run with no encodable content) are skipped. */
+    private fun encodeLatinRun(run: String, vocab: Set<String>, out: StringBuilder) {
+        var i = 0
+        while (i < run.length) {
+            var best: String? = null
+            for (end in run.length downTo i + 1) {
+                val candidate = run.substring(i, end)
+                if (candidate in vocab) {
+                    best = candidate
+                    break
+                }
+            }
+            if (best == null || best == "▁") {
+                i += Character.charCount(run.codePointAt(i))
+            } else {
+                out.append(best).append(' ')
+                i += best.length
+            }
+        }
+    }
+
+    /** CJK Unified Ideographs (basic + extension A) and compatibility forms -
+     *  the hanzi range X-ASR stores as one piece per character. */
+    private fun isCjk(cp: Int): Boolean =
+        cp in 0x4E00..0x9FFF || cp in 0x3400..0x4DBF || cp in 0xF900..0xFAFF
+
     /** Keep final-pass correction unless it removes a configured hotword
      * actually recognized in the stream. Match whole Latin words; tolerate
      * capitalization and model-inserted whitespace, including within Chinese. */
@@ -166,6 +258,12 @@ object AsrHotwords {
     private fun readTokens(context: Context, source: ModelSource): ByteArray =
         if (source is ModelSource.Assets) context.assets.open("asr-model/tokens.txt").use { it.readBytes() }
         else File(source.pathFor("asr-model/tokens.txt")).readBytes()
+
+    /** X-ASR tokens live in the downloaded model dir (importable=false, so
+     *  the Assets branch never fires in practice; kept for symmetry). */
+    private fun readXasrTokens(context: Context, source: ModelSource): ByteArray =
+        if (source is ModelSource.Assets) context.assets.open("xasr-streaming/tokens.txt").use { it.readBytes() }
+        else File(source.pathFor("xasr-streaming/tokens.txt")).readBytes()
 
     private fun sha256(bytes: ByteArray): String =
         MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }

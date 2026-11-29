@@ -1078,15 +1078,24 @@
         </label>
       </div>
       <div class="rows">
-        <label class="row" for="asrEngine">
+        <div class="row">
           <span class="row-label"><span data-i18n="voice.asr.engine.label">语音识别引擎</span></span>
-          <select id="asrEngine" class="select">
-            <option value="default" data-i18n="voice.asr.engine.default">默认方案</option>
-            <option value="cyime" data-i18n="voice.asr.engine.cyime">新方案</option>
-          </select>
-        </label>
+          <div id="asrEngine" class="seg" role="radiogroup" aria-label="语音识别引擎">
+            <button type="button" class="seg-btn" data-value="default" data-i18n="voice.asr.engine.default">标准引擎</button>
+            <button type="button" class="seg-btn" data-value="xasr" data-i18n="voice.asr.engine.xasr">X-ASR 引擎</button>
+          </div>
+        </div>
+        <div class="row">
+          <span class="row-label"><span data-i18n="voice.asr.mode.label">识别方式</span></span>
+          <div id="asrMode" class="seg" role="radiogroup" aria-label="识别方式">
+            <button type="button" class="seg-btn" data-value="two_pass" data-i18n="voice.asr.mode.twoPass">两段式</button>
+            <button type="button" class="seg-btn" data-value="streaming_only" data-i18n="voice.asr.mode.streamingOnly">只流式</button>
+            <button type="button" class="seg-btn" data-value="final_only" data-i18n="voice.asr.mode.finalOnly">只整句</button>
+          </div>
+        </div>
       </div>
       <p class="hint" id="asrEngineHint" aria-live="polite"></p>
+      <p class="hint" data-i18n="voice.asr.mode.hint">两段式最准确、占内存最多；只流式/只整句各只加载一个模型，适合小内存设备。切换后按需下载对应模型。</p>
       <p class="hint" id="asrLastEngine" aria-live="polite"></p>
       <div class="rows">
         <label class="row" for="modelBackend">
@@ -1126,7 +1135,7 @@
         </div>
       </div>
       <p class="save-note model-note" id="modelNote" role="status" aria-live="polite"></p>
-      <p class="hint" data-i18n="voice.models.note">完整安装包已内置默认方案的模型；精简安装包在此点一次即可下齐默认方案的三件（流式识别、整句纠错、标点），已就绪的会跳过，支持断点续传，逐文件校验。新方案的模型不随安装包分发，在此下载后可在上方切换。</p>
+      <p class="hint" data-i18n="voice.models.note">完整安装包已内置标准引擎的模型；精简安装包在此点一次即可下齐标准引擎的三件（流式识别、整句纠错、标点），已就绪的会跳过，支持断点续传，逐文件校验。X-ASR 引擎的模型不随安装包分发，在此下载后可在上方切换。</p>
       <p class="hint" data-i18n="model.importFormat">仅支持与内置清单对应的官方模型 tar.bz2 或 zip 归档。</p>
     </section>
 

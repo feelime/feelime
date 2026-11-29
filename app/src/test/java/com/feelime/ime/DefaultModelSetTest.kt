@@ -6,7 +6,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 
-/** 默认方案的三件在设置页合成一张卡片：成员来自仓库清单的三个 role，卡片
+/** 标准引擎的三件在设置页合成一张卡片：成员来自仓库清单的三个 role，卡片
  *  状态和「还需下载多少」由成员状态汇总（DefaultModelSet.summarize）。 */
 class DefaultModelSetTest {
 
@@ -25,7 +25,7 @@ class DefaultModelSetTest {
         // 非 app/ 工作目录的运行环境：明确记为跳过，不假装通过。
         assumeTrue("repo manifest not found from this working directory", repo.isFile)
         val members = DefaultModelSet.members(ModelManifest.parse(repo.readText()))
-        assertEquals(AsrEngineKind.ROLES, members.map { it.role })
+        assertEquals(AsrEngineKind.DEFAULT_ROLES, members.map { it.role })
         assertEquals(
             listOf("streaming-zipformer-bilingual-zh-en", "paraformer-zh-small", "offline-punct-zh-en"),
             members.map { it.id },
@@ -36,9 +36,33 @@ class DefaultModelSetTest {
 
     @Test
     fun membersSkipRolesTheManifestDoesNotHave() {
-        val manifest = ModelManifest(listOf(streaming, spec("asr-cyime", 400)))
+        val manifest = ModelManifest(listOf(streaming, spec("asr-xasr-streaming", 400)))
         assertEquals(listOf(streaming), DefaultModelSet.members(manifest))
         assertEquals(emptyList<ModelSpec>(), DefaultModelSet.members(ModelManifest(emptyList())))
+    }
+
+    @Test
+    fun membersAreTrimmedByRecognitionMode() {
+        val manifest = ModelManifest(listOf(streaming, final, punct))
+        assertEquals(listOf(streaming, final, punct),
+            DefaultModelSet.members(manifest, AsrRecognitionMode.TWO_PASS))
+        assertEquals(listOf(streaming),
+            DefaultModelSet.members(manifest, AsrRecognitionMode.STREAMING_ONLY))
+        assertEquals(listOf(final, punct),
+            DefaultModelSet.members(manifest, AsrRecognitionMode.FINAL_ONLY))
+    }
+
+    @Test
+    fun xasrSetMembersAreTheXasrRoles() {
+        val streaming = spec("asr-xasr-streaming", 300)
+        val final = spec("asr-xasr-final", 200)
+        val manifest = ModelManifest(listOf(streaming, final, this.streaming, this.final, this.punct))
+        assertEquals(listOf("asr-xasr-streaming", "asr-xasr-final"),
+            XasrModelSet.members(manifest, AsrRecognitionMode.TWO_PASS).map { it.role })
+        assertEquals(listOf("asr-xasr-streaming"),
+            XasrModelSet.members(manifest, AsrRecognitionMode.STREAMING_ONLY).map { it.role })
+        assertEquals(listOf("asr-xasr-final"),
+            XasrModelSet.members(manifest, AsrRecognitionMode.FINAL_ONLY).map { it.role })
     }
 
     @Test
