@@ -140,7 +140,8 @@ object KeyboardDraftStore {
     private const val MAX_DRAFTS = 24
     const val LAST_DRAFT_PREF = "feelime_agent"
     const val LAST_DRAFT_KEY = "last_draft_id"
-    private val lock = Any()
+    // 草稿、会话与历史必须串行写；归档时不能读到另一轮的半份会话。
+    internal val lock = Any()
     private val HISTORY_NAME = Regex("^rev-\\d+\\.json$")
 
     /** 列表只回元数据，按最近修改倒序；目录本身就是权威清单。 */
@@ -155,6 +156,7 @@ object KeyboardDraftStore {
     fun load(context: Context, draftId: String): KeyboardDraft? = synchronized(lock) {
         ensureMigrated(context)
         if (!isSafeId(draftId)) return null
+        recoverSessionRestoreIn(draftDir(context, draftId))
         read(File(draftDir(context, draftId), DRAFT_FILE))
     }
 
@@ -225,31 +227,74 @@ object KeyboardDraftStore {
 
     /** 回退到某个已归档版本：生成一个新 rev（历史只追加不回写），布局与
      *  名称取目标版本，撤销快照保留回退前布局，用户仍可 undo 回来。 */
+    data class Restored(val draft: KeyboardDraft, val session: AgentSession, val removedUserText: String)
+
     fun restore(
         context: Context,
         draftId: String,
         baseRev: Int,
         targetRev: Int,
-    ): KeyboardDraft? = synchronized(lock) {
-        val current = load(context, draftId) ?: return null
+    ): Restored? = synchronized(lock) {
+        if (load(context, draftId) == null) return null
+        restoreIn(draftDir(context, draftId), baseRev, targetRev)
+    }
+
+    internal fun restoreIn(dir: File, baseRev: Int, targetRev: Int): Restored? = synchronized(lock) {
+        recoverSessionRestoreIn(dir)
+        val current = read(File(dir, DRAFT_FILE)) ?: return null
         if (current.rev != baseRev || targetRev !in 1 until current.rev) return null
-        val archived = read(File(File(draftDir(context, draftId), HISTORY), "rev-$targetRev.json"))
-            ?: return null
+        val target = File(File(dir, HISTORY), "rev-$targetRev.json")
+        val archived = read(target) ?: return null
+        if (archived.draftId != current.draftId || archived.rev != targetRev ||
+            archived.inputMode != current.inputMode
+        ) return null
         val layout = runCatching { current.validateLayout(archived.layout) }.getOrNull()
             ?: return null
-        writeIn(
-            draftDir(context, draftId),
-            current.copy(
-                rev = current.rev + 1,
-                nameZh = archived.nameZh,
-                nameEn = archived.nameEn,
-                shortZh = archived.shortZh,
-                shortEn = archived.shortEn,
-                layout = layout,
-                undo = current.layout,
-                updatedAt = System.currentTimeMillis(),
-            ),
+        val snapshot = JSONObject(target.readText()).optJSONObject("session")
+        if (snapshot == null || !AgentSession.isValidJson(snapshot, current.draftId)) {
+            throw AgentException("HISTORY_UNAVAILABLE", "this revision has no conversation snapshot")
+        }
+        val session = AgentSession.fromJson(snapshot, current.draftId)
+        val before = KeyboardAgentSessionStore.loadIn(dir, current.draftId)
+        val common = before.messages.zip(session.messages).takeWhile { (a, b) -> a == b }.size
+        val removedUserText = before.messages.drop(common).firstOrNull { it.role == "user" }?.text.orEmpty()
+        // 先保存当前分支，再写恢复日志。进程在草稿/会话两次 rename 之间退出，
+        // 下次读取按新 rev 补完；草稿未提交则丢弃日志，旧状态原样保留。
+        archive(dir, current)
+        val next = current.copy(
+            rev = current.rev + 1,
+            nameZh = archived.nameZh,
+            nameEn = archived.nameEn,
+            shortZh = archived.shortZh,
+            shortEn = archived.shortEn,
+            layout = layout,
+            undo = current.layout,
+            updatedAt = System.currentTimeMillis(),
         )
+        val pending = File(dir, "pending-restore.json")
+        atomicWrite(pending, JSONObject().put("draftId", current.draftId)
+            .put("baseRev", baseRev).put("rev", next.rev).put("session", session.toJson()))
+        val saved = writeIn(dir, next, archivePrevious = false)
+        recoverSessionRestoreIn(dir)
+        Restored(saved, session, removedUserText)
+    }
+
+    internal fun recoverSessionRestoreIn(dir: File) = synchronized(lock) {
+        val pending = File(dir, "pending-restore.json")
+        if (!pending.isFile) return
+        val obj = JSONObject(pending.readText())
+        val current = read(File(dir, DRAFT_FILE)) ?: error("cannot recover a missing draft")
+        check(obj.getString("draftId") == current.draftId) { "restore draft identity changed" }
+        when (current.rev) {
+            obj.getInt("rev") -> {
+                val session = obj.getJSONObject("session")
+                check(AgentSession.isValidJson(session, current.draftId)) { "invalid restore session" }
+                KeyboardAgentSessionStore.writeIn(dir, AgentSession.fromJson(session, current.draftId))
+            }
+            obj.getInt("baseRev") -> Unit // 草稿提交未发生。
+            else -> error("restore revision changed before recovery")
+        }
+        check(pending.delete()) { "cannot clear the completed restore" }
     }
 
     fun rename(
@@ -455,37 +500,28 @@ object KeyboardDraftStore {
             ?.let { draft.copy(layout = it) }
     }
 
-    private fun writeIn(dir: File, draft: KeyboardDraft): KeyboardDraft {
+    internal fun writeIn(dir: File, draft: KeyboardDraft, archivePrevious: Boolean = true): KeyboardDraft {
         dir.mkdirs()
         val file = File(dir, DRAFT_FILE)
         // 覆盖前把旧版本归档：历史只增不减，回退/审计都靠它。
-        if (file.isFile) {
+        if (archivePrevious && file.isFile) {
             val previous = read(file)
             if (previous != null && previous.rev != draft.rev) archive(dir, previous)
         }
-        val tmp = File(dir, "$DRAFT_FILE.tmp")
         val stamped = draft.copy(
             updatedAt = draft.updatedAt.takeIf { it > 0 } ?: System.currentTimeMillis(),
             createdAt = draft.createdAt.takeIf { it > 0 } ?: System.currentTimeMillis(),
         )
-        tmp.writeText(stamped.toJson().toString())
-        if (!tmp.renameTo(file)) {
-            tmp.delete()
-            throw IllegalStateException("cannot persist the keyboard draft")
-        }
+        atomicWrite(file, stamped.toJson())
         return stamped
     }
 
-    /** 归档一份旧布局。写入失败只是丢一档历史，不能阻断当前提交。 */
+    /** 布局和会话（含摘要）一起留档；归档失败就保留当前版，不能静默丢历史。 */
     private fun archive(dir: File, draft: KeyboardDraft) {
         val history = File(dir, HISTORY).apply { mkdirs() }
         val target = File(history, "rev-${draft.rev}.json")
-        if (target.isFile) return
-        val tmp = File(history, "rev-${draft.rev}.json.tmp")
-        runCatching {
-            tmp.writeText(draft.toJson().toString())
-            if (!tmp.renameTo(target)) tmp.delete()
-        }
+        val session = KeyboardAgentSessionStore.loadIn(dir, draft.draftId)
+        atomicWrite(target, draft.toJson().put("session", session.toJson()))
         // 归档只影响历史，数量上限按 rev 排序回收最旧的一份。
         val files = history.listFiles { file -> file.isFile && HISTORY_NAME.matches(file.name) }
             .orEmpty()
@@ -493,6 +529,14 @@ object KeyboardDraftStore {
         if (files.size > MAX_HISTORY) {
             files.take(files.size - MAX_HISTORY).forEach { it.delete() }
         }
+    }
+
+    private fun atomicWrite(file: File, value: JSONObject) {
+        val tmp = File(file.parentFile, file.name + ".tmp")
+        try {
+            tmp.writeText(value.toString())
+            check(tmp.renameTo(file)) { "cannot persist ${file.name}" }
+        } finally { tmp.delete() }
     }
 
     private fun root(context: Context) = File(context.noBackupFilesDir, ROOT)

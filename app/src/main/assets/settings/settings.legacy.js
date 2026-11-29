@@ -532,7 +532,8 @@ const I18N = {
     "input.agent.err.RATE_LIMIT": "\u670D\u52A1\u5546\u9650\u6D41\uFF08429\uFF09",
     "input.agent.err.CONTEXT_TOO_LONG": "\u4E0A\u4E0B\u6587\u8D85\u51FA\u6A21\u578B\u9650\u5236",
     "input.agent.err.TOOL_LOOP": "\u5DE5\u5177\u8C03\u7528\u6B21\u6570\u8FC7\u591A",
-    "input.agent.err.SESSION_UNSAVED": "\u4E0A\u4E00\u8F6E\u5BF9\u8BDD\u8FD8\u6CA1\u4FDD\u5B58\u6210\u529F",
+    "input.agent.err.SESSION_UNSAVED": "\u5BF9\u8BDD\u8FD8\u6CA1\u4FDD\u5B58\u6210\u529F\uFF0C\u8BF7\u91CD\u65B0\u6253\u5F00\u6B64\u952E\u76D8",
+    "input.agent.err.HISTORY_UNAVAILABLE": "\u6B64\u65E7\u7248\u672C\u672A\u4FDD\u5B58\u5BF9\u8BDD\uFF0C\u65E0\u6CD5\u5B8C\u6574\u6062\u590D",
     "input.agent.err.NO_PROVIDER": "\u8FD8\u6CA1\u6709\u914D\u7F6E\u6A21\u578B\u670D\u52A1",
     "input.agent.err.PROVIDER_UNSAVED": "\u914D\u7F6E\u6CA1\u6709\u6210\u529F\u4FDD\u5B58",
     "input.agent.inputRequired": "\u8BF7\u5148\u8F93\u5165\u8981 AI \u600E\u4E48\u6539\u952E\u76D8",
@@ -1653,7 +1654,8 @@ const I18N = {
     "input.agent.err.RATE_LIMIT": "Provider rate limit (429)",
     "input.agent.err.CONTEXT_TOO_LONG": "Context exceeds the model limit",
     "input.agent.err.TOOL_LOOP": "Too many tool calls",
-    "input.agent.err.SESSION_UNSAVED": "The previous turn was not saved",
+    "input.agent.err.SESSION_UNSAVED": "Conversation was not saved; reopen this keyboard",
+    "input.agent.err.HISTORY_UNAVAILABLE": "This old revision has no conversation snapshot",
     "input.agent.err.NO_PROVIDER": "Model service is not configured",
     "input.agent.err.PROVIDER_UNSAVED": "The settings were not saved",
     "input.agent.inputRequired": "Type what the AI should change first",
@@ -5237,6 +5239,7 @@ function agentRenderTemplatePreview(kind) {
   const engine = item && item.mode !== "direct";
   if (engine) {
     agentCreateFace = agentMountEngineFace(host, data.layout, {
+      inputMode: kind === "t9" ? "t9" : item.mode,
       onRecord: /* @__PURE__ */ __name(() => {
       }, "onRecord")
     });
@@ -5441,6 +5444,16 @@ function agentRenderLog() {
       log.append(node);
     }
   });
+  const storedFailure = messages[messages.length - 1];
+  if (agentDraft && !agentPending && storedFailure && storedFailure.role === "user" && storedFailure.requestId && storedFailure.failureCode && !agentFailures[agentDraft.draftId]) {
+    agentFailures[agentDraft.draftId] = {
+      draftId: agentDraft.draftId,
+      requestId: storedFailure.requestId,
+      text: storedFailure.text,
+      reason: agentErrorText(storedFailure.failureCode),
+      at: storedFailure.at
+    };
+  }
   const failure = agentDraft ? agentFailures[agentDraft.draftId] : null;
   if (failure) {
     const last = messages[messages.length - 1];
@@ -5659,6 +5672,12 @@ function agentStartTurn(text, retryOf) {
     text
   };
   delete agentFailures[draftId];
+  if (retryOf && agentSession && Array.isArray(agentSession.messages)) {
+    const last = agentSession.messages[agentSession.messages.length - 1];
+    if (last && last.role === "user" && last.requestId === retryOf) {
+      agentSession.messages = agentSession.messages.slice(0, -1);
+    }
+  }
   const input = $("kbAgentInput");
   if (input && !retryOf) input.value = "";
   agentRenderLog();
@@ -5831,7 +5850,7 @@ function agentMountEngineFace(host, layout, opts) {
   const alts = layout && layout.alts || {};
   const rows = Array.isArray(layout && layout.rows) ? layout.rows : [];
   const flat = rows.flatMap((row) => Array.isArray(row && row.keys) ? row.keys : []);
-  if (flat.some((group) => typeof group === "string" && group.length > 2)) {
+  if (opts && opts.inputMode === "t9") {
     return agentMountT9Face(host, flat.map(String), opts);
   }
   const send = /* @__PURE__ */ __name((group) => {
@@ -5921,6 +5940,7 @@ function agentRenderPreview() {
   if (!Array.isArray(rows)) return;
   if (agentDraft.inputMode === "pinyin" || agentDraft.inputMode === "double-pinyin" || layout.formatVersion === 1) {
     agentFace = agentMountEngineFace(host, layout, {
+      inputMode: agentDraft.inputMode,
       onRecord: agentRecord
     });
     setNote("kbAgentPreviewNote", "");

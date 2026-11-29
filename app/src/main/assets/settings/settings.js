@@ -428,7 +428,8 @@ const I18N = {
         "input.agent.err.RATE_LIMIT": "服务商限流（429）",
         "input.agent.err.CONTEXT_TOO_LONG": "上下文超出模型限制",
         "input.agent.err.TOOL_LOOP": "工具调用次数过多",
-        "input.agent.err.SESSION_UNSAVED": "上一轮对话还没保存成功",
+        "input.agent.err.SESSION_UNSAVED": "对话还没保存成功，请重新打开此键盘",
+        "input.agent.err.HISTORY_UNAVAILABLE": "此旧版本未保存对话，无法完整恢复",
         "input.agent.err.NO_PROVIDER": "还没有配置模型服务",
         "input.agent.err.PROVIDER_UNSAVED": "配置没有成功保存",
         "input.agent.inputRequired": "请先输入要 AI 怎么改键盘",
@@ -1548,7 +1549,8 @@ const I18N = {
         "input.agent.err.RATE_LIMIT": "Provider rate limit (429)",
         "input.agent.err.CONTEXT_TOO_LONG": "Context exceeds the model limit",
         "input.agent.err.TOOL_LOOP": "Too many tool calls",
-        "input.agent.err.SESSION_UNSAVED": "The previous turn was not saved",
+        "input.agent.err.SESSION_UNSAVED": "Conversation was not saved; reopen this keyboard",
+        "input.agent.err.HISTORY_UNAVAILABLE": "This old revision has no conversation snapshot",
         "input.agent.err.NO_PROVIDER": "Model service is not configured",
         "input.agent.err.PROVIDER_UNSAVED": "The settings were not saved",
         "input.agent.inputRequired": "Type what the AI should change first",
@@ -5267,6 +5269,7 @@ function agentRenderTemplatePreview(kind) {
     const engine = item && item.mode !== "direct";
     if (engine) {
         agentCreateFace = agentMountEngineFace(host, data.layout, {
+            inputMode: kind === "t9" ? "t9" : item.mode,
             onRecord: () => {},
         });
         return;
@@ -5473,6 +5476,14 @@ function agentRenderLog() {
     });
     // 失败轮次：原生失败路径已把用户消息写进会话，但页面手里的会话
     // 还是旧的；有对应气泡就挂页脚，没有就补一个（刷新前不丢原文）。
+    const storedFailure = messages[messages.length - 1];
+    if (agentDraft && !agentPending && storedFailure && storedFailure.role === "user" &&
+        storedFailure.requestId && storedFailure.failureCode && !agentFailures[agentDraft.draftId]) {
+        agentFailures[agentDraft.draftId] = {
+            draftId: agentDraft.draftId, requestId: storedFailure.requestId,
+            text: storedFailure.text, reason: agentErrorText(storedFailure.failureCode), at: storedFailure.at,
+        };
+    }
     const failure = agentDraft ? agentFailures[agentDraft.draftId] : null;
     if (failure) {
         const last = messages[messages.length - 1];
@@ -5698,6 +5709,12 @@ function agentStartTurn(text, retryOf) {
     };
     // 新一轮开始时旧的失败提示让位（重发也走这里，重绘后只剩新气泡）。
     delete agentFailures[draftId];
+    if (retryOf && agentSession && Array.isArray(agentSession.messages)) {
+        const last = agentSession.messages[agentSession.messages.length - 1];
+        if (last && last.role === "user" && last.requestId === retryOf) {
+            agentSession.messages = agentSession.messages.slice(0, -1);
+        }
+    }
     const input = $("kbAgentInput");
     if (input && !retryOf) input.value = "";
     agentRenderLog();
@@ -5868,8 +5885,8 @@ function agentMountEngineFace(host, layout, opts) {
     const rows = Array.isArray(layout && layout.rows) ? layout.rows : [];
     const flat = rows.flatMap(row =>
         Array.isArray(row && row.keys) ? row.keys : []);
-    // 只看字母组判断九宫格；混排的直出键对象不能被 String() 误判。
-    if (flat.some(group => typeof group === "string" && group.length > 2)) {
+    // v3 允许任意字母分组，三字母组不代表 T9；输入模式由草稿明确指定。
+    if (opts && opts.inputMode === "t9") {
         return agentMountT9Face(host, flat.map(String), opts);
     }
     const send = group => {
@@ -5968,6 +5985,7 @@ function agentRenderPreview() {
         agentDraft.inputMode === "double-pinyin" ||
         layout.formatVersion === 1) {
         agentFace = agentMountEngineFace(host, layout, {
+            inputMode: agentDraft.inputMode,
             onRecord: agentRecord,
         });
         setNote("kbAgentPreviewNote", "");

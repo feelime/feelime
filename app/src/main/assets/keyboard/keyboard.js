@@ -515,7 +515,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
         });
     }
 
-    const KEYBOARD_VERSION = '3.75.13';
+    const KEYBOARD_VERSION = '3.75.14';
     const PAIR_OPEN_SYMBOLS = new Set(['(', '（', '[', '【', '{', '《', '「', '『']);
     // #39-12 收口：整屏级互斥视图注册表（单一事实源）。统计浮层、
     // 定制面板两轮同款叠层事故的根因是互关调用散装在各个 toggle 里，
@@ -3051,6 +3051,12 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                 this.mountDirectLayout(layer);
             } else {
             layer.replaceChildren();
+            if (layoutName === 'addon' && window.FeelimeDirectLayout) {
+                this.directFace = window.FeelimeDirectLayout.mount(
+                    layer, [], { holdMs: this.holdMs, renderRows: false },
+                    action => this.runDirectAction(action),
+                );
+            }
             layout.rows.forEach(definition => {
                 const config = typeof definition === 'string' ? { keys: definition } : definition;
                 const row = this.row(config.indent);
@@ -3172,46 +3178,9 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                 layer.append(note);
                 return;
             }
-            const self = this;
             this.directFace = window.FeelimeDirectLayout.mount(
-                layer,
-                this.keyboard.rows,
-                { holdMs: this.holdMs },
-                (action) => {
-                    if (!action || action.type === 'none') return { status: 'unbound' };
-                    if (action.type === 'text') {
-                        const text = String(action.text || '');
-                        if (!text) return { status: 'noChange' };
-                        self.call(() => Native.commitText(text, self.token));
-                        return {
-                            status: 'applied',
-                            effect: { inserted: text, deletedCount: 0 },
-                        };
-                    }
-                    if (action.type === 'edit' && action.name === 'backspace') {
-                        self.backspaceAction();
-                        return { status: 'applied', effect: { deletedCount: 1 } };
-                    }
-                    if (action.type === 'edit' && action.name === 'enter') {
-                        self.call(() => Native.enter(self.token));
-                        return { status: 'applied' };
-                    }
-                    if (action.type === 'system') {
-                        if (action.name === 'symbols') {
-                            self.showSymbols();
-                            return { status: 'applied' };
-                        }
-                        if (action.name === 'numpad') {
-                            self.showNumpad();
-                            return { status: 'applied' };
-                        }
-                        if (action.name === 'imeSwitch') {
-                            self.toggleChineseEnglish();
-                            return { status: 'applied' };
-                        }
-                    }
-                    return { status: 'unbound' };
-                },
+                layer, this.keyboard.rows, { holdMs: this.holdMs },
+                action => this.runDirectAction(action),
             );
         }
 
@@ -4577,85 +4546,10 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
          *  不经过拼音引擎。手势语义与 v2 共用组件一致（上/下滑、
          *  长按动作；choices 弹层只支持 v2 直出键盘）。 */
         directActionKey(key) {
-            const button = document.createElement('button');
-            button.className = 'kb-key kb-direct';
+            const button = this.directFace.createKey(key);
+            button.classList.add('kb-direct');
             button.dataset.role = 'direct';
-            button.style.flexGrow = String(key.width || 1);
-            const main = document.createElement('span');
-            main.className = 'kb-main';
-            main.textContent = key.label || '';
-            button.append(main);
-            let startX = 0;
-            let startY = 0;
-            let holdTimer = null;
-            let consumed = false;
-            const run = action => this.runDirectAction(action);
-            button.addEventListener('touchstart', event => {
-                const touch = event.changedTouches && event.changedTouches[0];
-                if (!touch) return;
-                startX = touch.clientX;
-                startY = touch.clientY;
-                consumed = false;
-                button.classList.add('active-touch');
-                if (key.hold && key.hold.type !== 'choices') {
-                    holdTimer = setTimeout(() => {
-                        holdTimer = null;
-                        consumed = true;
-                        run(key.hold);
-                    }, this.holdMs);
-                }
-            }, { passive: true });
-            button.addEventListener('touchmove', event => {
-                const touch = event.changedTouches && event.changedTouches[0];
-                if (!touch || !holdTimer) return;
-                if (Math.abs(touch.clientY - startY) > 12) {
-                    clearTimeout(holdTimer);
-                    holdTimer = null;
-                }
-            }, { passive: true });
-            button.addEventListener('touchend', event => {
-                const touch = event.changedTouches && event.changedTouches[0];
-                if (holdTimer) {
-                    clearTimeout(holdTimer);
-                    holdTimer = null;
-                }
-                button.classList.remove('active-touch');
-                if (consumed) return;
-                const dy = touch ? touch.clientY - startY : 0;
-                const dx = touch ? touch.clientX - startX : 0;
-                this.swallowNextClick();
-                if (Math.abs(dy) >= 24 && Math.abs(dy) >= Math.abs(dx)) {
-                    const action = dy < 0 ? key.up : key.down;
-                    if (action) {
-                        run(action);
-                        return;
-                    }
-                }
-                run(key.tap);
-            }, { passive: true });
-            button.addEventListener('touchcancel', () => {
-                if (holdTimer) clearTimeout(holdTimer);
-                holdTimer = null;
-                button.classList.remove('active-touch');
-            });
             return button;
-        }
-
-        /** 直出键切层后吞掉浏览器合成的 click（否则新层同坐标的键
-         *  会再吃一次，例如符号层左下角 ABC 把符号层切回字母层）。 */
-        swallowNextClick() {
-            let timer = 0;
-            const cleanup = () => {
-                document.removeEventListener('click', eat, true);
-                clearTimeout(timer);
-            };
-            const eat = event => {
-                event.preventDefault();
-                event.stopPropagation();
-                cleanup();
-            };
-            timer = setTimeout(cleanup, 500);
-            document.addEventListener('click', eat, true);
         }
 
         /** 直出动作结算：文字提交/退格/回车/宿主能力键。 */
@@ -4664,6 +4558,12 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             if (action.type === 'text') {
                 const text = String(action.text || '');
                 if (!text) return { status: 'noChange' };
+                // 自定义底行空格与标准空格同义：组合中按可见池头确认，
+                // 不能走粘贴通道把拼音原文（或内部码）提交出去。
+                if (text === ' ') {
+                    this.spaceAction();
+                    return { status: 'applied' };
+                }
                 this.call(() => Native.commitText(text, this.token));
                 return { status: 'applied', effect: { inserted: text, deletedCount: 0 } };
             }
@@ -9785,6 +9685,9 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
          *  按钮中点比较），中间候选区不放按钮。 */
         beginToolbarDrag(id, el, event) {
             const SIZE = 44;
+            const start = event.touches[0];
+            const startX = start.clientX, startY = start.clientY;
+            let moved = false;
             const ghost = el.cloneNode(true);
             ghost.classList.remove('toolbar-dragging');
             ghost.classList.add('toolbar-drag-ghost');
@@ -9796,6 +9699,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             el.classList.add('toolbar-dragging');
             const move = ev => {
                 const t = ev.touches[0];
+                if (Math.hypot(t.clientX - startX, t.clientY - startY) >= 8) moved = true;
                 ghost.style.left = (t.clientX - SIZE / 2) + 'px';
                 ghost.style.top = (t.clientY - SIZE / 2) + 'px';
             };
@@ -9805,7 +9709,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                 window.removeEventListener('touchcancel', up);
                 ghost.remove();
                 el.classList.remove('toolbar-dragging');
-                if (!ev.changedTouches.length) return;
+                if (!moved || ev.type === 'touchcancel' || !ev.changedTouches.length) return;
                 const t = ev.changedTouches[0];
                 const barEl = document.getElementById('candidateBar');
                 const barRect = barEl.getBoundingClientRect();
@@ -15448,6 +15352,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
         // a closure, so gates cannot reach runtime fields without this.
         debugState: () => ({
             mode: keyboard.mode,
+            keyboardId: keyboard.keyboardId,
             // #39-12 守门：互斥注册表名单（mock 枚举 DOM 层比对，
             // 新视图漏登记直接红）。
             exclusiveViews: Object.keys(EXCLUSIVE_VIEWS),

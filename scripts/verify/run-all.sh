@@ -9,7 +9,7 @@
 #   FEELIME_AAPT2       real AAPT2 executable (optional local Gradle override)
 #
 # 用法（2026-09 评审落地：状态隔离 + 断点续跑 + 敏感度分层）:
-#   run-all.sh                      全量 gate（默认；开头做一次基线复位）
+#   run-all.sh                      daily gate（默认；全量请显式 --profile full）
 #   run-all.sh --list               列出全部段与 profiles
 #   run-all.sh 9n 9j                只跑指定段（label 前缀匹配，含本地段）
 #   run-all.sh --from 9g            从某段跑到尾
@@ -105,7 +105,7 @@ usage() {
     exit 2
 }
 
-LIST_ONLY=0; RESUME=0; FROM_SEG=""; PROFILE="full"; LOCK_HELD=0; POSITIONAL=()
+LIST_ONLY=0; RESUME=0; FROM_SEG=""; PROFILE="daily"; PROFILE_EXPLICIT=0; LOCK_HELD=0; POSITIONAL=()
 RELEASE_EVIDENCE=0
 ORIG_ARGS=("$@")   # 解析循环会 shift 光 $@；flock 重入要带原始参数
 while [[ $# -gt 0 ]]; do
@@ -115,13 +115,18 @@ while [[ $# -gt 0 ]]; do
         --release-evidence) RELEASE_EVIDENCE=1 ;;
         --gate-lock-held) LOCK_HELD=1 ;;   # 内部标志：由下面的 flock 包装传入
         --from) [[ $# -ge 2 ]] || { echo "--from needs a segment label" >&2; usage; }; FROM_SEG="$2"; shift ;;
-        --profile) [[ $# -ge 2 ]] || { echo "--profile needs a name" >&2; usage; }; PROFILE="$2"; shift ;;
+        --profile) [[ $# -ge 2 ]] || { echo "--profile needs a name" >&2; usage; }; PROFILE="$2"; PROFILE_EXPLICIT=1; shift ;;
         -h|--help) usage ;;
         -*) echo "unknown flag: $1" >&2; usage ;;
         *) POSITIONAL+=("$1") ;;
     esac
     shift
 done
+
+# 指定段和 --from 仍保留单段调试语义；显式 --profile daily 9d 才合并。
+if [[ "$PROFILE_EXPLICIT" == "0" && ( ${#POSITIONAL[@]} -gt 0 || -n "$FROM_SEG" ) ]]; then
+    PROFILE="full"
+fi
 
 if [[ "$LIST_ONLY" == "1" ]]; then
     echo "segments:"

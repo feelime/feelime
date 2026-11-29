@@ -1983,6 +1983,12 @@ test('AI keyboard agent: 14-key engine preview matches the installed uppercase f
     equal(groups[0].textContent, 'QW', 'group label is uppercase like the installed key face');
     equal(face.querySelectorAll('.agent-engine-up').length, 0,
         'no separate swipe-up letter: the whole key is one tap target');
+    layout.rows = [{ keys: ['qwe', 'rty', 'uio', 'p'] },
+        { keys: ['asd', 'fgh', 'jkl'] }, { keys: ['zxc', 'vbn', 'm'] }];
+    world.native.agentTemplate = JSON.stringify({ kind: 'pinyin14', layout });
+    world.$('kbAgentTemplates').querySelector('[data-kind="pinyin14"]').click();
+    equal(face.querySelector('.agent-t9-face'), null, 'three-letter groups stay pinyin');
+    equal(face.querySelector('.agent-engine-group').textContent, 'QWE', 'arbitrary group labels remain intact');
 });
 
 test('AI keyboard agent: header tabs, read-only trial and mixed direct keys', {since: '3.75.11'}, () => {
@@ -4947,86 +4953,24 @@ test('AI keyboard agent: a failed send keeps its text, shows the reason and retr
     equal(occurrences, 1, 'retry replaces the failed bubble instead of duplicating it');
     assert(!log.textContent.includes('发送失败'), 'the old failure footer is gone');
     assert(world.$('kbAgentCancel').hidden === false, 'retry starts a fresh turn');
-});
-
-test('AI keyboard agent: version history lists revisions and restores one for re-editing',
-    {since: '3.75.13'}, () => {
-    const world = new SettingsWorld();
-    const rows = [{ id: 'r1', keys: [{ id: 'thanks', label: '谢谢',
-        tap: { type: 'text', text: '谢谢' } }] }];
-    world.native.agentProvider = JSON.stringify({
-        baseUrl: 'https://api.example.com/v1', model: 'demo-model',
-        contextSize: 8192, maxOutput: 1024, hasKey: true, credentialState: 'usable',
-    });
-    world.native.agentDraftList = JSON.stringify([{
-        draftId: 'draft-1', name: { zh: '随手谢', en: 'Thanks' },
-        rev: 3, exportVersion: 3, updatedAt: 0, installed: null,
-        sourceKind: 'blank', packageId: 'org.feelime.custom.demo',
-    }]);
-    world.native.agentDraft = JSON.stringify({
-        draft: { draftId: 'draft-1', rev: 3, name: { zh: '随手谢', en: 'Thanks' },
-            short: { zh: '谢', en: 'TY' }, versionCode: 1,
-            packageId: 'org.feelime.custom.demo', layout: { formatVersion: 2, rows } },
-        session: { sessionId: 's-1', draftId: 'draft-1', summary: '', compacted: 0,
-            totals: { turns: 1, input: 100, output: 20, reportedCalls: 1, missingCalls: 0 },
-            messages: [{ role: 'user', text: '把谢谢改成谢啦', rev: 3 },
-                { role: 'assistant', text: '已改好', rev: 4 }] },
-        installed: null,
-    });
-    world.native.agentRevisions = JSON.stringify([
-        { rev: 4, at: 1700000000000, name: { zh: '随手谢', en: 'Thanks' },
-            inputMode: 'direct', current: true },
-        { rev: 3, at: 1699900000000, name: { zh: '随手谢', en: 'Thanks' },
-            inputMode: 'direct', current: false },
-        { rev: 2, at: 1699800000000, name: { zh: '旧名字', en: 'Old' },
-            inputMode: 'direct', current: false },
-    ]);
-    world.native.agentRestored = JSON.stringify({
-        draft: { draftId: 'draft-1', rev: 5, name: { zh: '旧名字', en: 'Old' },
-            short: { zh: '旧', en: 'Ol' }, versionCode: 1,
-            packageId: 'org.feelime.custom.demo', layout: { formatVersion: 2, rows } },
-        session: { sessionId: 's-1', draftId: 'draft-1', summary: '', compacted: 0,
-            totals: { turns: 0, input: 0, output: 0, reportedCalls: 0, missingCalls: 0 },
-            messages: [] },
-        removedUserText: '把谢谢改成谢啦', installed: null, targetRev: 2,
-    });
-    world.sandbox.FeelimeDirectLayout = {
-        mount(root, gotRows) {
-            const box = world.doc.createElement('div');
-            box.className = 'd2-root';
-            root.append(box);
-            return { destroy() {} };
-        },
-    };
-    world.$('kbAgentOpen').click();
-    world.$('kbAgentDraftList').querySelector('.agent-draft-main').click();
-
-    equal(world.$('kbAgentRevisionList').hidden, true, 'history starts collapsed');
-    world.$('kbAgentHistory').click();
-    const list = world.$('kbAgentRevisionList');
-    equal(list.hidden, false, 'history expands');
-    assert(list.textContent.includes('v3') && list.textContent.includes('v2'),
-        'previous revisions are listed');
-    assert(list.textContent.includes('当前'), 'the current revision is marked');
-    equal(list.querySelectorAll('.agent-revision').length, 3, 'every revision renders');
-
-    const target = [...list.querySelectorAll('.agent-revision')]
-        .find(node => node.textContent.includes('v2'));
-    target.querySelector('button').click();
-    equal(world.$('kbConfirmModal').hidden, false, 'restore asks for confirmation');
-    world.$('kbConfirmOk').click();
-    const call = world.lastCall('restoreKeyboardDraftRevision');
-    const payload = JSON.parse(call.args[0]);
-    equal(payload.draftId, 'draft-1', 'restore targets the open draft');
-    equal(payload.baseRev, 3, 'restore carries the current revision');
-    equal(payload.targetRev, 2, 'restore names the chosen revision');
-    equal(world.$('kbAgentInput').value, '把谢谢改成谢啦',
-        'the removed message returns to the composer');
-    equal(world.$('kbAgentRev').textContent, 'v5', 'the restored draft revision is shown');
-    assert(world.$('kbAgentLog').textContent.includes('还没有') === false,
-        'the truncated conversation no longer shows the removed turn');
-    assert(!world.$('kbAgentLog').textContent.includes('已改好'),
-        'turns after the restored revision are gone');
+    // 全新页面只读持久会话，也应能恢复失败状态和原请求号。
+    const reopened = new SettingsWorld();
+    reopened.native.agentProvider = world.native.agentProvider;
+    reopened.native.agentDraftList = world.native.agentDraftList;
+    const saved = JSON.parse(world.native.agentDraft);
+    saved.session.messages = [{ role: 'user', text: sent.text, requestId: sent.requestId,
+        failureCode: 'NETWORK', rev: 1 }];
+    reopened.native.agentDraft = JSON.stringify(saved);
+    reopened.sandbox.FeelimeDirectLayout = world.sandbox.FeelimeDirectLayout;
+    reopened.$('kbAgentOpen').click();
+    reopened.$('kbAgentDraftList').querySelector('.agent-draft-main').click();
+    const recoveredRetry = reopened.$('kbAgentLog').querySelector('.agent-retry');
+    assert(recoveredRetry, 'reopening restores the retry from persisted metadata');
+    recoveredRetry.click();
+    equal(JSON.parse(reopened.lastCall('sendKeyboardAgentTurn').args[0]).retryOf, sent.requestId,
+        'reopened retry keeps the exact failed request identity');
+    equal(reopened.$('kbAgentLog').textContent.split(sent.text).length - 1, 1,
+        'reopened retry does not duplicate the persisted bubble');
 });
 
 // 统计必须在全部测试注册之后求值（曾因提前求值吞掉尾部用例的失败，

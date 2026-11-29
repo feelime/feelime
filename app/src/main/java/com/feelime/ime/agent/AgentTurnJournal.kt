@@ -121,15 +121,7 @@ object AgentTurnJournal {
             file.delete()
             return false
         }
-        val committed = current.rev == pending.candidate.rev &&
-            runCatching {
-                com.feelime.ime.engine.DirectKeyboardLayout.validate(current.layout).toString() ==
-                    com.feelime.ime.engine.DirectKeyboardLayout.validate(
-                        pending.candidate.layout,
-                    ).toString()
-            }.getOrDefault(false)
-        val noLayoutChange = pending.candidate.rev == pending.baseRev
-        if (!committed && !noLayoutChange) {
+        if (!matchesCommittedDraft(current, pending.candidate)) {
             // 草稿提交没发生：本轮作废。
             file.delete()
             return false
@@ -164,4 +156,10 @@ object AgentTurnJournal {
         file.delete()
         true
     }
+
+    internal fun matchesCommittedDraft(current: KeyboardDraft, candidate: KeyboardDraft): Boolean =
+        current.draftId == candidate.draftId && current.rev == candidate.rev &&
+            current.inputMode == candidate.inputMode && runCatching {
+                current.validateLayout().toString() == candidate.validateLayout().toString()
+            }.getOrDefault(false)
 }

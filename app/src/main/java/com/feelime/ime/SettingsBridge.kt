@@ -5075,8 +5075,7 @@ class SettingsBridge(
         }.getOrElse { "[]" }
     }
 
-    /** 回退到某个历史版本，并把会话截断到该版本对应的一轮：返回的
-     *  removedUserText 是第一条被移除的提问，页面放回输入框供重新编辑。 */
+    /** 布局和完整会话一起恢复；首条被撤掉的提问返回输入框供重新编辑。 */
     @JavascriptInterface
     fun restoreKeyboardDraftRevision(payload: String, token: String): String {
         if (!tokenOk(token)) return ""
@@ -5084,7 +5083,7 @@ class SettingsBridge(
         val draftId = obj.optString("draftId")
         val baseRev = obj.optInt("baseRev", 0)
         val targetRev = obj.optInt("targetRev", 0)
-        val result = synchronized(agentCommitLock) {
+        val result = try { synchronized(agentCommitLock) {
             if (agentInFlight.get() != null) {
                 pushEvent(
                     JSONObject().put("type", "keyboardAgentError")
@@ -5113,6 +5112,9 @@ class SettingsBridge(
                 return ""
             }
             com.feelime.ime.agent.AgentTurnJournal.recover(context, current)
+            if (com.feelime.ime.agent.KeyboardDraftStore.pendingTurnFile(context, draftId).isFile) {
+                throw com.feelime.ime.agent.AgentException("SESSION_UNSAVED", "the previous turn is not saved")
+            }
             // 补写半轮会推进 rev；那条日志补完后请求已过期，要报过期而不是
             // 「版本不存在」，否则页面会以为历史档丢了。
             if (com.feelime.ime.agent.KeyboardDraftStore.load(context, draftId)?.rev != baseRev) {
@@ -5135,16 +5137,19 @@ class SettingsBridge(
                 )
                 return ""
             }
-            val (session, removedUserText) =
-                com.feelime.ime.agent.KeyboardAgentSessionStore.truncateToRevision(
-                    context, draftId, targetRev,
-                )
+            val session = restored.session
+            val removedUserText = restored.removedUserText
+            val restoredDraft = restored.draft
             JSONObject()
-                .put("draft", restored.toJson().put("packageId", restored.packageId))
+                .put("draft", restoredDraft.toJson().put("packageId", restoredDraft.packageId))
                 .put("session", session.toJson())
                 .put("removedUserText", removedUserText)
                 .put("targetRev", targetRev)
-                .put("installed", installedJson(restored) ?: JSONObject.NULL)
+                .put("installed", installedJson(restoredDraft) ?: JSONObject.NULL)
+        } } catch (error: Exception) {
+            pushEvent(JSONObject().put("type", "keyboardAgentError").put("draftId", draftId)
+                .put("code", (error as? com.feelime.ime.agent.AgentException)?.code ?: "SESSION_UNSAVED"))
+            return ""
         }
         if (result.length() > 0) {
             pushEvent(
@@ -5289,7 +5294,7 @@ class SettingsBridge(
                     }
                     if (retryOf.isNotEmpty()) {
                         loaded = com.feelime.ime.agent.KeyboardAgentSessionStore
-                            .dropTrailingUser(context, draftId, userText)
+                            .dropTrailingUser(context, draftId, userText, retryOf)
                     }
                     fresh to loaded
                 }
@@ -5369,7 +5374,7 @@ class SettingsBridge(
                         runCatching {
                             com.feelime.ime.agent.KeyboardAgentSessionStore.append(
                                 context, session, "user", userText, at = finishedAt,
-                                rev = baseRev,
+                                rev = baseRev, requestId = requestId, failureCode = "STALE_REV",
                             )
                         }
                         pushEvent(
@@ -5443,6 +5448,7 @@ class SettingsBridge(
                             context, draftId,
                         ),
                         "user", userText, rev = baseRev,
+                        requestId = requestId, failureCode = error.code,
                     )
                 }
                 pushEvent(
@@ -5453,6 +5459,12 @@ class SettingsBridge(
                 )
             } catch (error: Throwable) {
                 if (agentCancelled.remove(requestId) != null) return@execute
+                runCatching {
+                    com.feelime.ime.agent.KeyboardAgentSessionStore.append(
+                        context, com.feelime.ime.agent.KeyboardAgentSessionStore.load(context, draftId),
+                        "user", userText, rev = baseRev, requestId = requestId, failureCode = "AGENT_FAILED",
+                    )
+                }
                 pushEvent(
                     JSONObject().put("type", "keyboardAgentError")
                         .put("requestId", requestId).put("draftId", draftId)

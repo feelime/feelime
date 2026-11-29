@@ -857,7 +857,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
     });
   }
   __name(translateStaticUi, "translateStaticUi");
-  const KEYBOARD_VERSION = "3.75.13";
+  const KEYBOARD_VERSION = "3.75.14";
   const PAIR_OPEN_SYMBOLS = /* @__PURE__ */ new Set(["(", "\uFF08", "[", "\u3010", "{", "\u300A", "\u300C", "\u300E"]);
   const EXCLUSIVE_VIEWS = {
     settings: { el: "settingsPanel", openClass: "open", close: "closeSettingsPanel", returnField: "settingsReturnLayer" },
@@ -3105,6 +3105,14 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
         this.mountDirectLayout(layer);
       } else {
         layer.replaceChildren();
+        if (layoutName === "addon" && window.FeelimeDirectLayout) {
+          this.directFace = window.FeelimeDirectLayout.mount(
+            layer,
+            [],
+            { holdMs: this.holdMs, renderRows: false },
+            (action) => this.runDirectAction(action)
+          );
+        }
         layout.rows.forEach((definition) => {
           const config = typeof definition === "string" ? { keys: definition } : definition;
           const row = this.row(config.indent);
@@ -3193,46 +3201,11 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
         layer.append(note);
         return;
       }
-      const self2 = this;
       this.directFace = window.FeelimeDirectLayout.mount(
         layer,
         this.keyboard.rows,
         { holdMs: this.holdMs },
-        (action) => {
-          if (!action || action.type === "none") return { status: "unbound" };
-          if (action.type === "text") {
-            const text = String(action.text || "");
-            if (!text) return { status: "noChange" };
-            self2.call(() => Native.commitText(text, self2.token));
-            return {
-              status: "applied",
-              effect: { inserted: text, deletedCount: 0 }
-            };
-          }
-          if (action.type === "edit" && action.name === "backspace") {
-            self2.backspaceAction();
-            return { status: "applied", effect: { deletedCount: 1 } };
-          }
-          if (action.type === "edit" && action.name === "enter") {
-            self2.call(() => Native.enter(self2.token));
-            return { status: "applied" };
-          }
-          if (action.type === "system") {
-            if (action.name === "symbols") {
-              self2.showSymbols();
-              return { status: "applied" };
-            }
-            if (action.name === "numpad") {
-              self2.showNumpad();
-              return { status: "applied" };
-            }
-            if (action.name === "imeSwitch") {
-              self2.toggleChineseEnglish();
-              return { status: "applied" };
-            }
-          }
-          return { status: "unbound" };
-        }
+        (action) => this.runDirectAction(action)
       );
     }
     /* ===== 九宫格 T9 键面：五列网格（微信式，preview-t9 定稿） =====
@@ -4407,84 +4380,10 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
      *  不经过拼音引擎。手势语义与 v2 共用组件一致（上/下滑、
      *  长按动作；choices 弹层只支持 v2 直出键盘）。 */
     directActionKey(key) {
-      const button = document.createElement("button");
-      button.className = "kb-key kb-direct";
+      const button = this.directFace.createKey(key);
+      button.classList.add("kb-direct");
       button.dataset.role = "direct";
-      button.style.flexGrow = String(key.width || 1);
-      const main = document.createElement("span");
-      main.className = "kb-main";
-      main.textContent = key.label || "";
-      button.append(main);
-      let startX = 0;
-      let startY = 0;
-      let holdTimer = null;
-      let consumed = false;
-      const run = /* @__PURE__ */ __name((action) => this.runDirectAction(action), "run");
-      button.addEventListener("touchstart", (event) => {
-        const touch = event.changedTouches && event.changedTouches[0];
-        if (!touch) return;
-        startX = touch.clientX;
-        startY = touch.clientY;
-        consumed = false;
-        button.classList.add("active-touch");
-        if (key.hold && key.hold.type !== "choices") {
-          holdTimer = setTimeout(() => {
-            holdTimer = null;
-            consumed = true;
-            run(key.hold);
-          }, this.holdMs);
-        }
-      }, { passive: true });
-      button.addEventListener("touchmove", (event) => {
-        const touch = event.changedTouches && event.changedTouches[0];
-        if (!touch || !holdTimer) return;
-        if (Math.abs(touch.clientY - startY) > 12) {
-          clearTimeout(holdTimer);
-          holdTimer = null;
-        }
-      }, { passive: true });
-      button.addEventListener("touchend", (event) => {
-        const touch = event.changedTouches && event.changedTouches[0];
-        if (holdTimer) {
-          clearTimeout(holdTimer);
-          holdTimer = null;
-        }
-        button.classList.remove("active-touch");
-        if (consumed) return;
-        const dy = touch ? touch.clientY - startY : 0;
-        const dx = touch ? touch.clientX - startX : 0;
-        this.swallowNextClick();
-        if (Math.abs(dy) >= 24 && Math.abs(dy) >= Math.abs(dx)) {
-          const action = dy < 0 ? key.up : key.down;
-          if (action) {
-            run(action);
-            return;
-          }
-        }
-        run(key.tap);
-      }, { passive: true });
-      button.addEventListener("touchcancel", () => {
-        if (holdTimer) clearTimeout(holdTimer);
-        holdTimer = null;
-        button.classList.remove("active-touch");
-      });
       return button;
-    }
-    /** 直出键切层后吞掉浏览器合成的 click（否则新层同坐标的键
-     *  会再吃一次，例如符号层左下角 ABC 把符号层切回字母层）。 */
-    swallowNextClick() {
-      let timer = 0;
-      const cleanup = /* @__PURE__ */ __name(() => {
-        document.removeEventListener("click", eat, true);
-        clearTimeout(timer);
-      }, "cleanup");
-      const eat = /* @__PURE__ */ __name((event) => {
-        event.preventDefault();
-        event.stopPropagation();
-        cleanup();
-      }, "eat");
-      timer = setTimeout(cleanup, 500);
-      document.addEventListener("click", eat, true);
     }
     /** 直出动作结算：文字提交/退格/回车/宿主能力键。 */
     runDirectAction(action) {
@@ -4492,6 +4391,10 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       if (action.type === "text") {
         const text = String(action.text || "");
         if (!text) return { status: "noChange" };
+        if (text === " ") {
+          this.spaceAction();
+          return { status: "applied" };
+        }
         this.call(() => Native.commitText(text, this.token));
         return { status: "applied", effect: { inserted: text, deletedCount: 0 } };
       }
@@ -8720,6 +8623,9 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
      *  按钮中点比较），中间候选区不放按钮。 */
     beginToolbarDrag(id, el, event) {
       const SIZE = 44;
+      const start = event.touches[0];
+      const startX = start.clientX, startY = start.clientY;
+      let moved = false;
       const ghost = el.cloneNode(true);
       ghost.classList.remove("toolbar-dragging");
       ghost.classList.add("toolbar-drag-ghost");
@@ -8731,6 +8637,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       el.classList.add("toolbar-dragging");
       const move = /* @__PURE__ */ __name((ev) => {
         const t2 = ev.touches[0];
+        if (Math.hypot(t2.clientX - startX, t2.clientY - startY) >= 8) moved = true;
         ghost.style.left = t2.clientX - SIZE / 2 + "px";
         ghost.style.top = t2.clientY - SIZE / 2 + "px";
       }, "move");
@@ -8740,7 +8647,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
         window.removeEventListener("touchcancel", up);
         ghost.remove();
         el.classList.remove("toolbar-dragging");
-        if (!ev.changedTouches.length) return;
+        if (!moved || ev.type === "touchcancel" || !ev.changedTouches.length) return;
         const t2 = ev.changedTouches[0];
         const barEl = document.getElementById("candidateBar");
         const barRect = barEl.getBoundingClientRect();
@@ -13275,6 +13182,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
     // a closure, so gates cannot reach runtime fields without this.
     debugState: /* @__PURE__ */ __name(() => ({
       mode: keyboard.mode,
+      keyboardId: keyboard.keyboardId,
       // #39-12 守门：互斥注册表名单（mock 枚举 DOM 层比对，
       // 新视图漏登记直接红）。
       exclusiveViews: Object.keys(EXCLUSIVE_VIEWS),

@@ -5787,7 +5787,9 @@ test('engine addon mixes direct keys and skips the host bottom row', {since: '3.
         { keys: [...'asdfghjkl'], indent: true },
         { keys: [...'zxcvbnm'], shift: true, backspace: true },
         { keys: [
-            { id: 'emoji', label: '😄', tap: { type: 'text', text: '😄' } },
+            { id: 'emoji', label: '😄', altText: '笑', tap: { type: 'text', text: '😄' },
+                hold: { type: 'choices', items: [{ id: 'happy', label: '开心', text: '😊' }] } },
+            { id: 'space', label: '空格', tap: { type: 'text', text: ' ' } },
             { id: 'enter', label: '回车', tap: { type: 'edit', name: 'enter' } },
         ] },
     ];
@@ -5810,10 +5812,30 @@ test('engine addon mixes direct keys and skips the host bottom row', {since: '3.
     assert(emoji, 'mixed direct key renders in the engine face');
     equal(emoji.querySelector('.kb-main').textContent, '😄', 'direct key keeps its label');
     equal(w.$('spaceKey'), null, 'four-row engine layout skips the host bottom row');
+    equal(emoji.querySelector('.d2-alt').textContent, '笑', 'shared face keeps the hint');
     w.native.reset();
     w.tap(emoji);
     equal(w.native.of('commitText').slice(-1)[0].args[0], '😄',
         'tapping a mixed direct key commits its text');
+    w.touchDown(emoji);
+    w.clock.advance(600);
+    const choice = w.document.querySelector('.d2-popup-item');
+    assert(choice, 'mixed engine keys use the shared long-press choices');
+    const hit = w.document.querySelector('.d2-popup').getBoundingClientRect();
+    choice.getBoundingClientRect = () => hit; // 固定弹层内的真实命中区域。
+    w.touchUp(emoji, hit.left + 1, hit.top + 1);
+    equal(w.native.of('commitText').slice(-1)[0].args[0], '😊', 'long-press selection commits once');
+    w.touchDown(emoji);
+    w.context.window.Feelime.cancelTouches();
+    w.clock.advance(600);
+    equal(w.document.querySelector('.d2-popup-item'), null, 'cancel prevents a delayed popup');
+    w.touchUp(emoji);
+    w.engineState({ mode: 'pinyin', revision: 7, composing: 'nihao', rawInput: 'nihao',
+        candidates: [{ id: 'hello', text: '你好' }], hasNextPage: false });
+    w.native.reset();
+    w.tap(w.document.querySelector('[data-key-id="space"]'));
+    equal(w.native.of('chooseCandidate').slice(-1)[0].args[1], 'hello', 'custom space confirms the visible candidate');
+    equal(w.native.of('commitText').length, 0, 'space never pastes raw pinyin');
     w.native.reset();
     w.tap(w.document.querySelector('#qwertyLayer [data-key="q"]'));
     equal(w.native.of('key').slice(-1)[0].args[0], 'q', 'letter groups still emit letters');

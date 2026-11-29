@@ -370,6 +370,12 @@ class FakeElement {
             this.parentNode = null;
         }
     }
+    get firstChild() { return this.children[0] || null; }
+    removeChild(node) {
+        if (node.parentNode !== this) throw new Error('not a child');
+        node.remove();
+        return node;
+    }
     appendChild(node) {
         this.append(node);
         return node;
@@ -1144,7 +1150,9 @@ class KeyboardWorld {
             resizeListeners: [],
             addEventListener(type, fn) {
                 if (type === 'resize') this.resizeListeners.push(fn);
+                else doc.addEventListener(type, fn);
             },
+            removeEventListener(type, fn) { doc.removeEventListener(type, fn); },
             fireResize() {
                 this.resizeListeners.forEach(fn => fn());
             },
@@ -1172,6 +1180,8 @@ class KeyboardWorld {
         // the pinned 3.20.0 fixture still binds the pre-rename bridge name
         sandbox.window.FelimeNative = this.native;
         this.context = vm.createContext(sandbox);
+        vm.runInContext(fs.readFileSync(path.join(ROOT, 'app/src/main/assets/addon-face/direct-layout-v2.js'), 'utf8'),
+            this.context, { filename: 'direct-layout-v2.js' });
         vm.runInContext(this.js, this.context, { filename: 'keyboard.js' });
         // the pinned 3.20.0 fixture exposes the pre-rename keyboard global;
         // alias it so era-agnostic helpers can drive both generations

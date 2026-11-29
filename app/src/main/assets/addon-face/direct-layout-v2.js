@@ -45,6 +45,7 @@
             });
         }
 
+        var hadRootClass = root.classList.contains('d2-root');
         root.classList.add('d2-root');
 
         function record(key, gesture, choiceId, result) {
@@ -111,24 +112,6 @@
                 dropSession(sessions[id], true);
             });
             closePopup();
-        }
-
-        /** 直出键在 touchend 里切层（符号/数字）：浏览器随后合成的
-         *  click 会按新层重新命中同一坐标（例如符号层的「ABC」），把
-         *  刚打开的层又切回去。吞掉紧随其后的这一次 click。 */
-        function swallowNextClick() {
-            var timer = 0;
-            function cleanup() {
-                document.removeEventListener('click', eat, true);
-                clearTimeout(timer);
-            }
-            function eat(event) {
-                event.preventDefault();
-                event.stopPropagation();
-                cleanup();
-            }
-            timer = setTimeout(cleanup, 500);
-            document.addEventListener('click', eat, true);
         }
 
         function openPopup(key, keyEl, ownerId) {
@@ -244,6 +227,8 @@
                 var el = touch.target || event.target;
                 var keyEl = el && el.closest ? el.closest('.d2-key') : null;
                 if (!keyEl) return;
+                // 在源事件取消合成 click，切层后无需吞掉下一个无关点击。
+                event.preventDefault();
                 startSession(touch, keyEl);
             });
         }
@@ -280,7 +265,6 @@
                 s.holdTimer = null;
                 s.keyEl.classList.remove('active-touch');
                 delete sessions[s.id];
-                swallowNextClick();
                 if (s.consumed) {
                     if (popup && popup.ownerId === s.id) closePopup();
                     return;
@@ -331,35 +315,39 @@
 
         var keysById = {};
         var rowsEl = [];
-        clearRoot();
+        if (opts.renderRows !== false) clearRoot();
+
+        function createKey(key) {
+            keysById[key.id] = key;
+            var keyEl = el('button', 'kb-key kb-letter d2-key');
+            keyEl.type = 'button';
+            keyEl.dataset.keyId = key.id;
+            keyEl.style.flexGrow = String(key.width || 1);
+            if (key.altText) {
+                var alt = el('span', 'kb-alt d2-alt');
+                alt.textContent = key.altText;
+                keyEl.appendChild(alt);
+            }
+            var label = el('span', 'kb-main d2-label');
+            label.textContent = key.label;
+            keyEl.appendChild(label);
+            if (key.tap && key.tap.type === 'edit' && key.tap.name === 'shift') {
+                keyEl.classList.add('d2-shift');
+                shiftKeys.push(keyEl);
+            }
+            return keyEl;
+        }
 
         (rows || []).forEach(function (row) {
             var rowEl = el('div', 'kb-row d2-row');
             (row.keys || []).forEach(function (key) {
-                keysById[key.id] = key;
-                var keyEl = el('button', 'kb-key kb-letter d2-key');
-                keyEl.type = 'button';
-                keyEl.dataset.keyId = key.id;
-                keyEl.style.flexGrow = String(key.width || 1);
-                if (key.altText) {
-                    var alt = el('span', 'kb-alt d2-alt');
-                    alt.textContent = key.altText;
-                    keyEl.appendChild(alt);
-                }
-                var label = el('span', 'kb-main d2-label');
-                label.textContent = key.label;
-                keyEl.appendChild(label);
-                if (key.tap && key.tap.type === 'edit' && key.tap.name === 'shift') {
-                    keyEl.classList.add('d2-shift');
-                    shiftKeys.push(keyEl);
-                }
-                rowEl.appendChild(keyEl);
+                rowEl.appendChild(createKey(key));
             });
             rowsEl.push(rowEl);
             root.appendChild(rowEl);
         });
 
-        root.addEventListener('touchstart', onTouchStart, { passive: true });
+        root.addEventListener('touchstart', onTouchStart, { passive: false });
         window.addEventListener('touchmove', onTouchMove, { passive: true });
         window.addEventListener('touchend', onTouchEnd, { passive: true });
         window.addEventListener('touchcancel', onTouchCancel, { passive: true });
@@ -373,9 +361,10 @@
             window.removeEventListener('touchend', onTouchEnd);
             window.removeEventListener('touchcancel', onTouchCancel);
             clearRoot();
+            if (!hadRootClass) root.classList.remove('d2-root');
         }
 
-        return { destroy: destroy, cancel: cancelAll, rows: rowsEl };
+        return { destroy: destroy, cancel: cancelAll, rows: rowsEl, createKey: createKey };
     }
 
     global.FeelimeDirectLayout = { mount: mount };

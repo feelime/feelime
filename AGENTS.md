@@ -39,6 +39,8 @@ third_party/                    许可证清单与来源闭包
                                    #   兜底（Kotlin 域旧产物同样拦截）→ adb install。
                                    #   --no-build 复用现有产物；--allow-stale 显式
                                    #   强装旧产物（仅复现历史 bug 用）
+                                   # 默认 thin；语音测试显式 --models full。
+                                   # 远端 HTTP 安装参数见脚本头，设备操作自动拿锁。
                                    # 真机验证装机必须走本脚本，禁止手搓
                                    #   「gradlew … | grep … && adb install」管道链：
                                    #   grep 命中 "BUILD FAILED" 也返回 0，构建失败
@@ -142,7 +144,7 @@ export FEELIME_ADB_SERIAL=<serial>
 export FEELIME_VERIFY_APK=$PWD/app/build/outputs/apk/direct/debug/app-direct-debug.apk
 export FEELIME_ASR_FIXTURE=$PWD/mixed-zh-en.wav   # 本地自备 16kHz wav，不入库
 # 可选：FEELIME_BUILDER_SSH 可把 JVM 套件放到远端跑；仅本机构建时无需设置
-bash scripts/verify/run-all.sh    # 全量门禁（--list/--resume/--from/--profile 选段；
+bash scripts/verify/run-all.sh    # 默认 daily；全量显式 --profile full（--resume/--from 续跑；
                                   #  开头 pm clear 基线复位，段间清扫，flock 单设备锁）
 bash scripts/verify/run-all.sh --release-evidence
                                   # 发版证据查询（不碰设备）：按段级证据账本
