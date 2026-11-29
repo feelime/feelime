@@ -18,6 +18,13 @@ def check(ok, message):
     print("PASS " + message, flush=True)
 
 
+def expect(read, predicate, message, timeout=10):
+    value = ui.wait_until(read, predicate, timeout=timeout)
+    # 公共轮询器超时会返回最后一次读数；非空不等于满足断言，0 也可能是成功。
+    check(predicate(value), message + " [" + str(value) + "]")
+    return value
+
+
 def native(method, *args, returns=False):
     encoded = ",".join(json.dumps(arg, ensure_ascii=False) for arg in args)
     expression = "Native." + method + "(" + (encoded + "," if encoded else "") + "token)"
@@ -31,13 +38,13 @@ def payload(method, obj, returns=False):
 def focus():
     ui.sev("window.FeelimeSettings.showPage('test'); true")
     check(ui.settings_tap("#testInput", wait=0.3), "test editor receives a real tap")
-    check(ui.wait_until(lambda: ui.ev("window.Feelime?.debugState().token"), timeout=15), "keyboard bridge is ready")
+    expect(lambda: bool(ui.ev("window.Feelime?.debugState().token")), bool, "keyboard bridge is ready", timeout=15)
 
 
 def clear():
     ui.ev("window.Feelime.clearEditor(); true")
-    check(ui.wait_until(lambda: ui.ev("window.Feelime.debugState().comp"),
-                        lambda value: value == 0), "composition reset completed")
+    expect(lambda: ui.ev("window.Feelime.debugState().comp"),
+           lambda value: value == 0, "composition reset completed")
     ui.sev("document.getElementById('testInput').value=''; true")
 
 
@@ -53,22 +60,48 @@ def candidates():
 def select(package_id):
     native("selectKeyboard", "addon:" + package_id)
     focus()
-    check(ui.wait_until(lambda: ui.ev("window.Feelime.debugState().keyboardId"),
-                        lambda value: value == "addon:" + package_id, timeout=20), "selected addon owns the live keyboard")
+    expect(lambda: ui.ev("window.Feelime.debugState().keyboardId"),
+           lambda value: value == "addon:" + package_id, "selected addon owns the live keyboard", timeout=20)
 
 
 def exercise(draft, code, label):
     select(draft["packageId"])
     clear()
     tap_code(code)
-    check(ui.wait_until(candidates, lambda items: any("你好" in item for item in items)), label + " produces 你好")
+    expect(candidates, lambda items: any("你好" in item for item in items), label + " produces 你好")
     ui.keyboard_tap('[data-role="backspace"]', wait=0.15)
     tap_code(code[-1])
-    check(ui.wait_until(candidates, lambda items: any("你好" in item for item in items)), label + " delete and retype preserves candidates")
+    expect(candidates, lambda items: any("你好" in item for item in items), label + " delete and retype preserves candidates")
+    first = candidates()[0]
     ui.keyboard_tap('[data-key-id="k_space"]', wait=0.3)
     text = ui.sev("document.getElementById('testInput').value")
-    check(bool(text) and any("\u4e00" <= c <= "\u9fff" for c in text) and "X" not in text,
-          label + " custom space commits Chinese without internal markers: " + str(text))
+    check(text == first and "X" not in text, label + " custom space commits the visible pool head: " + str(text))
+
+
+def picker(draft, code):
+    select(draft["packageId"])
+    clear()
+    tap_code(code)
+    ui.keyboard_tap("#composeExpand")
+    def trace(stage):
+        data = ui.ev("(() => { const {token, ...state}=window.Feelime.debugState(); return {state,"
+                     "preedit:document.getElementById('expandPreedit').textContent,"
+                     "hidden:document.getElementById('expandLayer').hidden,"
+                     "labels:[...document.querySelectorAll('#expandVariants .expand-variant')].map(n=>n.textContent),"
+                     "grid:[...document.querySelectorAll('#expandGrid .expand-candidate')].slice(0,8).map(n=>n.textContent)}; })()")
+        print("TRACE " + stage + " " + json.dumps(data, ensure_ascii=False), flush=True)
+        print("TRACE editor " + str(ui.sev("document.getElementById('testInput').value")), flush=True)
+    labels = lambda: ui.ev("[...document.querySelectorAll('#expandVariants .expand-variant')].map(n=>n.textContent)") or []
+    expect(labels, lambda value: "ni" in value, "first syllable offers ni")
+    trace("before ni")
+    ui.keyboard_text_tap("ni", "#expandVariants .expand-variant")
+    time.sleep(0.8)
+    trace("after ni")
+    expect(labels, lambda value: "hao" in value and "ni" not in value, "picking ni advances to the next syllable")
+    ui.keyboard_text_tap("hao", "#expandVariants .expand-variant")
+    ui.keyboard_text_tap("你好", "#expandGrid .expand-candidate")
+    expect(lambda: ui.sev("document.getElementById('testInput').value"),
+           lambda text: text == "你好", "picked syllables commit 你好 without internal markers")
 
 
 def create(kind, name, parent=None):
@@ -85,7 +118,8 @@ def install(draft):
     def installed():
         data = native("openKeyboardDraftById", draft["draftId"], returns=True)
         return data and data.get("installed")
-    check(ui.wait_until(installed, timeout=25), "draft installs through the production installer")
+    expect(installed, lambda value: isinstance(value, dict) and value.get("current") is True,
+           "draft installs through the production installer", timeout=25)
 
 
 def main():
@@ -100,6 +134,15 @@ def main():
         pinyin = create("pinyin14", "V3 verification Pinyin")
         drafts.append(pinyin)
         install(pinyin)
+        if "--picker-only" in sys.argv:
+            picker(pinyin, "bugao")
+            dp = create("dp14", "V3 verification picker DP")
+            drafts.append(dp)
+            install(dp)
+            native("setDoublePinyinScheme", "ziranma")
+            picker(dp, "bugj")
+            print("V3_PICKER_OK", flush=True)
+            return
         exercise(pinyin, "bugao", "14-key pinyin")
 
         # 复制走正式草稿入口，确认复制前后的映射与行为一致。

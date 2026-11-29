@@ -657,10 +657,19 @@ async function fetchFirst(file) {
 }
 
 async function build() {
-    const [html, css, js] = await Promise.all([
+    async function fetchFace(file) {
+        for (const root of ['addon-face/', '../app/src/main/assets/addon-face/']) {
+            const response = await fetch(root + file + '?v=' + Date.now(), { cache: 'no-store' });
+            if (response.ok) return response.text();
+        }
+        throw new Error('找不到键面组件 ' + file);
+    }
+    const [html, css, js, faceCss, faceJs] = await Promise.all([
         fetchFirst('index.html'),
         fetchFirst('keyboard.css'),
         fetchFirst('keyboard.js'),
+        fetchFace('direct-layout-v2.css'),
+        fetchFace('direct-layout-v2.js'),
     ]);
     let demoStorage = '';
     if (new URLSearchParams(location.search).get('act') === 'calculatorhistory') {
@@ -688,6 +697,10 @@ async function build() {
     // glyphs), and String.replace would expand $-sequences in a string
     // replacement, corrupting the inlined script.
     const patched = html
+        .replace(/<link rel="stylesheet" href="\/addon-face\/direct-layout-v2\.css(?:\?[^"]*)?">/,
+            () => `<style>${faceCss}</style>`)
+        .replace(/<script src="\/addon-face\/direct-layout-v2\.js(?:\?[^"]*)?"><\/script>/,
+            () => `<script>${faceJs}<\/script>`)
         // index.html 已把资产引用版本化（?v=__KB_VERSION__），字面量
         // 匹配会静默漏内联——iframe 反而去拉相对路径的 tools/keyboard.js
         // 404，键盘整页不初始化（无 Feelime、无样式）。按标签形状匹配

@@ -5915,6 +5915,12 @@ test('addon syllable picker: a spaced engine echo ends the replay wait at once',
     equal(w.$('expandVariants').hidden, false, 'the next segment keeps its picker');
     equal(w.$('expandPreedit').textContent, 'ni gao',
         'the expanded preedit follows the latest echo, not the previous pick');
+    // 真机也会保留显式撇号，不能只模拟带空格的理想回声。
+    w.engineState({ mode: 'pinyin', revision: 3, composing: true, rawInput: "Xni'gao",
+        inputKeys: "Xni'gao", candidates: [{ id: 'b', text: '你好' }],
+        hasPreviousPage: false, hasNextPage: false });
+    assert([...w.$('expandVariants').querySelectorAll('.expand-variant')]
+        .some(el => el.textContent === 'hao'), 'apostrophe echo keeps the next syllable available');
 });
 
 

@@ -9,6 +9,24 @@ import org.junit.Test
 /** v3 声明式键盘的纯函数：分组投影、schema 改写、schema id 命名。 */
 class DeclarativeKeyboardTest {
 
+    @Test
+    fun pickAliasesAreNotRecognizedAsUppercaseEnglishInAnyShippedScheme() {
+        for (base in listOf("luna_pinyin", "ziranma_double_pinyin", "double_pinyin_flypy",
+                            "double_pinyin_sogou", "double_pinyin_ziguang")) {
+            val plain = java.io.File("src/main/assets/engine-data/rime/$base.schema.yaml")
+            val source = if (plain.isFile) plain.readText() else
+                java.util.zip.GZIPInputStream(java.io.File(plain.path + ".gz").inputStream()).bufferedReader().use { it.readText() }
+            val out = DeclarativeKeyboard.rewriteSchema(source, "kb_test_v3_pinyin")
+            val rule = out.lineSequence().first { it.trimStart().startsWith("uppercase:") }
+                .substringAfter("uppercase:").trim().removeSurrounding("\"")
+            val pattern = Regex(rule)
+            assertTrue(base, !pattern.matches("Xni'gao"))
+            assertTrue(base, !pattern.matches("Xni'Xhao"))
+            assertTrue(base, pattern.matches("ABC"))
+            assertTrue(base, pattern.matches("You"))
+        }
+    }
+
     private fun rows(vararg row: List<String>): JSONArray {
         val out = JSONArray()
         row.forEach { keys ->

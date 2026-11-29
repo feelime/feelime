@@ -25,7 +25,7 @@ object DeclarativeKeyboard {
     const val FORMAT_VERSION = 3
     const val PICK_PREFIX = "X"
     /** 生成规则版本：builder 语义/别名策略变化时 bump，让 .gen 失效重编。 */
-    private const val GEN_VERSION = 2
+    private const val GEN_VERSION = 3
 
     /** base prism 可能用到的键字符；不含 X，避免把拾取别名当源拼写枚举。 */
     private const val BASE_ALPHABET = "abcdefghijklmnopqrstuvwxyz;"
@@ -215,6 +215,16 @@ object DeclarativeKeyboard {
      */
     internal fun rewriteSchema(text: String, schemaId: String): String {
         val lines = text.split("\n").toMutableList()
+        // 随包方案把大写开头的整串标为英文。内部点选码 Xni'gao 也会
+        // 命中这条规则，绕开拼音翻译器；X 在生成方案里必须留给点选。
+        // 其他大写字母的英文识别保留，内置 26 键方案完全不改。
+        runCatching { blockRange(lines, "recognizer:") }.getOrNull()?.let { range ->
+            for (i in range.first + 1 until range.second) {
+                if (lines[i].trimStart().startsWith("uppercase:")) {
+                    lines[i] = lines[i].replaceFirst("[A-Z]", "[A-WY-Z]")
+                }
+            }
+        }
         val schemaRange = blockRange(lines, "schema:")
         var schemaLine = -1
         for (i in schemaRange.first + 1 until schemaRange.second) {
