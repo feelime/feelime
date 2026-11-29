@@ -542,6 +542,12 @@ Android 回放使用 debug-only `ModelSmokeTestActivity`：放置 16 kHz PCM16
 设备已保存热词，也可用 `--es hotwords <换行分隔的热词>` 做权重对照，
 不修改偏好。读取 `files/asr-smoke-result.txt`，核对 native 版本、流式、
 整句与两段式结果；每次删去旧结果并等待本次完成，不能拿上次结果验收。
+自动执行用 `device_asr_hotwords_verify.py --cases <私有JSON> --output
+<仓库外的结果JSON>`，显式给 `FEELIME_PKG`、`FEELIME_ADB_SERIAL` 并在
+设备锁内运行。可加 `--hotwords-file <私有文本> --latin-weights 12,15,20`
+回放权重矩阵；每项 `stream_contains` 数组指定流式必须各出现一次的词。
+脚本逐次校验应用内录音 SHA-256、等待新结果、对比整句并清理临时录音，
+避免 stdin 截断或旧结果造成假验收。
 
 改动识别模式时还须验证：短句说完立即停止；只整句录音超过 24 秒且尾段
 仍出字；只整句连续两次录音第二次无模型重载；必需模型缺失时录音前报错；

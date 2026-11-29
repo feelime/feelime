@@ -7,7 +7,7 @@ import org.junit.Test
 import java.io.File
 
 class AsrHotwordsTest {
-    private val tokens = File("src/modelAssets/full/asr-model/tokens.txt").readBytes()
+    private val tokens = File(System.getProperty("feelime.modelsDir") ?: "src/modelAssets/full", "asr-model/tokens.txt").readBytes()
     private val bpe = File("src/main/assets/asr-hotwords/bpe.vocab").readBytes()
     private val vocab = tokens.decodeToString().lines().map { it.substringBefore(' ') }.toSet()
 
@@ -49,8 +49,6 @@ class AsrHotwordsTest {
     }
 
     @Test fun perWordWeightsSerializeIntoStreamProtocol() {
-        val vocab = File("src/modelAssets/full/asr-model/tokens.txt").readBytes()
-            .decodeToString().lineSequence().map { it.substringBefore(' ') }.toSet()
         val encoded = AsrHotwords.encodeWords(listOf("姚程:15", "星期一", "New York:7.5", "GPU : 2"), vocab)
         assertEquals("姚程 :15/星期一/NEW YORK :7.5/GPU :2", encoded.streamText)
         assertEquals(listOf("姚程", "星期一", "NEW YORK", "GPU"), encoded.phrases)

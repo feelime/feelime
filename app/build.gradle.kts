@@ -203,6 +203,9 @@ val modelsDir = when {
     repoModelsDir.isDirectory -> repoModelsDir
     else -> null
 }
+tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
+    systemProperty("feelime.modelsDir", (modelsDir ?: repoModelsDir).absolutePath)
+}
 val releaseKeystorePath = feelimeEnv("FEELIME_RELEASE_KEYSTORE").orEmpty()
 val releaseStorePassword = feelimeEnv("FEELIME_RELEASE_STORE_PASSWORD")
 val releaseKeyAlias = feelimeEnv("FEELIME_RELEASE_KEY_ALIAS").orEmpty()
