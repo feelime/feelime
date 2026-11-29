@@ -5,6 +5,7 @@ import android.os.Bundle
 import android.util.Log
 import com.k2fsa.sherpa.onnx.OnlineRecognizer
 import com.k2fsa.sherpa.onnx.WaveReader
+import com.k2fsa.sherpa.onnx.VersionInfo
 import java.io.File
 
 /** Debug-only entry point used by adb to validate the packaged final-pass model. */
@@ -17,11 +18,24 @@ class ModelSmokeTestActivity : Activity() {
     private fun runTest() {
         val lines = ArrayList<String>()
         runCatching {
+            val xasr = intent.getStringExtra("engine") == "xasr"
+            val engine = if (xasr) AsrEngineKind.XASR else AsrEngineKind.DEFAULT
+            val store = ModelStore(applicationContext)
+            val source = checkNotNull(store.sourceFor(if (xasr) "asr-xasr-streaming" else "asr-streaming")) {
+                "streaming model not installed (thin build)"
+            }
+            val words = intent.getStringExtra("hotwords")?.lines() ?: AsrHotwords.load(applicationContext)
+            val hotwords = if (xasr) AsrHotwords.encodeXasr(applicationContext, source, words)
+                else AsrHotwords.EncodedHotwords("", emptyList())
+            lines += "engine=${engine.value} native=${VersionInfo.version}"
             val wave = WaveReader.readWave(File(filesDir, TEST_WAVE).absolutePath)
             check(wave.sampleRate == 16_000) { "Expected 16 kHz, got ${wave.sampleRate}" }
-            FinalPassRecognizer(applicationContext).let { recognizer ->
+            var finalText = ""
+            FinalPassRecognizer(applicationContext, store,
+                store.sourceFor(if (xasr) "asr-xasr-final" else "asr-final"), engine).let { recognizer ->
                 try {
-                    val result = recognizer.recognize(wave.samples)
+                    val result = recognizer.recognize(wave.samples, hotwords.streamText)
+                    finalText = result.text
                     lines += "final-pass elapsedMs=${result.elapsedMs} text=[${result.text}]"
                 } finally {
                     recognizer.release()
@@ -30,26 +44,32 @@ class ModelSmokeTestActivity : Activity() {
             // Thin builds load the streaming model from the
             // downloaded copy - construct and decode one wave through the SAME
             // ModelStore resolution AsrEngine uses.
-            val store = ModelStore(applicationContext)
-            val source = checkNotNull(store.sourceFor("asr-streaming")) {
-                "streaming model not installed (thin build)"
-            }
-            OnlineRecognizer(modelAssetManager(applicationContext, source), streamingRecognizerConfig(source, AsrHotwords.vocabPath(applicationContext, source))).let {
+            val config = if (xasr) xasrStreamingConfig(source, AsrHotwords.xasrVocabPath(applicationContext, source))
+                else streamingRecognizerConfig(source, AsrHotwords.vocabPath(applicationContext, source))
+            OnlineRecognizer(modelAssetManager(applicationContext, source), config).let {
                 try {
                     // Feed in 100 ms chunks exactly like AsrEngine.recordLoop.
-                    val stream = it.createStream("")
-                    var offset = 0
-                    while (offset < wave.samples.size) {
-                        val end = minOf(offset + SAMPLE_RATE_ASR / 10, wave.samples.size)
-                        val chunk = wave.samples.copyOfRange(offset, end)
-                        stream.acceptWaveform(chunk, SAMPLE_RATE_ASR)
+                    val stream = it.createStream(hotwords.streamText)
+                    try {
+                        var offset = 0
+                        while (offset < wave.samples.size) {
+                            val end = minOf(offset + SAMPLE_RATE_ASR / 10, wave.samples.size)
+                            val chunk = wave.samples.copyOfRange(offset, end)
+                            stream.acceptWaveform(chunk, SAMPLE_RATE_ASR)
+                            while (it.isReady(stream)) it.decode(stream)
+                            offset = end
+                        }
+                        if (xasr) stream.acceptWaveform(FloatArray(SAMPLE_RATE_ASR), SAMPLE_RATE_ASR)
+                        stream.inputFinished()
                         while (it.isReady(stream)) it.decode(stream)
-                        offset = end
+                        val text = it.getResult(stream).text
+                        lines += "streaming mode=${source.javaClass.simpleName} text=[$text]"
+                        val selected = AsrHotwords.selectFinalText(text, finalText, hotwords.phrases,
+                            finalHasHotwords = xasr)
+                        lines += "two-pass text=[$selected]"
+                    } finally {
+                        stream.release()
                     }
-                    stream.inputFinished()
-                    while (it.isReady(stream)) it.decode(stream)
-                    val text = it.getResult(stream).text
-                    lines += "streaming mode=${source.javaClass.simpleName} text=[$text]"
                 } finally {
                     it.release()
                 }

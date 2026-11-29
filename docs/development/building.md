@@ -22,7 +22,13 @@ ANDROID_HOME=… JAVA_HOME=… ./gradlew :app:assembleDirectDebug
    `sdk.dir`；`~/.config/feelime/env.sh` 里的 `FEELIME_ANDROID_HOME` 只是
    本机记录，gradle 不消费。
 4. **先跑 setup-assets.sh**：否则 gradle configure 阶段直接报 sherpa AAR
-   缺失（fail-fast，报错会指向该脚本）。
+   缺失（fail-fast，报错会指向该脚本）。现在会用 pinned NDK
+   `28.0.13004108` 编译 X-ASR 热词补丁；另需 Python 3.12、CMake、Ninja、
+   patch、curl。只构建运行库可运行
+   `python3 scripts/research/build-sherpa-context.py --ndk <NDK目录>`。
+   中间文件默认放 `~/tmp/feelime-sherpa-context`，AAR 与来源清单放共享
+   Android 资产目录，保留官方 AAR。源码、ORT、基础 AAR 均校验固定
+   SHA-256；输出 arm64-v8a 和 x86_64，ORT 静态链接，Kotlin API 不变。
 
 ## 1. 前置组件
 

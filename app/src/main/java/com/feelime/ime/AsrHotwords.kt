@@ -4,6 +4,7 @@ import android.content.Context
 import java.io.File
 import java.security.MessageDigest
 import java.util.Locale
+import kotlin.math.exp
 
 /** Raw phrases for sherpa's cjkchar+bpe encoder; never pre-tokenize twice. */
 object AsrHotwords {
@@ -57,6 +58,7 @@ object AsrHotwords {
     internal const val XASR_BPE_ASSET = "asr-hotwords/xasr-bpe.vocab"
     internal const val XASR_BPE_SHA256 = "41309f1f587d09c669a38571d744696a846266116b1282dd0a75fed3af06bbb4"
     internal const val XASR_TOKENS_SHA256 = "ad0df596d9cc60c90795409549ccf7d1c4f901bdc060dd6b2b067d9ef2fddfaf"
+    internal const val XASR_DECODING_METHOD = "modified_beam_search_context"
 
     /** sherpa 1.13.6 expects a text BPE vocabulary and raw words. Each Chinese
      * character must be its own word: encoding 天气 together loses the second
@@ -183,11 +185,18 @@ object AsrHotwords {
         return EncodedHotwords(
             streamText = parsed.joinToString("/") { line ->
                 val phrase = encodeXasrPhrase(line.word, vocab)
-                phrase + (line.weight?.let { " :${formatWeight(it)}" } ?: "")
+                phrase + (line.weight?.let { " :${formatWeight(xasrWeight(line.word, it))}" } ?: "")
             },
             phrases = parsed.map { it.word },
         )
     }
+
+    /** BPE splits Latin words into several rewarded pieces. Saturate their
+     * native score below 10, where stronger preferences otherwise consume the
+     * following spoken word. Keep stored user weights and Chinese scores. */
+    internal fun xasrWeight(word: String, weight: Double): Double =
+        if (word.any { it in 'A'..'Z' || it in 'a'..'z' }) 10.0 * (1.0 - exp(-weight / 6.0))
+        else weight
 
     internal fun encodeXasrPhrase(word: String, vocab: Set<String>): String {
         val words = mutableListOf<String>()
@@ -220,8 +229,10 @@ object AsrHotwords {
     /** Keep final-pass correction unless it removes a configured hotword
      * actually recognized in the stream. Match whole Latin words; tolerate
      * capitalization and model-inserted whitespace, including within Chinese. */
-    internal fun selectFinalText(streaming: String, final: String, phrases: List<String>): String {
+    internal fun selectFinalText(streaming: String, final: String, phrases: List<String>, finalHasHotwords: Boolean = false): String {
         if (final.isBlank()) return streaming
+        // A contextual final decoder can reject a false streaming hotword.
+        if (finalHasHotwords) return final
         val lostHotword = phrases.filter(String::isNotBlank).any { phrase ->
             val glyphs = phrase.filterNot(Char::isWhitespace).codePoints().toArray()
             if (glyphs.isEmpty()) return@any false

@@ -147,12 +147,40 @@ class AsrHotwordsTest {
         }
     }
 
+    @Test fun xasrLatinWeightsStayMonotonicAndBoundedWhileChineseWeightsArePreserved() {
+        val scores = (10..200).map { AsrHotwords.xasrWeight("HELLO", it / 10.0) }
+        assertTrue(scores.zipWithNext().all { (a, b) -> b > a })
+        assertTrue(scores.all { it > 0 && it < 10 })
+        assertEquals("HELLO :8.6/天 气 :12", AsrHotwords.encodeXasrWords(
+            listOf("hello:12", "天气:12"), xasrVocab).streamText)
+        assertEquals("HELLO :9.2", AsrHotwords.encodeXasrWords(listOf("hello:15"), xasrVocab).streamText)
+        assertEquals("HELLO :9.6", AsrHotwords.encodeXasrWords(listOf("hello:20"), xasrVocab).streamText)
+        assertEquals(12.0, AsrHotwords.xasrWeight("天气", 12.0), 0.0)
+        assertTrue(AsrHotwords.xasrWeight("天气HELLO", 20.0) < 10.0)
+        // DEFAULT uses its existing native weight scale.
+        assertEquals("HELLO :15", AsrHotwords.encodeWords(listOf("hello:15"),
+            setOf("▁H", "▁E", "▁L", "▁O")).streamText)
+    }
+
+    @Test fun contextualFinalCanCorrectAFalseStreamingHotword() {
+        val streaming = "我的编号是天齐八"
+        val final = "我的编号是一七八"
+        assertEquals(final, AsrHotwords.selectFinalText(streaming, final, listOf("天齐"), finalHasHotwords = true))
+        assertEquals(streaming, AsrHotwords.selectFinalText(streaming, final, listOf("天齐")))
+        assertEquals(streaming, AsrHotwords.selectFinalText(streaming, "", listOf("天齐"), finalHasHotwords = true))
+    }
+
     @Test fun exportProductionHotwordProtocolForPinnedNativeCompatibilityTest() {
         val vocab = File("src/main/assets/asr-hotwords/xasr-bpe.vocab").readLines()
             .map { it.substringBefore('\t') }.toSet()
         val output = File("build/asr-xasr-hotwords.txt")
         output.parentFile!!.mkdirs()
         output.writeText(AsrHotwords.encodeXasrWords(listOf("天气:15", "hello:7", "电脑"), vocab).streamText)
-        assertTrue(output.readText().startsWith("天 气 :15/HELLO :7/电 脑"))
+        assertEquals("天 气 :15/HELLO :6.9/电 脑", output.readText())
+        // Optional private regression set: never store user audio/phrases in git.
+        System.getenv("FEELIME_ASR_HOTWORDS_FILE")?.let { path ->
+            File("build/asr-xasr-private-hotwords.txt").writeText(
+                AsrHotwords.encodeXasrWords(File(path).readLines(), vocab).streamText)
+        }
     }
 }

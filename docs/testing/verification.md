@@ -524,6 +524,25 @@ create/upload` 零调用；完整正确清单（绝对/相对路径各一）门�
 并打印补齐尾部后的转写。版本失配或 native 跳过热词直接失败，不能用
 较新版主机依赖的成功结果代替 Android 验收。
 
+当前版本为 `1.13.6-feelime-context1`，主机模块也须从同一补丁源码编译。
+外部录音集可用 `--cases <JSON>`（数组，每项含 `id`、`wav`、`expected`，
+可附 `sha256`）检查整句结果，包含重复/漏字；`--hotwords <协议文件>`
+选择 JVM 导出的真实协议。运行 JVM 时指定 `FEELIME_ASR_HOTWORDS_FILE`
+可从私有文本读取热词，导出到 `app/build/asr-xasr-private-hotwords.txt`。
+这些文件和录音只放仓库外，英文权重需覆盖 12、15、20，中文需含叠字。
+
+底层概率回归：用 C++17 编译 `scripts/research/sherpa-context-test.cc` 与
+补丁源码的 `sherpa-onnx/csrc/{context-graph,log}.cc`，include 指向源码根。
+它逐项对照完整词表的参考计算，覆盖重叠/后缀词、候选筛选前评分、静音与
+未知字符不变、有声总概率守恒。无热词时两种方法应逐句一致；带热词还需
+用无关中英文录音检查误插入，记录实际耗时。
+
+Android 回放使用 debug-only `ModelSmokeTestActivity`：放置 16 kHz PCM16
+到应用私有 `files/asr-smoke.wav`，启动时传 `--es engine xasr`；默认读取
+设备已保存热词，也可用 `--es hotwords <换行分隔的热词>` 做权重对照，
+不修改偏好。读取 `files/asr-smoke-result.txt`，核对 native 版本、流式、
+整句与两段式结果；每次删去旧结果并等待本次完成，不能拿上次结果验收。
+
 改动识别模式时还须验证：短句说完立即停止；只整句录音超过 24 秒且尾段
 仍出字；只整句连续两次录音第二次无模型重载；必需模型缺失时录音前报错；
 两个引擎 × 三种模式的卡片、实际加载模型与热词提示对应。

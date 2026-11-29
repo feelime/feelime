@@ -613,7 +613,7 @@ dependencies {
     // 两边都带 GNU symbol version（OrtGetApiBase@VERS_1.27.1 vs @VERS_1.27.0，
     // Maven 无 1.27.1），dlopen 会因版本失配报 cannot locate symbol
     // （真机实测 2026-09-21）。手写识别（issue #28）因此只能用本变体。
-    val aarName = "sherpa-onnx-static-link-onnxruntime-1.13.6.aar"
+    val aarName = "sherpa-onnx-static-link-onnxruntime-1.13.6-feelime-context1.aar"
     val sharedAarDir = File(
         feelimeEnv("FEELIME_ANDROID_DIR")
             ?: (System.getProperty("user.home") + "/.config/feelime/android"),

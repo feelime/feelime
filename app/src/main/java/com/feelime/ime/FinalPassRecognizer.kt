@@ -103,7 +103,7 @@ private fun xasrOfflineConfig(source: ModelSource, hotwordVocab: String) = Offli
         modelingUnit = "bpe",
         bpeVocab = hotwordVocab,
     ),
-    decodingMethod = "modified_beam_search",
+    decodingMethod = AsrHotwords.XASR_DECODING_METHOD,
     maxActivePaths = 16,
     hotwordsScore = 1.5f,
 )

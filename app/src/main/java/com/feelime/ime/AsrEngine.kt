@@ -86,9 +86,8 @@ internal fun xasrStreamingConfig(source: ModelSource, hotwordVocab: String): Onl
             rule3 = EndpointRule(false, 0f, 20f),
         ),
         enableEndpoint = true,
-        decodingMethod = "modified_beam_search",
-        // Same as DEFAULT: a narrow beam can drop the hotword path before the
-        // boost is applied (see streamingRecognizerConfig for the #79 trace).
+        decodingMethod = AsrHotwords.XASR_DECODING_METHOD,
+        // Context participates before pruning, without boosting blank frames.
         maxActivePaths = 16,
         hotwordsScore = 1.5f,
     )
@@ -509,7 +508,7 @@ class AsrEngine(
                     if (cancelRequested.get()) return
                     val endpointSamples = utterance.takeAndClear()
                     checkNotNull(recognizer).reset(stream)
-                    val refined = refine(endpointSamples, rawPartial, hotwords.phrases)
+                    val refined = refine(endpointSamples, rawPartial, hotwords)
                     val finalText = checkNotNull(postProcessor).final(
                         refined,
                     )
@@ -531,7 +530,7 @@ class AsrEngine(
             decodeReady(stream)
             val tail = checkNotNull(recognizer).getResult(stream).text.trim()
             val streamTail = tail.ifBlank { rawPartial }
-            val refined = refine(utterance.takeAndClear(), streamTail, hotwords.phrases)
+            val refined = refine(utterance.takeAndClear(), streamTail, hotwords)
             val finalText = checkNotNull(postProcessor).final(
                 refined,
             )
@@ -581,14 +580,14 @@ class AsrEngine(
             else result.text
     }
 
-    private fun refine(samples: FloatArray, streamingText: String, phrases: List<String> = emptyList()): String {
+    private fun refine(samples: FloatArray, streamingText: String, hotwords: AsrHotwords.EncodedHotwords): String {
         if (samples.size < MIN_FINAL_PASS_SAMPLES) return streamingText
-        val final = runFinalPass(samples) ?: return streamingText
-        // Both engines keep the offline correction unless it drops a hotword
-        // the stream already recognized. X-ASR's offline pass stays greedy
-        // (upstream benchmark protocol) instead of re-biasing, so this is how
-        // its hotwords survive the whole-sentence pass.
-        return AsrHotwords.selectFinalText(streamingText, final, phrases)
+        val context = if (loadedEngine == AsrEngineKind.XASR) hotwords.streamText else ""
+        val final = runFinalPass(samples, context) ?: return streamingText
+        // X-ASR's offline decoder received the same context and may reject a
+        // false streaming match (e.g. a name heard inside spoken digits).
+        return AsrHotwords.selectFinalText(streamingText, final, hotwords.phrases,
+            finalHasHotwords = loadedEngine == AsrEngineKind.XASR)
     }
 
     /** One recording's 16 kHz mono recorder. ColorOS applies a privacy/voice

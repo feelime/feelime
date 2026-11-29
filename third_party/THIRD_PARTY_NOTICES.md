@@ -24,6 +24,16 @@ hash, and model-card license evidence are recorded in
 [`asr-hotwords.json`](asr-hotwords.json). This small vocabulary is included in
 both full and thin APKs and is distinct from the punctuation model vocabulary.
 
+sherpa-onnx 1.13.6 is modified by the context-decoder patch under
+`scripts/research/patches/`. The patch applies hotword scores before pruning
+and preserves the original blank/nonblank probability mass; only the explicit
+`modified_beam_search_context` method opts in. Source, base AAR and static
+ONNX Runtime hashes, NDK version and the two supported ABIs are pinned in
+`scripts/research/build-sherpa-context.py`. That recipe retains the upstream
+Kotlin API, licenses and C++ runtime and emits an adjacent provenance JSON.
+The corresponding modified source is the pinned upstream revision plus this
+repository's patch (Apache-2.0); no speech recordings are distributed.
+
 OkHttp 4.12.0 and Okio JVM 3.6.0 are distributed unmodified under Apache-2.0.
 Their fixed coordinates, upstream sources and artifact hashes are in
 [`model-network.json`](model-network.json); complete licenses are in `licenses/`.

@@ -56,6 +56,7 @@ download_and_verify "$MODEL_URL" "$CACHE_DIR/$MODEL_ARCHIVE" "$MODEL_SHA256"
 download_and_verify "$FINAL_URL" "$CACHE_DIR/$FINAL_ARCHIVE" "$FINAL_SHA256"
 download_and_verify "$PUNCT_URL" "$CACHE_DIR/$PUNCT_ARCHIVE" "$PUNCT_SHA256"
 install -m 0644 "$CACHE_DIR/$AAR_NAME" "$LIB_DIR/$AAR_NAME"
+python3 "$PROJECT_DIR/scripts/research/build-sherpa-context.py" --output "$LIB_DIR"
 
 TEMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TEMP_DIR"' EXIT
