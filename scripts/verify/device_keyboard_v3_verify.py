@@ -148,6 +148,7 @@ def main():
             print("V3_PICKER_OK", flush=True)
             return
         exercise(pinyin, "bugao", "14-key pinyin")
+        picker(pinyin, "bugao")
 
         # 复制走正式草稿入口，确认复制前后的映射与行为一致。
         copied = create("copy", "V3 verification copy", pinyin["draftId"])
@@ -165,7 +166,10 @@ def main():
         for scheme in ("ziranma", "flypy", "sogou", "ziguang"):
             native("setDoublePinyinScheme", scheme)
             raw = codes[scheme]["ni"] + codes[scheme]["hao"]
-            exercise(dp, "".join(projection.get(c, c) for c in raw), "14-key " + scheme)
+            code = "".join(projection.get(c, c) for c in raw)
+            exercise(dp, code, "14-key " + scheme)
+            if scheme == "ziranma":
+                picker(dp, code)
 
         # 用正式重命名/恢复入口制造两个分支，重读磁盘确认恢复身份。
         current = pinyin
