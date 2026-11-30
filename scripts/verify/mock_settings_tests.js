@@ -302,6 +302,26 @@ test('page-owned choices update the existing bridge once and Back closes the lis
     equal(world.lastCall('reportSettingsOverlay').args, [false, world.token], 'native Back gate clears');
 });
 
+test('choices wait for the keyboard inset to clear and restore the skin preview on dismissal', () => {
+    const world = new SettingsWorld(); world.push({...BASE_STATE});
+    world.sandbox.showPage('skin');
+    let inset = 180;
+    world.sandbox.getComputedStyle = () => ({getPropertyValue: () => inset + 'px'});
+    world.$('uiLanguageControl').click();
+    assert(world.$('settingsOverlay').hidden, 'moving IME layout has no tappable choices');
+    equal(world.lastCall('previewKeyboard').args, [false, world.token], 'hide the keyboard first');
+    world.sandbox.resumeSettingsSelectAfterIme();
+    assert(world.$('settingsOverlay').hidden, 'nonzero inset keeps list pending');
+    inset = 0; world.sandbox.resumeSettingsSelectAfterIme();
+    assert(!world.$('settingsOverlay').hidden, 'settled inset reveals the choices');
+    world.FeelimeSettings().backPressed();
+    equal(world.lastCall('previewKeyboard').args, [true, world.token], 'skin preview returns');
+    inset = 180; world.$('uiLanguageControl').click();
+    world.FeelimeSettings().backPressed();
+    inset = 0; world.sandbox.resumeSettingsSelectAfterIme();
+    assert(world.$('settingsOverlay').hidden, 'Back cancels a pending list too');
+});
+
 test('generated choice controls track disabled state, conditional visibility and option changes', () => {
     const world = new SettingsWorld();
     const select = world.doc.createElement('select'); select.id = 'dynamicChoice';

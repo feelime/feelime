@@ -7366,6 +7366,7 @@ function dismissSettingsOverlay(restoreFocus = true) {
   previous.trigger.setAttribute("aria-expanded", "false");
   call("reportSettingsOverlay", false);
   if (restoreFocus && previous.trigger.isConnected && !previous.trigger.disabled) previous.trigger.focus();
+  if (restoreFocus && previous.restorePreview && currentPage === "skin") call("previewKeyboard", true);
   return true;
 }
 __name(dismissSettingsOverlay, "dismissSettingsOverlay");
@@ -7397,12 +7398,42 @@ function settingsChoiceTitle(select) {
   return select.getAttribute("aria-label") || heading && heading.textContent || (uiLocale === "en" ? "Choose an option" : "\u9009\u62E9\u9009\u9879");
 }
 __name(settingsChoiceTitle, "settingsChoiceTitle");
+function settingsImeBottom() {
+  const style = getComputedStyle(document.documentElement);
+  return style.getPropertyValue ? parseFloat(style.getPropertyValue("--app-ime-bottom")) || 0 : 0;
+}
+__name(settingsImeBottom, "settingsImeBottom");
+function resumeSettingsSelectAfterIme() {
+  if (!settingsOverlay || settingsOverlay.kind !== "select-pending" || settingsImeBottom() > 0) return;
+  const previous = settingsOverlay;
+  showSettingsSelect(previous.select, previous.restorePreview);
+}
+__name(resumeSettingsSelectAfterIme, "resumeSettingsSelectAfterIme");
 function openSettingsSelect(select) {
   if (select.disabled) return;
   const control = settingsSelects.get(select);
   if (!control) return;
+  if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  if (settingsImeBottom() > 0) {
+    dismissSettingsOverlay(false);
+    settingsOverlay = { kind: "select-pending", trigger: control.button, select, restorePreview: currentPage === "skin" };
+    control.button.setAttribute("aria-expanded", "true");
+    call("reportSettingsOverlay", true);
+    call("previewKeyboard", false);
+    return;
+  }
+  showSettingsSelect(select, false);
+}
+__name(openSettingsSelect, "openSettingsSelect");
+function showSettingsSelect(select, restorePreview) {
+  const control = settingsSelects.get(select);
+  if (!control || select.disabled || select.hidden || !select.isConnected) {
+    dismissSettingsOverlay();
+    return;
+  }
   prepareSettingsOverlay("select", control.button, settingsChoiceTitle(select));
   settingsOverlay.select = select;
+  settingsOverlay.restorePreview = restorePreview;
   settingsFilter.value = "";
   settingsFilter.placeholder = uiLocale === "en" ? "Find an option" : "\u641C\u7D22\u9009\u9879";
   settingsFilter.setAttribute("aria-label", settingsFilter.placeholder);
@@ -7414,7 +7445,7 @@ function openSettingsSelect(select) {
     if (selected.scrollIntoView) selected.scrollIntoView({ block: "nearest" });
   } else $("settingsDialogClose").focus();
 }
-__name(openSettingsSelect, "openSettingsSelect");
+__name(showSettingsSelect, "showSettingsSelect");
 function renderSettingsChoices() {
   if (!settingsOverlay || settingsOverlay.kind !== "select") return;
   const select = settingsOverlay.select;
@@ -7527,7 +7558,7 @@ function refreshSettingsSelects() {
     control.wrapper.hidden = select.hidden;
     control.button.setAttribute("aria-label", settingsChoiceTitle(select) + ": " + text);
   });
-  if (settingsOverlay && settingsOverlay.kind === "select" && (!settingsOverlay.select.isConnected || settingsOverlay.select.disabled || settingsOverlay.select.hidden)) dismissSettingsOverlay();
+  if (settingsOverlay && settingsOverlay.select && (!settingsOverlay.select.isConnected || settingsOverlay.select.disabled || settingsOverlay.select.hidden)) dismissSettingsOverlay();
 }
 __name(refreshSettingsSelects, "refreshSettingsSelects");
 function decorateSettingsHints() {
@@ -7629,6 +7660,7 @@ document.addEventListener("input", (event) => {
 decorateSettingsHints();
 refreshSettingsSelects();
 if (typeof MutationObserver === "function") {
+  new MutationObserver(resumeSettingsSelectAfterIme).observe(document.documentElement, { attributes: true, attributeFilter: ["style"] });
   new MutationObserver((records) => {
     if (records.some((record) => record.target.tagName === "SELECT" || record.target.closest && record.target.closest("select") || [...record.addedNodes, ...record.removedNodes].some((node) => node.nodeType === 1 && (node.tagName === "SELECT" || node.querySelector("select"))))) refreshSettingsSelects();
   }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["disabled", "hidden", "label", "selected"] });

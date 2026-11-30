@@ -595,6 +595,8 @@ def pick_select_option(selector, option_text, wait=1.0, expect_value=None):
     if custom:
         if not settings_tap("#" + custom, wait=0.3):
             return False
+        if not wait_until(lambda: sev("!document.getElementById('settingsOverlay').hidden && document.getElementById('settingsOverlay').classList.contains('select-overlay')")):
+            return False
         wanted = [option_text] if isinstance(option_text, str) else list(option_text)
         target = sev("(() => { const options = [...document.querySelectorAll('#settingsChoices .settings-option')];"
                      " const wanted = " + json.dumps(wanted) + "; const value = " + json.dumps(expect_value) + ";"

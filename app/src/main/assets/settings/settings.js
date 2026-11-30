@@ -7782,6 +7782,7 @@ function dismissSettingsOverlay(restoreFocus = true) {
     previous.trigger.setAttribute("aria-expanded", "false");
     call("reportSettingsOverlay", false);
     if (restoreFocus && previous.trigger.isConnected && !previous.trigger.disabled) previous.trigger.focus();
+    if (restoreFocus && previous.restorePreview && currentPage === "skin") call("previewKeyboard", true);
     return true;
 }
 
@@ -7813,12 +7814,41 @@ function settingsChoiceTitle(select) {
     return select.getAttribute("aria-label") || (heading && heading.textContent) || (uiLocale === "en" ? "Choose an option" : "选择选项");
 }
 
+function settingsImeBottom() {
+    const style = getComputedStyle(document.documentElement);
+    return style.getPropertyValue ? parseFloat(style.getPropertyValue("--app-ime-bottom")) || 0 : 0;
+}
+
+function resumeSettingsSelectAfterIme() {
+    if (!settingsOverlay || settingsOverlay.kind !== "select-pending" || settingsImeBottom() > 0) return;
+    const previous = settingsOverlay;
+    showSettingsSelect(previous.select, previous.restorePreview);
+}
+
 function openSettingsSelect(select) {
     if (select.disabled) return;
     const control = settingsSelects.get(select);
     if (!control) return;
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    if (settingsImeBottom() > 0) {
+        dismissSettingsOverlay(false);
+        settingsOverlay = { kind: "select-pending", trigger: control.button, select, restorePreview: currentPage === "skin" };
+        control.button.setAttribute("aria-expanded", "true");
+        call("reportSettingsOverlay", true);
+        // Native insets announce the completed layout change. Displaying the
+        // list earlier would move its options underneath an incoming tap.
+        call("previewKeyboard", false);
+        return;
+    }
+    showSettingsSelect(select, false);
+}
+
+function showSettingsSelect(select, restorePreview) {
+    const control = settingsSelects.get(select);
+    if (!control || select.disabled || select.hidden || !select.isConnected) { dismissSettingsOverlay(); return; }
     prepareSettingsOverlay("select", control.button, settingsChoiceTitle(select));
     settingsOverlay.select = select;
+    settingsOverlay.restorePreview = restorePreview;
     settingsFilter.value = "";
     settingsFilter.placeholder = uiLocale === "en" ? "Find an option" : "搜索选项";
     settingsFilter.setAttribute("aria-label", settingsFilter.placeholder);
@@ -7940,7 +7970,7 @@ function refreshSettingsSelects() {
         control.wrapper.hidden = select.hidden;
         control.button.setAttribute("aria-label", settingsChoiceTitle(select) + ": " + text);
     });
-    if (settingsOverlay && settingsOverlay.kind === "select" && (!settingsOverlay.select.isConnected || settingsOverlay.select.disabled || settingsOverlay.select.hidden)) dismissSettingsOverlay();
+    if (settingsOverlay && settingsOverlay.select && (!settingsOverlay.select.isConnected || settingsOverlay.select.disabled || settingsOverlay.select.hidden)) dismissSettingsOverlay();
 }
 
 function decorateSettingsHints() {
@@ -8032,6 +8062,7 @@ document.addEventListener("input", event => {
 decorateSettingsHints();
 refreshSettingsSelects();
 if (typeof MutationObserver === "function") {
+    new MutationObserver(resumeSettingsSelectAfterIme).observe(document.documentElement, { attributes: true, attributeFilter: ["style"] });
     new MutationObserver(records => {
         if (records.some(record => record.target.tagName === "SELECT" || (record.target.closest && record.target.closest("select")) || [...record.addedNodes, ...record.removedNodes].some(node => node.nodeType === 1 && (node.tagName === "SELECT" || node.querySelector("select"))))) refreshSettingsSelects();
     }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["disabled", "hidden", "label", "selected"] });

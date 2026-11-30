@@ -699,6 +699,7 @@ class SettingsBridge(
         fun requestMicPermission()
         fun showImeEnableSettings()
         fun showImePicker()
+        fun hideKeyboard() = Unit
         /** 页面 JS 完全就绪（ready ping）——tile 深链的锚定路由在这个
          *  时机重放一次：冷启动 WebView 加载慢时 onPageFinished 后的
          *  轮询窗口可能在 JS 就绪前耗尽（用户实测「第一次只到首页，
@@ -2329,6 +2330,7 @@ class SettingsBridge(
     /** 外观页预览：让 IME 显示/收起真实键盘（service 自己 show self）。 */
     @JavascriptInterface
     fun previewKeyboard(show: Boolean, token: String) = guarded(token) {
+        if (!show) host.hideKeyboard()
         context.sendBroadcast(
             Intent(ACTION_PREVIEW_KEYBOARD)
                 .setPackage(context.packageName)

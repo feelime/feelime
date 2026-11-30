@@ -623,6 +623,15 @@ class SetupActivity : AppCompatActivity() {
             permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
         }
 
+        override fun hideKeyboard() {
+            runOnUiThread {
+                if (canTouchWebView()) {
+                    androidx.core.view.WindowCompat.getInsetsController(window, window.decorView)
+                        .hide(androidx.core.view.WindowInsetsCompat.Type.ime())
+                }
+            }
+        }
+
         override fun showImeEnableSettings() {
             startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
         }
