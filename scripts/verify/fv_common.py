@@ -680,7 +680,8 @@ def launch_settings(with_fixtures=True):
     d.shell("input keyevent KEYCODE_WAKEUP")
     d.shell("wm dismiss-keyguard")
     extra = " --ez com.feelime.ime.extra.SHOW_DEBUG_FIXTURES true" if with_fixtures else ""
-    d.shell(f"am start -n {d.PKG}/com.feelime.ime.SetupActivity{extra}")
+    # Wait for Android's activity launch before polling WebView readiness.
+    d.shell(f"am start -W -n {d.PKG}/com.feelime.ime.SetupActivity{extra}")
     time.sleep(1.5)
     ready = wait_settings_ready()
     if not ready:
