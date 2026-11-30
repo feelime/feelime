@@ -5466,6 +5466,10 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                     if (button?._directOptions && Math.abs(dx) > Math.abs(dy)) {
                         const mode = button._directOptions.horizontalGesture || (button._directOptions.inheritGestures === false ? 'none' : 'cursor');
                         if (mode === 'none') return;
+                        if (button._directOptions.horizontalGesture === 'cursor') {
+                            if (!this.voiceHold && (!this.composing || this.preeditScrubEligible(button))) this.engageCursorScrub(dx,dy,threshold);
+                            return;
+                        }
                         if (mode === 'delete') {
                             if (this.composing) { if (dx<0) this.clearComposing(); return; }
                             if (dx<0 && !this.editorSensitive && this.deleteGestureSupported()) this.engageDeleteScrub(button,dx,dy,threshold);
@@ -5521,7 +5525,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                             return;
                         }
                         // 垂直主导：方向锁定在跨越样本上，动作延迟到松手
-                        // （上=全选+删、下=Ctrl+Z）。与字母键 flick 即发不
+                        // （上=删除光标前内容、下=恢复）。与字母键 flick 即发不
                         // 同——删内容的手势先看用户最终意图，防误触即吞。
                         // 四件套整套降级（旧壳/预览无新桥）：垂直方向也
                         // 不锁，松手自然无派发。
@@ -5618,13 +5622,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                         // Slow and fast event sampling then produce the same
                         // endpoint. The first crossing still emits exactly one
                         // step for the established light-swipe feel.
-                        const unit = SCRUB_UNIT_BASE_PX / this.scrubSpeed;
-                        const direction = dx > 0 ? 1 : -1;
-                        const distance = Math.hypot(dx, dy) || threshold;
-                        const crossingX = this.touchOrigin.x + (dx / distance) * threshold;
-                        this.scrubBase = crossingX - direction * unit;
-                        this.scrubSteps = direction;
-                        this.scrubDispatch(direction);
+                        this.engageCursorScrub(dx,dy,threshold);
                     }
                 } else if (this.scrubBase !== null) {
                     this.applyScrub(touch.clientX);
@@ -5705,27 +5703,37 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             return !!this.preeditScrub && PREEDIT_SCRUB_MODES.has(this.mode);
         }
 
+        engageCursorScrub(dx,dy,threshold) {
+            const unit = SCRUB_UNIT_BASE_PX / this.scrubSpeed;
+            const direction = dx > 0 ? 1 : -1;
+            const distance = Math.hypot(dx, dy) || threshold;
+            const crossingX = this.touchOrigin.x + (dx / distance) * threshold;
+            this.scrubBase = crossingX - direction * unit;
+            this.scrubSteps = direction;
+            this.scrubDispatch(direction);
+        }
+
         backspaceVerticalAction(direction) {
-                    if (direction < 0) {
-                        if (typeof Native.deleteBeforeCursor === 'function') {
-                            this.call(() => Native.deleteBeforeCursor(this.token));
-                        } else if (typeof Native.clearEditorText === 'function') {
-                            this.call(() => Native.clearEditorText(this.token));
-                        } else {
-                            this.call(() => Native.editorAction('selectAll', this.token));
-                            this.call(() => Native.backspace(this.token));
-                        }
-                    } else {
-                        // 下滑恢复（验收 2026-11-05）：优先原生快照恢复
-                        // （写回被删内容、光标回删除前位置、无选中态）；
-                        // 旧壳/无快照回落宿主 Ctrl+Z（恢复会带选中）。
-                        if (typeof Native.undoDeleteBeforeCursor === 'function') {
-                            this.call(() => Native.undoDeleteBeforeCursor(this.token));
-                        } else {
-                            this.call(() => Native.keyEvent(BS_UNDO_KEYCODE,
-                                CTRL_META_BITS.Ctrl, this.token));
-                        }
-                    }
+            if (direction < 0) {
+                if (typeof Native.deleteBeforeCursor === 'function') {
+                    this.call(() => Native.deleteBeforeCursor(this.token));
+                } else if (typeof Native.clearEditorText === 'function') {
+                    this.call(() => Native.clearEditorText(this.token));
+                } else {
+                    this.call(() => Native.editorAction('selectAll', this.token));
+                    this.call(() => Native.backspace(this.token));
+                }
+            } else {
+                // 下滑恢复（验收 2026-11-05）：优先原生快照恢复
+                // （写回被删内容、光标回删除前位置、无选中态）；
+                // 旧壳/无快照回落宿主 Ctrl+Z（恢复会带选中）。
+                if (typeof Native.undoDeleteBeforeCursor === 'function') {
+                    this.call(() => Native.undoDeleteBeforeCursor(this.token));
+                } else {
+                    this.call(() => Native.keyEvent(BS_UNDO_KEYCODE,
+                        CTRL_META_BITS.Ctrl, this.token));
+                }
+            }
         }
 
         /** 统一派发：组合中走 scrubCursor(gestureId, steps)（native 锁定

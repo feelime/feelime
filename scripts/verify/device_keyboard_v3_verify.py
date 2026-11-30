@@ -133,7 +133,7 @@ def main():
         d.shell("ime set " + d.IME_SVC)
         check(d.shell("settings get secure default_input_method").strip() == d.IME_SVC,
               "system default IME is the package under test")
-        original = ui.sev("({scheme:lastState.dpScheme, keyboard:lastState.keyboardId, form:lastState.hwkbForm})") or {}
+        original = ui.sev("({scheme:lastState.dpScheme, keyboard:lastState.keyboards.currentId, form:lastState.hwkbForm})") or {}
         native("setHwkbForm", "full")
         pinyin = create("pinyin14", "V3 verification Pinyin")
         drafts.append(pinyin)

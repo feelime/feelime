@@ -5784,6 +5784,25 @@ test('custom key appearance and mode switch labels survive actual rendering', {s
     equal(w.$('modeMenu').classList.contains('open'),true,'default hold opens the real keyboard menu');
 });
 
+test('engine key options keep labels and override T9 horizontal selection', {since:'3.76.0'}, () => {
+    for (const mode of ['pinyin','t9']) {
+        const desc=JSON.parse(JSON.stringify(ADDON_P));
+        desc.inputMode=mode;
+        if(mode==='t9') desc.rows=[{keys:['abc','def','ghi']},{keys:['jkl','mno','pqrs']},{keys:['tuv','wxyz']}];
+        const group=desc.rows[0].keys[0], rep=group[0];
+        desc.keyOptions={[rep]:{label:'自定义',altText:'角标',style:{fontSize:20},horizontalGesture:'cursor',down:{type:'text',text:'测试'}}};
+        const w=fresh();w.hello({mode,keyboardId:'addon:'+desc.id,keyboards:catalogFor(desc),keyboard:keyboardPayload(desc)});
+        const key=w.document.querySelector(mode==='t9'?'#qwertyLayer [data-key="2"]':'#qwertyLayer [data-key="'+rep+'"]');
+        assert(key,'engine key exists');
+        equal(key.querySelector(mode==='t9'?'.t9-group':'.kb-main').textContent,'自定义','refresh preserves declared label');
+        w.native.reset();w.touchDown(key,200,100);w.move(key,145,100);w.touchUp(key,145,100);
+        equal(w.native.of('moveCursor').reduce((sum,c)=>sum+c.args[0],0),-2,'explicit cursor gesture follows the endpoint');
+        equal(w.native.of('key').length+w.native.of('commitText').length,0,'horizontal override does not select a T9 letter or tap');
+        w.touchDown(key,200,100);w.move(key,200,150);w.touchUp(key,200,150);
+        equal(w.native.of('commitText').slice(-1)[0].args[0],'测试','vertical declaration overrides host default');
+    }
+});
+
 test('four-row direct addon owns its bottom row; system keys dispatch', {since: '3.75.11'}, () => {
     const w = new KeyboardWorld().build();
     let mounted = null;

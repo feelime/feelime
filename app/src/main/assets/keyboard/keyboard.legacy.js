@@ -5149,6 +5149,10 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
           if ((button == null ? void 0 : button._directOptions) && Math.abs(dx) > Math.abs(dy)) {
             const mode = button._directOptions.horizontalGesture || (button._directOptions.inheritGestures === false ? "none" : "cursor");
             if (mode === "none") return;
+            if (button._directOptions.horizontalGesture === "cursor") {
+              if (!this.voiceHold && (!this.composing || this.preeditScrubEligible(button))) this.engageCursorScrub(dx, dy, threshold);
+              return;
+            }
             if (mode === "delete") {
               if (this.composing) {
                 if (dx < 0) this.clearComposing();
@@ -5225,13 +5229,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
               this.showFlick(button, dy);
             }
           } else if (Math.abs(dx) > Math.abs(dy) && button && !this.voiceHold && (!this.composing || this.preeditScrubEligible(button))) {
-            const unit = SCRUB_UNIT_BASE_PX / this.scrubSpeed;
-            const direction = dx > 0 ? 1 : -1;
-            const distance = Math.hypot(dx, dy) || threshold;
-            const crossingX = this.touchOrigin.x + dx / distance * threshold;
-            this.scrubBase = crossingX - direction * unit;
-            this.scrubSteps = direction;
-            this.scrubDispatch(direction);
+            this.engageCursorScrub(dx, dy, threshold);
           }
         } else if (this.scrubBase !== null) {
           this.applyScrub(touch.clientX);
@@ -5295,6 +5293,15 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
      * 全拼/双拼（native PREEDIT_SCRUB_MODES 同款），T9/形码后续。 */
     preeditScrubEligible() {
       return !!this.preeditScrub && PREEDIT_SCRUB_MODES.has(this.mode);
+    }
+    engageCursorScrub(dx, dy, threshold) {
+      const unit = SCRUB_UNIT_BASE_PX / this.scrubSpeed;
+      const direction = dx > 0 ? 1 : -1;
+      const distance = Math.hypot(dx, dy) || threshold;
+      const crossingX = this.touchOrigin.x + dx / distance * threshold;
+      this.scrubBase = crossingX - direction * unit;
+      this.scrubSteps = direction;
+      this.scrubDispatch(direction);
     }
     backspaceVerticalAction(direction) {
       if (direction < 0) {
