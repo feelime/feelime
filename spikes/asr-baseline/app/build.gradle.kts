@@ -3,6 +3,26 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+
+// Use the same machine-local model tree as the app; fresh worktrees do not
+// carry the ignored legacy src/modelAssets/full directory.
+val asrModelsDir = sequenceOf(
+    File(System.getenv("FEELIME_MODELS_DIR")
+        ?: (System.getProperty("user.home") + "/.config/feelime/models")),
+    File(projectDir, "../../../app/src/modelAssets/full"),
+).firstOrNull { it.isDirectory }
+    ?: throw GradleException("ASR models not found: run scripts/setup-assets.sh or set FEELIME_MODELS_DIR")
+val requiredAsrFiles = listOf(
+    "asr-model/encoder.int8.onnx", "asr-model/decoder.onnx",
+    "asr-model/joiner.int8.onnx", "asr-model/tokens.txt",
+    "final-model/model.int8.onnx", "final-model/tokens.txt",
+    "punctuation/model.int8.onnx",
+)
+val missingAsrFiles = requiredAsrFiles.filterNot { File(asrModelsDir, it).isFile }
+if (missingAsrFiles.isNotEmpty()) {
+    throw GradleException("ASR models incomplete in $asrModelsDir: ${missingAsrFiles.joinToString()}")
+}
+
 android {
     namespace = "com.feelime.ime.spike"
     compileSdk = 35
@@ -16,11 +36,9 @@ android {
         ndk { abiFilters += "arm64-v8a" }
     }
 
-    // The ASR models live outside app assets, in
-    // src/modelAssets/full (thin-build prep) - the spike shares BOTH.
     sourceSets.getByName("main").assets.srcDirs(
         "../../../app/src/main/assets",
-        "../../../app/src/modelAssets/full",
+        asrModelsDir.absolutePath,
     )
 
     buildTypes {
