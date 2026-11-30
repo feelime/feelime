@@ -9,7 +9,7 @@
 - 顶层含 formatVersion、rows、可选 alts 和 keyOptions；行只含 keys、可选 indent/shift/backspace（布尔值），不加行 id。
 - 全拼/双拼：1–4 行，每行 1–12 个键。字母键是 1–3 个 a-z 字母的字符串，整个布局恰好覆盖 26 字母一次。
 - 三行以内由宿主追加默认底行；四行自己包含底行。width 仅适用于对象形式的动作键；字符串分组的宽度由宿主统一处理。
-- alts 是完整角标表，键必须是所在分组的首字母，值 1–8 字符；不改变编码，也不定义任意手势。
+- alts 是完整角标表，键必须是所在分组的首字母，值 1–8 字符。全拼/双拼默认上滑会输入该字面；不改变组编码。自定义动作或关闭手势用 keyOptions，altText 仅覆盖显示。T9 的默认四向手势由宿主解释。
 - 字母组之外可混排 direct-keyboard 中的动作键对象（键 id 全局唯一），不参与字母覆盖；动作键能设 tap/up/down/hold/width。
 - shift/backspace 行标记在相应行首尾增加宿主功能键；全拼/双拼的 shift 标记是分词键（部分双拼方案为 ing），不是大写切换。
 - 若要修改宿主生成的退格样式或关闭默认手势，关闭该行 backspace 标记，改放一个显式 edit backspace 动作键，就能配置其 style 和 inheritGestures；预览里的 host_backspace_* 是派生标识，不是布局中的 keyId。
