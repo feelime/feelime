@@ -625,25 +625,6 @@ def case_french_reedit_and_quick_save(keyboard):
     return keyboard
 
 
-def ui_option_point(labels):
-    """Read a native HTML-select popup and return one option's adb point."""
-    xml = d.ui_dump()
-    for node in re.finditer(r"<node [^>]*/>", xml):
-        blob = node.group(0)
-        match = re.search(r' text="([^"]*)"', blob)
-        if not match:
-            continue
-        value = html.unescape(match.group(1))
-        if value not in labels:
-            continue
-        bounds = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', blob)
-        if not bounds:
-            continue
-        left, top, right, bottom = (int(group) for group in bounds.groups())
-        return (left + right) // 2, (top + bottom) // 2, value
-    return None
-
-
 LANGUAGE_OPTIONS = {
     "auto": ("跟随系统", "Follow system", "System"),
     "zh": ("中文", "Chinese"),
@@ -666,29 +647,8 @@ def set_settings_language(choice):
     current = sev("document.getElementById('uiLanguage')?.value || ''") or ""
     before_locale = sev("document.documentElement.lang || ''") or ""
     if current != choice:
-        if not shared.settings_tap("#uiLanguage"):
-            return False, {"ready": True, "before": current, "tap": False}
-        point = wait_until(
-            lambda: ui_option_point(LANGUAGE_OPTIONS[choice]),
-            lambda value: value is not None,
-            timeout=3.0,
-            interval=0.2,
-        )
-        if point:
-            d.tap(point[0], point[1], wait=0.8)
-        else:
-            # Native select dialogs also accept DPAD; this fallback still uses
-            # adb and avoids touching the settings DOM through CDP.
-            order = ("auto", "zh", "en")
-            try:
-                delta = order.index(choice) - order.index(current)
-            except ValueError:
-                delta = order.index(choice)
-            key = "20" if delta > 0 else "19"
-            for _ in range(abs(delta)):
-                d.shell("input keyevent " + key)
-            d.shell("input keyevent 66")
-            time.sleep(0.8)
+        if not shared.pick_select_option("#uiLanguage", LANGUAGE_OPTIONS[choice], expect_value=choice):
+            return False, {"ready": True, "before": current, "pick": False}
     selected = wait_until(
         lambda: sev("document.getElementById('uiLanguage')?.value || ''"),
         lambda value: value == choice,
