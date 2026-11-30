@@ -17,6 +17,27 @@ class KeyboardAgentLoopTest {
         hasKey = true,
     )
 
+    @Test
+    fun localHttpProviderKeepsItsEndpointAndCredentialOrigin() {
+        val url = AgentProviderStore.normalizeBaseUrl(" http://localhost:18080/v1/ ")
+        assertEquals("http://localhost:18080/v1", url)
+        assertEquals("http://localhost:18080/v1/chat/completions", AgentProviderStore.endpoint(url))
+        assertEquals("http://localhost:18080", AgentProviderStore.originOf(url))
+        assertEquals("http://localhost:80", AgentProviderStore.originOf("http://localhost/v1"))
+        assertEquals(AgentProviderStore.originOf("http://localhost/v1"),
+            AgentProviderStore.originOf("http://localhost:80/v1"))
+        assertEquals("https://localhost:443", AgentProviderStore.originOf("https://localhost/v1"))
+    }
+
+    @Test
+    fun providerDefaultOutputCapReachesBothRequestProtocols() {
+        val configured = provider().copy(contextSize = AgentProviderStore.DEFAULT_CONTEXT_SIZE,
+            maxOutput = AgentProviderStore.DEFAULT_MAX_OUTPUT)
+        assertEquals(262144, configured.contextSize)
+        assertEquals(128000, KeyboardAgent.buildRequestBody(configured, JSONArray(), false).getInt("max_tokens"))
+        assertEquals(128000, KeyboardAgent.buildAnthropicRequestBody(configured, JSONArray(), false).getInt("max_tokens"))
+    }
+
     private fun draft(): KeyboardDraft = KeyboardDraft(
         draftId = "draft-loop",
         rev = 3,

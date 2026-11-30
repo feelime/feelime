@@ -335,7 +335,7 @@ const I18N = {
         "input.agent.newProvider": "＋ 新建服务商",
         "input.agent.deleteProvider": "删除服务商",
         "input.agent.deleteProviderConfirm": "删除这个服务商及其密钥？",
-        "input.agent.baseUrlHint": "HTTPS 根路径，例如 https://api.openai.com/v1；请求会追加 /chat/completions。",
+        "input.agent.baseUrlHint": "HTTP/HTTPS 根路径，例如 http://example.com/v1；请求会追加 /chat/completions。",
         "input.agent.model": "模型",
         "input.agent.context": "上下文大小",
         "input.agent.contextHint": "输入与输出合计预算（token）",
@@ -414,7 +414,7 @@ const I18N = {
         "input.agent.alertTestFailed": "连接测试失败：{error}",
         "input.agent.err.BAD_CONTEXT": "上下文大小必须大于 0",
         "input.agent.err.BAD_MAX_OUTPUT": "单次输出上限必须大于 0 且小于上下文大小",
-        "input.agent.err.BAD_URL": "服务地址必须是 HTTPS 根路径",
+        "input.agent.err.BAD_URL": "服务地址必须是 HTTP 或 HTTPS 根路径",
         "input.agent.err.BAD_MODEL": "模型名不合法",
         "input.agent.err.BAD_KEY": "API 密钥不合法",
         "input.agent.err.BAD_PROTOCOL": "协议不合法",
@@ -1456,7 +1456,7 @@ const I18N = {
         "input.agent.newProvider": "＋ New provider",
         "input.agent.deleteProvider": "Delete provider",
         "input.agent.deleteProviderConfirm": "Delete this provider and its key?",
-        "input.agent.baseUrlHint": "HTTPS API root, e.g. https://api.openai.com/v1; /chat/completions is appended.",
+        "input.agent.baseUrlHint": "HTTP/HTTPS API root, e.g. http://example.com/v1; /chat/completions is appended.",
         "input.agent.model": "Model",
         "input.agent.context": "Context size",
         "input.agent.contextHint": "Combined input and output budget (tokens)",
@@ -1535,7 +1535,7 @@ const I18N = {
         "input.agent.alertTestFailed": "Connection test failed: {error}",
         "input.agent.err.BAD_CONTEXT": "Context size must be greater than 0",
         "input.agent.err.BAD_MAX_OUTPUT": "Max output must be greater than 0 and smaller than the context size",
-        "input.agent.err.BAD_URL": "The service address must be an HTTPS root URL",
+        "input.agent.err.BAD_URL": "The service address must be an HTTP or HTTPS root URL",
         "input.agent.err.BAD_MODEL": "Invalid model name",
         "input.agent.err.BAD_KEY": "Invalid API key",
         "input.agent.err.BAD_PROTOCOL": "Invalid protocol",
@@ -4781,9 +4781,12 @@ function agentTemplatesFor(mode) {
     return AGENT_TEMPLATES.filter(item => item.mode === mode);
 }
 
+const AGENT_DEFAULT_CONTEXT = 262144;
+const AGENT_DEFAULT_MAX_OUTPUT = 128000;
+
 const AGENT_PROVIDER_PRESETS = [
-    // 与 podic 的 providerPresets.ts 同步；只收 OpenAI 兼容协议
-    // （Anthropic 协议需要不同的请求体，本客户端暂不支持）。
+    // 与 podic 的 providerPresets.ts 同步；当前只有地址、协议和模型名，
+    // 没有模型额度预设，因此使用统一默认额度。
     { id: "openai", label: "OpenAI", baseUrl: "https://api.openai.com/v1",
       models: ["gpt-6.1-sol", "gpt-6-sol"] },
     { id: "anthropic", label: "Anthropic Claude", protocol: "anthropic",
@@ -4871,6 +4874,8 @@ let agentEditingProviderId = "";
 let agentKeyPreview = "";
 let agentProviderModels = [];
 let agentProviderProtocol = "openai";
+// null 按已加载地址识别；空串表示用户明确选了自定义。
+let agentProviderPreset = null;
 let agentProviderDirty = false;
 let agentProviderTest = null;
 let agentTestResult = "";
@@ -4949,7 +4954,7 @@ function agentOriginOf(url) {
     const text = String(url || "").trim();
     if (!text) return "";
     // 不依赖 URL 构造器（旧 WebView/测试沙箱可能没有）；只处理
-    // https 根路径这一种合法输入。
+    // HTTP/HTTPS 根路径这一种合法输入。
     const match = /^(https?):\/\/([^/:?#\s]+)(?::(\d+))?/i.exec(text);
     if (!match) return "";
     const scheme = match[1].toLowerCase();
@@ -6081,6 +6086,7 @@ function agentLoadProviderForm(data) {
         return;
     }
     agentEditingProviderId = data.id || "";
+    agentProviderPreset = null;
     agentProviderDirty = false;
     agentProviderProtocol = data.protocol === "anthropic" ? "anthropic" : "openai";
     agentProviderModels = Array.isArray(data.models) ? data.models.slice() : [];
@@ -6092,8 +6098,8 @@ function agentLoadProviderForm(data) {
     if ($("agentProviderName")) $("agentProviderName").value = data.name || data.id || "";
     if ($("agentBaseUrl")) $("agentBaseUrl").value = data.baseUrl || "";
     if ($("agentModel")) $("agentModel").value = data.model || "";
-    if ($("agentContext")) $("agentContext").value = Number(data.contextSize) || 8192;
-    if ($("agentMaxOutput")) $("agentMaxOutput").value = Number(data.maxOutput) || 1024;
+    if ($("agentContext")) $("agentContext").value = Number(data.contextSize) || AGENT_DEFAULT_CONTEXT;
+    if ($("agentMaxOutput")) $("agentMaxOutput").value = Number(data.maxOutput) || AGENT_DEFAULT_MAX_OUTPUT;
     if ($("agentApiKey")) $("agentApiKey").value = data.keyPreview || "";
     agentRenderKeyHint(data);
     agentRenderModelPick();
@@ -6109,6 +6115,7 @@ function agentLoadProviderForm(data) {
 }
 
 function agentNewProviderForm() {
+    agentProviderPreset = null;
     agentEditingProviderId = "";
     agentProviderProtocol = "openai";
     agentProviderModels = [""];
@@ -6118,8 +6125,8 @@ function agentNewProviderForm() {
     if ($("agentProviderName")) $("agentProviderName").value = "";
     if ($("agentBaseUrl")) $("agentBaseUrl").value = "";
     if ($("agentModel")) $("agentModel").value = "";
-    if ($("agentContext")) $("agentContext").value = 8192;
-    if ($("agentMaxOutput")) $("agentMaxOutput").value = 1024;
+    if ($("agentContext")) $("agentContext").value = AGENT_DEFAULT_CONTEXT;
+    if ($("agentMaxOutput")) $("agentMaxOutput").value = AGENT_DEFAULT_MAX_OUTPUT;
     if ($("agentApiKey")) $("agentApiKey").value = "";
     agentRenderKeyHint(null);
     agentRenderModelPick();
@@ -6236,19 +6243,26 @@ function agentRenderProviderPresets() {
         label: preset.label,
     })));
     const url = $("agentBaseUrl") ? $("agentBaseUrl").value.trim() : "";
-    let matched = "";
-    AGENT_PROVIDER_PRESETS.forEach(preset => {
-        if (url && preset.baseUrl === url) matched = preset.id;
-    });
+    let matched = agentProviderPreset;
+    if (matched === null) {
+        matched = "";
+        AGENT_PROVIDER_PRESETS.forEach(preset => {
+            if (url && preset.baseUrl === url) matched = preset.id;
+        });
+    }
     agentPickerFill(
         "agentPresetButton", "agentPresetLabel", "agentPresetMenu",
         items, matched,
         value => {
+            agentProviderPreset = value;
             if (value) {
                 agentApplyPreset(value);
-            } else if (!agentEditingProviderId && $("agentProviderName")) {
-                // 自定义服务商必须手填名称，不能沿用刚选过的预设 identifier。
-                $("agentProviderName").value = "";
+            } else {
+                if (!agentEditingProviderId && $("agentProviderName")) {
+                    $("agentProviderName").value = "";
+                }
+                agentRenderProviderPresets();
+                agentMarkDirty();
             }
         },
     );
@@ -6280,6 +6294,8 @@ function agentApplyPreset(id) {
     // 换服务商 = 换 origin：密码框里未保存的 key 不能跟着走。
     agentSyncKeyOrigin();
     agentProviderModels = preset.models.slice();
+    if ($("agentContext")) $("agentContext").value = AGENT_DEFAULT_CONTEXT;
+    if ($("agentMaxOutput")) $("agentMaxOutput").value = AGENT_DEFAULT_MAX_OUTPUT;
     if ($("agentModel") && !preset.models.includes($("agentModel").value)) {
         $("agentModel").value = preset.models[0] || "";
     }
@@ -6307,7 +6323,7 @@ function agentTypedKeyOriginOk() {
     const key = $("agentApiKey") ? $("agentApiKey").value.trim() : "";
     if (!key || key === agentKeyPreview) return true;
     const origin = agentOriginOf($("agentBaseUrl") ? $("agentBaseUrl").value : "");
-    // 没有可解析的 HTTPS 地址时不接受待保存/待测试的 key：不能先输入
+    // 没有可解析的 HTTP/HTTPS 地址时不接受待保存/待测试的 key：不能先输入
     // key 再换 Provider，让这把 key 跟着新 origin 走。
     return origin !== "" && agentKeyTypedOrigin !== "" && agentKeyTypedOrigin === origin;
 }
@@ -6375,9 +6391,9 @@ function agentSaveProvider(keyMode, keyValue) {
         model: model,
         models: models.slice(),
         contextSize: Number($("agentContext") ? $("agentContext").value : 0) ||
-            Number(fallback.contextSize) || 8192,
+            Number(fallback.contextSize) || AGENT_DEFAULT_CONTEXT,
         maxOutput: Number($("agentMaxOutput") ? $("agentMaxOutput").value : 0) ||
-            Number(fallback.maxOutput) || 1024,
+            Number(fallback.maxOutput) || AGENT_DEFAULT_MAX_OUTPUT,
         keyMode: keyMode,
         apiKey: keyValue || "",
         keyOrigin: keyMode === "replace" ? agentKeyTypedOrigin : "",
@@ -6424,9 +6440,9 @@ function agentTestProvider() {
         baseUrl: $("agentBaseUrl") ? $("agentBaseUrl").value.trim() : "",
         model: model,
         contextSize: Number($("agentContext") ? $("agentContext").value : 0) ||
-            Number(fallback.contextSize) || 8192,
+            Number(fallback.contextSize) || AGENT_DEFAULT_CONTEXT,
         maxOutput: Number($("agentMaxOutput") ? $("agentMaxOutput").value : 0) ||
-            Number(fallback.maxOutput) || 1024,
+            Number(fallback.maxOutput) || AGENT_DEFAULT_MAX_OUTPUT,
         keyMode: keyChanged ? "replace" : "keep",
         apiKey: keyChanged ? typed : "",
         keyOrigin: keyChanged ? agentKeyTypedOrigin : "",
@@ -6850,6 +6866,8 @@ if ($("agentModelAdd")) {
         if (el) el.addEventListener("input", () => {
             agentMarkDirty();
             if (id === "agentBaseUrl") {
+                // 地址经手工编辑后即为自定义；显式选择不再被旧地址抢回。
+                agentProviderPreset = "";
                 agentSyncKeyOrigin();
                 agentRenderProviderPresets();
             }

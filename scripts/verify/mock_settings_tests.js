@@ -1733,6 +1733,34 @@ test('AI keyboard agent: provider presets, save/clear/test, template creation, r
     equal(world.$('agentBaseUrl').value, 'https://api.deepseek.com', 'preset fills the base URL');
     equal(world.$('agentProviderName').value, 'deepseek',
         'preset name defaults to its identifier');
+    equal(Number(world.$('agentContext').value), 262144, 'preset supplies the default context');
+    equal(Number(world.$('agentMaxOutput').value), 128000, 'preset supplies the default output cap');
+
+    // 完整往返：模板 → 自定义 → 改地址 → 模板，不能按旧地址把选项抢回。
+    world.$('agentPresetButton').click();
+    world.$('agentPresetMenu').querySelectorAll('.agent-menu-item')[0].click();
+    equal(world.$('agentPresetLabel').textContent, '自定义', 'custom selection updates the visible label');
+    world.$('agentBaseUrl').listeners.filter(l => l.type === 'input')
+        .forEach(l => l.handler({ target: world.$('agentBaseUrl'), type: 'input' }));
+    equal(world.$('agentPresetLabel').textContent, '自定义', 'custom survives an address refresh');
+    world.$('agentProviderName').value = 'local';
+    world.$('agentBaseUrl').value = 'http://localhost:18080/v1';
+    world.$('agentApiKey').value = 'local-test-key';
+    world.$('agentApiKey').listeners.filter(l => l.type === 'input')
+        .forEach(l => l.handler({ target: world.$('agentApiKey'), type: 'input' }));
+    world.$('agentProviderSave').click();
+    const custom = JSON.parse(world.lastCall('saveAgentProvider').args[0]);
+    equal(custom.baseUrl, 'http://localhost:18080/v1', 'custom HTTP address reaches native save');
+    equal(custom.keyOrigin, 'http://localhost:18080', 'HTTP key binding preserves the port');
+    equal(custom.contextSize, 262144, 'new context survives saving');
+    equal(custom.maxOutput, 128000, 'new output cap survives saving');
+    world.$('agentProviderTest').click();
+    equal(JSON.parse(world.lastCall('testAgentProvider').args[0]).maxOutput, 128000,
+        'connection test uses the same default output cap');
+    world.$('agentPresetButton').click();
+    [...world.$('agentPresetMenu').querySelectorAll('.agent-menu-item')]
+        .find(node => node.textContent === 'DeepSeek').click();
+    equal(world.$('agentPresetLabel').textContent, 'DeepSeek', 'preset can be selected again');
 
     world.$('agentModel').value = 'deepseek-v4-flash';
     world.$('agentContext').value = '8192';
@@ -1856,6 +1884,8 @@ test('AI keyboard agent: multiple providers, masked key prefill, provider-qualif
     world.$('kbAgentOpen').click();
     world.$('agentTabProvider').click();
     equal(world.$('agentProviderName').value, 'deepseek', 'active provider name is shown');
+    equal(Number(world.$('agentContext').value), 8192, 'saved explicit context is preserved');
+    equal(Number(world.$('agentMaxOutput').value), 1024, 'saved explicit output cap is preserved');
     equal(world.$('agentApiKey').value, 'sk-a••••••z9',
         'saved key is prefilled as a mask instead of a small hint');
     equal(world.$('agentProviderDelete').hidden, false,

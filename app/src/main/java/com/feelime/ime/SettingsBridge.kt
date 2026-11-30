@@ -4659,8 +4659,8 @@ class SettingsBridge(
                 obj.optString("name"),
                 obj.optString("baseUrl"),
                 obj.optString("model"),
-                obj.optInt("contextSize", 8192),
-                obj.optInt("maxOutput", 1024),
+                obj.optInt("contextSize", com.feelime.ime.agent.AgentProviderStore.DEFAULT_CONTEXT_SIZE),
+                obj.optInt("maxOutput", com.feelime.ime.agent.AgentProviderStore.DEFAULT_MAX_OUTPUT),
                 obj.optString("keyMode", "keep"),
                 obj.optString("apiKey"),
                 models,
@@ -4739,8 +4739,8 @@ class SettingsBridge(
         val providerId = obj.optString("id")
         val baseUrl = obj.optString("baseUrl")
         val model = obj.optString("model").trim()
-        val contextSize = obj.optInt("contextSize", 8192)
-        val maxOutput = obj.optInt("maxOutput", 1024)
+        val contextSize = obj.optInt("contextSize", com.feelime.ime.agent.AgentProviderStore.DEFAULT_CONTEXT_SIZE)
+        val maxOutput = obj.optInt("maxOutput", com.feelime.ime.agent.AgentProviderStore.DEFAULT_MAX_OUTPUT)
         val keyMode = obj.optString("keyMode", "keep")
         val typedKey = obj.optString("apiKey").trim()
         val provider = try {

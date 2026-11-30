@@ -439,7 +439,7 @@ const I18N = {
     "input.agent.newProvider": "\uFF0B \u65B0\u5EFA\u670D\u52A1\u5546",
     "input.agent.deleteProvider": "\u5220\u9664\u670D\u52A1\u5546",
     "input.agent.deleteProviderConfirm": "\u5220\u9664\u8FD9\u4E2A\u670D\u52A1\u5546\u53CA\u5176\u5BC6\u94A5\uFF1F",
-    "input.agent.baseUrlHint": "HTTPS \u6839\u8DEF\u5F84\uFF0C\u4F8B\u5982 https://api.openai.com/v1\uFF1B\u8BF7\u6C42\u4F1A\u8FFD\u52A0 /chat/completions\u3002",
+    "input.agent.baseUrlHint": "HTTP/HTTPS \u6839\u8DEF\u5F84\uFF0C\u4F8B\u5982 http://example.com/v1\uFF1B\u8BF7\u6C42\u4F1A\u8FFD\u52A0 /chat/completions\u3002",
     "input.agent.model": "\u6A21\u578B",
     "input.agent.context": "\u4E0A\u4E0B\u6587\u5927\u5C0F",
     "input.agent.contextHint": "\u8F93\u5165\u4E0E\u8F93\u51FA\u5408\u8BA1\u9884\u7B97\uFF08token\uFF09",
@@ -518,7 +518,7 @@ const I18N = {
     "input.agent.alertTestFailed": "\u8FDE\u63A5\u6D4B\u8BD5\u5931\u8D25\uFF1A{error}",
     "input.agent.err.BAD_CONTEXT": "\u4E0A\u4E0B\u6587\u5927\u5C0F\u5FC5\u987B\u5927\u4E8E 0",
     "input.agent.err.BAD_MAX_OUTPUT": "\u5355\u6B21\u8F93\u51FA\u4E0A\u9650\u5FC5\u987B\u5927\u4E8E 0 \u4E14\u5C0F\u4E8E\u4E0A\u4E0B\u6587\u5927\u5C0F",
-    "input.agent.err.BAD_URL": "\u670D\u52A1\u5730\u5740\u5FC5\u987B\u662F HTTPS \u6839\u8DEF\u5F84",
+    "input.agent.err.BAD_URL": "\u670D\u52A1\u5730\u5740\u5FC5\u987B\u662F HTTP \u6216 HTTPS \u6839\u8DEF\u5F84",
     "input.agent.err.BAD_MODEL": "\u6A21\u578B\u540D\u4E0D\u5408\u6CD5",
     "input.agent.err.BAD_KEY": "API \u5BC6\u94A5\u4E0D\u5408\u6CD5",
     "input.agent.err.BAD_PROTOCOL": "\u534F\u8BAE\u4E0D\u5408\u6CD5",
@@ -1561,7 +1561,7 @@ const I18N = {
     "input.agent.newProvider": "\uFF0B New provider",
     "input.agent.deleteProvider": "Delete provider",
     "input.agent.deleteProviderConfirm": "Delete this provider and its key?",
-    "input.agent.baseUrlHint": "HTTPS API root, e.g. https://api.openai.com/v1; /chat/completions is appended.",
+    "input.agent.baseUrlHint": "HTTP/HTTPS API root, e.g. http://example.com/v1; /chat/completions is appended.",
     "input.agent.model": "Model",
     "input.agent.context": "Context size",
     "input.agent.contextHint": "Combined input and output budget (tokens)",
@@ -1640,7 +1640,7 @@ const I18N = {
     "input.agent.alertTestFailed": "Connection test failed: {error}",
     "input.agent.err.BAD_CONTEXT": "Context size must be greater than 0",
     "input.agent.err.BAD_MAX_OUTPUT": "Max output must be greater than 0 and smaller than the context size",
-    "input.agent.err.BAD_URL": "The service address must be an HTTPS root URL",
+    "input.agent.err.BAD_URL": "The service address must be an HTTP or HTTPS root URL",
     "input.agent.err.BAD_MODEL": "Invalid model name",
     "input.agent.err.BAD_KEY": "Invalid API key",
     "input.agent.err.BAD_PROTOCOL": "Invalid protocol",
@@ -4663,9 +4663,11 @@ function agentTemplatesFor(mode) {
   return AGENT_TEMPLATES.filter((item) => item.mode === mode);
 }
 __name(agentTemplatesFor, "agentTemplatesFor");
+const AGENT_DEFAULT_CONTEXT = 262144;
+const AGENT_DEFAULT_MAX_OUTPUT = 128e3;
 const AGENT_PROVIDER_PRESETS = [
-  // 与 podic 的 providerPresets.ts 同步；只收 OpenAI 兼容协议
-  // （Anthropic 协议需要不同的请求体，本客户端暂不支持）。
+  // 与 podic 的 providerPresets.ts 同步；当前只有地址、协议和模型名，
+  // 没有模型额度预设，因此使用统一默认额度。
   {
     id: "openai",
     label: "OpenAI",
@@ -4856,6 +4858,7 @@ let agentEditingProviderId = "";
 let agentKeyPreview = "";
 let agentProviderModels = [];
 let agentProviderProtocol = "openai";
+let agentProviderPreset = null;
 let agentProviderDirty = false;
 let agentProviderTest = null;
 let agentTestResult = "";
@@ -6034,6 +6037,7 @@ function agentLoadProviderForm(data) {
     return;
   }
   agentEditingProviderId = data.id || "";
+  agentProviderPreset = null;
   agentProviderDirty = false;
   agentProviderProtocol = data.protocol === "anthropic" ? "anthropic" : "openai";
   agentProviderModels = Array.isArray(data.models) ? data.models.slice() : [];
@@ -6045,8 +6049,8 @@ function agentLoadProviderForm(data) {
   if ($("agentProviderName")) $("agentProviderName").value = data.name || data.id || "";
   if ($("agentBaseUrl")) $("agentBaseUrl").value = data.baseUrl || "";
   if ($("agentModel")) $("agentModel").value = data.model || "";
-  if ($("agentContext")) $("agentContext").value = Number(data.contextSize) || 8192;
-  if ($("agentMaxOutput")) $("agentMaxOutput").value = Number(data.maxOutput) || 1024;
+  if ($("agentContext")) $("agentContext").value = Number(data.contextSize) || AGENT_DEFAULT_CONTEXT;
+  if ($("agentMaxOutput")) $("agentMaxOutput").value = Number(data.maxOutput) || AGENT_DEFAULT_MAX_OUTPUT;
   if ($("agentApiKey")) $("agentApiKey").value = data.keyPreview || "";
   agentRenderKeyHint(data);
   agentRenderModelPick();
@@ -6061,6 +6065,7 @@ function agentLoadProviderForm(data) {
 }
 __name(agentLoadProviderForm, "agentLoadProviderForm");
 function agentNewProviderForm() {
+  agentProviderPreset = null;
   agentEditingProviderId = "";
   agentProviderProtocol = "openai";
   agentProviderModels = [""];
@@ -6070,8 +6075,8 @@ function agentNewProviderForm() {
   if ($("agentProviderName")) $("agentProviderName").value = "";
   if ($("agentBaseUrl")) $("agentBaseUrl").value = "";
   if ($("agentModel")) $("agentModel").value = "";
-  if ($("agentContext")) $("agentContext").value = 8192;
-  if ($("agentMaxOutput")) $("agentMaxOutput").value = 1024;
+  if ($("agentContext")) $("agentContext").value = AGENT_DEFAULT_CONTEXT;
+  if ($("agentMaxOutput")) $("agentMaxOutput").value = AGENT_DEFAULT_MAX_OUTPUT;
   if ($("agentApiKey")) $("agentApiKey").value = "";
   agentRenderKeyHint(null);
   agentRenderModelPick();
@@ -6183,10 +6188,13 @@ function agentRenderProviderPresets() {
     label: preset.label
   })));
   const url = $("agentBaseUrl") ? $("agentBaseUrl").value.trim() : "";
-  let matched = "";
-  AGENT_PROVIDER_PRESETS.forEach((preset) => {
-    if (url && preset.baseUrl === url) matched = preset.id;
-  });
+  let matched = agentProviderPreset;
+  if (matched === null) {
+    matched = "";
+    AGENT_PROVIDER_PRESETS.forEach((preset) => {
+      if (url && preset.baseUrl === url) matched = preset.id;
+    });
+  }
   agentPickerFill(
     "agentPresetButton",
     "agentPresetLabel",
@@ -6194,10 +6202,15 @@ function agentRenderProviderPresets() {
     items,
     matched,
     (value) => {
+      agentProviderPreset = value;
       if (value) {
         agentApplyPreset(value);
-      } else if (!agentEditingProviderId && $("agentProviderName")) {
-        $("agentProviderName").value = "";
+      } else {
+        if (!agentEditingProviderId && $("agentProviderName")) {
+          $("agentProviderName").value = "";
+        }
+        agentRenderProviderPresets();
+        agentMarkDirty();
       }
     }
   );
@@ -6229,6 +6242,8 @@ function agentApplyPreset(id) {
   agentProviderProtocol = preset.protocol === "anthropic" ? "anthropic" : "openai";
   agentSyncKeyOrigin();
   agentProviderModels = preset.models.slice();
+  if ($("agentContext")) $("agentContext").value = AGENT_DEFAULT_CONTEXT;
+  if ($("agentMaxOutput")) $("agentMaxOutput").value = AGENT_DEFAULT_MAX_OUTPUT;
   if ($("agentModel") && !preset.models.includes($("agentModel").value)) {
     $("agentModel").value = preset.models[0] || "";
   }
@@ -6320,8 +6335,8 @@ function agentSaveProvider(keyMode, keyValue) {
     baseUrl: $("agentBaseUrl") ? $("agentBaseUrl").value.trim() : "",
     model,
     models: models.slice(),
-    contextSize: Number($("agentContext") ? $("agentContext").value : 0) || Number(fallback.contextSize) || 8192,
-    maxOutput: Number($("agentMaxOutput") ? $("agentMaxOutput").value : 0) || Number(fallback.maxOutput) || 1024,
+    contextSize: Number($("agentContext") ? $("agentContext").value : 0) || Number(fallback.contextSize) || AGENT_DEFAULT_CONTEXT,
+    maxOutput: Number($("agentMaxOutput") ? $("agentMaxOutput").value : 0) || Number(fallback.maxOutput) || AGENT_DEFAULT_MAX_OUTPUT,
     keyMode,
     apiKey: keyValue || "",
     keyOrigin: keyMode === "replace" ? agentKeyTypedOrigin : "",
@@ -6367,8 +6382,8 @@ function agentTestProvider() {
     id: agentEditingProviderId || "",
     baseUrl: $("agentBaseUrl") ? $("agentBaseUrl").value.trim() : "",
     model,
-    contextSize: Number($("agentContext") ? $("agentContext").value : 0) || Number(fallback.contextSize) || 8192,
-    maxOutput: Number($("agentMaxOutput") ? $("agentMaxOutput").value : 0) || Number(fallback.maxOutput) || 1024,
+    contextSize: Number($("agentContext") ? $("agentContext").value : 0) || Number(fallback.contextSize) || AGENT_DEFAULT_CONTEXT,
+    maxOutput: Number($("agentMaxOutput") ? $("agentMaxOutput").value : 0) || Number(fallback.maxOutput) || AGENT_DEFAULT_MAX_OUTPUT,
     keyMode: keyChanged ? "replace" : "keep",
     apiKey: keyChanged ? typed : "",
     keyOrigin: keyChanged ? agentKeyTypedOrigin : "",
@@ -6771,6 +6786,7 @@ if ($("agentModelAdd")) {
   if (el) el.addEventListener("input", () => {
     agentMarkDirty();
     if (id === "agentBaseUrl") {
+      agentProviderPreset = "";
       agentSyncKeyOrigin();
       agentRenderProviderPresets();
     }

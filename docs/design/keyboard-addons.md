@@ -182,7 +182,10 @@ tab 贴在页头标题右侧（不单占一行）。对话页先选一块自定�
   （见下节）。分组可修改，每个字母必须恰好出现一次；`engineBase` 与
   `engineGroups` 仅保留来源信息。自定义基底暂不支持 v3，明确标为不可用。
   旧版单草稿首次打开时迁移到独立目录，旧文件保留一版供恢复。
-- Provider：OpenAI 兼容 `/chat/completions`，HTTPS 根路径（拒绝 URL 内
+模板目前没有模型额度预设；未配置时使用 262144 token 上下文、128000 token
+单次输出上限。新建和重选模板使用默认额度，已保存的手动配置保留。
+
+- Provider：OpenAI 兼容 `/chat/completions`，HTTP/HTTPS 根路径（拒绝 URL 内
   凭据/query/fragment），普通 `messages`、`stream:false`、`max_tokens`
   受单次输出上限约束；请求携带 `tools`（见下）并允许模型多轮调用。
   API key 用 Android Keystore 的不可导出 AES 密钥

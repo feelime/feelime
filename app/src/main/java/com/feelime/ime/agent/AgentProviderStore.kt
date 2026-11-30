@@ -44,6 +44,8 @@ data class AgentProvider(
 }
 
 object AgentProviderStore {
+    const val DEFAULT_CONTEXT_SIZE = 262144
+    const val DEFAULT_MAX_OUTPUT = 128000
     const val PROTOCOL_OPENAI = "openai"
     const val PROTOCOL_ANTHROPIC = "anthropic"
     private const val PREFS = "feelime_agent"
@@ -82,7 +84,7 @@ object AgentProviderStore {
         val active = activeIdLocked(context)
         val chosen = stored.firstOrNull { it.id == active } ?: stored.firstOrNull()
             ?: return AgentProvider(
-                baseUrl = "", model = "", contextSize = 8192, maxOutput = 1024,
+                baseUrl = "", model = "", contextSize = DEFAULT_CONTEXT_SIZE, maxOutput = DEFAULT_MAX_OUTPUT,
                 hasKey = false,
             )
         toProvider(context, chosen)
@@ -148,8 +150,8 @@ object AgentProviderStore {
                     name = obj.optString("name").take(MAX_NAME).ifEmpty { id },
                     baseUrl = obj.optString("baseUrl"),
                     model = obj.optString("model"),
-                    contextSize = obj.optInt("contextSize", 8192),
-                    maxOutput = obj.optInt("maxOutput", 1024),
+                    contextSize = obj.optInt("contextSize", DEFAULT_CONTEXT_SIZE),
+                    maxOutput = obj.optInt("maxOutput", DEFAULT_MAX_OUTPUT),
                     models = models,
                     protocol = protocol,
                 ),
@@ -188,8 +190,8 @@ object AgentProviderStore {
                     .put("baseUrl", url)
                     .put("model", model)
                     .put("models", org.json.JSONArray().apply { models.forEach { put(it) } })
-                    .put("contextSize", prefs.getInt(PREF_CONTEXT, 8192))
-                    .put("maxOutput", prefs.getInt(PREF_MAX_OUTPUT, 1024))
+                    .put("contextSize", prefs.getInt(PREF_CONTEXT, DEFAULT_CONTEXT_SIZE))
+                    .put("maxOutput", prefs.getInt(PREF_MAX_OUTPUT, DEFAULT_MAX_OUTPUT))
                     .put("protocol", protocol),
             )
             active = "default"
@@ -483,13 +485,13 @@ object AgentProviderStore {
     /** 兼容旧调用：只给 baseUrl 时按 OpenAI 端点。 */
     fun endpoint(baseUrl: String): String = endpoint(PROTOCOL_OPENAI, baseUrl)
 
-    /** 出站地址只接受 HTTPS 根路径：拒绝凭据、query、fragment。 */
+    /** 出站地址接受 HTTP/HTTPS 根路径：拒绝凭据、query、fragment。 */
     fun normalizeBaseUrl(raw: String): String {
         val text = raw.trim().trimEnd('/')
         if (text.isEmpty() || text.length > 512) throw IllegalArgumentException("BAD_URL")
         val uri = runCatching { URI(text) }.getOrNull()
             ?: throw IllegalArgumentException("BAD_URL")
-        if (uri.scheme?.lowercase() != "https") throw IllegalArgumentException("BAD_URL")
+        if (uri.scheme?.lowercase() !in setOf("http", "https")) throw IllegalArgumentException("BAD_URL")
         if (uri.host.isNullOrEmpty()) throw IllegalArgumentException("BAD_URL")
         if (uri.port == 0 || uri.port > 65535) throw IllegalArgumentException("BAD_URL")
         if (uri.rawUserInfo != null || uri.rawQuery != null || uri.rawFragment != null) {
@@ -501,7 +503,7 @@ object AgentProviderStore {
     fun originOf(url: String): String = runCatching {
         val uri = URI(url)
         val port = when {
-            uri.port == -1 -> 443
+            uri.port == -1 -> if (uri.scheme.equals("http", ignoreCase = true)) 80 else 443
             uri.port in 1..65535 -> uri.port
             else -> return@runCatching ""
         }
