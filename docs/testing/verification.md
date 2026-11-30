@@ -52,6 +52,10 @@ scripts/verify/device_touch_popup_verify.py`（需 debug 包与 websocket-client
 滚动、导出和进程重启后直接从设置页导出。CDP 执行异常直接失败，
 每次原生探针用唯一标记排除旧日志。
 
+语音长按专项（`6b/11 voice-hold`）需要完整包（`-PfeelimeModels=full`）。
+门禁会清空模拟器数据，已下载模型不能作为本段的前置；运行前会检查
+APK 内是否包含流式模型。只测设置或键盘时仍用瘦身包。
+
 - **mock 优先**：UI 逻辑与桥接行为先在 `mock_bridge_tests.js`
   （fake DOM + fake Native，node 直跑）验证；Kotlin 纯函数用 JVM 单测
   钉住；设备只做端到端回归。

@@ -121,7 +121,7 @@ def read_asr_settings():
         "shared_prefs/feelime_asr.xml; else echo __FEELIME_ASR_PREFS_ABSENT__; fi'"
     ).strip()
     if raw == "__FEELIME_ASR_PREFS_ABSENT__":
-        return {"stripPeriod": True, "hotwords": "", "present": False}
+        return {"stripPeriod": True, "hotwords": "", "hotwordsEnabled": True, "present": False}
     if not raw.startswith("<?xml"):
         raise GateBlocked("cannot read feelime_asr.xml: " + (raw[:180] or "empty output"))
     try:
@@ -133,6 +133,7 @@ def read_asr_settings():
 
     strip_period = True
     hotwords = ""
+    hotwords_enabled = True
     for child in root:
         name = child.attrib.get("name")
         if name == "strip_final_period":
@@ -142,7 +143,9 @@ def read_asr_settings():
             strip_period = value == "true"
         elif name == "hotwords":
             hotwords = child.text or ""
-    return {"stripPeriod": strip_period, "hotwords": hotwords, "present": True}
+        elif name == "hotwords_enabled":
+            hotwords_enabled = child.attrib.get("value", "true") == "true"
+    return {"stripPeriod": strip_period, "hotwords": hotwords, "hotwordsEnabled": hotwords_enabled, "present": True}
 
 
 def normalize_hotwords(value):
@@ -162,63 +165,61 @@ def settings_summary(value):
     }
 
 
-def set_asr_settings(strip_period, hotwords):
-    """Set ASR options via the live page, then save through a real adb tap.
+def set_asr_settings(strip_period, hotwords, hotwords_enabled=True):
+    """Fill the live row editor and blur it through physical adb taps.
 
-    DevTools supplies Chinese text reliably on every host locale.  The actual
-    focus and Save actions go through ``device_height_card_verify.settings_tap``;
-    that helper converts the live DOM bounds into physical adb coordinates.
+    DevTools supplies Unicode text; real focus/blur drives the same autosave
+    used by the user. Native preferences remain the persistence oracle.
     """
     launch_voice_settings()
+    if settings_eval("document.getElementById('hotwordsEnabled').checked") is not True:
+        if not shared.settings_tap("#hotwordsEnabled", wait=0.5):
+            raise GateBlocked("could not enable the hotword editor")
     encoded = json.dumps(str(hotwords), ensure_ascii=False)
     enabled = "true" if strip_period else "false"
     result = settings_eval(
         "(() => {"
-        " const ta = document.getElementById('hotwords');"
+        " const host = document.getElementById('hotwordRows');"
         " const sw = document.getElementById('stripPeriod');"
-        " if (!ta || !sw) return null;"
-        f" ta.value = {encoded}; ta.dispatchEvent(new Event('input', {{bubbles:true}}));"
+        " if (!host || !sw) return null;"
+        " while (host.children.length > 1) host.lastElementChild.querySelector('.hotword-remove').click();"
+        f" const lines = {encoded}.split('\\n').filter(line => line.trim());"
+        " while (host.children.length < Math.max(1, lines.length)) document.getElementById('btnAddHotword').click();"
+        " [...host.children].forEach((row, i) => {"
+        "   const parts = (lines[i] || '').trim().replace(/：/g, ':').split(':');"
+        "   const word = row.querySelector('.hotword-word');"
+        "   const weight = row.querySelector('.hotword-weight');"
+        "   word.value = parts[0]; weight.value = parts[1] || '';"
+        "   word.dispatchEvent(new Event('input', {bubbles:true}));"
+        "   weight.dispatchEvent(new Event('input', {bubbles:true}));"
+        " });"
         f" sw.checked = {enabled}; sw.dispatchEvent(new Event('change', {{bubbles:true}}));"
-        " return {hotwords: ta.value, stripPeriod: sw.checked};"
+        " return {hotwords: document.getElementById('hotwords').value, stripPeriod: sw.checked};"
         "})()"
     )
-    if not isinstance(result, dict):
-        raise GateBlocked("could not populate live ASR controls")
-    if result.get("hotwords") != str(hotwords) or bool(result.get("stripPeriod")) != bool(strip_period):
-        raise GateBlocked(f"live ASR controls rejected requested value: {result!r}")
-
-    # These are real adb taps on the live page.  Tapping the textarea after
-    # setting it also proves that the target is reachable in the accessibility
-    # coordinate space, even when the field is below the first viewport.
-    if not shared.settings_tap("#hotwords", wait=0.25):
-        raise GateBlocked("adb could not focus the hotwords textarea")
-    # The focus tap may show the system keyboard over the lower Save button;
-    # one real Back key hides that keyboard while keeping SetupActivity open.
+    if (not isinstance(result, dict) or
+            normalize_hotwords(result.get("hotwords")) != normalize_hotwords(hotwords) or
+            bool(result.get("stripPeriod")) != bool(strip_period)):
+        raise GateBlocked("could not populate the live hotword rows")
+    if not shared.settings_tap("#hotwordRows .hotword-word", wait=0.3):
+        raise GateBlocked("adb could not focus the hotword row")
     d.shell("input keyevent KEYCODE_BACK")
-    time.sleep(0.4)
-    # A state push can arrive while the Android keyboard is being dismissed;
-    # reapply the values immediately before the physical Save tap so the
-    # asynchronous renderer cannot restore the previous preference.
-    result = settings_eval(
-        "(() => {"
-        " const ta = document.getElementById('hotwords');"
-        " const sw = document.getElementById('stripPeriod');"
-        " if (!ta || !sw) return null;"
-        f" ta.value = {encoded}; sw.checked = {enabled};"
-        " return {hotwords: ta.value, stripPeriod: sw.checked};"
-        "})()"
-    )
-    if not isinstance(result, dict):
-        raise GateBlocked("ASR controls disappeared before Save")
-    if result.get("hotwords") != str(hotwords) or bool(result.get("stripPeriod")) != bool(strip_period):
-        raise GateBlocked(f"ASR controls changed before Save: {result!r}")
-    if not shared.settings_tap("#btnSaveAsr", wait=1.0):
-        raise GateBlocked("adb could not tap the ASR Save button")
-    time.sleep(0.8)
-    saved = read_asr_settings()
-    if (not saved["present"] or bool(saved["stripPeriod"]) != bool(strip_period) or
-            normalize_hotwords(saved["hotwords"]) != normalize_hotwords(hotwords)):
-        raise GateBlocked(f"ASR setting did not persist: {settings_summary(saved)!r}")
+    if not shared.settings_tap("#hotwordsHeading", wait=0.4):
+        raise GateBlocked("adb could not blur the hotword row")
+    deadline = time.monotonic() + 8
+    while True:
+        saved = read_asr_settings()
+        if (saved["present"] and bool(saved["stripPeriod"]) == bool(strip_period) and
+                normalize_hotwords(saved["hotwords"]) == normalize_hotwords(hotwords)):
+            break
+        if time.monotonic() >= deadline:
+            raise GateBlocked(f"ASR setting did not persist: {settings_summary(saved)!r}")
+        time.sleep(0.3)
+    if not hotwords_enabled:
+        if not shared.settings_tap("#hotwordsEnabled", wait=0.5):
+            raise GateBlocked("could not restore disabled hotwords")
+        if read_asr_settings()["hotwordsEnabled"]:
+            raise GateBlocked("hotword master switch did not persist")
 
 
 def installed_apk_matches(apk_path):
@@ -686,11 +687,12 @@ def main():
                 break
     finally:
         try:
-            set_asr_settings(original["stripPeriod"], original["hotwords"])
+            set_asr_settings(original["stripPeriod"], original["hotwords"], original["hotwordsEnabled"])
             restored = read_asr_settings()
             restored_ok = (
                 bool(restored["stripPeriod"]) == bool(original["stripPeriod"]) and
-                normalize_hotwords(restored["hotwords"]) == normalize_hotwords(original["hotwords"])
+                normalize_hotwords(restored["hotwords"]) == normalize_hotwords(original["hotwords"]) and
+                restored["hotwordsEnabled"] == original["hotwordsEnabled"]
             )
             record("original ASR settings restored in finally", restored_ok,
                    repr(settings_summary(restored)))

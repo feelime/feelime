@@ -252,6 +252,21 @@ fi
 # 改工作区（套件代码变了，旧绿段不再算数）后状态文件自动作废。
 STATE_FILE="/tmp/feelime-gate-state-${FEELIME_ADB_SERIAL}.json"
 [[ -f "$FEELIME_VERIFY_APK" ]] || { echo "verification APK is missing: $FEELIME_VERIFY_APK" >&2; exit 2; }
+# reset_device clears downloaded models. Check the voice prerequisite before
+# running unrelated suites, so a thin APK cannot burn voice-hold retries.
+if segment_enabled "6b/11 voice-hold"; then
+    python3 - "$FEELIME_VERIFY_APK" <<'PYVOICE'
+import json, sys, zipfile
+with zipfile.ZipFile(sys.argv[1]) as apk:
+    models = json.loads(apk.read("assets/models/manifest.json"))["models"]
+    paths = ["assets/" + file["path"] for model in models
+             if model["role"] == "asr-streaming" for file in model["files"]]
+    names = set(apk.namelist())
+    if not paths or any(path not in names for path in paths):
+        sys.exit("6b/11 voice-hold requires bundled streaming models. "
+                 "Build with -PfeelimeModels=full; the gate reset clears downloaded models.")
+PYVOICE
+fi
 apk_sha=$(sha256sum "$FEELIME_VERIFY_APK" | awk '{print $1}')
 git_sha=$(git -C "$HERE/../.." rev-parse HEAD 2>/dev/null || echo "unknown")
 # 工作区+输入指纹（codex review P1-3/P1-4 重写）：-z NUL 分隔规避
