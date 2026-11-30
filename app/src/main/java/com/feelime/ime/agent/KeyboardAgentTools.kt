@@ -60,7 +60,7 @@ object KeyboardAgentTools {
                 "function",
                 JSONObject()
                     .put("name", "apply_ops")
-                    .put("description", "按 op 修改布局：直出用 replaceRows/replaceKey/setBinding，拼音/双拼用 replaceRows/setAlts。")
+                    .put("description", "按 op 修改布局：直出用 replaceRows/replaceKey/setBinding/setKeyOptions；引擎用 replaceRows/setAlts/setKeyOptions。样式和手势见 direct-keyboard skill。")
                     .put(
                         "parameters",
                         JSONObject().put("type", "object")

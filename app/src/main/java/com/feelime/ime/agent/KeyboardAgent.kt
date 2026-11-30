@@ -489,7 +489,7 @@ object KeyboardAgent {
             val item = interactions.optJSONObject(i) ?: continue
             val keyId = item.optString("keyId")
             val gesture = item.optString("gesture")
-            if (keyId.length > 32 || gesture !in setOf("tap", "up", "down", "hold", "cancelled")) {
+            if (keyId.length > 32 || gesture !in setOf("tap", "up", "down", "hold", "horizontal", "cancelled")) {
                 continue
             }
             val clean = JSONObject()
@@ -503,7 +503,8 @@ object KeyboardAgent {
                     "effect",
                     JSONObject()
                         .put("inserted", effect.optString("inserted").take(64))
-                        .put("deletedCount", effect.optInt("deletedCount", 0)),
+                        .put("deletedCount", effect.optInt("deletedCount", 0))
+                        .put("cursorSteps", effect.optInt("cursorSteps", 0).coerceIn(-256,256)),
                 )
             }
             out.put(clean)
@@ -900,7 +901,7 @@ object KeyboardAgent {
             val kind = op.optString("op")
             val allowed = when (kind) {
                 "replaceRows" -> setOf("op", "value")
-                "setAlts" -> setOf("op", "value")
+                "setAlts", "setKeyOptions" -> setOf("op", "value")
                 else -> throw AgentException(
                     "OPS_INVALID",
                     "/ops/$i: engine keyboards only support replaceRows/setAlts",
@@ -918,6 +919,10 @@ object KeyboardAgent {
                     val value = op.optJSONArray("value")
                         ?: throw AgentException("OPS_INVALID", "/ops/$i/value is not a row array")
                     layout.put("rows", value)
+                }
+                "setKeyOptions" -> {
+                    val value = op.optJSONObject("value") ?: throw AgentException("OPS_INVALID", "/ops/$i/value is not an object")
+                    if (value.length()==0) layout.remove("keyOptions") else layout.put("keyOptions",value)
                 }
                 "setAlts" -> {
                     val value = op.optJSONObject("value")
@@ -953,6 +958,7 @@ object KeyboardAgent {
                 "replaceRows" -> setOf("op", "value")
                 "replaceKey" -> setOf("op", "keyId", "key")
                 "setBinding" -> setOf("op", "keyId", "gesture", "value")
+                "setKeyOptions" -> setOf("op", "keyId", "value")
                 else -> throw AgentException("OPS_INVALID", "/ops/$i unknown op")
             }
             val keys = op.keys()
@@ -976,6 +982,16 @@ object KeyboardAgent {
                         ?: throw AgentException("OPS_INVALID", "/ops/$i/key is not an object")
                     if (!replaceKey(rows, keyId, key)) {
                         throw AgentException("UNKNOWN_KEY", "/ops/$i/keyId $keyId")
+                    }
+                }
+                "setKeyOptions" -> {
+                    val target = findKey(rows,op.optString("keyId"))
+                        ?: throw AgentException("OPS_INVALID", "/ops/$i key not found")
+                    val value=op.optJSONObject("value") ?: throw AgentException("OPS_INVALID", "/ops/$i/value is not an object")
+                    val allowedFields=setOf("label","altText","width","style","face","icon","inheritGestures","horizontalGesture")
+                    for (field in value.keys()) {
+                        if (field !in allowedFields) throw AgentException("OPS_INVALID", "/ops/$i unknown key option $field")
+                        if (value.isNull(field)) target.remove(field) else target.put(field,value.get(field))
                     }
                 }
                 "setBinding" -> {
@@ -1050,6 +1066,7 @@ object KeyboardAgent {
 你是 Feelime 输入法的键盘设计助手。你可以读取内置知识和模板，并修改当前候选草稿。
 先按可用 skill 的描述读取相关 SKILL.md，再按需要读其 references。内置键盘、标准角标、动作规则已有资料，先查工具，不要让用户抄产品内置数据。
 每轮数据明确给出 inputMode、来源、布局、版本与当前双拼方案。inputMode 固定；ABCD/QWERTY 是排列方式，直出、全拼和双拼均可使用字母排列。
+产品能力以当前 skills 和工具校验为准，较早回复可能来自旧版本，不沿用旧版的能力限制。
 用户已授权“按你的理解安排”时，选择合理默认值并生成可编辑初稿，简短说明选择；只有影响输入类型、实现能力或已有重要绑定的歧义才需要再问。
 使用 get_template 读取起点，get_layout 查看当前草稿，replace_layout 或 apply_ops 修改；只读工具不会改变布局。修改仍由安装器同款校验决定是否合法。
 不改变用户没要求修改的键与绑定。四行自带底行，1-3 行由宿主补默认底行。altText 只显示，实际输入由 tap/up/down/hold 决定。

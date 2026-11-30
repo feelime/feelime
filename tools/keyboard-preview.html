@@ -155,6 +155,7 @@ const previewSafeBottom = Math.max(0, Math.min(96,
 const stage = document.getElementById('stage');
 const logBody = document.getElementById('logBody');
 const entries = [];
+let previewAddon = null;
 let keyboardMode = 'pinyin'; // 假引擎当前键盘（桥 hello 下发）
 // 快捷设置方块的回读状态（真机由原生偏好下发；setQuickPref 在这里
 // 模拟落盘并重推 hello，方块状态即可回读）。
@@ -437,6 +438,10 @@ function makeBridge() {
                 });
             }, 300);
         },
+        selectKeyboard(id) {
+            log('selectKeyboard',esc(id));
+            if (!id.startsWith('addon:')) { previewAddon=null;keyboardMode=id;setTimeout(pushHello,0); }
+        },
         selectMode(mode) {
             log('selectMode', esc(mode) + ' <span class="dim">→ 重推 hello（真机原生行为）</span>');
             keyboardMode = mode;
@@ -641,6 +646,8 @@ function pushHello() {
         holdMs: previewPrefs.holdMs,
         popupSnap: previewPrefs.popupSnap,
         dpScheme: previewPrefs.dpScheme,
+        ...(previewAddon ? {mode:previewAddon.inputMode,keyboardId:previewAddon.id,keyboard:previewAddon,
+            keyboards:[{id:previewAddon.id,mode:previewAddon.inputMode,addon:true,name:previewAddon.name,short:previewAddon.short,formatVersion:2,unavailable:''}]} : {}),
     });
 }
 
@@ -1077,6 +1084,26 @@ build();
         setTimeout(waitReady, 100);
     };
     setTimeout(waitReady, 300);
+})();
+// 使用真实随包声明，演示字母表、动态切换键、每键样式和默认手势。
+(async () => {
+    const act=new URLSearchParams(location.search).get('act');
+    if (!['alphabet','alphabet-styled'].includes(act)) return;
+    let layout;
+    for (const base of ['agent-skills/','../app/src/main/assets/agent-skills/']) {
+        const response=await fetch(base+'keyboard-design/references/alphabet-direct.json?t='+Date.now(),{cache:'no-store'});
+        if (response.ok) { layout=await response.json();break; }
+    }
+    if (!layout) throw Error('缺少随包字母表参考布局');
+    if (act==='alphabet-styled') {
+        layout.rows[0].keys[0].style={fontFamily:'monospace',fontSize:22,fontWeight:600,color:{light:'#12346b',dark:'#dbeaff'},backgroundColor:{light:'#dbeaff',dark:'#244676'}};
+        layout.rows[3].keys.find(k=>k.id==='b_ime').style={fontSize:12,altFontSize:8};
+    }
+    previewAddon={...layout,id:'addon:org.feelime.preview.alphabet',inputMode:'direct',name:{zh:'字母表',en:'Alphabet'},short:{zh:'字母',en:'ABC'}};
+    for(let i=0;i<100;i++) {
+        if(frame.contentWindow && frame.contentWindow.Feelime) { pushHello();break; }
+        await new Promise(resolve=>setTimeout(resolve,50));
+    }
 })();
 </script>
 </body>

@@ -195,6 +195,8 @@ object KeyboardTemplates {
             .put("id", "k_$letter")
             .put("label", letter.lowercaseChar().toString())
             .put("tap", text(letter.lowercaseChar().toString()))
-            .put("up", text(letter.uppercaseChar().toString()))
+            .put("altText", com.feelime.ime.engine.BuiltinKeyboardFacts.alt(letter))
+            .put("up", text(com.feelime.ime.engine.BuiltinKeyboardFacts.alt(letter)))
+            .put("down", text(letter.uppercaseChar().toString()))
 
 }

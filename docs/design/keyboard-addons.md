@@ -135,14 +135,16 @@ layout.json      {"formatVersion":2,"rows":[{"id","keys":[Key...]}]}
 
 - `Key`：`id`（`^[a-z][a-z0-9_]{0,31}$`，全局唯一）、`label`（1-12 码点）、
   可选 `altText`（0-8，只显示，不自动绑定手势）、`width`（1-4，按权重分
-  行宽）、`tap`（必填）、`up`/`down`/`hold`。
+  行宽）、`tap`（必填）、`up`/`down`/`hold`，以及 `style`、`face`、`icon`、`inheritGestures`、`horizontalGesture`。
 - `Action`：`{"type":"text","text":"..."}`（1-128 码点，可含 emoji）、
-  `{"type":"edit","name":"backspace"|"enter"|"shift"}`、
+  `{"type":"edit","name":"backspace"|"enter"|"shift"|...}`（完整枚举见随包 skills）、
   `{"type":"system","name":"symbols"|"numpad"|"imeSwitch"}`、`{"type":"none"}`。
-  `shift` 只在直出键面有意义（组件本地结算，让下一次点按走该键的上滑
-  字面）；`system` 是宿主能力键（符号面板、数字键盘、中英快捷切换）。
+  `shift` 只在直出键面有意义（组件本地结算，让下一次点按字母大写）；`system` 是宿主能力键（符号面板、数字键盘、中英快捷切换）。
 - `hold` 还可以是 `{"type":"choices","items":[{id,label,text}...]}`（1-8
   项，长按弹层滑选）。长按直接动作与长按候选互斥。
+- 默认继承标准手势：字母下滑大写、字母/空格横滑按字符移动光标；退格横滑连续删除和反向恢复、上滑删除光标前内容、下滑恢复、长按重复。`inheritGestures:false` 关闭继承；显式 up/down/hold（含 none）与 horizontalGesture（cursor/delete/none）可逐项覆盖。拖动效果在手指移动时生效，松手不追加点按；取消时结束原生删除缓冲。
+- `style` 可设字体、主字/角标字号、字重、文字/背景/按下颜色，颜色支持 light/dark；`face:imeSwitch` 显示当前输入法主字和目标角标，`icon` 从内置矢量图标选择。禁止任意 CSS/HTML。引擎字母组由顶层 keyOptions 按代表码设置，保留原编码；混排动作键沿用同一声明。
+- `sequence` 声明有限的文字、组合键、编辑、面板、设置或链接步骤，接入已有定制键队列；校验完整结构后执行，不接收脚本。详细格式随 APK 的 direct-keyboard/references/{gestures,appearance,commands}.md 分开维护。
 - 封闭对象：未知字段直接拒绝；标签/文字拒绝控制字符、孤立代理项和
   双向覆写控制符；换行只能通过 enter 动作，不塞进文字。
 - 限额：rows 1-4、每行 1-12 键、总键数 48、layout 64 KiB、包 128 KiB。
@@ -163,7 +165,7 @@ tab 贴在页头标题右侧（不单占一行）。对话页先选一块自定�
 - 三种键盘：直出（`inputMode=direct`）、全拼（`pinyin`/`t9`）、双拼
   （`double-pinyin`）。直出用 v2 封闭动作布局；全拼/双拼/T9 用 v1
   分组字母布局，候选由 librime 按模式与当前双拼方案产生。全拼/双拼
-  每键 1-2 个字母，整块只发组代表字母；T9 每键是同数字的 2-4 个字母
+  每键 1-3 个字母，整块只发组代表字母；T9 每键是同数字的 2-4 个字母
   （八组固定），点按发数字，由 T9 schema 的 xlit 还原音节。
 - 全拼/双拼布局的行里可以混排直出键（对象，schema 与 v2 的 `Key` 相同）：
   emoji、短语、退格/回车、system 键都可以放在任意行，点按直接上屏，
@@ -175,7 +177,7 @@ tab 贴在页头标题右侧（不单占一行）。对话页先选一块自定�
   （`draft.json` + `session.json` + 可选 `pending-turn.json`）。创建分两
   步：先选键盘类型（直出/全拼/双拼），再选该类型的基础键位——直出
   提供空白/26，全拼提供 26/14/T9，双拼提供 26/14。也可以直接复制现有
-  草稿（连 inputMode 与引擎来源一起复制）。26 键点按小写、上滑大写；
+  草稿（连 inputMode 与引擎来源一起复制）。26 键点按小写、上滑标准角标、下滑大写；
   全拼/双拼允许任意分组（每组 1-3 字母）；T9 的八组映射固定。
 - 引擎键盘的安装：26 键单字母布局和 T9 通过 `builtin=true` 引用随包
   引擎；有分组的全拼/双拼导出为 v3 包，设备端按分组投影生成配套 prism
@@ -203,8 +205,8 @@ tab 贴在页头标题右侧（不单占一行）。对话页先选一块自定�
   「模型」按钮按 `[provider/model]` 聚合所有 Provider 的模型，选中即切换
   当前 Provider 与模型，下一轮生效。
 - 工具：`get_layout`、`replace_layout`、`apply_ops`（每轮最多 32 条）。
-  直出支持 `replaceRows` / `replaceKey` / `setBinding`；全拼/双拼支持
-  `replaceRows` / `setAlts`。工具只改候选草稿，一律跑安装器同款布局
+  直出支持 `replaceRows` / `replaceKey` / `setBinding` / `setKeyOptions`；全拼/双拼支持
+  `replaceRows` / `setAlts` / `setKeyOptions`。工具只改候选草稿，一律跑安装器同款布局
   校验；工具参数错误作为 tool 结果回给模型自行修正。一轮最多 6 个
   工具往返 / 16 次调用。全部修改在轮末折叠为一次 `rev+1` 和一级撤销，
   用户一次要求只占一个撤销点。

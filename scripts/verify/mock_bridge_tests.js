@@ -5729,6 +5729,61 @@ test('direct addon (v2): shared face mounts, host bottom row stays', {since: '3.
         'built-in direct renders the 26-key face');
 });
 
+function parityAddon(overrides) {
+    const layout=JSON.parse(fs.readFileSync(path.resolve(__dirname,'../../app/src/main/assets/agent-skills/keyboard-design/references/alphabet-direct.json'),'utf8'));
+    const keys=layout.rows.flatMap(row=>row.keys);
+    (overrides || (()=>{}))(keys);
+    const desc={...layout,id:'org.example.parity',inputMode:'direct',name:{zh:'字母表',en:'Alphabet'},short:{zh:'字',en:'ABC'}};
+    const w=fresh();
+    w.hello({mode:'direct',keyboardId:'addon:'+desc.id,keyboards:catalogFor(desc),keyboard:keyboardPayload(desc)});
+    return w;
+}
+
+test('custom keys inherit continuous cursor drag and uppercase without tapping on release', {since:'3.76.0'}, () => {
+    const w=parityAddon(keys=>{delete keys[0].down;});
+    const a=w.document.querySelector('[data-key-id="k_a"]');
+    w.touchDown(a,200,100);w.move(a,165,100);
+    equal(w.native.of('moveCursor').map(c=>c.args[0]).join(','),'-1','cursor moves while finger is down');
+    w.move(a,120,100);w.move(a,220,100);w.touchUp(a,220,100);
+    equal(w.native.of('moveCursor').reduce((sum,c)=>sum+c.args[0],0),2,'reversing across the origin follows current position');
+    equal(w.native.of('commitText').length,0,'horizontal drag never types its origin letter');
+    w.touchDown(a,100,100);w.move(a,100,140);w.touchUp(a,100,140);
+    equal(w.native.of('commitText').slice(-1)[0].args[0],'A','default down swipe emits uppercase');
+});
+
+test('custom backspace inherits delete/restore and vertical actions, with explicit opt-out', {since:'3.76.0'}, () => {
+    const w=parityAddon();const bs=w.document.querySelector('[data-key-id="k_backspace"]');
+    w.touchDown(bs,100,100);w.move(bs,65,100);w.move(bs,25,100);w.move(bs,70,100);w.touchUp(bs,70,100);
+    equal(w.native.of('backspaceGestureBegin').length,1,'one real native delete session');
+    equal(w.native.of('backspaceN').reduce((sum,c)=>sum+c.args[0],0),5,'leftward movement deletes incrementally');
+    equal(w.native.of('backspaceRestoreOne').length,4,'return motion restores only this gesture');
+    equal(w.native.of('backspaceGestureEnd').length,1,'release closes recovery buffer');
+    equal(w.native.of('backspace').length,0,'release does not append a stray tap');
+    w.touchDown(bs,100,100);w.move(bs,100,60);w.touchUp(bs,100,60);
+    equal(w.native.of('deleteBeforeCursor').length,1,'up deletes only before the caret');
+    w.touchDown(bs,100,100);w.move(bs,100,140);w.touchUp(bs,100,140);
+    equal(w.native.of('undoDeleteBeforeCursor').length,1,'down restores the vertical deletion');
+    const off=parityAddon(keys=>{keys.find(k=>k.id==='k_backspace').inheritGestures=false;});
+    const plain=off.document.querySelector('[data-key-id="k_backspace"]');
+    off.touchDown(plain,100,100);off.move(plain,50,100);off.touchUp(plain,50,100);
+    off.touchDown(plain,100,100);off.move(plain,100,50);off.touchUp(plain,100,50);
+    equal(off.native.of('backspaceN').length+off.native.of('deleteBeforeCursor').length,0,'opt-out disables inherited motion actions');
+    off.tap(plain);equal(off.native.of('backspace').length,1,'opt-out keeps ordinary tap');
+});
+
+test('custom key appearance and mode switch labels survive actual rendering', {since:'3.76.0'}, () => {
+    const w=parityAddon(keys=>{keys.find(k=>k.id==='b_ime').style={fontSize:12,altFontSize:8,fontFamily:'monospace',color:{light:'#123456',dark:'#abcdef'},backgroundColor:'#123'};});
+    const ime=w.document.querySelector('[data-key-id="b_ime"]');
+    assert(ime.classList.contains('d2-ime'),'system switch has the standard two-part face');
+    equal(ime.querySelector('.cn-main').textContent,'字','main shows current keyboard shorthand');
+    assert(ime.querySelector('.cn-sub').textContent.length>0,'corner shows the quick-pair target');
+    equal(ime.querySelector('.cn-main').style.fontSize,'calc(12px * var(--keycap-font-scale, 1))','font size reaches the actual text node');
+    equal(ime.style.getPropertyValue('--d2-ink-light'),'#123456','light color survives');
+    equal(ime.style.getPropertyValue('--d2-ink-dark'),'#abcdef','dark color survives');
+    w.touchDown(ime,100,100);w.clock.advance(500);w.touchUp(ime,100,100);
+    equal(w.$('modeMenu').classList.contains('open'),true,'default hold opens the real keyboard menu');
+});
+
 test('four-row direct addon owns its bottom row; system keys dispatch', {since: '3.75.11'}, () => {
     const w = new KeyboardWorld().build();
     let mounted = null;

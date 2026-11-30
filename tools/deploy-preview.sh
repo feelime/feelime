@@ -27,6 +27,8 @@ cp "$ROOT"/app/src/main/assets/keyboard/{index.html,keyboard.css,keyboard.js,VER
     "$DEST/kb-preview-src/"
 cp "$ROOT"/tools/keyboard-preview.html "$DEST/keyboard-preview.html"
 cp "$ROOT"/app/src/main/assets/settings/{index.html,settings.css,settings.js,settings.legacy.js,dp-data.js} "$DEST/settings-preview-src/"
+mkdir -p "$DEST/agent-skills"
+cp -R "$ROOT/app/src/main/assets/agent-skills/." "$DEST/agent-skills/"
 mkdir -p "$DEST/addon-face"
 cp "$ROOT"/app/src/main/assets/addon-face/{direct-layout-v2.js,direct-layout-v2.css} "$DEST/addon-face/"
 cp "$ROOT"/tools/settings-preview.html "$DEST/settings-preview.html"

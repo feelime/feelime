@@ -33,11 +33,11 @@ object EngineKeyboardLayout {
     /** T9 九宫格的八组字母（2-9 键），组内字母同属一个数字。 */
     val T9_GROUPS = listOf("abc", "def", "ghi", "jkl", "mno", "pqrs", "tuv", "wxyz")
 
-    data class Normalized(val rows: JSONArray, val alts: JSONObject)
+    data class Normalized(val rows: JSONArray, val alts: JSONObject, val keyOptions: JSONObject)
 
     fun validate(layout: JSONObject, mode: String = "pinyin"): Normalized {
         val maxGroup = if (mode == MODE_T9) 4 else MAX_GROUP
-        rejectUnknown(layout, setOf("formatVersion", "rows", "alts"), "layout")
+        rejectUnknown(layout, setOf("formatVersion", "rows", "alts", "keyOptions"), "layout")
         if (layout.opt("formatVersion") != FORMAT_VERSION) {
             throw AddonException("BAD_LAYOUT", "layout formatVersion must be 1")
         }
@@ -143,7 +143,8 @@ object EngineKeyboardLayout {
             // 固定顺序，导出字节可复现。
             entries.sortedBy { it.first }.forEach { (key, value) -> altsOut.put(key, value) }
         }
-        return Normalized(rowsOut, altsOut)
+        val options = if (layout.has("keyOptions")) KeyAppearance.options(layout.get("keyOptions"), reps, "keyOptions") else JSONObject()
+        return Normalized(rowsOut, altsOut, options)
     }
 
     fun normalize(layout: JSONObject, mode: String = "pinyin"): JSONObject {
@@ -151,7 +152,10 @@ object EngineKeyboardLayout {
         return JSONObject()
             .put("formatVersion", FORMAT_VERSION)
             .put("rows", out.rows)
-            .apply { if (out.alts.length() > 0) put("alts", out.alts) }
+            .apply {
+                if (out.alts.length() > 0) put("alts", out.alts)
+                if (out.keyOptions.length() > 0) put("keyOptions", out.keyOptions)
+            }
     }
 
     /** 已校验布局的分组集合（只取字母组，按行序；直出键跳过）。 */

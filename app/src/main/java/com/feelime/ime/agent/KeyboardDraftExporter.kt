@@ -91,6 +91,7 @@ object KeyboardDraftExporter {
                 .put("formatVersion", 2)
                 .put("rows", layout.getJSONArray("rows"))
         }
+        if (engine && layout.has("keyOptions")) layoutObject.put("keyOptions", layout.getJSONObject("keyOptions"))
         val layoutBytes = layoutObject.toString().toByteArray(Charsets.UTF_8)
         val files = JSONArray().put(fileEntry("layout.json", layoutBytes))
         val formatVersion = if (declarative) 3 else if (engine) 1 else 2

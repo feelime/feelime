@@ -36,7 +36,9 @@ class KeyboardAgentKnowledge(private val readAsset: (String) -> String) {
             modeSkill to "SKILL.md",
             modeSkill to "references/layout.md",
         )
-        return resources.joinToString("\n\n") { (name, path) ->
+        val extra = listOf("gestures.md", "appearance.md", "commands.md").map { "direct-keyboard" to "references/$it" } +
+            (if (inputMode == "direct") emptyList() else listOf("direct-keyboard" to "references/layout.md"))
+        return (resources + extra).joinToString("\n\n") { (name, path) ->
             "$name/$path:\n${read(name, path).getString("content")}"
         }
     }

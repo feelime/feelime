@@ -27,6 +27,62 @@
         return { x: touch.clientX, y: touch.clientY };
     }
 
+    var ICONS = {
+        backspace: '<path d="M9 5h12v14H9l-7-7zM12 9l6 6m0-6l-6 6"/>',
+        enter: '<path d="M20 5v9H5m5-5l-5 5 5 5"/>',
+        shift: '<path d="M12 3l8 8h-5v9H9v-9H4z"/>',
+        globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c5 5 5 13 0 18-5-5-5-13 0-18z"/>',
+        keyboard: '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M5 9h2m2 0h2m2 0h2m2 0h2M5 13h2m2 0h2m2 0h2m2 0h2M7 16h10"/>',
+        symbols: '<path d="M8 3L6 21M18 3l-2 18M3 9h18M2 15h18"/>'
+    };
+
+    function inherited(key) { return key.inheritGestures !== false; }
+    function isBackspace(key) { return key.tap && key.tap.type === 'edit' && key.tap.name === 'backspace'; }
+    function isSwitch(key) { return key.tap && key.tap.type === 'system' && key.tap.name === 'imeSwitch'; }
+    function letter(key) {
+        var text = key.tap && key.tap.type === 'text' ? key.tap.text : '';
+        return /^[a-z]$/i.test(text || '') ? text : '';
+    }
+    function binding(key, gesture) {
+        if (Object.prototype.hasOwnProperty.call(key, gesture)) return key[gesture];
+        if (!inherited(key)) return null;
+        if (gesture === 'down' && letter(key)) return {type:'text',text:letter(key).toUpperCase()};
+        if (isBackspace(key) && gesture === 'up') return {type:'edit',name:'deleteBeforeCursor'};
+        if (isBackspace(key) && gesture === 'down') return {type:'edit',name:'undoDeleteBeforeCursor'};
+        if (isSwitch(key) && gesture === 'hold') return {type:'system',name:'keyboardMenu'};
+        if (key.tap && key.tap.type === 'edit' && key.tap.name === 'shift' && gesture === 'hold') return {type:'edit',name:'capsLock'};
+        if (gesture === 'hold' && letter(key)) {
+            var values = [], up = key.up;
+            if (up && up.type === 'text') values.push(up.text);
+            values.push(letter(key).toUpperCase(), letter(key).toLowerCase());
+            return {type:'choices',items:values.filter(function (value,index) { return values.indexOf(value) === index; })
+                .map(function (value,index) { return {id:'choice_'+index,label:value,text:value}; })};
+        }
+        return null;
+    }
+
+    // 仅设置已校验的变量/字体值。颜色按根主题切换，不重新生成键帽。
+    function applyStyle(node, style) {
+        if (!style) return;
+        node.classList.add('d2-styled');
+        var colors = {color:'ink',backgroundColor:'bg',altColor:'alt-ink',pressedBackgroundColor:'pressed'};
+        Object.keys(colors).forEach(function (name) {
+            if (!style[name]) return;
+            var value = style[name];
+            ['light','dark'].forEach(function (theme) {
+                var color = typeof value === 'string' ? value : value[theme];
+                if (color) node.style.setProperty('--d2-'+colors[name]+'-'+theme, color);
+            });
+        });
+        var main = node.querySelector('.d2-label, .d2-ime-main, .kb-main, .t9-group, .agent-engine-group');
+        var alt = node.querySelector('.d2-alt, .d2-ime-alt, .kb-alt, .t9-sup, .agent-engine-alt');
+        var family = style.fontFamily === 'user' ? 'var(--kb-font, system-ui)' : style.fontFamily;
+        [main,alt].forEach(function (part) { if (part && family) part.style.fontFamily = family; });
+        if (main && style.fontSize) { main.style.fontSize = 'calc('+style.fontSize+'px * var(--keycap-font-scale, 1))'; main.style.height='auto'; }
+        if (alt && style.altFontSize) { alt.style.fontSize = 'calc('+style.altFontSize+'px * var(--keycap-font-scale, 1))'; alt.style.height='auto'; }
+        if (main && style.fontWeight) main.style.fontWeight = String(style.fontWeight);
+    }
+
     function mount(root, rows, options, sink) {
         var opts = options || {};
         var onRecord = typeof opts.onRecord === 'function' ? opts.onRecord : null;
@@ -37,11 +93,15 @@
         var destroyed = false;
         // 直出 26 键的一键大写：shift 只在组件内结算，不发给原生。
         var shiftOnce = false;
+        var capsLock = false;
+        var motionOwner = null;
+        var faces = [];
         var shiftKeys = [];
 
         function syncShift() {
             shiftKeys.forEach(function (node) {
-                node.classList.toggle('shift-on', shiftOnce);
+                node.classList.toggle('shift-on', shiftOnce || capsLock);
+                node.classList.toggle('caps-lock', capsLock);
             });
         }
 
@@ -61,15 +121,17 @@
         }
 
         function apply(key, gesture, action, choiceId) {
-            if (action && action.type === 'edit' && action.name === 'shift') {
-                shiftOnce = !shiftOnce;
+            if (action && action.type === 'edit' && (action.name === 'shift' || action.name === 'capsLock')) {
+                if (action.name === 'capsLock') { capsLock = !capsLock; shiftOnce = false; }
+                else if (capsLock) { capsLock = false; shiftOnce = false; }
+                else shiftOnce = !shiftOnce;
                 syncShift();
                 record(key, gesture, choiceId, { status: 'applied' });
                 return;
             }
-            if (shiftOnce && gesture === 'tap' && key.up) {
-                // 有上滑大写字面时，shift + 点按等价于上滑；一次性。
-                action = key.up;
+            if ((shiftOnce || capsLock) && gesture === 'tap') {
+                if (letter(key)) action = {type:'text',text:letter(key).toUpperCase()};
+                else if (shiftOnce && key.up) action = key.up;
             }
             if (shiftOnce && gesture === 'tap') {
                 shiftOnce = false;
@@ -84,6 +146,7 @@
                 gesture: gesture,
                 choiceId: choiceId || null,
                 key: key,
+                element: keyNodes[key.id],
             }) || { status: 'applied' };
             record(key, gesture, choiceId, result);
         }
@@ -98,7 +161,10 @@
         function dropSession(s, recordCancel) {
             if (!s) return;
             if (s.holdTimer) clearTimeout(s.holdTimer);
-            s.holdTimer = null;
+            if (s.repeatTimer) clearInterval(s.repeatTimer);
+            s.holdTimer = s.repeatTimer = null;
+            finishMotion(s);
+            if (opts.onRelease) opts.onRelease(s.key, s.keyEl);
             if (s.keyEl) s.keyEl.classList.remove('active-touch');
             delete sessions[s.id];
             if (popup && popup.ownerId === s.id) closePopup();
@@ -126,7 +192,7 @@
             box.style.left = Math.max(2, rect.left) + 'px';
             box.style.top = Math.max(2, rect.top - 56) + 'px';
             box.style.minWidth = Math.max(rect.width, 120) + 'px';
-            var items = key.hold.items;
+            var items = binding(key, 'hold').items;
             var nodes = [];
             items.forEach(function (item) {
                 var btn = el('button', 'd2-popup-item');
@@ -198,13 +264,24 @@
                 holdTimer: null,
                 consumed: false,
                 popupMode: false,
+                motion: null,
+                direction: null,
+                repeatTimer: null,
             };
             sessions[s.id] = s;
             keyEl.classList.add('active-touch');
-            if (key.hold) {
+            if (opts.onPress) opts.onPress(key, keyEl);
+            var hold = binding(key, 'hold');
+            if (!hold && inherited(key) && isBackspace(key)) {
+                s.holdTimer = setTimeout(function () {
+                    s.consumed = true;
+                    s.repeatTimer = setInterval(function () { apply(key, 'hold', key.tap, null); }, 75);
+                }, holdMs + 40);
+            }
+            if (hold && hold.type !== 'none') {
                 s.holdTimer = setTimeout(function () {
                     if (destroyed || sessions[s.id] !== s) return;
-                    if (key.hold.type === 'choices') {
+                    if (hold.type === 'choices') {
                         // 同一时刻只保留一个候选弹层；第二根手指的长按
                         // 直接作废，避免两个 owner 抢同一个 index。
                         if (popup) { s.consumed = true; s.keyEl.classList.remove('active-touch'); return; }
@@ -213,7 +290,7 @@
                     } else {
                         s.consumed = true;
                         s.keyEl.classList.remove('active-touch');
-                        apply(key, 'hold', key.hold, null);
+                        apply(key, 'hold', hold, null);
                     }
                 }, holdMs);
             }
@@ -243,16 +320,64 @@
                     selectPopupAt(p.x, p.y);
                     return;
                 }
-                // 明确的上/下滑可以取消长按计时，避免手指已经离开键面后
-                // 再弹候选。位移不足时保持长按。
-                var dx = p.x - s.startX;
-                var dy = p.y - s.startY;
-                if (Math.abs(dy) > LONG_PRESS_MOVE_PX && Math.abs(dy) > Math.abs(dx) &&
-                    s.holdTimer) {
-                    clearTimeout(s.holdTimer);
-                    s.holdTimer = null;
+                var dx = p.x - s.startX, dy = p.y - s.startY;
+                if (s.motion) { s.motion.move(p.x); return; }
+                if (s.consumed && !s.repeatTimer) return;
+                if (Math.sqrt(dx*dx+dy*dy) < SWIPE_PX) return;
+                if (s.holdTimer) clearTimeout(s.holdTimer);
+                if (s.repeatTimer) clearInterval(s.repeatTimer);
+                s.holdTimer = s.repeatTimer = null;
+                if (!s.direction) s.direction = Math.abs(dx) > Math.abs(dy) ? 'horizontal' : (dy < 0 ? 'up' : 'down');
+                if (s.direction === 'horizontal') {
+                    s.consumed = true;
+                    if (motionOwner !== null && motionOwner !== s.id) return;
+                    var mode = s.key.horizontalGesture || (inherited(s.key) ? (isBackspace(s.key) ? 'delete' : ((letter(s.key) || (s.key.tap && s.key.tap.text === ' ')) ? 'cursor' : 'none')) : 'none');
+                    if (mode !== 'none') startMotion(s, p, mode);
                 }
             });
+        }
+
+        function startMotion(s, p, mode) {
+            var dx = p.x-s.startX, dy = p.y-s.startY;
+            var adapter = mode === 'delete' ? opts.deleteGesture : opts.cursorGesture;
+            if (!adapter || (mode === 'delete' && dx >= 0)) return;
+            var channel = adapter(s.key, {id:s.id,element:s.keyEl});
+            if (!channel) return;
+            motionOwner = s.id;
+            var unit = 36 / Math.max(1, Math.min(5, Number(opts.scrubSpeed) || 3));
+            var crossing = s.startX + dx/(Math.sqrt(dx*dx+dy*dy) || SWIPE_PX)*SWIPE_PX;
+            var direction = dx > 0 ? 1 : -1;
+            var base = crossing-direction*unit;
+            var steps = direction, net = mode === 'delete' ? 1 : direction, retry = false;
+            if (mode === 'delete') channel.remove(1); else channel.move(direction);
+            s.motion = {
+                move:function (x) {
+                    var targetSteps = Math.trunc((x-base)/unit);
+                    if (targetSteps === steps && !retry) return;
+                    retry = false; steps = targetSteps;
+                    if (mode === 'cursor') {
+                        var delta = targetSteps-net; net = targetSteps;
+                        while (delta) { var batch=Math.max(-256,Math.min(256,delta)); channel.move(batch); delta-=batch; }
+                    } else {
+                        var target = Math.max(0,-targetSteps), change=target-net; net=target;
+                        while (change>0) { var count=Math.min(16,change); channel.remove(count); change-=count; }
+                        while (change<0) {
+                            if (channel.restore() === false) { retry=true; break; }
+                            change++;
+                        }
+                        if (change<0) net=target-change;
+                    }
+                },
+                end:function () {
+                    if (channel.end) channel.end();
+                    record(s.key,'horizontal',null,{status:'applied',effect:mode==='delete'?{deletedCount:net}:{cursorSteps:net}});
+                }
+            };
+        }
+
+        function finishMotion(s) {
+            if (s.motion) { s.motion.end(); s.motion=null; }
+            if (motionOwner === s.id) motionOwner=null;
         }
 
         function onTouchEnd(event) {
@@ -263,6 +388,10 @@
                 var p = pointOf(touch);
                 if (s.holdTimer) clearTimeout(s.holdTimer);
                 s.holdTimer = null;
+                if (s.repeatTimer) clearInterval(s.repeatTimer);
+                if (s.motion) s.motion.move(p.x);
+                finishMotion(s);
+                if (opts.onRelease) opts.onRelease(s.key, s.keyEl);
                 s.keyEl.classList.remove('active-touch');
                 delete sessions[s.id];
                 if (s.consumed) {
@@ -279,7 +408,7 @@
                         record(s.key, 'hold', null, { status: 'cancelled' });
                         return;
                     }
-                    var item = s.key.hold.items.filter(function (it) {
+                    var item = binding(s.key, 'hold').items.filter(function (it) {
                         return it.id === chosen.dataset.choiceId;
                     })[0];
                     if (item) apply(s.key, 'hold', { type: 'text', text: item.text }, item.id);
@@ -288,9 +417,10 @@
                 }
                 var dx = p.x - s.startX;
                 var dy = p.y - s.startY;
-                if (Math.abs(dy) >= SWIPE_PX && Math.abs(dy) >= Math.abs(dx)) {
-                    var gesture = dy < 0 ? 'up' : 'down';
-                    apply(s.key, gesture, s.key[gesture], null);
+                if (Math.abs(dx) >= SWIPE_PX && Math.abs(dx) > Math.abs(dy)) return;
+                if (s.direction === 'up' || s.direction === 'down' || (Math.abs(dy) >= SWIPE_PX && Math.abs(dy) >= Math.abs(dx))) {
+                    var gesture = s.direction === 'up' || s.direction === 'down' ? s.direction : (dy < 0 ? 'up' : 'down');
+                    apply(s.key, gesture, binding(s.key, gesture), null);
                     return;
                 }
                 apply(s.key, 'tap', s.key.tap, null);
@@ -314,6 +444,7 @@
         }
 
         var keysById = {};
+        var keyNodes = {};
         var rowsEl = [];
         if (opts.renderRows !== false) clearRoot();
 
@@ -323,19 +454,40 @@
             keyEl.type = 'button';
             keyEl.dataset.keyId = key.id;
             keyEl.style.flexGrow = String(key.width || 1);
-            if (key.altText) {
-                var alt = el('span', 'kb-alt d2-alt');
-                alt.textContent = key.altText;
-                keyEl.appendChild(alt);
-            }
-            var label = el('span', 'kb-main d2-label');
-            label.textContent = key.label;
+            keyEl.addEventListener('click',function () { apply(key,'tap',key.tap,null); });
+            keyNodes[key.id] = keyEl;
+            var dynamic = key.face === 'imeSwitch' || (!key.face && isSwitch(key));
+            if (dynamic) keyEl.classList.add('d2-ime');
+            var alt = el('span', dynamic ? 'cn-sub d2-ime-alt' : 'kb-alt d2-alt');
+            alt.textContent = key.altText || '';
+            keyEl.appendChild(alt);
+            var label = el('span', dynamic ? 'cn-main d2-ime-main' : 'kb-main d2-label');
+            var icon = key.icon;
+            if (!icon && isBackspace(key)) icon='backspace';
+            if (!icon && key.tap && key.tap.type==='edit' && key.tap.name==='enter') icon='enter';
+            if (!icon && key.tap && key.tap.type==='edit' && key.tap.name==='shift') icon='shift';
+            if (icon && ICONS[icon]) {
+                label.innerHTML='<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+ICONS[icon]+'</svg>';
+            } else label.textContent=key.label;
+            keyEl.setAttribute('aria-label',key.label);
             keyEl.appendChild(label);
+            if (dynamic) faces.push({key:key,main:label,alt:alt,icon:icon});
+            applyStyle(keyEl,key.style);
             if (key.tap && key.tap.type === 'edit' && key.tap.name === 'shift') {
                 keyEl.classList.add('d2-shift');
                 shiftKeys.push(keyEl);
             }
+            refreshFaces();
             return keyEl;
+        }
+
+        function refreshFaces() {
+            faces.forEach(function (face) {
+                var labels = opts.imeSwitchLabels ? opts.imeSwitchLabels(face.key) : {main:'中',alt:'英'};
+                if (!face.icon || face.icon === 'none') face.main.textContent=labels.main;
+                face.main.classList.toggle('kb-label-long',String(labels.main || '').length>2);
+                face.alt.textContent=labels.alt;
+            });
         }
 
         (rows || []).forEach(function (row) {
@@ -364,8 +516,8 @@
             if (!hadRootClass) root.classList.remove('d2-root');
         }
 
-        return { destroy: destroy, cancel: cancelAll, rows: rowsEl, createKey: createKey };
+        return { destroy: destroy, cancel: cancelAll, rows: rowsEl, createKey: createKey, refreshFaces: refreshFaces };
     }
 
-    global.FeelimeDirectLayout = { mount: mount };
+    global.FeelimeDirectLayout = { mount: mount, applyStyle: applyStyle };
 })(typeof window !== 'undefined' ? window : this);

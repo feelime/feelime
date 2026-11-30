@@ -59,6 +59,7 @@ data class InstalledKeyboard(
     val formatVersion: Int = 1,
     /** 分组键上滑/长按的字面候选（raw key = 代表字母）。 */
     val alts: Map<String, String> = emptyMap(),
+    val keyOptions: JSONObject = JSONObject(),
     val dir: File,
     val source: String,
     val signature: String,
@@ -478,6 +479,7 @@ object KeyboardAddonStore {
                     obj.keys().asSequence().associateWith { obj.optString(it) }
                         .filterValues { it.isNotEmpty() }
                 } ?: emptyMap(),
+                keyOptions = item.optJSONObject("keyOptions") ?: JSONObject(),
                 dir = dir,
                 source = item.optString("source"),
                 signature = item.optString("signature", "none"),
@@ -524,6 +526,7 @@ object KeyboardAddonStore {
                     .put("variants", variants)
                     .put("rows", addon.rows)
                     .put("alts", JSONObject(addon.alts as Map<*, *>))
+                    .put("keyOptions", addon.keyOptions)
                     .put("dir", "packages/${safeId(addon.id)}/${addon.versionCode}")
                     .put("source", addon.source)
                     .put("signature", addon.signature)
@@ -850,6 +853,7 @@ object KeyboardAddonStore {
                 variants = variants,
                 rows = rows,
                 alts = alts,
+                keyOptions = layout.optJSONObject("keyOptions") ?: JSONObject(),
                 formatVersion = formatVersion,
                 dir = staging,
                 source = "",
@@ -1022,6 +1026,9 @@ object KeyboardAddonStore {
                     }
                 }
             }
+        }
+        if (layout.has("keyOptions")) {
+            KeyAppearance.options(layout.get("keyOptions"), groups.map { it[0] }.toSet(), "keyOptions")
         }
         if (t9) {
             if (groups.sorted() != EngineKeyboardLayout.T9_GROUPS.sorted()) {

@@ -3141,6 +3141,7 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
                 .put("short", JSONObject().put("zh", addon.shortZh).put("en", addon.shortEn))
                 .put("rows", addon.rows)
                 .put("alts", org.json.JSONObject(addon.alts as Map<*, *>))
+                .put("keyOptions", addon.keyOptions)
                 .put("inputMode", addon.inputMode.wireName)
                 .put("schemes", JSONArray(addon.variants.keys.toList()))
                 .put("formatVersion", addon.formatVersion)

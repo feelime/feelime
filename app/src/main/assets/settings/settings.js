@@ -339,6 +339,7 @@ const I18N = {
         "input.agent.model": "模型",
         "input.agent.context": "上下文大小",
         "input.agent.contextHint": "输入与输出合计预算（token）",
+        "input.agent.enginePreview": "此处试打展示输入字母/数字流；候选和组合请安装后验证。",
         "input.agent.maxOutput": "单次输出上限",
         "input.agent.keyHint": "已保存的密钥会以首尾各 4 位预填；改动后按新密钥保存",
         "input.agent.endpoint": "请求地址：{url}",
@@ -1461,6 +1462,7 @@ const I18N = {
         "input.agent.model": "Model",
         "input.agent.context": "Context size",
         "input.agent.contextHint": "Combined input and output budget (tokens)",
+        "input.agent.enginePreview": "Trial shows the input stream; install to verify composition and candidates.",
         "input.agent.maxOutput": "Max output",
         "input.agent.keyHint": "Saved keys are prefilled as first/last 4 characters; edit to replace",
         "input.agent.endpoint": "Endpoint: {url}",
@@ -5163,6 +5165,7 @@ function agentOpenDraft(draftId) {
         agentCancelRename();
         const trial = $("kbAgentTrial");
         if (trial) trial.value = "";
+        agentTrialHistory=[];agentTrialRedo=[];agentTrialDeletedPrefix=null;
     }
     const raw = typeof BRIDGE.openKeyboardDraftById === "function"
         ? BRIDGE.openKeyboardDraftById(draftId, token) : "";
@@ -5801,11 +5804,112 @@ function agentRecord(item) {
     agentRenderInteractions();
 }
 
+let agentTrialClipboard = "";
+let agentTrialHistory = [];
+let agentTrialRedo = [];
+let agentTrialDeletedPrefix = null;
+
+function agentTrialFaceOptions(onRecord) {
+    return {
+        holdMs: Number(lastState && lastState.holdMs) || 350,
+        scrubSpeed: Number(lastState && lastState.scrubSpeed) || 3,
+        onRecord: onRecord,
+        imeSwitchLabels: () => {
+            const current = agentDraft ? agentLocalized(agentDraft.short) : "En";
+            const state = lastState && lastState.keyboards || {};
+            let pair = [];
+            try { pair = JSON.parse(state.quickPair || '[]'); } catch (_) {}
+            const target = pair.find(id => id !== (agentDraft ? 'addon:'+agentDraft.packageId : state.currentId)) || 'direct';
+            const item = (state.items || []).find(row => row.id === target);
+            return {main:current || 'En', alt:item ? agentLocalized(item.short) : (target === 'direct' ? 'En' : '拼')};
+        },
+        cursorGesture: () => ({move: steps => {
+            const trial = $("kbAgentTrial"); if (!trial) return;
+            const points = Array.from(trial.value);
+            const position = Array.from(trial.value.slice(0, trial.selectionStart)).length;
+            const next = points.slice(0,Math.max(0,Math.min(points.length,position+steps))).join('').length;
+            trial.setSelectionRange(next,next);
+        }}),
+        deleteGesture: () => {
+            const trial = $("kbAgentTrial"); if (!trial) return null;
+            const removed = [];
+            let expected = trial.value;
+            return {
+                remove: count => { for (let i=0;i<count;i++) {
+                    const before = trial.value, start=trial.selectionStart, end=trial.selectionEnd;
+                    if (before !== expected) return;
+                    const from = start === end ? start-(Array.from(before.slice(0,start)).pop() || '').length : start;
+                    if (from === end) return;
+                    removed.push(before.slice(from,end));
+                    trial.setRangeText('',from,end,'end'); expected=trial.value;
+                }},
+                restore: () => {
+                    if (!removed.length || trial.value !== expected) return false;
+                    trial.setRangeText(removed.pop(),trial.selectionStart,trial.selectionEnd,'end'); expected=trial.value; return true;
+                },
+            };
+        },
+    };
+}
+
 function agentTrialSink(action) {
     const trial = $("kbAgentTrial");
     if (!trial) return { status: "unbound" };
     const start = typeof trial.selectionStart === "number" ? trial.selectionStart : trial.value.length;
     const end = typeof trial.selectionEnd === "number" ? trial.selectionEnd : start;
+    if (action.type === 'sequence') {
+        const mapped=[];
+        for (const step of action.steps) {
+            if (typeof step.text==='string') mapped.push({type:'text',text:step.text});
+            else if (step.edit) mapped.push({type:'edit',name:step.edit});
+            else if (step.combo && step.combo.length===2 && step.combo[0]==='Ctrl' && {C:'copy',X:'cut',V:'paste',A:'selectAll',Z:'undo'}[step.combo[1]]) mapped.push({type:'edit',name:{C:'copy',X:'cut',V:'paste',A:'selectAll',Z:'undo'}[step.combo[1]]});
+            else return {status:'unbound'};
+        }
+        let result={status:'applied'};mapped.forEach(item=>{result=agentTrialSink(item);});return result;
+    }
+    if (action.type === 'edit' && ['undo','redo'].includes(action.name)) {
+        const from=action.name==='undo'?agentTrialHistory:agentTrialRedo;
+        const to=action.name==='undo'?agentTrialRedo:agentTrialHistory;
+        const state=from.pop();
+        if (!state) return {status:'noChange'};
+        to.push({text:trial.value,start:start,end:end}); trial.value=state.text; trial.setSelectionRange(state.start,state.end); return {status:'applied'};
+    }
+    if (action.type==='text' || (action.type==='edit' && ['backspace','enter','cut','paste','clear','deleteBeforeCursor'].includes(action.name))) {
+        agentTrialHistory.push({text:trial.value,start:start,end:end});
+        if (agentTrialHistory.length>40) agentTrialHistory.shift(); agentTrialRedo=[];
+    }
+    if (action.type === 'edit' && action.name === 'deleteBeforeCursor') {
+        agentTrialDeletedPrefix={prefix:trial.value.slice(0,start),suffix:trial.value.slice(end),position:start};
+        trial.setRangeText('',0,end,'end'); return {status:'applied'};
+    }
+    if (action.type === 'edit' && action.name === 'undoDeleteBeforeCursor') {
+        const deleted=agentTrialDeletedPrefix;
+        if (!deleted || trial.value!==deleted.suffix || start!==0 || end!==0) return {status:'noChange'};
+        trial.value=deleted.prefix+deleted.suffix;trial.setSelectionRange(deleted.position,deleted.position);agentTrialDeletedPrefix=null;return {status:'applied'};
+    }
+    if (action.type === 'edit' && ['copy','cut','paste','selectAll','clear','cursorLeft','cursorRight','lineStart','lineEnd'].includes(action.name)) {
+        if (action.name==='copy' || action.name==='cut') agentTrialClipboard=trial.value.slice(start,end);
+        if (action.name==='cut') trial.setRangeText('',start,end,'end');
+        if (action.name==='paste') trial.setRangeText(agentTrialClipboard,start,end,'end');
+        if (action.name==='selectAll') trial.setSelectionRange(0,trial.value.length);
+        if (action.name==='clear') { trial.value='';trial.setSelectionRange(0,0); }
+        if (action.name==='lineStart' || action.name==='lineEnd') {
+            const next=action.name==='lineStart'?(start===0?0:trial.value.lastIndexOf('\n',start-1)+1):trial.value.indexOf('\n',end);
+            trial.setSelectionRange(next<0?trial.value.length:next,next<0?trial.value.length:next);
+        }
+        if (action.name==='cursorLeft' || action.name==='cursorRight') {
+            let next;
+            if (action.name==='cursorLeft') {
+                const prefix=trial.value.slice(0,start).replace(/\s+$/u,'');
+                next=prefix.search(/[^\s]+$/u); if(next<0) next=0;
+            } else {
+                const rest=trial.value.slice(end), word=rest.match(/^\s*[^\s]+/u);
+                next=end+(word?word[0].length:rest.length);
+            }
+            trial.setSelectionRange(next,next);
+        }
+        return {status:'applied'};
+    }
     if (action.type === "text") {
         const text = String(action.text || "");
         if (!text) return { status: "noChange" };
@@ -5858,33 +5962,21 @@ const AGENT_T9_DIGITS = {
  *  字母贴底）。分组数组按布局顺序落格。 */
 function agentMountT9Face(host, groups, opts) {
     host.replaceChildren();
-    const face = document.createElement("div");
-    face.className = "agent-t9-face";
-    const mk = (digit, group) => {
-        const key = document.createElement("button");
-        key.type = "button";
-        key.className = "agent-engine-key";
-        const alt = document.createElement("span");
-        alt.className = "agent-engine-alt";
-        alt.textContent = digit;
-        const main = document.createElement("span");
-        main.className = "agent-engine-group";
-        main.textContent = group;
-        key.append(alt, main);
-        key.addEventListener("click", () => {
-            if (opts && typeof opts.onRecord === "function") {
-                opts.onRecord({
-                    keyId: group, gesture: "tap", status: "applied",
-                    effect: { inserted: digit },
-                });
-            }
-        });
+    const face = document.createElement("div"); face.className="agent-t9-face";
+    const trial=!!(opts && opts.trial);
+    const renderer=window.FeelimeDirectLayout.mount(face,[],{...(trial?agentTrialFaceOptions(opts.onRecord):{onRecord:opts && opts.onRecord}),renderRows:false},trial?agentTrialSink:()=>({status:'preview'}));
+    face.style.display='grid';face.style.gridTemplateColumns='repeat(3,minmax(0,1fr))';
+    const mk=(digit,group,options) => {
+        const key=renderer.createKey({id:'t9_'+digit,label:group,altText:digit,tap:digit==='1'?{type:'system',name:'symbols'}:{type:'text',text:digit},...(options || {})});
+        key.classList.add('agent-t9-key','agent-engine-key');
+        key.querySelector('.d2-label').classList.add('agent-engine-group');
+        key.querySelector('.d2-alt').classList.add('agent-engine-alt');
         face.append(key);
     };
-    mk("1", "@#.");
-    groups.slice(0, 8).forEach(group => mk(AGENT_T9_DIGITS[group] || "", group.toUpperCase()));
+    mk('1','@#.');
+    groups.slice(0,8).forEach(group=>mk(AGENT_T9_DIGITS[group] || '',group.toUpperCase(),opts && opts.keyOptions && opts.keyOptions[group[0]]));
     host.append(face);
-    return { destroy() { host.replaceChildren(); } };
+    return {destroy(){renderer.destroy();host.replaceChildren();}};
 }
 
 function agentMountEngineFace(host, layout, opts) {
@@ -5897,8 +5989,12 @@ function agentMountEngineFace(host, layout, opts) {
         Array.isArray(row && row.keys) ? row.keys : []);
     // v3 允许任意字母分组，三字母组不代表 T9；输入模式由草稿明确指定。
     if (opts && opts.inputMode === "t9") {
-        return agentMountT9Face(host, flat.map(String), opts);
+        return agentMountT9Face(host, flat.map(String), {...opts,keyOptions:layout.keyOptions});
     }
+    const trial = !!(opts && opts.trial);
+    const actionFace = window.FeelimeDirectLayout ? window.FeelimeDirectLayout.mount(face, [], {
+        ...(trial ? agentTrialFaceOptions(opts && opts.onRecord) : {onRecord:opts && opts.onRecord}), renderRows:false,
+    }, trial ? agentTrialSink : () => ({status:'preview'})) : null;
     const send = group => {
         // 与真机一致：整块触区只发组代表字母，其余字母由长按弹层选。
         const letter = group[0] || "";
@@ -5908,69 +6004,45 @@ function agentMountEngineFace(host, layout, opts) {
         };
         if (opts && typeof opts.onRecord === "function") opts.onRecord(record);
     };
-    rows.forEach(row => {
+    rows.forEach((row,rowIndex) => {
         const rowEl = document.createElement("div");
         rowEl.className = "agent-engine-row" +
             (row && row.indent ? " indent" : "") +
             (row && row.shift ? " shift" : "");
         const keys = Array.isArray(row && row.keys) ? row.keys : [];
         // 与真机键面一致：Shift/分词在左，退格在右。
-        if (row && row.shift) rowEl.append(agentEngineSpecial("⇧"));
+        if (row && row.shift) {
+            const ing=opts && opts.inputMode==='double-pinyin' && ['sogou','ziguang'].includes(lastState && lastState.dpScheme);
+            const key=actionFace.createKey({id:'host_separator_'+rowIndex,label:ing?'ing':'分词',tap:{type:'text',text:ing?';':"'"}});
+            key.classList.add('agent-engine-key','special');rowEl.append(key);
+        }
         keys.forEach(entry => {
             if (entry && typeof entry === "object") {
-                // 混排直出键（emoji/短语/系统键）：与真机一样点按直接
-                // 结算，不经过拼音引擎。
-                const key = document.createElement("button");
-                key.type = "button";
-                key.className = "agent-engine-key agent-engine-direct";
-                key.style.flexGrow = String(entry.width || 1);
-                const main = document.createElement("span");
-                main.className = "agent-engine-direct-label";
-                main.textContent = entry.label || "";
-                key.append(main);
-                key.addEventListener("click", () => {
-                    const action = entry.tap || { type: "none" };
-                    const effect = action.type === "text"
-                        ? { inserted: String(action.text || ""), deletedCount: 0 }
-                        : action.type === "edit" && action.name === "backspace"
-                            ? { deletedCount: 1 } : null;
-                    if (opts && typeof opts.onRecord === "function") {
-                        opts.onRecord({
-                            keyId: entry.id || entry.label || "direct",
-                            gesture: "tap",
-                            status: action.type === "none" ? "unbound" : "applied",
-                            effect,
-                        });
-                    }
-                });
-                rowEl.append(key);
+                if (actionFace) {
+                    const key = actionFace.createKey(entry);
+                    key.classList.add('agent-engine-key','agent-engine-direct');
+                    rowEl.append(key);
+                }
                 return;
             }
-            const group = String(entry);
-            const key = document.createElement("button");
-            key.type = "button";
-            key.className = "agent-engine-key";
-            const main = document.createElement("span");
-            main.className = "agent-engine-group";
-            // 拼音类真机键面统一大写（QW），预览必须同形，否则复制/安装
-            // 前后看到的键帽不一致。
-            main.textContent = group.toUpperCase();
-            key.append(main);
-            const alt = alts[group[0]];
-            if (alt) {
-                const corner = document.createElement("span");
-                corner.className = "agent-engine-alt";
-                corner.textContent = alt;
-                key.append(corner);
-            }
-            key.addEventListener("click", () => send(group));
+            const group=String(entry), options=layout && layout.keyOptions && layout.keyOptions[group[0]] || {};
+            const alternatives=[alts[group[0]],...Array.from(group).flatMap(ch=>[ch.toUpperCase(),ch])].filter((v,i,all)=>v && all.indexOf(v)===i);
+            const key=actionFace.createKey({id:group[0],label:group.toUpperCase(),altText:alts[group[0]] || '',tap:{type:'text',text:group[0]},
+                ...(options.inheritGestures!==false && alts[group[0]]?{up:{type:'text',text:alts[group[0]]}}:{}),
+                ...(options.inheritGestures!==false?{hold:{type:'choices',items:alternatives.map((text,i)=>({id:'choice_'+i,label:text,text:text}))}}:{}),...options});
+            key.classList.add('agent-engine-key');
+            key.querySelector('.d2-label').classList.add('agent-engine-group');
+            key.querySelector('.d2-alt').classList.add('agent-engine-alt');
             rowEl.append(key);
         });
-        if (row && row.backspace) rowEl.append(agentEngineSpecial("⌫"));
+        if (row && row.backspace) {
+            const key=actionFace.createKey({id:'host_backspace_'+rowIndex,label:'退格',tap:{type:'edit',name:'backspace'}});
+            key.classList.add('agent-engine-key','special');rowEl.append(key);
+        }
         face.append(rowEl);
     });
     host.append(face);
-    return { destroy() { host.replaceChildren(); } };
+    return { destroy() { if (actionFace) actionFace.destroy(); host.replaceChildren(); } };
 }
 
 function agentEngineSpecial(label) {
@@ -5996,16 +6068,16 @@ function agentRenderPreview() {
         layout.formatVersion === 1) {
         agentFace = agentMountEngineFace(host, layout, {
             inputMode: agentDraft.inputMode,
+            trial: true,
             onRecord: agentRecord,
         });
-        setNote("kbAgentPreviewNote", "");
+        setNote("kbAgentPreviewNote", t("input.agent.enginePreview"));
         return;
     }
     if (!window.FeelimeDirectLayout) return;
     agentFace = window.FeelimeDirectLayout.mount(
         host, rows, {
-            holdMs: Number(lastState && lastState.holdMs) || 350,
-            onRecord: agentRecord,
+            ...agentTrialFaceOptions(agentRecord),
         }, agentTrialSink);
     setNote("kbAgentPreviewNote", "");
 }

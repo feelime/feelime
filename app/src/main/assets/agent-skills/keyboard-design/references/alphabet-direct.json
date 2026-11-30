@@ -15,6 +15,10 @@
           "up": {
             "type": "text",
             "text": "1"
+          },
+          "down": {
+            "type": "text",
+            "text": "A"
           }
         },
         {
@@ -28,6 +32,10 @@
           "up": {
             "type": "text",
             "text": "2"
+          },
+          "down": {
+            "type": "text",
+            "text": "B"
           }
         },
         {
@@ -41,6 +49,10 @@
           "up": {
             "type": "text",
             "text": "3"
+          },
+          "down": {
+            "type": "text",
+            "text": "C"
           }
         },
         {
@@ -54,6 +66,10 @@
           "up": {
             "type": "text",
             "text": "4"
+          },
+          "down": {
+            "type": "text",
+            "text": "D"
           }
         },
         {
@@ -67,6 +83,10 @@
           "up": {
             "type": "text",
             "text": "5"
+          },
+          "down": {
+            "type": "text",
+            "text": "E"
           }
         },
         {
@@ -80,6 +100,10 @@
           "up": {
             "type": "text",
             "text": "6"
+          },
+          "down": {
+            "type": "text",
+            "text": "F"
           }
         },
         {
@@ -93,6 +117,10 @@
           "up": {
             "type": "text",
             "text": "7"
+          },
+          "down": {
+            "type": "text",
+            "text": "G"
           }
         },
         {
@@ -106,6 +134,10 @@
           "up": {
             "type": "text",
             "text": "8"
+          },
+          "down": {
+            "type": "text",
+            "text": "H"
           }
         },
         {
@@ -119,6 +151,10 @@
           "up": {
             "type": "text",
             "text": "9"
+          },
+          "down": {
+            "type": "text",
+            "text": "I"
           }
         },
         {
@@ -132,6 +168,10 @@
           "up": {
             "type": "text",
             "text": "0"
+          },
+          "down": {
+            "type": "text",
+            "text": "J"
           }
         }
       ]
@@ -150,6 +190,10 @@
           "up": {
             "type": "text",
             "text": "-"
+          },
+          "down": {
+            "type": "text",
+            "text": "K"
           }
         },
         {
@@ -163,6 +207,10 @@
           "up": {
             "type": "text",
             "text": "/"
+          },
+          "down": {
+            "type": "text",
+            "text": "L"
           }
         },
         {
@@ -176,6 +224,10 @@
           "up": {
             "type": "text",
             "text": ":"
+          },
+          "down": {
+            "type": "text",
+            "text": "M"
           }
         },
         {
@@ -189,6 +241,10 @@
           "up": {
             "type": "text",
             "text": ";"
+          },
+          "down": {
+            "type": "text",
+            "text": "N"
           }
         },
         {
@@ -202,6 +258,10 @@
           "up": {
             "type": "text",
             "text": "("
+          },
+          "down": {
+            "type": "text",
+            "text": "O"
           }
         },
         {
@@ -215,6 +275,10 @@
           "up": {
             "type": "text",
             "text": ")"
+          },
+          "down": {
+            "type": "text",
+            "text": "P"
           }
         },
         {
@@ -228,6 +292,10 @@
           "up": {
             "type": "text",
             "text": "~"
+          },
+          "down": {
+            "type": "text",
+            "text": "Q"
           }
         },
         {
@@ -241,6 +309,10 @@
           "up": {
             "type": "text",
             "text": "\""
+          },
+          "down": {
+            "type": "text",
+            "text": "R"
           }
         },
         {
@@ -254,6 +326,10 @@
           "up": {
             "type": "text",
             "text": "'"
+          },
+          "down": {
+            "type": "text",
+            "text": "S"
           }
         }
       ]
@@ -272,6 +348,10 @@
           "up": {
             "type": "text",
             "text": "@"
+          },
+          "down": {
+            "type": "text",
+            "text": "T"
           }
         },
         {
@@ -285,6 +365,10 @@
           "up": {
             "type": "text",
             "text": "_"
+          },
+          "down": {
+            "type": "text",
+            "text": "U"
           }
         },
         {
@@ -298,6 +382,10 @@
           "up": {
             "type": "text",
             "text": "#"
+          },
+          "down": {
+            "type": "text",
+            "text": "V"
           }
         },
         {
@@ -311,6 +399,10 @@
           "up": {
             "type": "text",
             "text": "&"
+          },
+          "down": {
+            "type": "text",
+            "text": "W"
           }
         },
         {
@@ -324,6 +416,10 @@
           "up": {
             "type": "text",
             "text": "?"
+          },
+          "down": {
+            "type": "text",
+            "text": "X"
           }
         },
         {
@@ -337,6 +433,10 @@
           "up": {
             "type": "text",
             "text": "!"
+          },
+          "down": {
+            "type": "text",
+            "text": "Y"
           }
         },
         {
@@ -350,11 +450,17 @@
           "up": {
             "type": "text",
             "text": "…"
+          },
+          "down": {
+            "type": "text",
+            "text": "Z"
           }
         },
         {
           "id": "k_backspace",
           "label": "退格",
+          "icon": "backspace",
+          "inheritGestures": true,
           "tap": {
             "type": "edit",
             "name": "backspace"
@@ -405,6 +511,7 @@
         {
           "id": "b_enter",
           "label": "回车",
+          "icon": "enter",
           "tap": {
             "type": "edit",
             "name": "enter"

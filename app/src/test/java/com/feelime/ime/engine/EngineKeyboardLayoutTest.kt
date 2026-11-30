@@ -103,6 +103,22 @@ class EngineKeyboardLayoutTest {
     }
 
     @Test
+    fun groupOptionsSurviveNormalizationWithoutChangingEncoding() {
+        val options = JSONObject("""{"q":{"label":"自定义","altText":"角标","style":{"fontSize":20,"color":{"dark":"#ABC"}},"down":{"type":"text","text":"Q"},"horizontalGesture":"none","inheritGestures":false}}""")
+        val source = valid().put("keyOptions", options)
+        val out = EngineKeyboardLayout.normalize(source)
+        assertEquals("q", out.getJSONArray("rows").getJSONObject(0).getJSONArray("keys").getString(0))
+        val q = out.getJSONObject("keyOptions").getJSONObject("q")
+        assertEquals("自定义", q.getString("label"))
+        assertEquals("#abc", q.getJSONObject("style").getJSONObject("color").getString("dark"))
+        assertEquals(false, q.getBoolean("inheritGestures"))
+        options.getJSONObject("q").put("label", 123)
+        rejected(source, "label must remain a string")
+        options.getJSONObject("q").put("label", "Q").put("tap", JSONObject().put("type", "none"))
+        rejected(source, "group tap cannot change its engine encoding")
+    }
+
+    @Test
     fun rowKeyLimitMatchesTheInstaller() {
         val letters = "abcdefghijklmnopqrstuvwxyz".map { it.toString() }
         val layout = JSONObject()

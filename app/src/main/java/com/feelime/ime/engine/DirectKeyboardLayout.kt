@@ -27,7 +27,7 @@ object DirectKeyboardLayout {
 
     /** 宿主能力键：符号面板、数字键盘、中英/快捷切换。可以放在任意行，
      *  也可以不放——四行布局由用户完全决定底行内容。 */
-    val SYSTEM_ACTIONS = setOf("symbols", "numpad", "imeSwitch")
+    val SYSTEM_ACTIONS = setOf("symbols", "numpad", "imeSwitch", "keyboardMenu")
 
     private val ID = Regex("^[a-z][a-z0-9_]{0,31}$")
 
@@ -81,7 +81,7 @@ object DirectKeyboardLayout {
     ): JSONObject {
         rejectUnknown(
             key,
-            setOf("id", "label", "altText", "width", "tap", "up", "down", "hold"),
+            setOf("id", "label", "altText", "width", "tap", "up", "down", "hold", "style", "face", "inheritGestures", "horizontalGesture", "icon"),
             where,
         )
         val id = string(key, "id", where)
@@ -103,6 +103,28 @@ object DirectKeyboardLayout {
         } else 1
         if (width !in 1..4) throw AddonException("BAD_LAYOUT", "$where width must be 1-4")
         out.put("width", width)
+        if (key.has("style")) out.put("style", KeyAppearance.style(key.get("style"), "$where.style"))
+        if (key.has("icon")) {
+            val icon = key.opt("icon")
+            if (icon !in setOf("none", "backspace", "enter", "shift", "globe", "keyboard", "symbols")) {
+                throw AddonException("BAD_LAYOUT", "$where.icon is unsupported")
+            }
+            out.put("icon", icon)
+        }
+        if (key.has("face")) {
+            val face = key.opt("face")
+            if (face !in setOf("text", "imeSwitch")) throw AddonException("BAD_LAYOUT", "$where.face is unsupported")
+            out.put("face", face)
+        }
+        if (key.has("inheritGestures")) {
+            if (key.opt("inheritGestures") !is Boolean) throw AddonException("BAD_LAYOUT", "$where.inheritGestures must be boolean")
+            out.put("inheritGestures", key.getBoolean("inheritGestures"))
+        }
+        if (key.has("horizontalGesture")) {
+            val gesture = key.opt("horizontalGesture")
+            if (gesture !in setOf("cursor", "delete", "none")) throw AddonException("BAD_LAYOUT", "$where.horizontalGesture is unsupported")
+            out.put("horizontalGesture", gesture)
+        }
         for (gesture in listOf("tap", "up", "down", "hold")) {
             if (!key.has(gesture)) {
                 if (gesture == "tap") throw AddonException("BAD_LAYOUT", "$where has no tap action")
@@ -112,7 +134,7 @@ object DirectKeyboardLayout {
                 ?: throw AddonException("BAD_LAYOUT", "$where $gesture is not an object")
             val validated = validateAction(action, "$where $gesture")
             if (!allowShift && validated.optString("type") == "edit" &&
-                validated.optString("name") == "shift"
+                validated.optString("name") in setOf("shift", "capsLock")
             ) {
                 throw AddonException("BAD_LAYOUT", "$where shift is not supported here")
             }
@@ -125,7 +147,7 @@ object DirectKeyboardLayout {
         return out
     }
 
-    private fun validateAction(action: JSONObject, where: String): JSONObject {
+    internal fun validateAction(action: JSONObject, where: String): JSONObject {
         val type = string(action, "type", where)
         return when (type) {
             "text" -> {
@@ -139,7 +161,7 @@ object DirectKeyboardLayout {
                 val name = string(action, "name", where)
                 // shift 只对直出键面的一键大写有意义；引擎键盘校验时
                 // 通过 allowShift=false 拒绝。
-                if (name !in setOf("backspace", "enter", "shift")) {
+                if (name !in setOf("backspace", "enter", "shift", "capsLock", "undo", "redo", "cut", "copy", "paste", "selectAll", "clear", "cursorLeft", "cursorRight", "lineStart", "lineEnd", "share", "deleteBeforeCursor", "undoDeleteBeforeCursor")) {
                     throw AddonException("BAD_LAYOUT", "$where has an unknown edit action")
                 }
                 JSONObject().put("type", "edit").put("name", name)
@@ -155,6 +177,10 @@ object DirectKeyboardLayout {
             "none" -> {
                 rejectUnknown(action, setOf("type"), where)
                 JSONObject().put("type", "none")
+            }
+            "sequence" -> {
+                rejectUnknown(action, setOf("type", "steps"), where)
+                JSONObject().put("type", "sequence").put("steps", KeyCommand.steps(action.opt("steps"), "$where.steps"))
             }
             "choices" -> {
                 rejectUnknown(action, setOf("type", "items"), where)

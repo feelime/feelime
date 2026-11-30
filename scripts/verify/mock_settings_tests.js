@@ -277,6 +277,7 @@ class SettingsWorld {
         vm.runInContext(
             fs.readFileSync(path.join(path.dirname(HTML_PATH), 'dp-data.js'), 'utf8'),
             context, { filename: 'dp-data.js' });
+        vm.runInContext(fs.readFileSync(path.join(ROOT,'app/src/main/assets/addon-face/direct-layout-v2.js'),'utf8'),context,{filename:'direct-layout-v2.js'});
         vm.runInContext(fs.readFileSync(JS_PATH, 'utf8'), context, { filename: 'settings.js' });
         this.sandbox = sandbox;
         // First handshake, as SetupActivity does after onPageFinished.
@@ -1710,14 +1711,6 @@ test('AI keyboard agent: provider presets, save/clear/test, template creation, r
             { keys: ['tuv', 'wxyz'] },
         ] },
     });
-    world.sandbox.FeelimeDirectLayout = {
-        mount(root) {
-            const box = world.doc.createElement('div');
-            box.className = 'd2-root';
-            root.append(box);
-            return { destroy() {} };
-        },
-    };
     world.$('kbAgentOpen').click();
     assert(world.$('kbAgentDraftList').textContent.includes('还没有自定义键盘'),
         'empty state explains how to start');
@@ -2052,7 +2045,7 @@ test('AI keyboard agent: header tabs, read-only trial and mixed direct keys', {s
     equal(preview.querySelectorAll('.agent-engine-direct').length, 2,
         'mixed direct keys render in the template preview');
     equal([...preview.querySelectorAll('.agent-engine-direct')][0]
-        .querySelector('.agent-engine-direct-label').textContent, '😄',
+        .querySelector('.d2-label').textContent, '😄',
         'emoji key keeps its label');
 
     world.native.agentCreated = JSON.stringify({

@@ -144,6 +144,25 @@ class FakeElement {
         // panelSession 升掉，带旧 session 的 reopen 被拒），故必须延迟。
         if (this.tagName === 'INPUT' || this.tagName === 'TEXTAREA') {
             this.value = this.value === undefined ? '' : this.value;
+            this.setRangeText = (replacement, start, end, mode = 'preserve') => {
+                const oldStart = Number(this.selectionStart) || 0;
+                const oldEnd = Number(this.selectionEnd) || oldStart;
+                if (start === undefined) { start = oldStart; end = oldEnd; }
+                const value = String(this.value || '');
+                start = Math.min(value.length, Math.max(0,start));
+                end = Math.min(value.length, Math.max(start,end));
+                replacement = String(replacement);
+                this.value = value.slice(0,start)+replacement+value.slice(end);
+                const after = start+replacement.length;
+                if (mode === 'select') this.setSelectionRange(start,after);
+                else if (mode === 'start') this.setSelectionRange(start,start);
+                else if (mode === 'end') this.setSelectionRange(after,after);
+                else {
+                    const delta = replacement.length-(end-start);
+                    this.setSelectionRange(oldStart>end?oldStart+delta:oldStart>start?start:oldStart,
+                        oldEnd>end?oldEnd+delta:oldEnd>start?after:oldEnd);
+                }
+            };
             this.setSelectionRange = (start, end) => {
                 // 浏览器契约：选区实际变化才派发 select（HTML 规范）——
                 // 相同值连设两次不排队，避免比真实浏览器多发电声。

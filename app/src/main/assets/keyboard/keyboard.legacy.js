@@ -857,7 +857,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
     });
   }
   __name(translateStaticUi, "translateStaticUi");
-  const KEYBOARD_VERSION = "3.75.15";
+  const KEYBOARD_VERSION = "3.76.0";
   const PAIR_OPEN_SYMBOLS = /* @__PURE__ */ new Set(["(", "\uFF08", "[", "\u3010", "{", "\u300A", "\u300C", "\u300E"]);
   const EXCLUSIVE_VIEWS = {
     settings: { el: "settingsPanel", openClass: "open", close: "closeSettingsPanel", returnField: "settingsReturnLayer" },
@@ -3110,8 +3110,8 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
           this.directFace = window.FeelimeDirectLayout.mount(
             layer,
             [],
-            { holdMs: this.holdMs, renderRows: false },
-            (action) => this.runDirectAction(action)
+            { ...this.directFaceOptions(), renderRows: false },
+            (action, context) => this.runDirectAction(action, context)
           );
         }
         layout.rows.forEach((definition) => {
@@ -3205,8 +3205,8 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       this.directFace = window.FeelimeDirectLayout.mount(
         layer,
         this.keyboard.rows,
-        { holdMs: this.holdMs },
-        (action) => this.runDirectAction(action)
+        this.directFaceOptions(),
+        (action, context) => this.runDirectAction(action, context)
       );
     }
     /* ===== 九宫格 T9 键面：五列网格（微信式，preview-t9 定稿） =====
@@ -3247,7 +3247,9 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
           const slot = slots[index];
           if (!slot) return;
           const digit = T9_XLIT[String(group).charAt(0)] || "2";
-          place(this.t9LetterKey(digit, String(group)), slot[0], slot[1]);
+          const key = this.t9LetterKey(digit, String(group));
+          this.applyGroupOptions(key, String(group));
+          place(key, slot[0], slot[1]);
         });
       } else {
         Object.keys(coords).forEach((digit) => {
@@ -4386,9 +4388,52 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       button.dataset.role = "direct";
       return button;
     }
+    directFaceOptions() {
+      return {
+        holdMs: this.holdMs,
+        scrubSpeed: this.scrubSpeed,
+        onPress: /* @__PURE__ */ __name(() => this.nativeKeyFeedback(), "onPress"),
+        imeSwitchLabels: /* @__PURE__ */ __name(() => ({ main: this.keyboardShort(this.currentKeyboardId()), alt: this.keyboardShort(this.quickSwitchTarget()) }), "imeSwitchLabels"),
+        cursorGesture: /* @__PURE__ */ __name((key) => {
+          var _a;
+          const composition = this.composing;
+          if (composition && !(((_a = key.tap) == null ? void 0 : _a.text) === " " && this.preeditScrub && PREEDIT_SCRUB_MODES.has(this.mode))) return null;
+          const id = "dg" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+          return {
+            move: /* @__PURE__ */ __name((steps) => {
+              if (composition) {
+                this.optimisticCaretStep(steps);
+                this.call(() => Native.scrubCursor(id, steps, this.token));
+              } else this.call(() => Native.moveCursor(steps, this.token));
+            }, "move"),
+            end: /* @__PURE__ */ __name(() => {
+              if (composition) this.call(() => Native.scrubCursorEnd(id, this.token));
+            }, "end")
+          };
+        }, "cursorGesture"),
+        deleteGesture: /* @__PURE__ */ __name(() => {
+          if (this.composing) {
+            this.clearComposing();
+            return null;
+          }
+          if (this.editorSensitive || !this.deleteGestureSupported()) return null;
+          this.call(() => Native.backspaceGestureBegin(this.token));
+          return {
+            remove: /* @__PURE__ */ __name((count) => this.call(() => Native.backspaceN(count, this.token)), "remove"),
+            restore: /* @__PURE__ */ __name(() => this.call(() => Native.backspaceRestoreOne(this.token)), "restore"),
+            end: /* @__PURE__ */ __name(() => this.call(() => Native.backspaceGestureEnd(this.token)), "end")
+          };
+        }, "deleteGesture")
+      };
+    }
     /** 直出动作结算：文字提交/退格/回车/宿主能力键。 */
-    runDirectAction(action) {
+    runDirectAction(action, context) {
       if (!action || action.type === "none") return { status: "unbound" };
+      if (action.type === "sequence") {
+        this.customChainQueue.push(action.steps);
+        this.pumpCustomChain();
+        return { status: "applied" };
+      }
       if (action.type === "text") {
         const text = String(action.text || "");
         if (!text) return { status: "noChange" };
@@ -4407,7 +4452,18 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
         this.call(() => Native.enter(this.token));
         return { status: "applied" };
       }
+      if (action.type === "edit") {
+        if (action.name === "deleteBeforeCursor" || action.name === "undoDeleteBeforeCursor") {
+          if (this.composing || this.editorSensitive) return { status: "noChange" };
+          this.backspaceVerticalAction(action.name === "deleteBeforeCursor" ? -1 : 1);
+        } else this.runEditStep(action.name);
+        return { status: "applied" };
+      }
       if (action.type === "system") {
+        if (action.name === "keyboardMenu") {
+          this.toggleModeMenu(context && context.element);
+          return { status: "applied" };
+        }
         if (action.name === "symbols") {
           this.showSymbols();
           return { status: "applied" };
@@ -4433,7 +4489,20 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       button.style.setProperty("--kb-span", String(span || group.length));
       const alt = button.querySelector(".kb-alt");
       if (alt) alt.textContent = this.addonAlt(group[0]);
+      this.applyGroupOptions(button, group);
       return button;
+    }
+    applyGroupOptions(button, group) {
+      var _a, _b;
+      const options = (_b = (_a = this.keyboard) == null ? void 0 : _a.keyOptions) == null ? void 0 : _b[group[0]];
+      if (options) {
+        button._directOptions = options;
+        const main = button.querySelector(".kb-main, .t9-group");
+        if (main && options.label) main.textContent = options.label;
+        const alt = button.querySelector(".kb-alt, .t9-sup");
+        if (alt && typeof options.altText === "string") alt.textContent = options.altText;
+        window.FeelimeDirectLayout.applyStyle(button, options.style);
+      }
     }
     /** 外挂包为分组键声明的上滑字面（按代表字母索引）。 */
     addonAlt(key) {
@@ -4816,6 +4885,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
         if (button._cancelSpaceHold) button._cancelSpaceHold();
       };
       button.addEventListener("touchstart", (event) => {
+        var _a;
         if (this.floatDragSession || this.floatResizeSession) {
           event.preventDefault();
           return;
@@ -4852,20 +4922,30 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
             button
           };
         }
-        if (button.dataset.lp === "repeat") {
+        const customHold = (_a = button._directOptions) == null ? void 0 : _a.hold;
+        if (button._directOptions && (Object.prototype.hasOwnProperty.call(button._directOptions, "hold") || button._directOptions.inheritGestures === false) && (customHold == null ? void 0 : customHold.type) !== "choices") {
+          holdTimer = setTimeout(() => {
+            if (!this.swiping) {
+              longFired = true;
+              if (customHold) this.runDirectAction(customHold, { element: button });
+            }
+          }, this.holdMs);
+        } else if (button.dataset.lp === "repeat") {
           holdTimer = setTimeout(() => {
             repeatTimer = setInterval(() => button.click(), 75);
           }, this.holdMs + 40);
         } else if (button.dataset.lp === "popup" && button.dataset.key) {
           holdTimer = setTimeout(() => {
-            var _a, _b;
-            this.traceTouch("popup-timer-fire/" + ((_a = press == null ? void 0 : press.id) != null ? _a : "?"));
+            var _a2, _b, _c, _d;
+            this.traceTouch("popup-timer-fire/" + ((_a2 = press == null ? void 0 : press.id) != null ? _a2 : "?"));
             if (this.swiping) return;
             const ownerPress = this.touchOrigin && this.touchOrigin.button === button ? this.pressById.get(this.touchOrigin.id) : null;
             const base = ((ownerPress == null ? void 0 : ownerPress.button) === button ? ownerPress : null) || (press && ((_b = this.pressById.get(press.id)) == null ? void 0 : _b.button) === button ? this.pressById.get(press.id) : null) || Array.from(this.pressById.values()).find((p) => p.button === button);
             if (!base) return;
             this.traceTouch("popup-base/" + base.id);
-            if (this.mode === "t9") {
+            if (((_d = (_c = button._directOptions) == null ? void 0 : _c.hold) == null ? void 0 : _d.type) === "choices") {
+              this.openPopup(button, base);
+            } else if (this.mode === "t9") {
               this.openT9HoldPopup(button, base);
             } else if (this.mode === "stroke") {
               this.openStrokeHoldPopup(button, base);
@@ -4974,6 +5054,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       if (this.finishTouchGesture) this.finishTouchGesture(event, true);
     }
     cancelTouches() {
+      if (this.directFace) this.directFace.cancel();
       this.traceTouch("cancel-all");
       if (this.directFace && typeof this.directFace.cancel === "function") {
         this.directFace.cancel();
@@ -5065,6 +5146,26 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
           }
           this.swiping = true;
           clearTimeout(this.spaceHoldTimer);
+          if ((button == null ? void 0 : button._directOptions) && Math.abs(dx) > Math.abs(dy)) {
+            const mode = button._directOptions.horizontalGesture || (button._directOptions.inheritGestures === false ? "none" : "cursor");
+            if (mode === "none") return;
+            if (mode === "delete") {
+              if (this.composing) {
+                if (dx < 0) this.clearComposing();
+                return;
+              }
+              if (dx < 0 && !this.editorSensitive && this.deleteGestureSupported()) this.engageDeleteScrub(button, dx, dy, threshold);
+              return;
+            }
+          }
+          if ((button == null ? void 0 : button._directOptions) && Math.abs(dy) >= Math.abs(dx)) {
+            const gesture = dy < 0 ? "up" : "down";
+            if (Object.prototype.hasOwnProperty.call(button._directOptions, gesture)) {
+              this.runDirectAction(button._directOptions[gesture], { element: button });
+              return;
+            }
+            if (button._directOptions.inheritGestures === false) return;
+          }
           const bsKey = originButton.closest('.kb-key[data-role="backspace"]');
           if (bsKey) {
             if (bsKey._cancelRepeat) bsKey._cancelRepeat();
@@ -5163,26 +5264,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
           this.call(() => Native.backspaceGestureEnd(this.token));
         }
         if (!cancelled && origin && this.bsVertical) {
-          if (this.bsVertical < 0) {
-            if (typeof Native.deleteBeforeCursor === "function") {
-              this.call(() => Native.deleteBeforeCursor(this.token));
-            } else if (typeof Native.clearEditorText === "function") {
-              this.call(() => Native.clearEditorText(this.token));
-            } else {
-              this.call(() => Native.editorAction("selectAll", this.token));
-              this.call(() => Native.backspace(this.token));
-            }
-          } else {
-            if (typeof Native.undoDeleteBeforeCursor === "function") {
-              this.call(() => Native.undoDeleteBeforeCursor(this.token));
-            } else {
-              this.call(() => Native.keyEvent(
-                BS_UNDO_KEYCODE,
-                CTRL_META_BITS.Ctrl,
-                this.token
-              ));
-            }
-          }
+          this.backspaceVerticalAction(this.bsVertical);
         }
         this.bsVertical = 0;
         this.touchOrigin = null;
@@ -5213,6 +5295,28 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
      * 全拼/双拼（native PREEDIT_SCRUB_MODES 同款），T9/形码后续。 */
     preeditScrubEligible() {
       return !!this.preeditScrub && PREEDIT_SCRUB_MODES.has(this.mode);
+    }
+    backspaceVerticalAction(direction) {
+      if (direction < 0) {
+        if (typeof Native.deleteBeforeCursor === "function") {
+          this.call(() => Native.deleteBeforeCursor(this.token));
+        } else if (typeof Native.clearEditorText === "function") {
+          this.call(() => Native.clearEditorText(this.token));
+        } else {
+          this.call(() => Native.editorAction("selectAll", this.token));
+          this.call(() => Native.backspace(this.token));
+        }
+      } else {
+        if (typeof Native.undoDeleteBeforeCursor === "function") {
+          this.call(() => Native.undoDeleteBeforeCursor(this.token));
+        } else {
+          this.call(() => Native.keyEvent(
+            BS_UNDO_KEYCODE,
+            CTRL_META_BITS.Ctrl,
+            this.token
+          ));
+        }
+      }
     }
     /** 统一派发：组合中走 scrubCursor(gestureId, steps)（native 锁定
      *  目标；JS 侧手势会话内复用同一 id），否则走存量 moveCursor。 */
@@ -5633,11 +5737,13 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       };
     }
     openPopup(button, press) {
+      var _a, _b;
       this.hideKeyBubble();
       const key = button.dataset.key;
       const upper = key.toUpperCase();
       const group = button.dataset.group || "";
-      const chars = [
+      const customItems = ((_b = (_a = button._directOptions) == null ? void 0 : _a.hold) == null ? void 0 : _b.type) === "choices" ? button._directOptions.hold.items : null;
+      const chars = customItems ? customItems.map((item) => item.text) : [
         ...this.altCandidates(key).flatMap((char) => new RegExp("^\\p{L}$", "u").test(char) && char === char.toLowerCase() ? [char, char.toUpperCase()] : [char]),
         ...group ? [...group].flatMap((ch) => [ch.toUpperCase(), ch]) : [],
         upper,
@@ -5646,10 +5752,10 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       const popup = document.getElementById("keyPopup");
       const inner = document.getElementById("keyPopupInner");
       inner.replaceChildren();
-      const cells = chars.map((char) => {
+      const cells = chars.map((char, index) => {
         const item = document.createElement("div");
         item.className = "kp-item";
-        const glyph = this.chineseSymMode() && (char === "," || char === ".") ? char === "," ? "\uFF0C" : "\u3002" : char;
+        const glyph = customItems ? customItems[index].label : this.chineseSymMode() && (char === "," || char === ".") ? char === "," ? "\uFF0C" : "\u3002" : char;
         item.textContent = glyph;
         inner.append(item);
         return { item, char, cx: 0, cy: 0 };
@@ -5677,6 +5783,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
         cells,
         selected,
         cancelled: false,
+        directChoice: !!customItems,
         openedAt: Date.now()
       };
       this.attachRelativeTracking(popup, selected, press);
@@ -5798,6 +5905,10 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       popupEl.style.width = "";
       this.showPopupCancelTip(false);
       if (cancel || (popup == null ? void 0 : popup.cancelled)) return;
+      if (popup == null ? void 0 : popup.directChoice) {
+        if (popup.selected) this.runDirectAction({ type: "text", text: popup.selected.char });
+        return;
+      }
       if (popup == null ? void 0 : popup.enginePath) {
         if (!popup.selected) return;
         if (popup.selected.literal) {
@@ -5899,7 +6010,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
         const main = button.querySelector(".kb-main");
         if (!main) return;
         const glyph = button.dataset.group || key;
-        main.textContent = chinese || upper ? glyph.toUpperCase() : glyph;
+        main.textContent = button._directOptions && Object.prototype.hasOwnProperty.call(button._directOptions, "label") ? button._directOptions.label : chinese || upper ? glyph.toUpperCase() : glyph;
       });
       const punct = document.querySelector('[data-key="."] .kb-alt');
       if (punct) punct.textContent = chinese ? "\u3002" : this.altCandidates(".")[0] || "";
@@ -5924,6 +6035,8 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       el.classList.toggle("kb-label-long", [...String(text)].length > 2);
     }
     updateToggleLabels() {
+      var _a;
+      if ((_a = this.directFace) == null ? void 0 : _a.refreshFaces) this.directFace.refreshFaces();
       const toggle = document.getElementById("modeToggle");
       if (!toggle) return;
       const target = this.quickSwitchTarget();

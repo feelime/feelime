@@ -125,11 +125,12 @@ class KeyboardTemplatesTest {
     }
 
     @Test
-    fun qwertyTapsLowercaseAndSwipesUppercase() {
+    fun qwertyTapsLowercaseSwipesUpSymbolsAndDownUppercase() {
         val q = key(KeyboardTemplates.QWERTY, 0, 0)
         assertEquals("q", q.getString("label"))
         assertEquals("q", q.getJSONObject("tap").getString("text"))
-        assertEquals("Q", q.getJSONObject("up").getString("text"))
+        assertEquals("1", q.getJSONObject("up").getString("text"))
+        assertEquals("Q", q.getJSONObject("down").getString("text"))
         assertEquals(10, rows(KeyboardTemplates.QWERTY).getJSONObject(0)
             .getJSONArray("keys").length())
         assertEquals(9, rows(KeyboardTemplates.QWERTY).getJSONObject(1)

@@ -515,7 +515,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
         });
     }
 
-    const KEYBOARD_VERSION = '3.75.15';
+    const KEYBOARD_VERSION = '3.76.0';
     const PAIR_OPEN_SYMBOLS = new Set(['(', '（', '[', '【', '{', '《', '「', '『']);
     // #39-12 收口：整屏级互斥视图注册表（单一事实源）。统计浮层、
     // 定制面板两轮同款叠层事故的根因是互关调用散装在各个 toggle 里，
@@ -3056,8 +3056,8 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             layer.replaceChildren();
             if (layoutName === 'addon' && window.FeelimeDirectLayout) {
                 this.directFace = window.FeelimeDirectLayout.mount(
-                    layer, [], { holdMs: this.holdMs, renderRows: false },
-                    action => this.runDirectAction(action),
+                    layer, [], { ...this.directFaceOptions(), renderRows: false },
+                    (action, context) => this.runDirectAction(action, context),
                 );
             }
             layout.rows.forEach(definition => {
@@ -3182,8 +3182,8 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                 return;
             }
             this.directFace = window.FeelimeDirectLayout.mount(
-                layer, this.keyboard.rows, { holdMs: this.holdMs },
-                action => this.runDirectAction(action),
+                layer, this.keyboard.rows, this.directFaceOptions(),
+                (action, context) => this.runDirectAction(action, context),
             );
         }
 
@@ -3226,7 +3226,9 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                     const slot = slots[index];
                     if (!slot) return;
                     const digit = T9_XLIT[String(group).charAt(0)] || '2';
-                    place(this.t9LetterKey(digit, String(group)), slot[0], slot[1]);
+                    const key=this.t9LetterKey(digit,String(group));
+                    this.applyGroupOptions(key,String(group));
+                    place(key,slot[0],slot[1]);
                 });
             } else {
                 Object.keys(coords).forEach(digit => {
@@ -4555,9 +4557,47 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             return button;
         }
 
+        directFaceOptions() {
+            return {
+                holdMs: this.holdMs,
+                scrubSpeed: this.scrubSpeed,
+                onPress: () => this.nativeKeyFeedback(),
+                imeSwitchLabels: () => ({main:this.keyboardShort(this.currentKeyboardId()), alt:this.keyboardShort(this.quickSwitchTarget())}),
+                cursorGesture: key => {
+                    const composition = this.composing;
+                    if (composition && !(key.tap?.text === ' ' && this.preeditScrub && PREEDIT_SCRUB_MODES.has(this.mode))) return null;
+                    const id = 'dg'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+                    return {
+                        move: steps => {
+                            if (composition) {
+                                this.optimisticCaretStep(steps);
+                                this.call(() => Native.scrubCursor(id,steps,this.token));
+                            } else this.call(() => Native.moveCursor(steps,this.token));
+                        },
+                        end: () => { if (composition) this.call(() => Native.scrubCursorEnd(id,this.token)); },
+                    };
+                },
+                deleteGesture: () => {
+                    if (this.composing) { this.clearComposing(); return null; }
+                    if (this.editorSensitive || !this.deleteGestureSupported()) return null;
+                    this.call(() => Native.backspaceGestureBegin(this.token));
+                    return {
+                        remove: count => this.call(() => Native.backspaceN(count,this.token)),
+                        restore: () => this.call(() => Native.backspaceRestoreOne(this.token)),
+                        end: () => this.call(() => Native.backspaceGestureEnd(this.token)),
+                    };
+                },
+            };
+        }
+
         /** 直出动作结算：文字提交/退格/回车/宿主能力键。 */
-        runDirectAction(action) {
+        runDirectAction(action, context) {
             if (!action || action.type === 'none') return { status: 'unbound' };
+            if (action.type === 'sequence') {
+                this.customChainQueue.push(action.steps);
+                this.pumpCustomChain();
+                return {status:'applied'};
+            }
             if (action.type === 'text') {
                 const text = String(action.text || '');
                 if (!text) return { status: 'noChange' };
@@ -4578,7 +4618,18 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                 this.call(() => Native.enter(this.token));
                 return { status: 'applied' };
             }
+            if (action.type === 'edit') {
+                if (action.name === 'deleteBeforeCursor' || action.name === 'undoDeleteBeforeCursor') {
+                    if (this.composing || this.editorSensitive) return {status:'noChange'};
+                    this.backspaceVerticalAction(action.name === 'deleteBeforeCursor' ? -1 : 1);
+                } else this.runEditStep(action.name);
+                return {status:'applied'};
+            }
             if (action.type === 'system') {
+                if (action.name === 'keyboardMenu') {
+                    this.toggleModeMenu(context && context.element);
+                    return {status:'applied'};
+                }
                 if (action.name === 'symbols') {
                     this.showSymbols();
                     return { status: 'applied' };
@@ -4605,7 +4656,20 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             button.style.setProperty('--kb-span', String(span || group.length));
             const alt = button.querySelector('.kb-alt');
             if (alt) alt.textContent = this.addonAlt(group[0]);
+            this.applyGroupOptions(button,group);
             return button;
+        }
+
+        applyGroupOptions(button,group) {
+            const options = this.keyboard?.keyOptions?.[group[0]];
+            if (options) {
+                button._directOptions = options;
+                const main = button.querySelector('.kb-main, .t9-group');
+                if (main && options.label) main.textContent = options.label;
+                const alt = button.querySelector('.kb-alt, .t9-sup');
+                if (alt && typeof options.altText === 'string') alt.textContent = options.altText;
+                window.FeelimeDirectLayout.applyStyle(button, options.style);
+            }
         }
 
         /** 外挂包为分组键声明的上滑字面（按代表字母索引）。 */
@@ -5105,7 +5169,12 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                     this.touchOrigin = { x: press.x, y: press.y,
                         id: press.id, button };
                 }
-                if (button.dataset.lp === 'repeat') {
+                const customHold = button._directOptions?.hold;
+                if (button._directOptions && (Object.prototype.hasOwnProperty.call(button._directOptions,'hold') || button._directOptions.inheritGestures === false) && customHold?.type !== 'choices') {
+                    holdTimer = setTimeout(() => {
+                        if (!this.swiping) { longFired = true; if (customHold) this.runDirectAction(customHold,{element:button}); }
+                    }, this.holdMs);
+                } else if (button.dataset.lp === 'repeat') {
                     holdTimer = setTimeout(() => { repeatTimer = setInterval(() => button.click(), 75); }, this.holdMs + 40);
                 } else if (button.dataset.lp === 'popup' && button.dataset.key) {
                     holdTimer = setTimeout(() => {
@@ -5127,7 +5196,9 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                         this.traceTouch('popup-base/' + base.id);
                         // T9：长按=数字+字母组全后选（引擎通道）；1 键=
                         // 符号行并收起工具栏；qwerty 维持 accent 备选弹层。
-                        if (this.mode === 't9') {
+                        if (button._directOptions?.hold?.type === 'choices') {
+                            this.openPopup(button,base);
+                        } else if (this.mode === 't9') {
                             // 1 键没有长按态（单击即开符号行，用户定稿）；
                             // 其余数字键长按=数字+字母组全后选浮层。
                             this.openT9HoldPopup(button, base);
@@ -5259,6 +5330,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
         }
 
         cancelTouches() {
+            if (this.directFace) this.directFace.cancel();
             this.traceTouch('cancel-all');
             // v2 共用键面有自己的长按计时与触点表：收窗/失焦必须显式
             // 取消，否则键盘已收、到点仍会提交（codex review P1）。
@@ -5391,6 +5463,23 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                     // 中途会拉起语音浮层）。已激活的语音会话不动——上滑
                     // 撤销是 bindSpaceHold 自己的手势，这里抢了会破坏它。
                     clearTimeout(this.spaceHoldTimer);
+                    if (button?._directOptions && Math.abs(dx) > Math.abs(dy)) {
+                        const mode = button._directOptions.horizontalGesture || (button._directOptions.inheritGestures === false ? 'none' : 'cursor');
+                        if (mode === 'none') return;
+                        if (mode === 'delete') {
+                            if (this.composing) { if (dx<0) this.clearComposing(); return; }
+                            if (dx<0 && !this.editorSensitive && this.deleteGestureSupported()) this.engageDeleteScrub(button,dx,dy,threshold);
+                            return;
+                        }
+                    }
+                    if (button?._directOptions && Math.abs(dy) >= Math.abs(dx)) {
+                        const gesture = dy < 0 ? 'up' : 'down';
+                        if (Object.prototype.hasOwnProperty.call(button._directOptions, gesture)) {
+                            this.runDirectAction(button._directOptions[gesture], {element:button});
+                            return;
+                        }
+                        if (button._directOptions.inheritGestures === false) return;
+                    }
                     // #34 删除键手势四件套的仲裁入口。任何被识别的手势
                     // 先杀 repeat——手指可能仍在键上（elementFromPoint 没
                     // 离开），迟到的 repeat 会多吃已上屏文本；repeat 已在
@@ -5580,26 +5669,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                 // 全选删，再旧回落 selectAll+backspace（法/俄「退格重开
                 // 上一词」的 P1-3 教训仍在回退链注释里）。下=Ctrl+Z。
                 if (!cancelled && origin && this.bsVertical) {
-                    if (this.bsVertical < 0) {
-                        if (typeof Native.deleteBeforeCursor === 'function') {
-                            this.call(() => Native.deleteBeforeCursor(this.token));
-                        } else if (typeof Native.clearEditorText === 'function') {
-                            this.call(() => Native.clearEditorText(this.token));
-                        } else {
-                            this.call(() => Native.editorAction('selectAll', this.token));
-                            this.call(() => Native.backspace(this.token));
-                        }
-                    } else {
-                        // 下滑恢复（验收 2026-11-05）：优先原生快照恢复
-                        // （写回被删内容、光标回删除前位置、无选中态）；
-                        // 旧壳/无快照回落宿主 Ctrl+Z（恢复会带选中）。
-                        if (typeof Native.undoDeleteBeforeCursor === 'function') {
-                            this.call(() => Native.undoDeleteBeforeCursor(this.token));
-                        } else {
-                            this.call(() => Native.keyEvent(BS_UNDO_KEYCODE,
-                                CTRL_META_BITS.Ctrl, this.token));
-                        }
-                    }
+                    this.backspaceVerticalAction(this.bsVertical);
                 }
                 this.bsVertical = 0;
                 this.touchOrigin = null;
@@ -5633,6 +5703,29 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             // 白名单与 native PREEDIT_SCRUB_MODES 同步：T9 数字键横滑是
             // 字母选择的既有手势，白名单外不得抢占。
             return !!this.preeditScrub && PREEDIT_SCRUB_MODES.has(this.mode);
+        }
+
+        backspaceVerticalAction(direction) {
+                    if (direction < 0) {
+                        if (typeof Native.deleteBeforeCursor === 'function') {
+                            this.call(() => Native.deleteBeforeCursor(this.token));
+                        } else if (typeof Native.clearEditorText === 'function') {
+                            this.call(() => Native.clearEditorText(this.token));
+                        } else {
+                            this.call(() => Native.editorAction('selectAll', this.token));
+                            this.call(() => Native.backspace(this.token));
+                        }
+                    } else {
+                        // 下滑恢复（验收 2026-11-05）：优先原生快照恢复
+                        // （写回被删内容、光标回删除前位置、无选中态）；
+                        // 旧壳/无快照回落宿主 Ctrl+Z（恢复会带选中）。
+                        if (typeof Native.undoDeleteBeforeCursor === 'function') {
+                            this.call(() => Native.undoDeleteBeforeCursor(this.token));
+                        } else {
+                            this.call(() => Native.keyEvent(BS_UNDO_KEYCODE,
+                                CTRL_META_BITS.Ctrl, this.token));
+                        }
+                    }
         }
 
         /** 统一派发：组合中走 scrubCursor(gestureId, steps)（native 锁定
@@ -6121,7 +6214,8 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             // 外挂分组键：长按同时给出上滑字面与组内每个字母的大小写
             // （用户裁定 2026-11-22：数字 + 对应字母大小写都要能选）。
             const group = button.dataset.group || '';
-            const chars = [
+            const customItems = button._directOptions?.hold?.type === 'choices' ? button._directOptions.hold.items : null;
+            const chars = customItems ? customItems.map(item => item.text) : [
                 ...this.altCandidates(key).flatMap(char =>
                     /^\p{L}$/u.test(char) && char === char.toLowerCase()
                         ? [char, char.toUpperCase()] : [char]),
@@ -6132,13 +6226,13 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             const popup = document.getElementById('keyPopup');
             const inner = document.getElementById('keyPopupInner');
             inner.replaceChildren();
-            const cells = chars.map(char => {
+            const cells = chars.map((char, index) => {
                 const item = document.createElement('div');
                 item.className = 'kp-item';
                 // Chinese mode prints full-width glyphs for the punct-slot
                 // cells; the commit value stays ASCII and closePopup routes
                 // it through the engine so the printed glyph is what lands.
-                const glyph = this.chineseSymMode() && (char === ',' || char === '.')
+                const glyph = customItems ? customItems[index].label : this.chineseSymMode() && (char === ',' || char === '.')
                     ? (char === ',' ? '，' : '。')
                     : char;
                 item.textContent = glyph;
@@ -6169,7 +6263,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                     : rowKeys[rowKeys.length - 1] === button ? cells[cells.length - 1] : null) : null;
             const selected = edge || cells.find(cell => cell.char === anchor) || cells[0];
             selected.item.classList.add('sel');
-            this.popup = { key, cells, selected, cancelled: false,
+            this.popup = { key, cells, selected, cancelled: false, directChoice: !!customItems,
                 openedAt: Date.now() }; // 长按浮层取证：见另一赋值点注释
             // qwerty accent 弹层与 T9 三行弹层同一套相对跟手（用户定稿）：
             // 高亮跟随手指位移，不要求手先滑上浮层。
@@ -6327,6 +6421,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             popupEl.style.width = '';
             this.showPopupCancelTip(false);
             if (cancel || popup?.cancelled) return;
+            if (popup?.directChoice) { if (popup.selected) this.runDirectAction({type:'text',text:popup.selected.char}); return; }
             // T9 弹层：literal 格（字母大小写 + 中行符号 + 数字格）直上屏，
             // 原样落（数字格也字面落 editor——issue #62）。拼音里确认字母
             // 由滑动手势承担，不经弹层。
@@ -6474,7 +6569,8 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                 if (!main) return;
                 // 分组键显示整组字母（QW）；单键仍是代表码的大小写形态。
                 const glyph = button.dataset.group || key;
-                main.textContent = (chinese || upper) ? glyph.toUpperCase() : glyph;
+                main.textContent = button._directOptions && Object.prototype.hasOwnProperty.call(button._directOptions,'label')
+                    ? button._directOptions.label : ((chinese || upper) ? glyph.toUpperCase() : glyph);
             });
             // The slot's main glyph is ，(what a tap commits
             // via the punctuator) and the alt previews the flick-up 。.
@@ -6510,6 +6606,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
         }
 
         updateToggleLabels() {
+            if (this.directFace?.refreshFaces) this.directFace.refreshFaces();
             // The toggle carries mode shorthands - current big, the
             // quick-pair partner small in the lower-right corner.
             // The small label previews the target from the saved pair.

@@ -2,9 +2,12 @@
   "skills": [
     {
       "name": "direct-keyboard",
-      "description": "为直出键盘设计文字、字母、数字、符号、短语、emoji 或自定义手势；也适用于拼音布局中混排的动作键。",
+      "description": "设计直出及混排动作键的绑定、继承手势和每键外观，包括字体、色彩、图标与动态切换键面。",
       "files": [
         "SKILL.md",
+        "references/appearance.md",
+        "references/commands.md",
+        "references/gestures.md",
         "references/layout.md"
       ]
     },

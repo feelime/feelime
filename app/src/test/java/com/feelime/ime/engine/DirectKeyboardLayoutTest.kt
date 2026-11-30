@@ -24,6 +24,31 @@ class DirectKeyboardLayoutTest {
         )
 
     @Test
+    fun preservesSafeAppearanceAndExplicitGestureOptOut() {
+        val styled = key().put("style",JSONObject().put("fontSize",14).put("fontFamily","monospace")
+            .put("color",JSONObject().put("light","#123456").put("dark","#ABCDEF")))
+            .put("inheritGestures",false).put("horizontalGesture","none").put("icon","backspace")
+        val normalized=DirectKeyboardLayout.validate(layout(styled)).getJSONObject(0).getJSONArray("keys").getJSONObject(0)
+        assertEquals(false,normalized.getBoolean("inheritGestures"))
+        assertEquals("#abcdef",normalized.getJSONObject("style").getJSONObject("color").getString("dark"))
+        assertThrows(AddonException::class.java) { DirectKeyboardLayout.validate(layout(key().put("style",JSONObject().put("backgroundColor","url(http://example.com)")))) }
+        assertThrows(AddonException::class.java) { DirectKeyboardLayout.validate(layout(key().put("style",JSONObject().put("fontSize",2)))) }
+    }
+
+    @Test
+    fun acceptsExistingCustomKeyOperationsButRejectsExecutablePayloads() {
+        val action=JSONObject().put("type","sequence").put("steps",JSONArray()
+            .put(JSONObject().put("text","hello"))
+            .put(JSONObject().put("combo",JSONArray().put("Ctrl").put("C")))
+            .put(JSONObject().put("panel","clipboard")))
+        DirectKeyboardLayout.validate(layout(key().put("hold",action)))
+        for (uri in listOf("javascript:alert(1)","file:///tmp/a")) {
+            val bad=JSONObject().put("type","sequence").put("steps",JSONArray().put(JSONObject().put("open",uri)))
+            assertThrows(AddonException::class.java) { DirectKeyboardLayout.validate(layout(key().put("hold",bad))) }
+        }
+    }
+
+    @Test
     fun acceptsStarterShapeAndDefaultsWidth() {
         val rows = DirectKeyboardLayout.validate(layout(key()))
         val key = rows.getJSONObject(0).getJSONArray("keys").getJSONObject(0)

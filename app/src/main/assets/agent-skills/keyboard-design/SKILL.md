@@ -13,7 +13,7 @@ description: 设计、重排或调整 Feelime 键盘；查标准角标、ABCD/QW
 - 用户要 ABCD、首行数字、后两行常用符号且授权自行安排：读取 [字母表直出例子](references/alphabet-direct.json)。它是有效布局的参考，不覆盖用户另有要求的键与绑定。
 - 当前类型为 direct：读取 `direct-keyboard/SKILL.md`；全拼、双拼、T9：读取 `engine-keyboard/SKILL.md`，再按需要读各自的 layout 参考。
 - 起点由 `get_template(kind)` 返回：blank/qwerty 是直出；pinyin26/pinyin14/t9 是全拼类；dp26/dp14 是双拼。返回的是实际代码生成并校验的布局。
-- `get_template` 不会改变当前草稿。“qwerty 直出模板”和“内置英文标准键盘”不同：前者是点按小写、上滑大写的简单起点，数字/符号角标应查询上述内置参考。
+- `get_template` 不会改变当前草稿。qwerty 直出模板现在沿用真实标准角标：点按小写、上滑数字/符号、下滑大写；标准数据由同一生成器提供。
 - 可修改范围与界面行为见 [能力边界](references/capabilities.md)。这些资料不需要用户额外提供。
 
 ## 实施
