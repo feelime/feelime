@@ -41,7 +41,7 @@
 
   <main>
     <section class="card" id="sec-ime" aria-labelledby="imeTitle">
-      <details id="imeDetails" open><summary class="ime-overview"><div class="section-heading">
+      <details id="imeDetails"><summary class="ime-overview"><div class="section-heading">
         <h2 id="imeTitle" data-i18n="ime.title">输入法状态</h2>
         <span class="eyebrow" data-i18n="status.title">状态</span>
       </div><span class="ime-overview-status" id="imeOverviewStatus"></span></summary>
@@ -1701,6 +1701,17 @@
           <button class="btn primary" id="ckApply" type="button" data-i18n="ck.apply">确定</button>
         </div>
       </div>
+    </div>
+<div id="settingsOverlay" class="settings-overlay" hidden>
+  <div id="settingsOverlayMask" class="settings-overlay-mask"></div>
+  <section id="settingsDialog" class="settings-dialog" role="dialog" aria-modal="true" aria-labelledby="settingsDialogTitle">
+    <div class="settings-dialog-head"><h2 id="settingsDialogTitle"></h2><button id="settingsDialogClose" type="button" class="settings-dialog-close" aria-label="关闭">×</button></div>
+    <p id="settingsDialogText" class="settings-dialog-text" hidden></p>
+    <input id="settingsChoiceFilter" type="search" autocomplete="off" hidden>
+    <div id="settingsChoices" class="settings-choices" role="listbox" aria-labelledby="settingsDialogTitle" hidden></div>
+    <div id="settingsConfirmActions" class="actions" hidden><button id="settingsConfirmCancel" type="button" class="btn"></button><button id="settingsConfirmGo" type="button" class="btn primary"></button></div>
+  </section>
+</div>
 <script>window.__feelimeES = 0;</script>
 <script src="dp-data.js"></script>
 <script src="settings.js"></script>

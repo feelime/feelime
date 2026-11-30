@@ -490,6 +490,12 @@ class SetupActivity : AppCompatActivity() {
         updateSetupLaunchMarker(intent)
         takeSetupTarget(intent)
         onBackPressedDispatcher.addCallback(this) {
+            if (bridge.settingsOverlayOpen) {
+                bridge.settingsOverlayOpen = false
+                bridge.evaluate("window.FeelimeSettings && window.FeelimeSettings.backPressed()")
+                return@addCallback
+            }
+
             // 定制按键编辑态/脏态（2026-10-04 用户裁定）：BACK 先问页面——
             // 弹确认框（放弃编辑/继续、丢弃/留下），用户选择由页面收口，
             // 本次 BACK 不翻页不退出。必须同页才转（review P1-2）：字段由

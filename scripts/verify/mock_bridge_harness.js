@@ -128,6 +128,12 @@ class FakeElement {
         this.parentNode = null;
         this.attributes = {};
         this.dataset = {};
+        if (this.tagName === 'OPTION') {
+            Object.defineProperty(this, 'value', {
+                get: () => this.attributes.value ?? this.textContent,
+                set: value => { this.attributes.value = String(value); },
+            });
+        }
         this.classList = new ClassList(this);
         // 文本控件的选区能力（#85 手势直连用；真实 DOM 上 INPUT/
         // TEXTAREA 原生支持，数字等特殊型 selectionStart 为 null——
@@ -421,6 +427,10 @@ class FakeElement {
         this.listeners = this.listeners.filter(
             l => !(l.type === type && l.handler === handler),
         );
+    }
+    dispatchEvent(event) {
+        const result = fakeDispatch(this, event.type, 0, 0, event);
+        return !result.defaultPrevented;
     }
     click() {
         // Real browsers dispatch click through the full capture/bubble path

@@ -1510,6 +1510,7 @@ class SettingsBridge(
     /** Page readiness ping → pushes the first full state. */
     @JavascriptInterface
     fun ready(token: String) = guarded(token) {
+        settingsOverlayOpen = false
         pushState()
         maybeAutoCheck()
         host.onSettingsPageReady()
@@ -3738,6 +3739,13 @@ class SettingsBridge(
     /** 定制按键编辑态/脏态（2026-10-04 用户裁定）：BACK 键在这两个态下
      *  不直接翻页——壳侧转给页面弹确认框（放弃编辑/继续、丢弃/留下），
      *  用户选择由页面自行收口。变化点即时上报，离开页面自然回落 false。 */
+    @Volatile var settingsOverlayOpen: Boolean = false
+
+    @JavascriptInterface
+    fun reportSettingsOverlay(open: Boolean, token: String) = guarded(token) {
+        settingsOverlayOpen = open
+    }
+
     @Volatile var ckEditing: Boolean = false
     @Volatile var ckDirty: Boolean = false
 

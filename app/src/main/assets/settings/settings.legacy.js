@@ -2318,6 +2318,7 @@ window.FeelimeSettings = {
    *  级返回），不经此路。 */
   backPressed() {
     var _a;
+    if (dismissSettingsOverlay()) return;
     const openWebdav = document.querySelector(
       "#webdavBackupModal:not([hidden]), #webdavRestoreModal:not([hidden])"
     );
@@ -2493,6 +2494,7 @@ let currentPage = "home";
 const pageScrolls = {};
 function showPage(name) {
   var _a;
+  dismissSettingsOverlay(false);
   if (typeof cancelStripDrag === "function") cancelStripDrag();
   if (!PAGES.includes(name)) return;
   const CK_FAMILY = ["customkeys", "cksymbol", "cklang", "ckt9strip", "ckstrokestrip", "ckinkstrip", "cknumpadstrip"];
@@ -2732,6 +2734,7 @@ function render(state) {
   renderFlypy(state);
   renderUpdate(state);
   renderAbout(state);
+  refreshSettingsSelects();
 }
 __name(render, "render");
 function renderLandscape(state) {
@@ -3156,11 +3159,11 @@ __name(renderDpKeymap, "renderDpKeymap");
 function renderIme(state) {
   const ime = state.ime || {};
   const details = $("imeDetails");
-  if (details && details.dataset.initialized !== "1") {
-    details.open = !(ime.enabled && ime.isDefault);
-    details.dataset.initialized = "1";
+  if (details && typeof ime.enabled === "boolean" && typeof ime.isDefault === "boolean") {
+    const ready = String(ime.enabled && ime.isDefault);
+    if (details.dataset.ready !== ready) details.open = ready !== "true";
+    details.dataset.ready = ready;
   }
-  if (details && (!ime.enabled || !ime.isDefault)) details.open = true;
   if ($("imeOverviewStatus")) $("imeOverviewStatus").textContent = ime.enabled && ime.isDefault ? uiLocale === "en" ? "Ready" : "\u5DF2\u5C31\u7EEA" : uiLocale === "en" ? "Setup needed" : "\u9700\u8981\u8BBE\u7F6E";
   setLed("imeEnabledRow", !!ime.enabled);
   setLed("imeDefaultRow", !!ime.isDefault);
@@ -6572,7 +6575,7 @@ function ckBuildAction(holder, target) {
     const help = document.createElement("button");
     help.type = "button";
     help.className = "ck-help";
-    help.textContent = "?";
+    help.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 0 1 5 0c0 2-2.5 2-2.5 4m0 3h.01"/></svg>';
     help.setAttribute("aria-label", t("ck.help.aria"));
     const helpCard = document.createElement("div");
     helpCard.className = "ck-help-card";
@@ -7051,10 +7054,10 @@ for (const cfg of STRIP_KINDS) {
       setNote("ckSaveNote", t("ck.t9.sameAsDefault"));
       return;
     }
-    if (window.confirm(t("ck.t9.resetConfirm"))) {
+    confirmSettingsAction(t("ck.t9.resetConfirm"), reset, () => {
       if (commitStrip(kind, cfg.def.slice())) renderStripList(kind);
       setNote("ckSaveNote", t("ck.lang.resetDone"));
-    }
+    });
   });
 }
 let stripDrag = null;
@@ -7346,6 +7349,289 @@ document.querySelectorAll("[data-target]").forEach((entry) => {
   entry.addEventListener("click", () => showPage(entry.dataset.target));
 });
 window.addEventListener("hashchange", applyLocationHash);
+const settingsSelects = /* @__PURE__ */ new Map();
+let settingsSelectSerial = 0;
+let settingsOverlay = null;
+const settingsOverlayHost = $("settingsOverlay");
+const settingsDialog = $("settingsDialog");
+const settingsChoices = $("settingsChoices");
+const settingsFilter = $("settingsChoiceFilter");
+function dismissSettingsOverlay(restoreFocus = true) {
+  if (!settingsOverlay) return false;
+  const previous = settingsOverlay;
+  settingsOverlay = null;
+  settingsOverlayHost.hidden = true;
+  document.documentElement.classList.remove("settings-overlay-open");
+  previous.trigger.setAttribute("aria-expanded", "false");
+  call("reportSettingsOverlay", false);
+  if (restoreFocus && previous.trigger.isConnected && !previous.trigger.disabled) previous.trigger.focus();
+  return true;
+}
+__name(dismissSettingsOverlay, "dismissSettingsOverlay");
+function prepareSettingsOverlay(kind, trigger, title) {
+  dismissSettingsOverlay(false);
+  if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  settingsOverlay = { kind, trigger };
+  settingsOverlayHost.hidden = false;
+  document.documentElement.classList.add("settings-overlay-open");
+  settingsOverlayHost.className = "settings-overlay " + kind + "-overlay";
+  settingsDialog.style.top = "";
+  settingsDialog.style.left = "";
+  settingsDialog.setAttribute("role", kind === "help" ? "tooltip" : "dialog");
+  settingsDialog.setAttribute("aria-modal", kind === "help" ? "false" : "true");
+  $("settingsDialogTitle").textContent = title;
+  $("settingsDialogClose").setAttribute("aria-label", uiLocale === "en" ? "Close" : "\u5173\u95ED");
+  $("settingsDialogText").hidden = kind === "select";
+  $("settingsChoiceFilter").hidden = true;
+  settingsChoices.hidden = kind !== "select";
+  $("settingsConfirmActions").hidden = kind !== "confirm";
+  trigger.setAttribute("aria-expanded", "true");
+  call("reportSettingsOverlay", true);
+}
+__name(prepareSettingsOverlay, "prepareSettingsOverlay");
+function settingsChoiceTitle(select) {
+  const row = select.closest(".row");
+  const label = row && row.querySelector(".row-label");
+  const heading = label && (label.querySelector("[data-i18n]") || label.querySelector("span") || label);
+  return select.getAttribute("aria-label") || heading && heading.textContent || (uiLocale === "en" ? "Choose an option" : "\u9009\u62E9\u9009\u9879");
+}
+__name(settingsChoiceTitle, "settingsChoiceTitle");
+function openSettingsSelect(select) {
+  if (select.disabled) return;
+  const control = settingsSelects.get(select);
+  if (!control) return;
+  prepareSettingsOverlay("select", control.button, settingsChoiceTitle(select));
+  settingsOverlay.select = select;
+  settingsFilter.value = "";
+  settingsFilter.placeholder = uiLocale === "en" ? "Find an option" : "\u641C\u7D22\u9009\u9879";
+  settingsFilter.setAttribute("aria-label", settingsFilter.placeholder);
+  settingsFilter.hidden = select.querySelectorAll("option").length < 9;
+  renderSettingsChoices();
+  const selected = settingsChoices.querySelector('[aria-selected="true"]') || settingsChoices.querySelector("button:not([disabled])");
+  if (selected) {
+    selected.focus();
+    if (selected.scrollIntoView) selected.scrollIntoView({ block: "nearest" });
+  } else $("settingsDialogClose").focus();
+}
+__name(openSettingsSelect, "openSettingsSelect");
+function renderSettingsChoices() {
+  if (!settingsOverlay || settingsOverlay.kind !== "select") return;
+  const select = settingsOverlay.select;
+  settingsChoices.textContent = "";
+  const filter = settingsFilter.value.trim().toLocaleLowerCase();
+  let previousGroup = null;
+  [...select.querySelectorAll("option")].forEach((option) => {
+    if (option.hidden) return;
+    const text = option.label || option.textContent;
+    const group = option.parentElement && option.parentElement.tagName === "OPTGROUP" ? option.parentElement : null;
+    if (filter && !(text + " " + (group ? group.label : "")).toLocaleLowerCase().includes(filter)) return;
+    if (group && group !== previousGroup) {
+      const heading = document.createElement("div");
+      heading.className = "settings-option-group";
+      heading.textContent = group.label;
+      settingsChoices.append(heading);
+    }
+    previousGroup = group;
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "settings-option";
+    button.dataset.value = option.value;
+    button.setAttribute("role", "option");
+    button.setAttribute("aria-selected", String(option.value === select.value));
+    button.disabled = option.disabled || !!(group && group.disabled);
+    const label = document.createElement("span");
+    label.textContent = text;
+    const tick = document.createElement("span");
+    tick.className = "settings-option-check";
+    tick.setAttribute("aria-hidden", "true");
+    tick.textContent = option.value === select.value ? "\u2713" : "";
+    button.append(label, tick);
+    button.addEventListener("click", () => {
+      if (select.disabled || button.disabled || !select.isConnected) {
+        dismissSettingsOverlay();
+        return;
+      }
+      const changed = select.value !== option.value;
+      select.value = option.value;
+      dismissSettingsOverlay();
+      if (changed) select.dispatchEvent(new Event("change", { bubbles: true }));
+      refreshSettingsSelects();
+    });
+    settingsChoices.append(button);
+  });
+  if (!settingsChoices.children.length) {
+    const empty = document.createElement("p");
+    empty.className = "hint";
+    empty.textContent = uiLocale === "en" ? "No matching options" : "\u6CA1\u6709\u5339\u914D\u7684\u9009\u9879";
+    settingsChoices.append(empty);
+  }
+}
+__name(renderSettingsChoices, "renderSettingsChoices");
+function refreshSettingsSelects() {
+  document.querySelectorAll('input[type="range"]').forEach((input) => {
+    const min = Number(input.min || 0), max = Number(input.max || 100);
+    const percent = max > min ? Math.max(0, Math.min(100, (Number(input.value) - min) * 100 / (max - min))) : 0;
+    input.style.setProperty("--range-progress", percent + "%");
+  });
+  document.querySelectorAll(".help-icon").forEach((button) => {
+    button.setAttribute("aria-label", button.__settingsHelpTitle.textContent + (uiLocale === "en" ? " help" : "\u8BF4\u660E"));
+  });
+  [...settingsSelects].forEach(([select]) => {
+    if (!select.isConnected) settingsSelects.delete(select);
+  });
+  document.querySelectorAll("select").forEach((select) => {
+    if (settingsSelects.has(select)) return;
+    const wrapper = document.createElement("span");
+    wrapper.className = "select-control" + (select.classList.contains("ck-input") ? " select-control-wide" : "") + (select.classList.contains("ck-row2-ctl") ? " ck-row2-ctl" : "");
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "select-trigger";
+    button.id = (select.id || "settingsSelect" + ++settingsSelectSerial) + "Control";
+    button.setAttribute("role", "combobox");
+    button.setAttribute("aria-haspopup", "listbox");
+    button.setAttribute("aria-controls", "settingsChoices");
+    button.setAttribute("aria-expanded", "false");
+    const label = document.createElement("span");
+    label.className = "select-value";
+    const arrow = document.createElement("span");
+    arrow.className = "select-arrow";
+    arrow.setAttribute("aria-hidden", "true");
+    arrow.innerHTML = '<svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m5 8 5 5 5-5"/></svg>';
+    button.append(label, arrow);
+    const parent = select.parentNode;
+    parent.insertBefore(wrapper, select);
+    wrapper.append(select, button);
+    select.classList.add("custom-select-source");
+    select.tabIndex = -1;
+    select.setAttribute("aria-hidden", "true");
+    select.dataset.customControlId = button.id;
+    button.addEventListener("click", () => openSettingsSelect(select));
+    button.addEventListener("keydown", (event) => {
+      if (["ArrowDown", "ArrowUp"].includes(event.key)) {
+        event.preventDefault();
+        openSettingsSelect(select);
+      }
+    });
+    select.addEventListener("change", refreshSettingsSelects);
+    settingsSelects.set(select, { wrapper, button, label });
+    document.querySelectorAll("label[for]").forEach((item) => {
+      if (item.htmlFor === select.id && select.id) item.htmlFor = button.id;
+    });
+  });
+  settingsSelects.forEach((control, select) => {
+    const option = [...select.querySelectorAll("option")].find((item) => item.value === select.value);
+    const text = option ? option.label || option.textContent : "\u2014";
+    if (control.label.textContent !== text) control.label.textContent = text;
+    control.button.disabled = select.disabled;
+    control.wrapper.hidden = select.hidden;
+    control.button.setAttribute("aria-label", settingsChoiceTitle(select) + ": " + text);
+  });
+  if (settingsOverlay && settingsOverlay.kind === "select" && (!settingsOverlay.select.isConnected || settingsOverlay.select.disabled || settingsOverlay.select.hidden)) dismissSettingsOverlay();
+}
+__name(refreshSettingsSelects, "refreshSettingsSelects");
+function decorateSettingsHints() {
+  const fullLine = ["uiLanguage", "toastMs", "kbHeight", "stripPeriod", "numItn", "asrIdleUnload", "hotwordsEnabled", "quickSwitchPolicy"];
+  document.querySelectorAll(".row-label small").forEach((copy) => {
+    const label = copy.parentElement;
+    const row = label.closest(".row");
+    if (!row || label.dataset.hintDecorated) return;
+    label.dataset.hintDecorated = "1";
+    if (fullLine.some((id) => row.querySelector("#" + id))) {
+      copy.classList.add("row-description");
+      row.classList.add("row-with-description");
+      row.append(copy);
+      if (row.querySelector("#toastMs, #kbHeight")) row.classList.add("row-slider");
+      return;
+    }
+    copy.hidden = true;
+    const title = label.querySelector("span") || label;
+    const help = document.createElement("button");
+    help.type = "button";
+    help.className = "help-icon";
+    help.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 0 1 5 0c0 2-2.5 2-2.5 4m0 3h.01"/></svg>';
+    help.__settingsHelpTitle = title;
+    help.setAttribute("aria-expanded", "false");
+    help.setAttribute("aria-label", (title.textContent || "") + (uiLocale === "en" ? " help" : "\u8BF4\u660E"));
+    help.addEventListener("click", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      const heading = title === label ? label.firstChild.textContent : title.textContent.replace(/\?$/, "");
+      prepareSettingsOverlay("help", help, heading);
+      $("settingsDialogText").textContent = copy.textContent;
+      const rect = help.getBoundingClientRect();
+      const width = Math.min(340, window.innerWidth - 24);
+      settingsDialog.style.left = Math.max(12, Math.min(rect.left, window.innerWidth - width - 12)) + "px";
+      const height = settingsDialog.getBoundingClientRect().height;
+      settingsDialog.style.top = Math.max(30, Math.min(rect.bottom + 8, window.innerHeight - height - 16)) + "px";
+      $("settingsDialogClose").focus();
+    });
+    const head = document.createElement("span");
+    head.className = "row-title-line";
+    if (title !== label) {
+      label.insertBefore(head, title);
+      head.append(title, help);
+    } else label.append(help);
+  });
+}
+__name(decorateSettingsHints, "decorateSettingsHints");
+function confirmSettingsAction(message, trigger, action) {
+  prepareSettingsOverlay("confirm", trigger, uiLocale === "en" ? "Confirm reset" : "\u786E\u8BA4\u6062\u590D\u9ED8\u8BA4");
+  $("settingsDialogText").textContent = message;
+  $("settingsConfirmGo").textContent = uiLocale === "en" ? "Reset" : "\u6062\u590D\u9ED8\u8BA4";
+  $("settingsConfirmCancel").textContent = uiLocale === "en" ? "Cancel" : "\u53D6\u6D88";
+  settingsOverlay.action = action;
+  $("settingsConfirmCancel").focus();
+}
+__name(confirmSettingsAction, "confirmSettingsAction");
+$("settingsDialogClose").addEventListener("click", () => dismissSettingsOverlay());
+$("settingsOverlayMask").addEventListener("click", () => dismissSettingsOverlay());
+$("settingsConfirmCancel").addEventListener("click", () => dismissSettingsOverlay());
+$("settingsConfirmGo").addEventListener("click", () => {
+  const action = settingsOverlay && settingsOverlay.action;
+  dismissSettingsOverlay();
+  if (action) action();
+});
+settingsFilter.addEventListener("input", renderSettingsChoices);
+settingsOverlayHost.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") {
+    event.preventDefault();
+    dismissSettingsOverlay();
+    return;
+  }
+  if (["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key) && document.activeElement !== settingsFilter) {
+    const options = [...settingsChoices.querySelectorAll("button:not([disabled])")];
+    if (!options.length) return;
+    event.preventDefault();
+    const index = options.indexOf(document.activeElement);
+    const next = event.key === "Home" ? 0 : event.key === "End" ? options.length - 1 : (index + (event.key === "ArrowUp" ? -1 : 1) + options.length) % options.length;
+    options[next].focus();
+  }
+  if (event.key === "Tab") {
+    const controls = [...settingsDialog.querySelectorAll("button,input")].filter((el) => !el.disabled && !el.hidden && el.getBoundingClientRect().height > 0);
+    if (!controls.length) return;
+    const first = controls[0], last = controls[controls.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  }
+});
+document.addEventListener("input", (event) => {
+  if (event.target && event.target.type === "range") {
+    const input = event.target, min = Number(input.min || 0), max = Number(input.max || 100);
+    input.style.setProperty("--range-progress", (max > min ? (Number(input.value) - min) * 100 / (max - min) : 0) + "%");
+  }
+});
+decorateSettingsHints();
+refreshSettingsSelects();
+if (typeof MutationObserver === "function") {
+  new MutationObserver((records) => {
+    if (records.some((record) => record.target.tagName === "SELECT" || record.target.closest && record.target.closest("select") || [...record.addedNodes, ...record.removedNodes].some((node) => node.nodeType === 1 && (node.tagName === "SELECT" || node.querySelector("select"))))) refreshSettingsSelects();
+  }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["disabled", "hidden", "label", "selected"] });
+}
 applyLocationHash();
 document.querySelectorAll("[data-back]").forEach((back) => {
   back.addEventListener("click", () => showPage(back.dataset.back || "home"));

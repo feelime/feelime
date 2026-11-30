@@ -368,7 +368,8 @@ def switch_mode_real(title):
 
 def settings_payload(selector):
     expression = (
-        "(() => { const el = document.querySelector(" + _quoted(selector) + ");"
+        "(() => { let el = document.querySelector(" + _quoted(selector) + ");"
+        " if (el && el.dataset.customControlId) el = document.getElementById(el.dataset.customControlId);"
         " if (!el || el.hidden) return null; const r = el.getBoundingClientRect();"
         " return {left:r.left, top:r.top, width:r.width, height:r.height,"
         " innerWidth:window.innerWidth, innerHeight:window.innerHeight,"
@@ -468,7 +469,8 @@ def _hit_test_ok(selector):
     # click 静默丢失（c626128 新增三入口把 #ckSymbolEntry 推过 main 底界
     # 才暴露）。tap 前用 elementFromPoint 自证中心真在目标子树上。
     expression = (
-        "(() => { const el = document.querySelector(" + _quoted(selector) + ");"
+        "(() => { let el = document.querySelector(" + _quoted(selector) + ");"
+        " if (el && el.dataset.customControlId) el = document.getElementById(el.dataset.customControlId);"
         " if (!el) return false; const r = el.getBoundingClientRect();"
         " if (r.width <= 0 || r.height <= 0) return false;"
         " const hit = document.elementFromPoint(r.left + r.width / 2,"
@@ -541,7 +543,8 @@ def settings_tap(selector, wait=0.7, scroll=True):
         # SyntaxError，「同一 JS 回合精确滚动」从未生效，全靠下面的物理
         # swipe 兜底活着；#60 的 body padding 变化后连兜底也滚不到位，
         # settings_tap 开始大面失败。非插值段一律用单花括号。
-        moved = sev(f"(() => {{ try {{ const el = document.querySelector(" + _quoted(selector) + ");"
+        moved = sev(f"(() => {{ try {{ let el = document.querySelector(" + _quoted(selector) + ");"
+            " if (el && el.dataset.customControlId) el = document.getElementById(el.dataset.customControlId);"
             " if (!el) return null;"
             " const se = document.scrollingElement || document.documentElement;"
             " se.scrollTop = el.getBoundingClientRect().top + se.scrollTop - 80;"
@@ -572,7 +575,10 @@ def settings_tap(selector, wait=0.7, scroll=True):
 
 
 def pick_select_option(selector, option_text, wait=1.0, expect_value=None):
-    """Real-tap a settings <select>, then pick the option in the system dialog.
+    """Real-tap a page choice and verify its backing value.
+
+    Current settings use the page-owned option panel. The legacy path below
+    remains available when validating a historical APK.
 
     WebView select dialogs are native UI - the options are visible in the
     a11y dump and tappable like any other dialog row.  option_text accepts a
@@ -585,6 +591,24 @@ def pick_select_option(selector, option_text, wait=1.0, expect_value=None):
     every tap is verified over DevTools: the value must actually change,
     otherwise the next candidate (or a reopened dialog) gets the next try.
     """
+    custom = sev("document.querySelector(" + _quoted(selector) + ")?.dataset.customControlId")
+    if custom:
+        if not settings_tap("#" + custom, wait=0.3):
+            return False
+        wanted = [option_text] if isinstance(option_text, str) else list(option_text)
+        target = sev("(() => { const options = [...document.querySelectorAll('#settingsChoices .settings-option')];"
+                     " const wanted = " + json.dumps(wanted) + "; const value = " + json.dumps(expect_value) + ";"
+                     " const el = options.find(el => value !== null ? el.dataset.value === String(value) : wanted.includes(el.querySelector('span').textContent.trim()));"
+                     " return el ? el.dataset.value : null; })()")
+        if target is None:
+            d.shell("input keyevent KEYCODE_BACK")
+            return False
+        option_selector = '#settingsChoices .settings-option[data-value=' + json.dumps(str(target)) + ']'
+        # settings_tap scrolls the nearest container and injects physical taps.
+        if not settings_tap(option_selector, wait=wait):
+            d.shell("input keyevent KEYCODE_BACK")
+            return False
+        return sev("document.querySelector(" + _quoted(selector) + ")?.value") == target
     wanted = [option_text] if isinstance(option_text, str) else list(option_text)
     if not settings_tap(selector, wait=wait):
         return False

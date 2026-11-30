@@ -134,6 +134,7 @@ class MockSettingsNative {
     // /R8: page reporting (BACK returns home first) + about-page
     // one-tap copy.
     reportPage(...a) { this._rec('reportPage', a); }
+    reportSettingsOverlay(...a) { this._rec('reportSettingsOverlay', a); }
     reportCkState(...a) { this._rec('reportCkState', a); }
     setThemeMode(...a) { this._rec('setThemeMode', a); }
     setThemePreset(...a) { this._rec('setThemePreset', a); }
@@ -188,6 +189,7 @@ class SettingsWorld {
             Native: this.native,
             localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
             JSON, Math, Object, Array, String, Number, Boolean, Promise, Date,
+            Event: class { constructor(type, options = {}) { this.type = type; Object.assign(this, options); } },
             // Keep this suite deterministic even when Node runs under an
             // English host locale; the production fallback is navigator.language.
             navigator: { language: 'zh-CN' },
@@ -266,6 +268,65 @@ const BASE_STATE = {
 };
 
 // ------------------------------------------------------------------- tests
+
+test('IME readiness arriving after initial state collapses status and preserves manual expansion', () => {
+    const world = new SettingsWorld();
+    world.push({ ...BASE_STATE, ime: {enabled: false, isDefault: false} });
+    assert(world.$('imeDetails').open, 'setup actions are visible');
+    world.push({ ...BASE_STATE, ime: {enabled: true, isDefault: true} });
+    assert(!world.$('imeDetails').open, 'ready transition collapses status');
+    world.$('imeDetails').open = true;
+    world.push({ ...BASE_STATE, ime: {enabled: true, isDefault: true} });
+    assert(world.$('imeDetails').open, 'stable ready state preserves manual expansion');
+});
+
+test('page-owned choices update the existing bridge once and Back closes the list first', () => {
+    const world = new SettingsWorld();
+    world.push({ ...BASE_STATE });
+    assert(world.$('uiLanguage').classList.contains('custom-select-source'), 'native select is suppressed');
+    assert(!world.$('settingsOverlay').closest('.ck-modal'), 'overlay is outside hidden editor modals');
+    world.$('uiLanguageControl').click();
+    assert(!world.$('settingsOverlay').hidden, 'picker opens');
+    const option = [...world.doc.querySelectorAll('#settingsChoices .settings-option')].find(el => el.dataset.value === 'en');
+    assert(option, 'English option exists in page list');
+    option.click();
+    equal(world.$('uiLanguage').value, 'en', 'backing value follows choice');
+    equal(world.native.of('setUiLanguage').length, 1, 'one persistence call');
+    equal(world.lastCall('setUiLanguage').args, ['en', world.token], 'existing token protocol');
+    assert(world.$('settingsOverlay').hidden, 'picker closes after selection');
+    world.$('uiLanguageControl').click();
+    world.FeelimeSettings().backPressed();
+    assert(world.$('settingsOverlay').hidden, 'Back consumes picker');
+    equal(world.lastCall('reportSettingsOverlay').args, [false, world.token], 'native Back gate clears');
+});
+
+test('generated choice controls track disabled state, conditional visibility and option changes', () => {
+    const world = new SettingsWorld();
+    const select = world.doc.createElement('select'); select.id = 'dynamicChoice';
+    const option = world.doc.createElement('option'); option.value = 'a'; option.textContent = 'Alpha';
+    select.append(option); select.value = 'a'; world.doc.body.append(select);
+    world.sandbox.refreshSettingsSelects();
+    assert(world.$('dynamicChoiceControl').textContent.includes('Alpha'), 'dynamic editor choice is enhanced');
+    select.disabled = true; select.hidden = true; world.sandbox.refreshSettingsSelects();
+    assert(world.$('dynamicChoiceControl').disabled, 'disabled is mirrored');
+    assert(world.$('dynamicChoiceControl').parentElement.hidden, 'conditional field stays hidden');
+    select.disabled = false; select.hidden = false; option.textContent = 'Renamed'; world.sandbox.refreshSettingsSelects();
+    assert(world.$('dynamicChoiceControl').textContent.includes('Renamed'), 'new option label is mirrored');
+});
+
+test('important descriptions span their row and help survives translation without entering search labels', () => {
+    const world = new SettingsWorld(); world.push({...BASE_STATE});
+    assert(world.$('toastMs').closest('.row').querySelector('.row-description'), 'toast explanation is full width');
+    assert(world.$('kbHeight').closest('.row').querySelector('.row-description'), 'height explanation is full width');
+    const help = world.doc.querySelector('.help-icon'); help.click();
+    assert(!world.$('settingsDialogText').hidden, 'help copy is in page tooltip');
+    world.FeelimeSettings().backPressed();
+    world.push({...BASE_STATE, uiLanguage: 'en', uiLocale: 'en'});
+    assert(help.isConnected, 'locale refresh preserves the help button');
+    help.click();
+    assert(world.$('settingsDialogText').textContent, 'translated help still opens');
+});
+
 
 test('hello handshake calls ready() with the page token exactly once', () => {
     const world = new SettingsWorld();
@@ -1054,7 +1115,7 @@ test('one-handed pad select mirrors state and routes setOneHandPad', () => {
     world.native.calls.length = 0;
     const sel = world.$('oneHandPad');
     const change = sel.listeners.filter(l => l.type === 'change');
-    assert(change.length === 1, '#oneHandPad has a change listener');
+    assert(change.length >= 1, '#oneHandPad has a change listener');
     change[0].handler({ target: { value: '35' } });
     equal(world.lastCall('setOneHandPad').args, [35, world.token],
         'change routes the pad tier with token');
@@ -3985,10 +4046,9 @@ test('#112 strip pages: three entries route to independent pages, drag reorder, 
     }
     const lastRow = [...world.doc.querySelectorAll('#ckinkList .ck-strip-row')][0];
     assert(lastRow.querySelectorAll('button')[1].disabled, 'last remaining row disables delete');
-    // 恢复默认（页内 confirm 桩）：sandbox.window === sandbox，stub 挂这。
-    world.sandbox.confirm = () => true;
+    // Recovery uses the same page-owned confirmation as all settings.
     world.$('ckinkReset').listeners.find(l => l.type === 'click').handler();
-    delete world.sandbox.confirm;
+    world.$('settingsConfirmGo').click();
     equal([...world.doc.querySelectorAll('#ckinkList .ck-strip-row')].length, 12, 'reset restores 12 defaults');
 });
 
