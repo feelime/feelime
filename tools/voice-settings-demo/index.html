@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f5f6f4">
+  <title>Feelime · 语音识别设置预览</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="demo.js" defer></script>
+</head>
+<body>
+  <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><defs>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="m14 6-6 6 6 6M8 12h12"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></symbol>
+    <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3m-4 0h8"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M5 16v5h14v-5"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M21 13a9 9 0 0 1-10-10 9 9 0 1 0 10 10Z"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1"/></symbol>
+    <symbol id="i-tune" viewBox="0 0 24 24"><path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="3"/><circle cx="16" cy="17" r="3"/></symbol>
+    <symbol id="i-warn" viewBox="0 0 24 24"><path d="m12 3 10 18H2L12 3Zm0 6v5m0 3v1"/></symbol>
+  </defs></svg>
+
+  <header class="preview-bar">
+    <a class="brand" href="#voice" aria-label="Feelime 语音设置预览"><span class="brand-mark">F<span>ı</span></span><span>Feelime <small>设置预览</small></span></a>
+    <div class="preview-actions">
+      <span class="demo-badge">交互 demo</span>
+      <button id="environmentButton" class="icon-button" aria-label="预览条件" aria-expanded="false" aria-controls="environmentPanel"><svg><use href="#i-tune"/></svg></button>
+      <button id="themeButton" class="icon-button" aria-label="切换深色外观"><svg><use href="#i-moon"/></svg></button>
+    </div>
+  </header>
+
+  <aside id="environmentPanel" class="environment-panel" hidden>
+    <div class="environment-title">预览条件 <button id="resetButton" class="text-button">重置预览</button></div>
+    <label>设备总内存<select id="ramSelect"><option value="8">8 GB</option><option value="10">10 GB</option><option value="12" selected>12 GB</option><option value="16">16 GB</option></select></label>
+    <label>模型状态<select id="scenarioSelect"><option value="ready">均已下载</option><option value="missing">尚未下载</option><option value="partial">仅下载了流式</option></select></label>
+    <label>麦克风权限<select id="permissionSelect"><option value="granted">已允许</option><option value="denied">未允许</option></select></label>
+    <label class="failure-control"><input id="failureCheck" type="checkbox">模拟一次下载失败</label>
+    <p>仅演示交互。测速、下载均为模拟，不修改手机设置。</p>
+  </aside>
+
+  <div class="preview-layout">
+    <div class="phone" id="phone">
+      <div class="status-bar" aria-hidden="true"><span>9:41</span><div class="status-icons"><span class="signal">▂▄▆</span><svg viewBox="0 0 20 16"><path d="M2 5a12 12 0 0 1 16 0M5 8a8 8 0 0 1 10 0m-7 3a3 3 0 0 1 4 0m-2 2v1"/></svg><span class="battery"></span></div></div>
+      <div class="app-scroll" id="appScroll">
+        <main id="voicePage" class="page" aria-labelledby="voiceHeading">
+          <header class="page-header"><a href="#settings" class="back-button" aria-label="返回设置"><svg><use href="#i-arrow"/></svg></a><div><div class="breadcrumb">设置</div><h1 id="voiceHeading">语音识别</h1></div><span class="header-icon"><svg><use href="#i-mic"/></svg></span></header>
+          <div id="permissionNotice" class="permission-notice" hidden><div><strong>允许使用麦克风</strong><p>开启权限后，就可以语音输入。</p></div><button id="grantButton" class="button compact">去授权</button></div>
+
+          <section class="card recognition-card" aria-label="识别版本与模式">
+            <div class="field-group">
+              <div class="select-row"><label for="versionSelect">识别版本</label><div class="select-wrap"><select id="versionSelect" aria-describedby="versionHint"><option value="standard">标准版</option><option value="xasr" selected>X-ASR 2026</option></select><svg><use href="#i-down"/></svg></div></div>
+              <p id="versionHint" class="field-hint">支持中英混说，自带标点。</p>
+            </div>
+            <div class="field-group mode-group">
+              <div class="select-row"><label for="modeSelect">识别模式</label><div class="select-wrap"><select id="modeSelect" aria-describedby="modeHint"><option value="auto" selected>自动选择 · 流式＋整句</option><option value="streaming">仅流式</option><option value="two_pass">流式＋整句</option><option value="final">仅整句</option></select><svg><use href="#i-down"/></svg></div></div>
+              <p id="modeHint" class="field-hint">实时预览后整句校正，更准确，内存占用较高。</p>
+            </div>
+            <div class="model-state" id="modelState">
+              <div class="ready-line" id="readyLine"><span class="ready-check"><svg><use href="#i-check"/></svg></span><span id="readyText">模型已就绪</span><span class="state-detail" id="modelOrigin">使用已下载版本</span></div>
+              <div id="downloadPanel" hidden>
+                <div class="download-heading"><span id="downloadTitle">下载语音模型</span><strong id="downloadPercent"></strong></div>
+                <p id="downloadDescription" class="field-hint"></p>
+                <div id="progressTrack" class="progress-track" role="progressbar" aria-label="模型下载进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" hidden><div id="progressFill"></div></div>
+                <div id="activeSourceRow" class="active-source-row" hidden><span id="activeSourceText"></span><a href="#sources">更换下载源<svg><use href="#i-chevron"/></svg></a></div>
+                <div class="download-actions"><button id="downloadButton" class="button"><svg><use href="#i-download"/></svg><span id="downloadButtonText">下载模型</span></button><button id="pauseButton" class="text-button" hidden>暂停</button></div>
+                <p class="fallback-note" id="fallbackNote"></p>
+              </div>
+            </div>
+            <a class="navigation-row source-entry" id="sourceEntry" href="#sources"><span><svg><use href="#i-globe"/></svg>模型下载源</span><span class="navigation-value"><span id="sourceSummary">自动探测</span><svg><use href="#i-chevron"/></svg></span></a>
+          </section>
+
+          <h2 class="section-label">识别选项</h2>
+          <section class="card option-card" aria-label="识别选项">
+            <label class="toggle-row"><span><strong>语音就绪时震动</strong></span><input type="checkbox" id="hapticToggle" role="switch"><span class="switch" aria-hidden="true"></span></label>
+            <label class="toggle-row"><span><strong>去掉句尾句号</strong><small>问号和叹号保留</small></span><input type="checkbox" id="periodToggle" role="switch" checked><span class="switch" aria-hidden="true"></span></label>
+            <label class="toggle-row"><span><strong>数字自动转换</strong><small>例如：三个 → 3个</small></span><input type="checkbox" id="numberToggle" role="switch"><span class="switch" aria-hidden="true"></span></label>
+            <label class="toggle-row"><span><strong>空闲时释放模型</strong><small>5 分钟后释放，再次使用需重新加载</small></span><input type="checkbox" id="unloadToggle" role="switch"><span class="switch" aria-hidden="true"></span></label>
+          </section>
+
+          <h2 class="section-label">热词</h2>
+          <section class="card hotword-card" aria-label="热词">
+            <label class="toggle-row"><span><strong>启用热词</strong><small>优先识别人名、产品名等专有词</small></span><input type="checkbox" id="hotwordToggle" role="switch" checked aria-controls="hotwordEditor"><span class="switch" aria-hidden="true"></span></label>
+            <div class="hotword-editor" id="hotwordEditor">
+              <label class="sr-only" for="hotwords">热词列表，一行一个</label>
+              <textarea id="hotwords" rows="3" spellcheck="false" placeholder="一行一个热词，例如：&#10;Claude:12&#10;GPU" aria-describedby="hotwordError hotwordHelp">Claude:12
+GPU
+Feelime</textarea>
+              <p id="hotwordCompatibility" class="compatibility-note" hidden>标准版的仅整句模式不应用热词，可改用其他模式或 X-ASR。</p>
+              <div class="editor-meta"><span id="hotwordError" class="input-error" role="status"></span><span id="hotwordCount">3 个热词</span></div>
+              <details id="hotwordHelp"><summary>热词怎么填写<svg><use href="#i-down"/></svg></summary><div class="help-content"><p>一行一个，可以填写中文或英文，最多 50 个。</p><p>某个词总识别错时，可以加权重，例如 <code>Claude:12</code>。范围 1～20，不填写则使用默认力度。权重过高可能误识别其他词，可适当调低。</p><p>数字热词请写成汉字读音，例如“八六四二”。关闭热词后，列表仍会保留。</p></div></details>
+            </div>
+          </section>
+          <p class="privacy-note"><svg><use href="#i-lock"/></svg>语音在设备上识别，不上传录音</p>
+        </main>
+
+        <main id="sourcesPage" class="page" hidden aria-labelledby="sourcesHeading">
+          <header class="page-header"><a href="#voice" class="back-button" aria-label="返回语音识别"><svg><use href="#i-arrow"/></svg></a><div><div class="breadcrumb">语音识别</div><h1 id="sourcesHeading">模型下载源</h1></div></header>
+          <p class="page-intro">只影响下载速度，不影响识别效果。</p>
+          <section class="card sources-card" aria-label="下载源选择">
+            <label class="source-option auto-option"><input type="radio" name="source" value="auto" checked><span class="radio" aria-hidden="true"></span><span class="source-copy"><strong>自动探测<span class="recommend-tag">推荐</span></strong><small>下载前测速，使用当前最快的来源</small></span></label>
+          </section>
+          <div class="section-label source-section-label"><h2>手动指定</h2><button id="speedButton" class="text-button">测速</button></div>
+          <section class="card sources-card" id="sourceOptions" aria-label="手动下载源">
+            <label class="source-option"><input type="radio" name="source" value="gitee"><span class="radio" aria-hidden="true"></span><span class="source-copy"><strong>Gitee</strong><small>国内镜像</small></span><span class="speed-result" data-speed="gitee">待测速</span></label>
+            <label class="source-option"><input type="radio" name="source" value="github"><span class="radio" aria-hidden="true"></span><span class="source-copy"><strong>GitHub</strong><small>官方发布</small></span><span class="speed-result" data-speed="github">待测速</span></label>
+            <label class="source-option"><input type="radio" name="source" value="proxy"><span class="radio" aria-hidden="true"></span><span class="source-copy"><strong>GitHub 加速</strong><small>通过代理下载</small></span><span class="speed-result" data-speed="proxy">待测速</span></label>
+            <label class="source-option"><input type="radio" name="source" value="custom"><span class="radio" aria-hidden="true"></span><span class="source-copy"><strong>自定义地址</strong><small>使用自己的镜像服务</small></span></label>
+            <div id="customSourceFields" class="custom-source-fields" hidden><label for="customUrl" class="sr-only">自定义源地址</label><input id="customUrl" type="url" placeholder="https://example.com/models/" autocomplete="off"><p id="customError" class="input-error" role="status"></p></div>
+          </section>
+          <div id="speedNote" class="speed-note" role="status">使用自动探测，无需手动选择。</div>
+          <div id="sourceDownloadNotice" class="source-download-notice" hidden><span class="live-dot"></span><div><strong id="sourceDownloadTitle">模型正在下载</strong><p id="sourceDownloadDescription"></p></div><a href="#voice" aria-label="查看下载进度"><svg><use href="#i-chevron"/></svg></a></div>
+        </main>
+
+        <main id="settingsPage" class="page" hidden aria-labelledby="settingsHeading">
+          <header class="page-header settings-heading"><span class="brand-mark">F<span>ı</span></span><div><div class="breadcrumb">Feelime</div><h1 id="settingsHeading">设置</h1></div></header>
+          <section class="card"><a class="home-entry" href="#voice"><span class="entry-icon"><svg><use href="#i-mic"/></svg></span><span><strong>语音识别</strong><small>识别版本、偏好与热词</small></span><svg><use href="#i-chevron"/></svg></a></section>
+          <p class="page-intro home-note">本次预览只展示语音识别相关页面。</p>
+        </main>
+      </div>
+      <div class="gesture-area" aria-hidden="true"><span></span></div>
+      <div class="toast" id="toast" role="status" hidden></div>
+    </div>
+    <footer class="preview-caption"><span class="caption-dot"></span>交互预览 <span class="caption-separator">·</span> 测速与下载为模拟 <button id="showConditions" class="text-button">切换预览条件</button></footer>
+  </div>
+</body>
+</html>
