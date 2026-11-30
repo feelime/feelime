@@ -252,17 +252,7 @@ class SetupActivity : AppCompatActivity() {
         window.statusBarColor = android.graphics.Color.TRANSPARENT
         window.navigationBarColor = android.graphics.Color.TRANSPARENT
         if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
-        // 系统栏图标外观跟随 App 主题（浅色页=深色图标）。页面内实时切
-        // 主题的跟随留待后续（重开生效）；15+ 由强制 e2e 自动处理。
-        val mode = readThemeMode(this)
-        val night = (resources.configuration.uiMode and
-            android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
-            android.content.res.Configuration.UI_MODE_NIGHT_YES
-        val lightBars = !(mode == "dark" || (mode != "light" && night))
-        androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).apply {
-            isAppearanceLightStatusBars = lightBars
-            isAppearanceLightNavigationBars = lightBars
-        }
+        applyPageSystemBars()
         // route 诊断链 3/3：设置页到达（target 空 = 普通打开）。
         Diagnostics.log("route", "SetupActivity onCreate target=${intent.getStringExtra(SETUP_PAGE_EXTRA) ?: ""}")
         // P1-5 补口（真机第 5 轮 G 段定罪）：force-stop 中断安装后直接开
@@ -560,6 +550,16 @@ class SetupActivity : AppCompatActivity() {
             .onFailure { Log.w(TAG, "inset css push failed", it) }
     }
 
+    private fun applyPageSystemBars() {
+        // Settings follow the system theme; keyboard color mode is a
+        // separate preference and must not change icons over this page.
+        val lightBars = themeName() != "dark"
+        androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = lightBars
+            isAppearanceLightNavigationBars = lightBars
+        }
+    }
+
     private fun themeName(): String {
         val night = resources.configuration.uiMode and
             android.content.res.Configuration.UI_MODE_NIGHT_MASK
@@ -568,6 +568,7 @@ class SetupActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        applyPageSystemBars()
         // #85：先注册设置页脚本通道（IME 上滑删/下滑恢复手势直连页面
         // JS；代际注册，旋转重建时旧实例的 onPause 不清新实例的通道）
         // ——再刷新状态：refreshSettingsState→pushHello 会触发页面重报
