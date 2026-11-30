@@ -5311,6 +5311,10 @@ class SettingsBridge(
                 )
                 val turn = com.feelime.ime.agent.KeyboardAgent.runTurn(
                     provider, apiKey, fresh, userText, session, interactions,
+                    knowledge = com.feelime.ime.agent.KeyboardAgentKnowledge { path ->
+                        context.assets.open("agent-skills/$path").bufferedReader().use { it.readText() }
+                    },
+                    doublePinyinScheme = com.feelime.ime.engine.DoublePinyinScheme.resolve(context),
                     isCancelled = {
                         closed || agentCancelled.containsKey(requestId)
                     },

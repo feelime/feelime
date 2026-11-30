@@ -82,9 +82,46 @@ object KeyboardAgentTools {
             ),
         )
 
-    fun execute(draft: KeyboardDraft, name: String, arguments: String): Outcome {
+    init {
+        fun tool(name: String, description: String, properties: JSONObject = JSONObject(), required: JSONArray = JSONArray()) =
+            JSONObject().put("type", "function").put("function", JSONObject()
+                .put("name", name).put("description", description)
+                .put("parameters", JSONObject().put("type", "object").put("properties", properties)
+                    .put("required", required).put("additionalProperties", false)))
+        SPEC.put(tool("list_skills", "列出可用知识 skills 及资源文件；只读，不修改草稿。"))
+        SPEC.put(tool("read_skill", "读取 skill 的 SKILL.md 或其 references；路径相对该 skill，只读。",
+            JSONObject().put("name", JSONObject().put("type", "string").put("description", "skill 名称"))
+                .put("path", JSONObject().put("type", "string").put("description", "默认 SKILL.md；其他路径见目录，例如 references/builtin-qwerty.json")),
+            JSONArray().put("name")))
+        SPEC.put(tool("get_template", "读取真实起始模板及输入模式，不替换当前草稿；标准内置角标另读 keyboard-design 的 builtin-qwerty.json。",
+            JSONObject().put("kind", JSONObject().put("type", "string").put("enum", JSONArray(KeyboardTemplates.kinds.toList()))),
+            JSONArray().put("kind")))
+    }
+
+    fun execute(draft: KeyboardDraft, name: String, arguments: String, knowledge: KeyboardAgentKnowledge? = null): Outcome {
         val args = parseArguments(arguments)
+        fun knowledge() = knowledge ?: throw AgentException("KNOWLEDGE_UNAVAILABLE", "skill assets are unavailable")
         return when (name) {
+            "list_skills" -> {
+                requireFields(args, emptySet())
+                Outcome(draft, 0, JSONObject().put("ok", true).put("skills", knowledge().catalog()).toString())
+            }
+            "read_skill" -> {
+                requireFields(args, setOf("name", "path"))
+                val skill = args.opt("name") as? String
+                    ?: throw AgentException("TOOL_BAD_ARGS", "name must be a string")
+                val path = if (args.has("path")) args.opt("path") as? String
+                    ?: throw AgentException("TOOL_BAD_ARGS", "path must be a string") else "SKILL.md"
+                Outcome(draft, 0, knowledge().read(skill, path).toString())
+            }
+            "get_template" -> {
+                requireFields(args, setOf("kind"))
+                val kind = args.optString("kind")
+                if (kind !in KeyboardTemplates.kinds) throw AgentException("BAD_TEMPLATE", "unknown template")
+                Outcome(draft, 0, JSONObject().put("ok", true).put("kind", kind)
+                    .put("inputMode", KeyboardTemplates.inputMode(kind))
+                    .put("layout", KeyboardTemplates.layout(kind)).toString())
+            }
             "get_layout" -> {
                 requireFields(args, emptySet())
                 Outcome(
@@ -93,6 +130,8 @@ object KeyboardAgentTools {
                     JSONObject()
                         .put("ok", true)
                         .put("rev", draft.rev)
+                        .put("inputMode", draft.inputMode)
+                        .put("sourceKind", draft.sourceKind)
                         .put("layout", draft.layout)
                         .toString(),
                 )

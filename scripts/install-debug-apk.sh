@@ -22,7 +22,7 @@ APK="$PROJECT_DIR/app/build/outputs/apk/direct/debug/app-direct-debug.apk"
 # 只核 Web 资产目录（keyboard/settings）：本次坑的域，且文件名在 APK 内
 # 1:1 保留。engine 的 .gz 资产会被 aapt2 解压去后缀改名，逐名比对会误报，
 # 不在核验范围。
-ASSET_DIRS=(keyboard settings addon-face keyboard-addons)
+ASSET_DIRS=(keyboard settings addon-face keyboard-addons agent-skills)
 
 serial="${1:-}"
 no_build=0

@@ -83,6 +83,7 @@ APK 内是否包含流式模型。只测设置或键盘时仍用瘦身包。
 
 ```bash
 node scripts/verify/css_lint.js              # CSS 静态规则（R1-R3）
+python3 scripts/generate-agent-skills.py --check    # 随包 skill 目录、标准角标与 ABCD 示例
 python3 scripts/generate-keyboard-data.py --check    # 键位图与 schema 一致
 python3 scripts/generate-phrase-initials.py --check  # 常用语默认输入码表
 node scripts/verify/mock_bridge_tests.js     # 键盘桥接功能套件

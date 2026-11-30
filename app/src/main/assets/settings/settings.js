@@ -459,7 +459,7 @@ const I18N = {
         "input.agent.created": "已创建「{name}」，开始描述你想怎么改",
         "input.agent.stopFirst": "正在生成，先停止再切换键盘",
         "input.agent.summary": "较早对话已整理（{count} 条）",
-        "input.agent.toolCount": "键位操作 {count} 次",
+        "input.agent.toolCount": "工具调用 {count} 次",
         "input.agent.usage": "输入 {input} / 输出 {output}",
         "input.agent.usageMissing": "另 {count} 次未报告用量",
         "input.agent.statsEmpty": "暂无对话统计",
@@ -471,6 +471,7 @@ const I18N = {
         "input.agent.waiting": "正在等待模型…",
         "input.agent.phaseWaiting": "正在等待模型…",
         "input.agent.phaseTool": "正在修改键位（{tool}）…",
+        "input.agent.phaseReading": "正在查阅键盘资料…",
         "input.agent.phaseRepair": "正在修正输出…",
         "input.agent.toolRead": "读取键位",
         "input.agent.toolReplace": "替换布局",
@@ -1580,7 +1581,7 @@ const I18N = {
         "input.agent.created": "Created \"{name}\" — describe what to change",
         "input.agent.stopFirst": "A reply is still running; stop it before switching keyboards",
         "input.agent.summary": "Earlier conversation compacted ({count} messages)",
-        "input.agent.toolCount": "{count} key edit(s)",
+        "input.agent.toolCount": "{count} tool call(s)",
         "input.agent.usage": "in {input} / out {output}",
         "input.agent.usageMissing": "{count} call(s) reported no usage",
         "input.agent.statsEmpty": "No conversation stats yet",
@@ -1592,6 +1593,7 @@ const I18N = {
         "input.agent.waiting": "Waiting for the model…",
         "input.agent.phaseWaiting": "Waiting for the model…",
         "input.agent.phaseTool": "Editing keys ({tool})…",
+        "input.agent.phaseReading": "Reading keyboard references…",
         "input.agent.phaseRepair": "Fixing the model output…",
         "input.agent.toolRead": "read layout",
         "input.agent.toolReplace": "replace layout",
@@ -5660,6 +5662,9 @@ function agentPhaseText(event) {
         const label = name === "get_layout" ? t("input.agent.toolRead")
             : name === "replace_layout" ? t("input.agent.toolReplace")
                 : t("input.agent.toolApply");
+        if (["get_layout", "list_skills", "read_skill", "get_template"].includes(event.name)) {
+            return t("input.agent.phaseReading");
+        }
         return t("input.agent.phaseTool", { tool: label });
     }
     if (phase === "repair") return t("input.agent.phaseRepair");

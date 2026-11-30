@@ -611,6 +611,7 @@ print_duration_summary() {
 run_local_css() {
     node "$HERE/css_lint.js"
     python3 "$HERE/../generate-keyboard-data.py" --check
+    python3 "$HERE/../generate-agent-skills.py" --check
     python3 "$HERE/../generate-phrase-initials.py" --check
 }
 

@@ -298,3 +298,21 @@ layout.json      {"formatVersion":3,"id","inputMode","rows","alts"}
 字母投影只处理字符串分组。四行键盘里的直出键是对象，不得先转成
 `[object Object]` 再参与投影，否则其中的字母会覆盖原映射，导致音节
 选择、常用语和动态词等前端查表与真实引擎不一致。
+
+
+### Agent 随包知识
+
+知识放在 `app/src/main/assets/agent-skills/`，每个 skill 用标准
+`SKILL.md`（YAML 的 name/description + 正文）和 `references/` 组织：
+`keyboard-design` 管设计、标准角标与能力边界；`direct-keyboard` 管直出及
+混排动作；`engine-keyboard` 管全拼/双拼/T9。入口保持简短，详细格式按需读。
+
+模型每轮先获得目录描述，再通过 `list_skills` / `read_skill(name, path)`
+只读清单内的文件。`get_template(kind)` 直接调用真实模板代码。请求明确携带
+inputMode、sourceKind、名称及当前双拼方案；实际修改仍由原三个布局工具处理。
+不支持 tools 的服务端改用同一 skill 包中对应模式的正文、布局格式及标准角标。
+
+`scripts/generate-agent-skills.py` 从真实 keyboard.js 导出中英文标准角标和
+有效的 ABCD 直出示例，并从 SKILL.md 生成发现目录。日常本地检查中的
+`--check` 拒绝过期生成物，安装脚本同时核对 APK 内知识文件，避免知识与键面漂移。
+读取知识不会推进草稿版本，界面显示“查阅键盘资料”，工具调用次数包含只读调用。

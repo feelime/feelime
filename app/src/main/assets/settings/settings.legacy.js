@@ -563,7 +563,7 @@ const I18N = {
     "input.agent.created": "\u5DF2\u521B\u5EFA\u300C{name}\u300D\uFF0C\u5F00\u59CB\u63CF\u8FF0\u4F60\u60F3\u600E\u4E48\u6539",
     "input.agent.stopFirst": "\u6B63\u5728\u751F\u6210\uFF0C\u5148\u505C\u6B62\u518D\u5207\u6362\u952E\u76D8",
     "input.agent.summary": "\u8F83\u65E9\u5BF9\u8BDD\u5DF2\u6574\u7406\uFF08{count} \u6761\uFF09",
-    "input.agent.toolCount": "\u952E\u4F4D\u64CD\u4F5C {count} \u6B21",
+    "input.agent.toolCount": "\u5DE5\u5177\u8C03\u7528 {count} \u6B21",
     "input.agent.usage": "\u8F93\u5165 {input} / \u8F93\u51FA {output}",
     "input.agent.usageMissing": "\u53E6 {count} \u6B21\u672A\u62A5\u544A\u7528\u91CF",
     "input.agent.statsEmpty": "\u6682\u65E0\u5BF9\u8BDD\u7EDF\u8BA1",
@@ -575,6 +575,7 @@ const I18N = {
     "input.agent.waiting": "\u6B63\u5728\u7B49\u5F85\u6A21\u578B\u2026",
     "input.agent.phaseWaiting": "\u6B63\u5728\u7B49\u5F85\u6A21\u578B\u2026",
     "input.agent.phaseTool": "\u6B63\u5728\u4FEE\u6539\u952E\u4F4D\uFF08{tool}\uFF09\u2026",
+    "input.agent.phaseReading": "\u6B63\u5728\u67E5\u9605\u952E\u76D8\u8D44\u6599\u2026",
     "input.agent.phaseRepair": "\u6B63\u5728\u4FEE\u6B63\u8F93\u51FA\u2026",
     "input.agent.toolRead": "\u8BFB\u53D6\u952E\u4F4D",
     "input.agent.toolReplace": "\u66FF\u6362\u5E03\u5C40",
@@ -1685,7 +1686,7 @@ const I18N = {
     "input.agent.created": 'Created "{name}" \u2014 describe what to change',
     "input.agent.stopFirst": "A reply is still running; stop it before switching keyboards",
     "input.agent.summary": "Earlier conversation compacted ({count} messages)",
-    "input.agent.toolCount": "{count} key edit(s)",
+    "input.agent.toolCount": "{count} tool call(s)",
     "input.agent.usage": "in {input} / out {output}",
     "input.agent.usageMissing": "{count} call(s) reported no usage",
     "input.agent.statsEmpty": "No conversation stats yet",
@@ -1697,6 +1698,7 @@ const I18N = {
     "input.agent.waiting": "Waiting for the model\u2026",
     "input.agent.phaseWaiting": "Waiting for the model\u2026",
     "input.agent.phaseTool": "Editing keys ({tool})\u2026",
+    "input.agent.phaseReading": "Reading keyboard references\u2026",
     "input.agent.phaseRepair": "Fixing the model output\u2026",
     "input.agent.toolRead": "read layout",
     "input.agent.toolReplace": "replace layout",
@@ -5626,6 +5628,9 @@ function agentPhaseText(event) {
   if (phase === "tool") {
     const name = event.name;
     const label = name === "get_layout" ? t("input.agent.toolRead") : name === "replace_layout" ? t("input.agent.toolReplace") : t("input.agent.toolApply");
+    if (["get_layout", "list_skills", "read_skill", "get_template"].includes(event.name)) {
+      return t("input.agent.phaseReading");
+    }
     return t("input.agent.phaseTool", { tool: label });
   }
   if (phase === "repair") return t("input.agent.phaseRepair");

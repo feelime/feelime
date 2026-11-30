@@ -1,5 +1,6 @@
 package com.feelime.ime.agent
 
+import java.io.File
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -74,6 +75,47 @@ class KeyboardAgentLoopTest {
 
     private fun textMessage(text: String): JSONObject =
         JSONObject().put("role", "assistant").put("content", text)
+
+    @Test
+    fun skillLookupAndTemplateReadsReachTheModelWithExplicitDraftType() {
+        val knowledge = KeyboardAgentKnowledge { File("src/main/assets/agent-skills", it).readText() }
+        var step = 0
+        val seen = ArrayList<JSONArray>()
+        val turn = KeyboardAgent.runTurn(provider(), "test-key", draft(), "按 ABCD 排列", AgentSession.empty(draft().draftId), null,
+            knowledge = knowledge, doublePinyinScheme = "flypy", postOverride = { messages ->
+                seen.add(JSONArray(messages.toString()))
+                when (step++) {
+                    0 -> toolCall("k1", "read_skill", """{"name":"keyboard-design"}""")
+                    1 -> toolCall("k2", "get_template", """{"kind":"qwerty"}""")
+                    else -> textMessage("先读取了标准资料")
+                }
+            })
+        val initial = seen[0]
+        assertTrue(initial.getJSONObject(0).getString("content").contains("direct-keyboard"))
+        val current = initial.getJSONObject(initial.length()-1).getString("content")
+        assertTrue(current.contains("\"inputMode\":\"direct\""))
+        assertTrue(current.contains("\"doublePinyinScheme\":\"flypy\""))
+        assertTrue(seen[1].toString().contains("builtin-qwerty.json"))
+        assertTrue(seen[2].toString().contains("k_q"))
+        assertEquals(draft().rev, turn.draft.rev)
+        assertEquals(0, turn.applied)
+    }
+
+    @Test
+    fun toolsUnsupportedProvidersReceiveTheSameSkillReferences() {
+        val knowledge = KeyboardAgentKnowledge { File("src/main/assets/agent-skills", it).readText() }
+        var calls = 0
+        KeyboardAgent.runTurn(provider().copy(contextSize = 262144, maxOutput = 128000), "test-key",
+            draft(), "按 ABCD 排列", AgentSession.empty(draft().draftId), null, knowledge = knowledge,
+            postOverride = { messages ->
+                if (calls++ == 0) throw AgentException("HTTP_400", "tools unsupported")
+                val system = messages.getJSONObject(0).getString("content")
+                assertTrue(system.contains("englishAltsByPosition"))
+                assertTrue(system.contains("formatVersion 2"))
+                textMessage("参考已收到")
+            })
+        assertEquals(2, calls)
+    }
 
     @Test
     fun toolLoopAppliesOpsAndFoldsOneRevision() {
@@ -214,7 +256,9 @@ class KeyboardAgentLoopTest {
     fun requestCarriesToolDefinitionsAndAllowedChoice() {
         val body = KeyboardAgent.buildRequestBody(provider(), JSONArray())
         assertEquals("auto", body.getString("tool_choice"))
-        assertEquals(3, body.getJSONArray("tools").length())
+        val tools = body.getJSONArray("tools")
+        val names = (0 until tools.length()).map { tools.getJSONObject(it).getJSONObject("function").getString("name") }.toSet()
+        assertEquals(setOf("get_layout", "replace_layout", "apply_ops", "list_skills", "read_skill", "get_template"), names)
     }
 
     @Test

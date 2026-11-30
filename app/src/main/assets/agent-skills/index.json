@@ -1,0 +1,30 @@
+{
+  "skills": [
+    {
+      "name": "direct-keyboard",
+      "description": "为直出键盘设计文字、字母、数字、符号、短语、emoji 或自定义手势；也适用于拼音布局中混排的动作键。",
+      "files": [
+        "SKILL.md",
+        "references/layout.md"
+      ]
+    },
+    {
+      "name": "engine-keyboard",
+      "description": "设计 Feelime 全拼、双拼、T9 的字母排列、分组、角标和混排动作键；涉及候选引擎与布局边界时使用。",
+      "files": [
+        "SKILL.md",
+        "references/layout.md"
+      ]
+    },
+    {
+      "name": "keyboard-design",
+      "description": "设计、重排或调整 Feelime 键盘；查标准角标、ABCD/QWERTY 排列、现成模板及产品能力边界时使用。",
+      "files": [
+        "SKILL.md",
+        "references/alphabet-direct.json",
+        "references/builtin-qwerty.json",
+        "references/capabilities.md"
+      ]
+    }
+  ]
+}

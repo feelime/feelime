@@ -1679,7 +1679,7 @@ test('AI keyboard agent: pick a draft, chat carries interactions and usage', {si
     equal(world.$('kbAgentRev').textContent, 'v4', 'preview follows the new revision');
     assert(world.$('kbAgentLog').textContent.includes('已改好'), 'assistant reply rendered');
     assert(world.$('kbAgentLog').textContent.includes('3.4 秒'), 'turn duration rendered');
-    assert(world.$('kbAgentLog').textContent.includes('键位操作 1 次'), 'tool count rendered');
+    assert(world.$('kbAgentLog').textContent.includes('工具调用 1 次'), 'tool count rendered');
     assert(world.$('kbAgentLog').textContent.includes('1.2k'), 'turn usage rendered');
     assert(world.$('kbAgentNote').textContent.includes('1'), 'applied count note');
 

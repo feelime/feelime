@@ -1,5 +1,6 @@
 package com.feelime.ime.agent
 
+import java.io.File
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -31,6 +32,55 @@ class KeyboardAgentToolsTest {
         ),
         undo = null,
     )
+
+    private fun knowledge() = KeyboardAgentKnowledge { path ->
+        File("src/main/assets/agent-skills", path).readText()
+    }
+
+    @Test
+    fun skillsExposeRealBuiltinFactsWithoutChangingTheDraft() {
+        val base = draft()
+        val catalog = KeyboardAgentTools.execute(base, "list_skills", "{}", knowledge())
+        assertEquals(3, JSONObject(catalog.result).getJSONArray("skills").length())
+        val result = KeyboardAgentTools.execute(base, "read_skill",
+            """{"name":"keyboard-design","path":"references/builtin-qwerty.json"}""", knowledge())
+        val facts = JSONObject(JSONObject(result.result).getString("content"))
+        assertEquals("1234567890", facts.getJSONArray("englishAltsByPosition").getJSONArray(0)
+            .let { values -> (0 until values.length()).joinToString("") { values.getString(it) } })
+        assertEquals("-", facts.getJSONObject("englishAltsByLetter").getString("a"))
+        assertEquals(base, result.draft)
+        assertEquals(0, result.applied)
+        val template = JSONObject(KeyboardAgentTools.execute(base, "get_template",
+            """{"kind":"pinyin14"}""").result)
+        assertEquals("pinyin", template.getString("inputMode"))
+        assertTrue(template.getJSONObject("layout").getJSONArray("rows").length() > 0)
+    }
+
+    @Test
+    fun skillResourcesAreLimitedToThePublishedManifest() {
+        val error = assertThrows(AgentException::class.java) {
+            knowledge().read("keyboard-design", "../../provider.key")
+        }
+        assertEquals("SKILL_RESOURCE_NOT_FOUND", error.code)
+        assertThrows(AgentException::class.java) { knowledge().read("missing") }
+    }
+
+    @Test
+    fun alphabetExampleIsInstallableAndBindsItsDisplayedAlts() {
+        val example = JSONObject(knowledge().read("keyboard-design", "references/alphabet-direct.json").getString("content"))
+        val rows = com.feelime.ime.engine.DirectKeyboardLayout.validate(example)
+        val letters = ArrayList<JSONObject>()
+        for (r in 0 until rows.length()) {
+            val keys = rows.getJSONObject(r).getJSONArray("keys")
+            for (k in 0 until keys.length()) {
+                val key = keys.getJSONObject(k)
+                if (key.getString("id").matches(Regex("k_[a-z]"))) letters.add(key)
+            }
+        }
+        assertEquals("abcdefghijklmnopqrstuvwxyz", letters.joinToString("") { it.getJSONObject("tap").getString("text") })
+        assertEquals("1234567890", letters.take(10).joinToString("") { it.getString("altText") })
+        letters.forEach { assertEquals(it.getString("altText"), it.getJSONObject("up").getString("text")) }
+    }
 
     @Test
     fun getLayoutReturnsCurrentRevision() {
