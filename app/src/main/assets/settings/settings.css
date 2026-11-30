@@ -1644,7 +1644,7 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1; }
 .ime-overview-status { font-size: 11px; color: var(--accent-text); }
 .ime-overview::marker { content: ""; }
 .ime-overview::-webkit-details-marker { display: none; }
-.ime-overview:after { content: "⌄"; color: var(--muted); font-size: 15px; }
+.ime-overview-chevron { display: block; flex: 0 0 16px; color: var(--muted); transition: transform .15s ease; }
 #imeDetails[open] > summary { margin-bottom: 8px; }
 @media (max-width: 380px) {
     .card { padding: 14px; }
@@ -1692,7 +1692,7 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1; }
 #sec-ime .ime-actions .btn { min-height: 34px; padding: 5px 9px; }
 #imeDetails[open] > summary { margin-bottom: 4px; }
 .ime-overview { min-height: 26px; }
-#imeDetails[open] .ime-overview:after { transform: rotate(180deg); }
+#imeDetails[open] .ime-overview-chevron { transform: rotate(180deg); }
 .source-row { padding: 10px 0; min-height: 46px; }
 .voice-choice-card .field-hint { margin-bottom: 8px; }
 .voice-choice-card .source-entry { margin-top: 8px; padding-top: 9px; }
@@ -1774,3 +1774,5 @@ summary::-webkit-details-marker { display: none; }
 #hotwordsBox[open] > summary:after, .model-management[open] > summary:after { transform: rotate(180deg); }
 
 .row-with-description > .select-control { max-width: none; }
+
+@media (prefers-reduced-motion: reduce) { .ime-overview-chevron { transition: none; } }
