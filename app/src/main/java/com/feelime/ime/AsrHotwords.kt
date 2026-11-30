@@ -21,7 +21,11 @@ object AsrHotwords {
      * with a weight suffix that the save path accepted). */
     fun load(context: Context): List<String> =
         context.getSharedPreferences("feelime_asr", Context.MODE_PRIVATE)
-            .getString("hotwords", null).orEmpty().lines()
+            .let { prefs ->
+                if (prefs.getBoolean(AsrSettings.KEY_HOTWORDS_ENABLED, true))
+                    prefs.getString("hotwords", null).orEmpty().lines()
+                else emptyList()
+            }
 
 
     /** JNI can exit the process on invalid configuration. Verify both files

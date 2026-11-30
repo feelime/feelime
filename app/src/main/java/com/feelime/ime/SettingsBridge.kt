@@ -946,6 +946,7 @@ class SettingsBridge(
                 val source = modelStore.modelDownloadSource()
                 put("mode", source.source.value)
                 put("customBase", source.customBase)
+                put("active", modelStore.activeDownloadSource ?: "")
             })
             .put("modelSourceSpeed", speedState())
             // Stable protocol values; the page resolves labels from these
@@ -1079,6 +1080,9 @@ class SettingsBridge(
                 .put("itn", asrPrefs().getBoolean(AsrSettings.KEY_ITN, false))
                 .put("idleUnload", asrPrefs().getBoolean(AsrSettings.KEY_IDLE_UNLOAD, false))
                 .put("hotwords", asrPrefs().getString(AsrSettings.KEY_HOTWORDS, "") ?: "")
+                .put("hotwordsEnabled", asrPrefs().getBoolean(AsrSettings.KEY_HOTWORDS_ENABLED, true))
+                .put("modeSelection", asrPrefs().getString(AsrSettings.KEY_RECOGNITION_MODE, "auto") ?: "auto")
+                .put("totalMemoryBytes", AsrSettings.totalMemory(context))
                 // engine = saved choice; mode = how a recording runs (which
                 // models to load). engineReady = every XASR role the mode
                 // needs is present (the same lookup AsrModelSnapshot
@@ -1211,11 +1215,11 @@ class SettingsBridge(
 
     private fun modelSetTitle(id: String): String = when (id) {
         DefaultModelSet.ID -> t(context,
-            "标准引擎语音模型（流式识别 + 整句纠错 + 标点）",
-            "Standard engine speech models (streaming + sentence correction + punctuation)")
+            "标准版语音模型",
+            "Standard speech models")
         XasrModelSet.ID -> t(context,
-            "X-ASR 引擎语音模型（流式 + 整句，自带标点）",
-            "X-ASR engine speech models (streaming + sentence, with punctuation)")
+            "X-ASR 2026 语音模型",
+            "X-ASR 2026 speech models")
         else -> ""
     }
 
@@ -1287,7 +1291,7 @@ class SettingsBridge(
     private fun asrPrefs() = context.getSharedPreferences(AsrSettings.PREFS, Context.MODE_PRIVATE)
 
     private fun currentAsrMode(): AsrRecognitionMode =
-        AsrRecognitionMode.fromValue(asrPrefs().getString(AsrSettings.KEY_RECOGNITION_MODE, null))
+        AsrSettings.recognitionMode(context)
 
     private fun networkDecision(): NetworkDownloadDecision {
         val manager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
@@ -1342,11 +1346,17 @@ class SettingsBridge(
             override fun onFinished(modelId: String, state: ModelStore.State, error: String?) {
                 finishModelDownload(session, model, state, error, set)
             }
+
+            override fun onSource(modelId: String, source: String) {
+                pushEvent(JSONObject().put("type", "modelDownloadSource")
+                    .put("id", set?.id ?: modelId).put("source", source))
+                pushState()
+            }
         }
         modelDownloadNetwork = session
         var accepted = false
         try {
-            accepted = modelStore.download(model, listener, session.transport, session::check)
+            accepted = modelStore.download(model, listener, session.transport, session::check, session.probeTransport)
             if (accepted) {
                 pushState()
                 // 整套：这一件一开跑就先把名字发出去（lastPercent 此刻是 -1，必发），
@@ -1565,6 +1575,12 @@ class SettingsBridge(
                     .put("message", t(context, "自定义源需要一个可访问的 http(s) 地址", "A custom source needs a reachable http(s) base URL")),
             )
             return@guarded
+        }
+        synchronized(lifecycleLock) {
+            // Changing a URL cannot change an in-flight HTTP response. Pause on
+            // the original consented network; the next click resumes its parts.
+            modelStore.cancelDownload()
+            modelDownloadNetwork?.cancelByUser()
         }
         pushState()
     }
@@ -3636,9 +3652,15 @@ class SettingsBridge(
     @JavascriptInterface
     fun setAsrRecognitionMode(value: String, token: String) = guarded(token) {
         asrPrefs().edit()
-            .putString(AsrSettings.KEY_RECOGNITION_MODE, AsrRecognitionMode.fromValue(value).value)
+            .putString(AsrSettings.KEY_RECOGNITION_MODE, if (value == "auto") "auto" else AsrRecognitionMode.fromValue(value).value)
             .remove(AsrSettings.KEY_ENGINE_LOAD_FAILURE)
             .commit()
+        pushState()
+    }
+
+    @JavascriptInterface
+    fun setAsrHotwordsEnabled(enabled: Boolean, token: String) = guarded(token) {
+        asrPrefs().edit().putBoolean(AsrSettings.KEY_HOTWORDS_ENABLED, enabled).commit()
         pushState()
     }
 
@@ -3662,6 +3684,7 @@ class SettingsBridge(
                 JSONObject()
                     .put("type", "asrNote")
                     .put("message", error.message ?: "热词格式有误，未保存")
+                    .put("submittedHotwords", hotwords)
             )
             return@guarded
         }
@@ -3682,6 +3705,7 @@ class SettingsBridge(
                 .put("type", "asrNote")
                 .put("message", t(context, "已保存", "Saved"))
                 .put("hotwords", normalized)
+                .put("submittedHotwords", hotwords)
         )
         pushState()
     }

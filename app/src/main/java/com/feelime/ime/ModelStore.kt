@@ -25,9 +25,9 @@ import java.util.concurrent.atomic.AtomicBoolean
  * with an INSTALL.json record written only after every file passed the
  * manifest digest - a missing/broken record reads as "not installed".
  *
- * Engine-facing lookup is ModelStore.sourceFor(role): AUTO uses a packaged
- * asset when present and falls back to the verified download; REMOTE ignores
- * packaged assets. sherpa-onnx loads file paths when constructed with a null
+ * Engine-facing lookup is ModelStore.sourceFor(role): verified downloads
+ * take precedence over packaged assets. Legacy backend preferences remain
+ * readable for old settings clients but do not alter lookup precedence. sherpa-onnx loads file paths when constructed with a null
  * AssetManager (newFromFile JNI branch). */
 
 /** One file of a model: path relative to the manifest (first segment is the
@@ -89,10 +89,10 @@ data class ModelSpec(
 }
 
 /** Where verified model files are fetched from.  The source is deliberately
- * separate from the model backend: the latter chooses APK assets versus a
- * downloaded copy, while this choice only controls the network endpoint. */
+ * independent of installed model selection and only controls network endpoints. */
 enum class ModelDownloadSource(val value: String) {
-    // gitee release 资产直链（feelime/distribution 镜像）：国内直连，默认源。
+    AUTO("auto"),
+    // Explicit mirror choices; AUTO samples them before downloading.
     GITEE("gitee"),
     GITHUB("github"),
     GHPROXY("ghproxy"),
@@ -102,12 +102,14 @@ enum class ModelDownloadSource(val value: String) {
         fun fromValue(value: String?): ModelDownloadSource = when (
             value?.lowercase(Locale.ROOT)
         ) {
+            AUTO.value -> AUTO
+            GITEE.value -> GITEE
             GITHUB.value -> GITHUB
             GHPROXY.value -> GHPROXY
             CUSTOM.value -> CUSTOM
             // 遗留 hf_mirror/official 值与缺省一律回落 gitee：两端内容同源，
             // 完整性由 manifest SHA-256 兜底，静默迁移安全。
-            else -> GITEE
+            else -> AUTO
         }
     }
 }
@@ -296,6 +298,30 @@ internal class ModelSourceSpeedTester(
         }
     }
 
+    /** Time for an equivalent 256 KiB transfer, including connection setup. */
+    fun probeDownload(base: String, file: ModelFileSpec): Long? {
+        if (!allowHttp && base.substringBefore(':').equals("http", true)) return null
+        val remote = file.downloadPath + if (file.downloadParts > 1) ".part01" else ""
+        val start = System.nanoTime()
+        return runCatching {
+            val connection = connectionFactory.open(URI.create(base.trimEnd('/') + "/" + remote), 0)
+            try {
+                if (connection.responseCode !in 200..299) return null
+                var bytes = 0L
+                connection.body().use { input ->
+                    val buffer = ByteArray(16 * 1024)
+                    while (bytes < 256 * 1024) {
+                        if (System.nanoTime() - start > PROBE_DEADLINE_NANOS) return null
+                        val count = input.read(buffer, 0, minOf(buffer.size, 256 * 1024 - bytes.toInt()))
+                        if (count < 0) break
+                        bytes += count
+                    }
+                }
+                if (bytes == 0L) null else maxOf(1, (System.nanoTime() - start) / 1_000_000) * (256 * 1024) / bytes
+            } finally { runCatching { connection.disconnect() } }
+        }.getOrNull()
+    }
+
     /** 固定三源走 metainfo 探针；custom 允许回退到 base 本身（目录列表）。 */
     fun probeSource(base: String, isCustom: Boolean): Long? {
         return probe(base, MODEL_SPEED_PROBE_FILE).takeIf { it != null || !isCustom }
@@ -393,6 +419,7 @@ class ModelStore(
         /** Import status is separate from byte progress because a
          * ContentResolver stream may not expose its total size. */
         fun onStatus(modelId: String, status: String) = Unit
+        fun onSource(modelId: String, source: String) = Unit
     }
 
     private val worker by lazy {
@@ -528,13 +555,7 @@ class ModelStore(
      * voice entry must report the model as missing. */
     fun sourceFor(role: String): ModelSource? {
         val model = spec(role) ?: return null
-        // 默认按当前模型判断。thin 只内置手写，不能因为语音模型没
-        // 内置就忽略它；用户明确选择下载模型时仍尊重该选择。
-        val bundled = assetsComplete(model)
-        if (backendForModel(bundled) == ModelBackend.AUTO && bundled) {
-            return ModelSource.Assets
-        }
-        return installedSource(model)
+        return installedSource(model) ?: if (assetsComplete(model)) ModelSource.Assets else null
     }
 
     private fun backendForModel(bundled: Boolean): ModelBackend =
@@ -577,16 +598,29 @@ class ModelStore(
      * in the verified manifest.  This keeps any endpoint from changing the
      * model identity: every downloaded byte is still checked against the
      * embedded manifest. */
-    private fun effectiveDownloadUrls(model: ModelSpec): List<String> {
+    @Volatile var activeDownloadSource: String? = null
+        private set
+
+    private fun effectiveDownloadUrls(model: ModelSpec, listener: Listener, transport: ModelConnectionFactory): List<String> {
         val config = modelDownloadSource()
-        val base = when (config.source) {
+        var selected = config.source.value
+        if (config.source == ModelDownloadSource.AUTO) {
+            activeDownloadSource = "auto"
+            listener.onSource(model.id, "auto")
+            val results = probeDownloadSources(model, transport)
+            selected = results.filterValues { it > 0 }.minByOrNull { it.value }?.key
+                ?: throw IOException("下载源均不可用，请在下载源页面重新测速或更换来源")
+        }
+        activeDownloadSource = selected
+        listener.onSource(model.id, selected)
+        val base = when (selected) {
             // customBase 留空时回退 dev-urls 注入的 LAN 前缀（dev-models.sh
             // -PfeelimeDevModels=true 工作流：选「自定义源」即可，无需手填）。
-            ModelDownloadSource.CUSTOM ->
+            ModelDownloadSource.CUSTOM.value ->
                 config.customBase.ifBlank { model.urls.firstOrNull().orEmpty() }
             // 遗留 manifest 没有 sources 条目时（老开发清单）直接无源可下，
             // 报错引导换源，不做跨源回退（对齐 podic 的显式选择语义）。
-            else -> model.sources[config.source.value]
+            else -> model.sources[selected]
         }
         if (base == null || !validSourceBase(base)) return emptyList()
         return listOf(base.trimEnd('/') + "/")
@@ -603,11 +637,9 @@ class ModelStore(
     fun state(model: ModelSpec): State {
         if (activeId == model.id) return activeOperation ?: State.DOWNLOADING
         val bundled = assetsComplete(model)
-        if (backendForModel(bundled) == ModelBackend.AUTO && bundled) {
-            return State.BUILT_IN
-        }
-        val record = installRecord(model) ?: return State.MISSING
-        return if (installedSource(model) != null) State.INSTALLED else State.BROKEN
+        if (installedSource(model) != null) return State.INSTALLED
+        if (bundled) return State.BUILT_IN
+        return if (installRecord(model) == null) State.MISSING else State.BROKEN
     }
 
     /** Non-null only when a downloaded copy exists (the 删除 button target). */
@@ -622,6 +654,7 @@ class ModelStore(
         listener: Listener,
         transport: ModelConnectionFactory? = null,
         checkNetwork: () -> Unit = {},
+        probeTransport: ModelConnectionFactory? = null,
     ): Boolean {
         if (closed || activeId != null) return false
         activeId = model.id
@@ -633,7 +666,7 @@ class ModelStore(
                 var state = State.INSTALLED
                 var error: String? = null
                 try {
-                    downloadSync(model, listener, transport, checkNetwork)
+                    downloadSync(model, listener, transport, checkNetwork, probeTransport)
                 } catch (cancelledError: ModelDownloadCancelled) {
                     state = State.MISSING
                 } catch (failure: Exception) {
@@ -651,6 +684,7 @@ class ModelStore(
                 } finally {
                     activeId = null
                     activeOperation = null
+                    activeDownloadSource = null
                 }
                 runCatching { listener.onFinished(model.id, state, error) }
             }
@@ -773,8 +807,11 @@ class ModelStore(
         val latch = java.util.concurrent.CountDownLatch(bases.size)
         for ((source, base) in bases) {
             speedWorker.execute {
-                results[source] = runCatching { tester.probeSource(base, source == ModelDownloadSource.CUSTOM.value) }
-                    .getOrNull() ?: -1L
+                val model = manifest().byRole("asr-xasr-streaming") ?: manifest().models.firstOrNull()
+                val modelBase = if (source == "custom") base else model?.sources?.get(source)
+                results[source] = runCatching {
+                    if (model != null && modelBase != null) tester.probeDownload(modelBase, model.files.first()) else null
+                }.getOrNull() ?: -1L
                 latch.countDown()
             }
         }
@@ -784,6 +821,24 @@ class ModelStore(
             runCatching { onResult(results.toMap()) }
         }
         return true
+    }
+
+    /** Probe a bounded piece of real model data, in parallel on the consented network. */
+    private fun probeDownloadSources(model: ModelSpec, transport: ModelConnectionFactory): Map<String, Long> {
+        val bases = model.sources
+        val results = ConcurrentHashMap<String, Long>()
+        val latch = java.util.concurrent.CountDownLatch(bases.size)
+        val tester = ModelSourceSpeedTester(transport, allowHttp)
+        bases.forEach { (source, base) ->
+            speedWorker.execute {
+                try {
+                    if (!cancelled.get()) results[source] = tester.probeDownload(base, model.files.first()) ?: -1L
+                } finally { latch.countDown() }
+            }
+        }
+        latch.await(10, java.util.concurrent.TimeUnit.SECONDS)
+        if (cancelled.get()) throw ModelDownloadCancelled()
+        return results.toMap()
     }
 
     fun delete(model: ModelSpec) = synchronized(installLock) {
@@ -814,10 +869,13 @@ class ModelStore(
         listener: Listener,
         transport: ModelConnectionFactory?,
         checkNetwork: () -> Unit,
+        probeTransport: ModelConnectionFactory?,
     ) {
-        val sourceUrls = effectiveDownloadUrls(model)
         val activeTransport = transport ?: connectionFactory
             ?: HttpModelConnectionFactory(allowHttp = allowHttp)
+        checkNetwork()
+        val sourceUrls = effectiveDownloadUrls(model, listener, probeTransport ?: activeTransport)
+        checkNetwork()
         val fetcher = ModelFileFetcher(
             connectionFactory = activeTransport,
             allowHttp = allowHttp,

@@ -93,6 +93,7 @@ class MockSettingsNative {
     saveAsrSettings(...a) { this._rec('saveAsrSettings', a); }
     setAsrToggles(...a) { this._rec('setAsrToggles', a); }
     setAsrIdleUnload(...a) { this._rec('setAsrIdleUnload', a); }
+    setAsrHotwordsEnabled(...a) { this._rec('setAsrHotwordsEnabled', a); }
     setAsrEngine(...a) { this._rec('setAsrEngine', a); }
     setAsrRecognitionMode(...a) { this._rec('setAsrRecognitionMode', a); }
     importBgImage(...a) { this._rec('importBgImage', a); }
@@ -302,7 +303,7 @@ test('interface language is independent from input state and persists through st
     // Native is authoritative after the bridge round trip. The input mode
     // and user-entered content are unrelated to UI locale.
     world.push({ ...BASE_STATE, uiLanguage: 'en', uiLocale: 'en', asr: { stripPeriod: true, hotwords: '你好' } });
-    assert(world.doc.querySelector('.hero-tag').textContent.includes('Offline'), 'English hero copy');
+    assert(world.doc.querySelector('.hero-tag').textContent.includes('Input method settings'), 'English hero copy');
     equal(world.$('hotwords').value, '你好', 'user content is not translated');
 });
 
@@ -353,7 +354,7 @@ test('model row renders state copy and the 下载/取消/删除 buttons hit the 
     assert(row, 'model row built');
     equal(row.querySelector('.model-name').textContent, '流式语音识别（中英）', 'title');
     equal(row.querySelector('.model-status').textContent, '未下载（约 116.9 MB）', 'missing copy');
-    const [download, cancel, remove] = row.querySelectorAll('.model-actions .btn');
+    const [download, cancel, remove] = ['download', 'cancel', 'remove', 'import'].map(action => row.querySelector('[data-action="' + action + '"]'));
     equal(cancel.hidden, true, 'cancel hidden when idle');
     equal(remove.hidden, true, 'remove hidden when missing');
     download.click();
@@ -367,7 +368,7 @@ test('model row renders state copy and the 下载/取消/删除 buttons hit the 
         { id: 'm-stream', title: '流式语音识别（中英）', sizeBytes: 122577743, state: 'downloading' },
     ] });
     equal(row.querySelector('.model-status').textContent, '下载中 0%', 'downloading copy');
-    const [dl2, cancel2, remove2] = row.querySelectorAll('.model-actions .btn');
+    const [dl2, cancel2, remove2] = ['download', 'cancel', 'remove', 'import'].map(action => row.querySelector('[data-action="' + action + '"]'));
     equal(dl2.hidden, true, 'download hidden while downloading');
     equal(cancel2.hidden, false, 'cancel shown while downloading');
     cancel2.click();
@@ -377,7 +378,7 @@ test('model row renders state copy and the 下载/取消/删除 buttons hit the 
         { id: 'm-stream', title: '流式语音识别（中英）', sizeBytes: 122577743, state: 'installed' },
     ] });
     equal(row.querySelector('.model-status').textContent, '已下载，校验通过', 'installed copy');
-    const remove3 = row.querySelectorAll('.model-actions .btn')[2];
+    const remove3 = ['download', 'cancel', 'remove', 'import'].map(action => row.querySelector('[data-action="' + action + '"]'))[2];
     equal(remove3.hidden, false, 'remove shown when installed');
     remove3.click();
     equal(world.lastCall('deleteModel').args, ['m-stream', world.token], 'deleteModel args');
@@ -387,11 +388,11 @@ test('model source rows persist choices and render speed test results', () => {
     const world = new SettingsWorld();
     world.push({ ...BASE_STATE, modelDownloadSource: { mode: 'gitee', customBase: '' }, modelSourceSpeed: {} });
     const rows = () => [...world.$('modelSourceRows').querySelectorAll('.source-row')];
-    equal(rows().length, 4, 'gitee/github/ghproxy/custom rows');
-    equal(rows()[0].className.includes('active'), true, 'gitee default active');
-    rows()[2].click();
-    equal(world.lastCall('setModelDownloadSource').args, ['ghproxy', '', world.token], 'row click saves');
+    equal(rows().length, 5, 'auto/gitee/github/ghproxy/custom rows');
+    equal(rows()[1].className.includes('active'), true, 'gitee default active');
     rows()[3].click();
+    equal(world.lastCall('setModelDownloadSource').args, ['ghproxy', '', world.token], 'row click saves');
+    rows()[4].click();
     equal(world.$('modelSourceCustomBox').hidden, false, 'custom box visible on row click');
     world.$('modelDownloadCustom').value = 'https://models.example.test/models/';
     world.$('btnSaveCustomSource').click();
@@ -399,9 +400,9 @@ test('model source rows persist choices and render speed test results', () => {
         ['custom', 'https://models.example.test/models/', world.token], 'custom source call');
     world.push({ ...BASE_STATE, modelDownloadSource: { mode: 'gitee', customBase: '' },
         modelSourceSpeed: { gitee: 120, github: 800, ghproxy: -1, running: false } });
-    equal(rows()[0].textContent.includes('120 ms'), true, 'ms shown');
-    equal(rows()[0].textContent.includes('最快 ✓'), true, 'fastest badge on min ms');
-    equal(rows()[2].textContent.includes('不可用'), true, 'fail label on negative');
+    equal(rows()[1].textContent.includes('2.1 MB/s'), true, 'sample transfer speed shown');
+    equal(rows()[1].textContent.includes('最快 ✓'), true, 'fastest badge on min ms');
+    equal(rows()[3].textContent.includes('不可用'), true, 'fail label on negative');
     world.$('btnSpeedTest').click();
     equal(world.lastCall('testModelDownloadSpeed').args, [world.token], 'speed test call');
     world.push({ ...BASE_STATE, modelDownloadSource: { mode: 'gitee', customBase: '' },
@@ -1282,14 +1283,14 @@ test('navigation: home starts as the only visible page; showPage swaps and repor
     const hiddenMap = () => Object.fromEntries(
         [...world.doc.querySelectorAll('[data-page]')].map(p => [p.dataset.page, p.hidden]));
     equal(hiddenMap(), {
-        home: false, appearance: true, skin: true, input: true, pairs: true, fuzzy: true, landscape: true, keyboards: true, dict: true, userwords: true, phrases: true, voice: true, update: true,
+        home: false, appearance: true, skin: true, input: true, pairs: true, fuzzy: true, landscape: true, keyboards: true, dict: true, userwords: true, phrases: true, voice: true, modelsources: true, update: true,
         backup: true, about: true, customkeys: true, cksymbol: true, cklang: true,
         ckt9strip: true, ckstrokestrip: true, ckinkstrip: true, cknumpadstrip: true, licenses: true, test: true,
     }, 'initial: home visible, sub-pages hidden');
 
     world.FeelimeSettings().showPage('voice');
     equal(hiddenMap(), {
-        home: true, appearance: true, skin: true, input: true, pairs: true, fuzzy: true, landscape: true, keyboards: true, dict: true, userwords: true, phrases: true, voice: false, update: true,
+        home: true, appearance: true, skin: true, input: true, pairs: true, fuzzy: true, landscape: true, keyboards: true, dict: true, userwords: true, phrases: true, voice: false, modelsources: true, update: true,
         backup: true, about: true, customkeys: true, cksymbol: true, cklang: true,
         ckt9strip: true, ckstrokestrip: true, ckinkstrip: true, cknumpadstrip: true, licenses: true, test: true,
     }, 'voice page visible, everything else hidden');
@@ -1483,14 +1484,14 @@ test('focused fields are never re-rendered by a state push', () => {
     equal(world.$('hotwords').value, '保存过的旧值', 'unfocused field syncs');
 });
 
-test('model backend selection reflects state and sends only an explicit change', () => {
+test('model backend control is removed; sources live on a third-level page', () => {
     const world = new SettingsWorld();
-    world.push({ ...BASE_STATE, uiLocale: 'en', modelBackend: 'remote' });
-    equal(world.$('modelBackend').value, 'remote', 'download backend restored');
-    equal(world.native.of('setModelBackend').length, 0, 'render never writes preferences');
-    world.$('modelBackend').value = 'auto';
-    world.$('modelBackend').listeners.find(l => l.type === 'change').handler({target: world.$('modelBackend')});
-    equal(world.native.of('setModelBackend').slice(-1)[0].args, ['auto', world.token], 'explicit selection uses authenticated bridge');
+    world.push({ ...BASE_STATE, modelBackend: 'remote', modelDownloadSource: { mode: 'auto' } });
+    assert(!world.doc.getElementById('modelBackend'), 'no manual backend selector');
+    equal(world.native.of('setModelBackend').length, 0, 'render never changes legacy preferences');
+    world.$('btnOpenModelSources').click();
+    assert(!world.doc.querySelector('[data-page="modelsources"]').hidden, 'sources page opened');
+    equal(world.lastCall('reportPage').args.slice(0, 2), ['modelsources', 'voice'], 'Back returns to voice');
 });
 
 test('Play app updates have their own store action while keyboard ZIP controls remain available', () => {
@@ -3508,88 +3509,63 @@ test('ASR idle unloading defaults off and is controlled by native state', () => 
     assert(!toggle.checked, 'native value wins');
     world.push({ ...BASE_STATE, uiLanguage: 'en', uiLocale: 'en', asr: { idleUnload: true } });
     assert(toggle.checked, 'native enabled');
-    assert(world.doc.querySelector('[data-i18n="voice.asr.idleUnloadHint"]').textContent.includes('5 idle minutes'), 'English hint');
+    assert(world.doc.querySelector('[data-i18n="voice.asr.idleUnloadHint"]').textContent.includes('5 minutes'), 'English hint');
 });
 
-test('ASR engine selector saves through the bridge and explains the effective engine', () => {
+test('ASR dropdowns preserve choices and explain effective fallback', () => {
     const world = new SettingsWorld();
-    // The choice sits where the user looks for it: in the voice/models card,
-    // above "model source" (the user asked for it there, 2026-11-23).
-    const html = fs.readFileSync(HTML_PATH, 'utf8');
-    const at = id => html.indexOf(`id="${id}"`);
-    assert(at('sec-voice') < at('asrEngine') && at('asrEngine') < at('modelBackend'), 'engine selector sits above model source in the voice card');
-    assert(at('sec-asr') > at('asrEngine'), 'engine selector is not in the recognition-options card any more');
-    const asrDefault = { ...BASE_STATE, asr: { stripPeriod: true, hotwords: '姚程', engine: 'default', engineReady: true } };
-    world.push(asrDefault);
-    // The engine is a segmented control (div + buttons), not a native select.
-    const seg = () => [...world.$('asrEngine').querySelectorAll('.seg-btn')];
-    const selected = () => seg().filter(b => b.classList.contains('selected')).map(b => b.dataset.value);
-    equal(selected().join(','), 'default', 'default engine selected');
-    assert(world.$('asrEngineHint').textContent.startsWith('标准引擎：'), 'default hint reads "标准引擎：{描述}"');
-    assert(world.$('asrEngineHint').textContent.includes('Paraformer'), 'default hint names the chain');
-    assert(!world.$('hotwords').disabled, 'hotwords editable under the default engine');
-    equal(world.$('hotwordsSummary').textContent, '热词（一行一个，可填中文或英文；识别优先考虑这些词）', 'plain hotwords title');
-    // The engine is named by what native really ran on the last recording:
-    // a switch to a chain already in memory reloads nothing, so "no reload"
-    // must not read as "no switch".
-    assert(world.$('asrLastEngine').textContent.includes('还没有录过音'), 'no recording yet is said');
-    assert(world.$('asrLastEngine').textContent.includes('不会重新加载'), 'a warm switch reloading nothing is explained');
-    world.push({ ...asrDefault, asr: { ...asrDefault.asr, lastEngine: 'xasr', lastEngineAt: Date.now() } });
-    assert(world.$('asrLastEngine').textContent.includes('上次录音用的是：X-ASR 引擎'), 'last recording line names the engine');
-    world.push({ ...asrDefault, asr: { ...asrDefault.asr, lastEngine: 'default', lastEngineAt: 0 } });
-    assert(world.$('asrLastEngine').textContent.includes('还没有录过音'), 'an engine without a timestamp is no recording');
-    const xasrBtn = seg().find(b => b.dataset.value === 'xasr');
-    world.$('asrEngine').listeners.find(listener => listener.type === 'click').handler({ target: xasrBtn });
-    equal(world.lastCall('setAsrEngine').args, ['xasr', world.token], 'bridge token and value');
-    // Set downloaded: the hint describes it; set missing: native still runs
-    // the default engine and the hint must say so.
-    world.push({ ...asrDefault, asr: { ...asrDefault.asr, engine: 'xasr' } });
-    assert(world.$('asrEngineHint').textContent.startsWith('X-ASR 引擎：'), 'xasr hint reads "X-ASR 引擎：{描述}"');
-    assert(world.$('asrEngineHint').textContent.includes('X-ASR'), 'xasr hint');
-    assert(!world.$('asrEngineHint').textContent.includes('未下载'), 'installed: no missing warning');
-    // Both engines take hotwords (#124): the editor stays open and editable
-    // under xasr too, with the same plain title.
-    assert(!world.$('hotwords').disabled, 'hotwords editor open under xasr');
-    equal(world.$('hotwordsSummary').textContent, '热词（一行一个，可填中文或英文；识别优先考虑这些词）', 'same plain hotwords title under xasr');
-    equal(world.$('hotwords').value, '姚程', 'saved hotwords untouched');
-    world.push({ ...asrDefault, asr: { ...asrDefault.asr, engine: 'xasr', engineReady: false } });
-    assert(world.$('asrEngineHint').textContent.includes('未下载'), 'missing: fallback warning');
-    assert(!world.$('hotwords').disabled, 'the fallback runs the default engine: hotwords still editable');
-    // Files present but the engine failed to load them: it also runs the default
-    // engine, and the page must say so instead of letting a silent A/B happen.
-    world.push({ ...asrDefault, asr: { ...asrDefault.asr, engine: 'xasr', engineLoadFailed: true } });
+    const base = { ...BASE_STATE, asr: { engine: 'xasr', mode: 'two_pass', modeSelection: 'auto', engineReady: true, hotwords: 'GPU:12' } };
+    world.push(base);
+    equal(world.$('asrEngine').value, 'xasr', 'saved version');
+    equal(world.$('asrMode').value, 'auto', 'automatic choice remains automatic');
+    assert(world.$('asrModeHint').textContent.includes('内存'), 'mode tradeoff');
+    world.$('asrEngine').value = 'default';
+    world.$('asrEngine').listeners.find(l => l.type === 'change').handler({ target: world.$('asrEngine') });
+    equal(world.lastCall('setAsrEngine').args, ['default', world.token], 'authenticated version change');
+    world.$('asrMode').value = 'streaming_only';
+    world.$('asrMode').listeners.find(l => l.type === 'change').handler({ target: world.$('asrMode') });
+    equal(world.lastCall('setAsrRecognitionMode').args, ['streaming_only', world.token], 'authenticated mode change');
+    world.push({ ...base, asr: { ...base.asr, engineReady: false } });
+    assert(world.$('asrEngineHint').textContent.includes('未下载'), 'missing version reports bundled fallback');
+    world.push({ ...base, asr: { ...base.asr, engineLoadFailed: true } });
     assert(world.$('asrEngineHint').textContent.includes('加载失败'), 'load failure explained');
-    assert(!world.$('hotwords').disabled, 'load failure falls back too: hotwords editable');
-    world.push({ ...BASE_STATE, uiLanguage: 'en', uiLocale: 'en', asr: { stripPeriod: true, hotwords: '', engine: 'xasr', engineReady: true, engineLoadFailed: true } });
-    assert(world.$('asrEngineHint').textContent.includes('failed to load'), 'English load-failure hint');
-    world.push({ ...BASE_STATE, uiLanguage: 'en', uiLocale: 'en', asr: { stripPeriod: true, hotwords: '', engine: 'default', engineReady: true, lastEngine: 'default', lastEngineAt: Date.now() } });
-    assert(world.$('asrEngineHint').textContent.startsWith('Standard engine:'), 'English default naming');
-    assert(world.$('asrLastEngine').textContent.includes('Last recording used: Standard engine'), 'English last-recording line');
-    world.push({ ...BASE_STATE, uiLanguage: 'en', uiLocale: 'en', asr: { stripPeriod: true, hotwords: '', engine: 'xasr', engineReady: true } });
-    assert(world.$('asrEngineHint').textContent.startsWith('X-ASR engine:'), 'English xasr naming');
-    assert(world.$('hotwordsSummary').textContent.includes('Hotwords (one per line'), 'English hotwords title');
-    // An unknown native value reads as default rather than a dead option.
-    world.push({ ...asrDefault, asr: { ...asrDefault.asr, engine: 'nonsense' } });
-    equal(selected().join(','), 'default', 'unknown value reads as default');
-    world.push({ ...BASE_STATE, uiLanguage: 'en', uiLocale: 'en', asr: { stripPeriod: true, hotwords: '', engine: 'xasr', engineReady: false } });
-    assert(world.$('asrEngineHint').textContent.includes('not downloaded'), 'English fallback hint');
+    world.push({ ...base, asr: { engine: 'default', mode: 'final_only' } });
+    assert(world.$('hotwordsSummary').textContent.includes('暂不生效'), 'Standard sentence-only hotword limitation');
+    world.push({ ...base, asr: { engine: 'xasr', engineReady: true, mode: 'final_only' } });
+    assert(!world.$('hotwordsSummary').textContent.includes('暂不生效'), 'X-ASR sentence-only supports hotwords');
 });
 
-test('ASR modes save through custom buttons and explain Standard sentence-only hotwords', () => {
+test('hotword rows restore optional weights, preserve dirty edits and keep disabled words', () => {
     const world = new SettingsWorld();
-    world.push({ ...BASE_STATE, asr: { engine: 'default', mode: 'final_only', hotwords: '天气' } });
-    const buttons = [...world.$('asrMode').querySelectorAll('.seg-btn')];
-    equal(buttons.filter(b => b.classList.contains('selected')).map(b => b.dataset.value), ['final_only'], 'native mode selected');
-    assert(world.$('hotwordsSummary').textContent.includes('暂不生效'), 'Standard sentence-only limitation');
-    assert(!world.$('hotwords').disabled, 'saved words can still be edited');
-    equal(world.$('hotwords').value, '天气', 'saved words preserved');
-    const streaming = buttons.find(b => b.dataset.value === 'streaming_only');
-    world.$('asrMode').listeners.find(l => l.type === 'click').handler({ target: streaming });
-    equal(world.lastCall('setAsrRecognitionMode').args, ['streaming_only', world.token], 'mode bridge call');
-    world.push({ ...BASE_STATE, asr: { engine: 'xasr', engineReady: true, mode: 'final_only' } });
-    assert(!world.$('hotwordsSummary').textContent.includes('暂不生效'), 'X-ASR sentence-only supports hotwords');
-    world.push({ ...BASE_STATE, uiLanguage: 'en', uiLocale: 'en', asr: { engine: 'default', mode: 'final_only' } });
-    assert(world.$('hotwordsSummary').textContent.includes('not active'), 'English limitation');
+    const state = { ...BASE_STATE, asr: { hotwords: 'GPU\nClaude:12', hotwordsEnabled: true } };
+    world.push(state);
+    let rows = world.$('hotwordRows').querySelectorAll('.hotword-edit-row');
+    equal(rows.length, 2, 'one row per word');
+    equal(rows[0].querySelector('.hotword-weight').value, '', 'empty weight stays default');
+    equal(rows[1].querySelector('.hotword-weight').value, '12', 'explicit weight restored');
+    const word = rows[0].querySelector('.hotword-word'); word.value = 'OpenGL';
+    word.listeners.find(l => l.type === 'input').handler({ target: word });
+    world.push({ ...state, asr: { ...state.asr, itn: true } });
+    equal(world.$('hotwordRows').querySelector('.hotword-word').value, 'OpenGL', 'state pushes preserve an unsaved row');
+    world.$('hotwordsEnabled').checked = false;
+    world.$('hotwordsEnabled').listeners.find(l => l.type === 'change').handler({ target: world.$('hotwordsEnabled') });
+    equal(world.lastCall('setAsrHotwordsEnabled').args, [false, world.token], 'master switch does not erase list');
+    world.push({ ...state, asr: { ...state.asr, hotwordsEnabled: false } });
+    assert(world.$('hotwordsEditor').hidden, 'disabled editor collapsed');
+    equal(world.$('hotwords').value, 'OpenGL\nClaude:12', 'draft words retained');
+    world.$('btnAddHotword').click();
+    equal(world.$('hotwordRows').querySelectorAll('.hotword-edit-row').length, 3, 'add row');
+});
+
+test('late autosave receipts do not replace a newer hotword list', () => {
+    const world = new SettingsWorld();
+    world.push({ ...BASE_STATE, asr: { hotwords: 'First:12' } });
+    world.$('hotwords').value = 'First:15'; world.$('btnSaveAsr').click();
+    world.$('hotwords').value = 'Second:10'; world.$('btnSaveAsr').click();
+    world.FeelimeSettings().onEvent({ type: 'asrNote', message: '已保存', hotwords: 'First:15', submittedHotwords: 'First:15' });
+    equal(world.$('hotwords').value, 'Second:10', 'stale receipt cannot replace the newer draft');
+    world.FeelimeSettings().onEvent({ type: 'asrNote', message: '已保存', hotwords: 'Second:10', submittedHotwords: 'Second:10' });
+    equal(world.$('hotwords').value, 'Second:10', 'matching receipt accepted');
 });
 
 test('a model without an official archive hides the import action', () => {
@@ -3626,7 +3602,7 @@ test('the default plan renders as one card: Download and Delete act on the set, 
     equal(row.querySelector('.model-name').textContent, '标准引擎语音模型（流式识别 + 整句纠错 + 标点）', 'set title from the bridge');
     equal(row.querySelector('.model-size').textContent, '150.0 MB', 'installed size');
     equal(row.querySelector('.model-status').textContent, '部分就绪（1/3）', 'partial copy');
-    const actions = row.querySelectorAll('.model-actions .btn');
+    const actions = ['download', 'cancel', 'remove', 'import'].map(action => row.querySelector('[data-action="' + action + '"]'));
     equal(actions[0].hidden, false, 'download visible');
     actions[0].click();
     equal(world.lastCall('downloadModel').args, ['default-set', world.token], 'download targets the set id');
@@ -3654,8 +3630,8 @@ test('the default plan renders as one card: Download and Delete act on the set, 
     equal(row.querySelector('.model-status').textContent, '下载中 0%', 'downloading copy');
     // 整套自己在下时成员行不给导入入口（点了也只会被拒）。
     equal(list.querySelectorAll('[data-action="import"]').length, 0, 'no member import while the set is busy');
-    equal(row.querySelectorAll('.model-actions .btn')[1].hidden, false, 'cancel visible');
-    row.querySelectorAll('.model-actions .btn')[1].click();
+    equal(['download', 'cancel', 'remove', 'import'].map(action => row.querySelector('[data-action="' + action + '"]'))[1].hidden, false, 'cancel visible');
+    ['download', 'cancel', 'remove', 'import'].map(action => row.querySelector('[data-action="' + action + '"]'))[1].click();
     equal(world.lastCall('cancelModelDownload').args, [world.token], 'cancel token');
     // 进度事件自带正在下的成员名：不靠页面状态去猜（状态推送和进度事件走两条通道，会乱序）。
     world.FeelimeSettings().onEvent({ type: 'modelProgress', id: 'default-set', percent: 40, doneBytes: 60 * MB, totalBytes: 150 * MB, member: '整句纠错识别' });
@@ -3673,7 +3649,7 @@ test('the default plan renders as one card: Download and Delete act on the set, 
     // 全部就绪：删除删的是整套。
     world.push({ ...BASE_STATE, models: [set('installed', members.map(m => ({ ...m, state: 'installed' })), { ready: 3 })] });
     equal(row.querySelector('.model-status').textContent, '已下载，校验通过', 'installed copy');
-    const installedActions = row.querySelectorAll('.model-actions .btn');
+    const installedActions = ['download', 'cancel', 'remove', 'import'].map(action => row.querySelector('[data-action="' + action + '"]'));
     equal(installedActions[0].hidden, true, 'download hidden when installed');
     equal(installedActions[2].hidden, false, 'remove visible');
     installedActions[2].click();
@@ -3688,7 +3664,7 @@ test('the default plan renders as one card: Download and Delete act on the set, 
     world.push({ ...BASE_STATE, models: [set('partial', [
         { ...members[0], state: 'built_in' }, members[1], members[2],
     ])] });
-    equal(row.querySelectorAll('.model-actions .btn')[2].hidden, true, 'remove hidden when the ready member is bundled');
+    equal(['download', 'cancel', 'remove', 'import'].map(action => row.querySelector('[data-action="' + action + '"]'))[2].hidden, true, 'remove hidden when the ready member is bundled');
 
     // 某个成员导入失败（三件其实都在）：卡片点名是哪一件，成员行照常显示错误。
     const failed = { ...members[1], state: 'installed', errorCode: 'MODEL_IMPORT_FAILED', errorDetail: 'bad zip' };
@@ -3699,12 +3675,12 @@ test('the default plan renders as one card: Download and Delete act on the set, 
     equal(row.querySelector('.model-status').className, 'model-status bad', 'member error style on the card');
     equal(row.querySelector('[data-member-id="paraformer-zh-small"] .model-status').textContent,
         '模型导入失败，请检查官方归档格式后重试。 bad zip', 'member row keeps its own error');
-    equal(row.querySelectorAll('.model-actions .btn')[0].hidden, false, 'redownload offered to repair the member');
+    equal(['download', 'cancel', 'remove', 'import'].map(action => row.querySelector('[data-action="' + action + '"]'))[0].hidden, false, 'redownload offered to repair the member');
 
     // 英文界面照常。
     world.push({ ...BASE_STATE, uiLanguage: 'en', uiLocale: 'en', models: [set('partial', members, { downloadBytes: 100 * MB })] });
     equal(row.querySelector('.model-status').textContent, 'Partly ready (1/3)', 'English partial copy');
-    equal(row.querySelectorAll('.model-actions .btn')[3].textContent, 'Import one model', 'English import label');
+    equal(['download', 'cancel', 'remove', 'import'].map(action => row.querySelector('[data-action="' + action + '"]'))[3].textContent, 'Import one model', 'English import label');
 });
 
 test('background resource URLs feed preview directly and errors are visible', () => {

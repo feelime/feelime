@@ -26,9 +26,9 @@ mkdir -p "$DEST/kb-preview-src" "$DEST/settings-preview-src"
 cp "$ROOT"/app/src/main/assets/keyboard/{index.html,keyboard.css,keyboard.js,VERSION} \
     "$DEST/kb-preview-src/"
 cp "$ROOT"/tools/keyboard-preview.html "$DEST/keyboard-preview.html"
-cp "$ROOT"/app/src/main/assets/settings/{index.html,settings.css,settings.js} "$DEST/settings-preview-src/"
+cp "$ROOT"/app/src/main/assets/settings/{index.html,settings.css,settings.js,settings.legacy.js,dp-data.js} "$DEST/settings-preview-src/"
 cp "$ROOT"/tools/settings-preview.html "$DEST/settings-preview.html"
-for file in index.html settings.css settings.js; do
+for file in index.html settings.css settings.js settings.legacy.js dp-data.js; do
     cmp "$ROOT/app/src/main/assets/settings/$file" "$DEST/settings-preview-src/$file"
 done
 cmp "$ROOT/tools/settings-preview.html" "$DEST/settings-preview.html"

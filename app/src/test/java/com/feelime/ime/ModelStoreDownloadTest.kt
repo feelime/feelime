@@ -38,6 +38,41 @@ class ModelStoreDownloadTest {
 
     private fun dest() = File(tmp.root, "file.bin")
 
+    @Test fun `automatic speed probe reads bounded real payload and closes transport`() {
+        var readBytes = 0
+        var disconnected = false
+        var requested = ""
+        val factory = object : ModelConnectionFactory {
+            override fun open(url: URI, rangeFrom: Long): ModelConnection {
+                requested = url.toString()
+                return object : ModelConnection {
+                    override val responseCode = 200
+                    override fun body() = object : InputStream() {
+                        override fun read(): Int { readBytes++; return 1 }
+                        override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+                            readBytes += length
+                            return length
+                        }
+                    }
+                    override fun disconnect() { disconnected = true }
+                }
+            }
+        }
+        val file = spec().files.first().copy(downloadPath = "encoder.gz", downloadParts = 2)
+        assertTrue(ModelSourceSpeedTester(factory, true).probeDownload("https://mirror/models/", file)!! > 0)
+        assertEquals("https://mirror/models/encoder.gz.part01", requested)
+        assertEquals(256 * 1024, readBytes)
+        assertTrue(disconnected)
+    }
+
+    @Test fun `automatic speed probe rejects failed and empty responses`() {
+        val file = spec().files.first()
+        for (response in listOf(FakeResponse(404), FakeResponse(200))) {
+            assertNull(ModelSourceSpeedTester(FakeFactory(mutableListOf(response)), true)
+                .probeDownload("https://mirror/models/", file))
+        }
+    }
+
     /** Open throws / returns a scripted code+bytes per call, per mirror. */
     private class FakeFactory(val scripts: MutableList<FakeResponse>) : ModelConnectionFactory {
         val opened = mutableListOf<Pair<String, Long>>() // url to rangeFrom

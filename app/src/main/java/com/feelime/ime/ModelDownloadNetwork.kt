@@ -33,6 +33,11 @@ internal class ModelDownloadNetwork(
     val transport = CancellableModelTransport(
         client, BuildConfig.DEBUG && !BuildConfig.PLAY_DISTRIBUTION, ::check,
     )
+    val probeTransport = CancellableModelTransport(
+        client.newBuilder().connectTimeout(2, TimeUnit.SECONDS)
+            .readTimeout(2, TimeUnit.SECONDS).callTimeout(8, TimeUnit.SECONDS).build(),
+        BuildConfig.DEBUG && !BuildConfig.PLAY_DISTRIBUTION, ::check,
+    )
     private val callback = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(available: Network) {
             if (available != network) stop()
@@ -67,6 +72,7 @@ internal class ModelDownloadNetwork(
     private fun stop() {
         stopped.set(true)
         transport.close()
+        probeTransport.close()
     }
 
     fun cancelByUser() {

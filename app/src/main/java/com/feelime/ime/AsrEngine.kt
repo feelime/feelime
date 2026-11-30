@@ -273,7 +273,7 @@ class AsrEngine(
 
     private fun selectedModels(): AsrModelSnapshot {
         val engine = AsrEngineKind.fromValue(preferences.getString(AsrSettings.KEY_ENGINE, null))
-        val mode = AsrRecognitionMode.fromValue(preferences.getString(AsrSettings.KEY_RECOGNITION_MODE, null))
+        val mode = AsrSettings.recognitionMode(context)
         // Settings can change while a large downloaded file is verified.
         // Retry a changed backend instead of constructing a mixed chain.
         repeat(3) {

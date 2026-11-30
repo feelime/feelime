@@ -1937,8 +1937,137 @@ const I18N = {
     },
 };
 
+// Shared concise copy for the refreshed settings.
+Object.assign(I18N.zh, {
+    "voice.asr.engine.label": "识别版本",
+    "voice.asr.engine.default": "标准版",
+    "voice.asr.engine.xasr": "X-ASR 2026",
+    "voice.asr.engine.hintDefault": "使用标准版，模型占用较小。",
+    "voice.asr.engine.hintXasr": "支持中英混说，自带标点。",
+    "voice.asr.engine.hintMissing": "X-ASR 尚未下载，当前使用安装包内的标准版。",
+    "voice.asr.engine.hintLoadFailed": "X-ASR 加载失败，当前使用标准版，可重新下载后重试。",
+    "voice.asr.mode.label": "识别模式",
+    "voice.asr.mode.auto": "自动选择",
+    "voice.asr.mode.twoPass": "流式＋整句",
+    "voice.asr.mode.streamingOnly": "仅流式",
+    "voice.asr.mode.finalOnly": "仅整句",
+    "voice.mode.streaming_only": "实时出字，内存占用低，长句准确率略低。",
+    "voice.mode.two_pass": "实时预览后整句校正，更准确，内存占用较高。",
+    "voice.mode.final_only": "整句识别更准确，没有实时文字预览。",
+    "voice.asr.title": "识别选项",
+    "voice.readyHaptic": "语音就绪时震动",
+    "voice.asr.numItn": "数字自动转换",
+    "voice.asr.numItnHint": "例如：三个 → 3个",
+    "voice.asr.stripHint": "问号和叹号保留",
+    "voice.asr.idleUnload": "空闲时释放模型",
+    "voice.asr.idleUnloadHint": "5 分钟后释放，再次使用需重新加载",
+    "voice.hotwords.title": "热词",
+    "voice.hotwords.enable": "启用热词",
+    "voice.hotwords.subtitle": "优先识别人名、产品名等专有词",
+    "voice.hotwords.word": "词语",
+    "voice.hotwords.weight": "权重",
+    "voice.hotwords.default": "默认",
+    "voice.hotwords.add": "＋ 添加热词",
+    "voice.hotwords.remove": "删除热词",
+    "voice.hotwords.help": "热词与权重说明",
+    "voice.hotwords.explain": "权重留空使用默认力度。范围 1～20，最多一位小数；过高可能误识别其他词。数字热词请写成汉字读音，最多可添加 50 个热词。",
+    "voice.privacy": "语音在设备上识别，不上传录音",
+    "voice.downloadSource.auto": "自动探测",
+    "voice.downloadSource.choose": "下载来源",
+    "voice.downloadSource.intro": "只影响下载速度，不影响识别效果。更换来源会暂停当前下载，进度保留。",
+    "voice.downloadSource.probeHint": "测速会读取少量模型数据。自动探测会在下载前选择最快的来源。",
+    "voice.downloadSource.active": "正在使用 {source} 下载 · 更换来源",
+    "voice.downloadSource.probing": "正在测速，选择更快的下载源…",
+    "voice.model.manage": "管理模型",
+    "voice.model.ready": "模型已就绪",
+    "input.quickSwitch.title": "快捷切换",
+    "input.quickSwitch.policy": "切换方式",
+    "input.quickSwitch.policyHint": "切换键或 Ctrl＋空格。",
+    "input.quickSwitch.fixed": "固定两个键盘",
+    "input.quickSwitch.follow": "当前键盘 ↔ 英文",
+    "input.keyboards.title": "菜单中的键盘",
+    "input.keyboards.enable": "选择常用的键盘",
+    "input.keyboards.hint": "开启后显示在切换菜单，拖动右侧把手调整顺序。",
+    "input.keyboards.pairA": "第一个键盘",
+    "input.keyboards.pairB": "第二个键盘",
+    "input.keyboards.pairHint": "选择最常用的两个，点击切换键来回切换。",
+    "input.keyboards.manage": "键盘选择与快捷切换",
+    "input.keyboards.manageHint": "选择常用键盘，调整菜单顺序",
+    "input.keyboards.minimum": "请至少保留一个键盘。",
+    "input.hwkb.formHint": "选择连接外接键盘时的显示方式。",
+    "input.custom.note": "更改在键盘下次载入时生效。",
+    "input.ink.delayHint": "根据自己的书写速度选择。",
+    "input.double.hint": "切换到双拼键盘后使用所选方案。",
+    "input.feel.cnEnComposingGuardHint": "组词时避免误切换。",
+    "entry.voice.subtitle": "识别模式 · 热词",
+    "hero.tag": "输入法设置"
+});
+Object.assign(I18N.en, {
+    "voice.asr.engine.label": "Recognition version",
+    "voice.asr.engine.default": "Standard",
+    "voice.asr.engine.xasr": "X-ASR 2026",
+    "voice.asr.engine.hintDefault": "Standard recognition with smaller models.",
+    "voice.asr.engine.hintXasr": "Chinese and English with built-in punctuation.",
+    "voice.asr.engine.hintMissing": "X-ASR is not downloaded. Using the bundled Standard model.",
+    "voice.asr.engine.hintLoadFailed": "X-ASR could not load. Using Standard; try downloading again.",
+    "voice.asr.mode.label": "Recognition mode",
+    "voice.asr.mode.auto": "Automatic",
+    "voice.asr.mode.twoPass": "Streaming + sentence",
+    "voice.asr.mode.streamingOnly": "Streaming only",
+    "voice.asr.mode.finalOnly": "Sentence only",
+    "voice.mode.streaming_only": "Live text, lower memory use; less accurate for long sentences.",
+    "voice.mode.two_pass": "Live preview with sentence correction; uses more memory.",
+    "voice.mode.final_only": "More accurate sentence recognition; no live preview.",
+    "voice.asr.title": "Recognition options",
+    "voice.readyHaptic": "Vibrate when ready",
+    "voice.asr.numItn": "Convert numbers",
+    "voice.asr.numItnHint": "For example: three items → 3 items",
+    "voice.asr.stripHint": "Keep question and exclamation marks",
+    "voice.asr.idleUnload": "Release idle models",
+    "voice.asr.idleUnloadHint": "After 5 minutes; the next recording reloads them",
+    "voice.hotwords.title": "Hotwords",
+    "voice.hotwords.enable": "Use hotwords",
+    "voice.hotwords.subtitle": "Prefer names, products and specialist terms",
+    "voice.hotwords.word": "Word or phrase",
+    "voice.hotwords.weight": "Weight",
+    "voice.hotwords.default": "Default",
+    "voice.hotwords.add": "+ Add hotword",
+    "voice.hotwords.remove": "Delete hotword",
+    "voice.hotwords.help": "About hotwords and weights",
+    "voice.hotwords.explain": "Leave the weight empty for the default. Use 1–20, with at most one decimal place. Higher weights may bias unrelated words. Write numeric hotwords as spoken words. Up to 50 hotwords.",
+    "voice.privacy": "Speech is recognized on your device; recordings are not uploaded",
+    "voice.downloadSource.auto": "Automatic",
+    "voice.downloadSource.choose": "Download source",
+    "voice.downloadSource.intro": "Only affects downloads, not recognition. Changing sources pauses the download and keeps its progress.",
+    "voice.downloadSource.probeHint": "Speed tests read a small model sample. Automatic tests before downloading and chooses the fastest source.",
+    "voice.downloadSource.active": "Downloading via {source} · Change source",
+    "voice.downloadSource.probing": "Testing sources before downloading…",
+    "voice.model.manage": "Manage models",
+    "voice.model.ready": "Models ready",
+    "input.quickSwitch.title": "Quick switch",
+    "input.quickSwitch.policy": "Switch behavior",
+    "input.quickSwitch.policyHint": "Use the keyboard switch key or Ctrl+Space.",
+    "input.quickSwitch.fixed": "Fixed pair",
+    "input.quickSwitch.follow": "Current ↔ English",
+    "input.keyboards.title": "Keyboards in the menu",
+    "input.keyboards.enable": "Choose your keyboards",
+    "input.keyboards.hint": "Enable a keyboard to show it in the switch menu. Drag the handle to reorder.",
+    "input.keyboards.pairA": "First keyboard",
+    "input.keyboards.pairB": "Second keyboard",
+    "input.keyboards.pairHint": "Choose the two keyboards you use most.",
+    "input.keyboards.manage": "Keyboards & quick switch",
+    "input.keyboards.manageHint": "Choose keyboards and arrange the menu",
+    "input.keyboards.minimum": "Keep at least one keyboard enabled.",
+    "input.hwkb.formHint": "Choose what appears when a physical keyboard is connected.",
+    "input.custom.note": "Changes apply when the keyboard next loads.",
+    "input.ink.delayHint": "Choose a delay that matches your writing speed.",
+    "input.double.hint": "Used when the double-Pinyin keyboard is active.",
+    "entry.voice.subtitle": "Recognition mode · Hotwords",
+    "hero.tag": "Input method settings"
+});
+
 // #39-12：customkeys（二级）与 customkeys-editor（三级）。
-const PAGES = ["home", "appearance", "skin", "input", "pairs", "fuzzy", "landscape", "keyboards", "dict", "phrases", "userwords", "voice", "update", "backup", "about", "customkeys", "cksymbol", "cklang", "ckt9strip", "ckstrokestrip", "ckinkstrip", "cknumpadstrip", "licenses", "test"];
+const PAGES = ["home", "appearance", "skin", "input", "pairs", "fuzzy", "landscape", "keyboards", "dict", "phrases", "userwords", "voice", "modelsources", "update", "backup", "about", "customkeys", "cksymbol", "cklang", "ckt9strip", "ckstrokestrip", "ckinkstrip", "cknumpadstrip", "licenses", "test"];
 const ERROR_KEYS = new Set(Object.keys(I18N.zh).filter(key => key.startsWith("error.")));
 const progressPercent = {};
 /** 整套下载里最近一次进度事件点名的成员（事件自带，不拿状态去猜）。 */
@@ -2157,6 +2286,10 @@ window.FeelimeSettings = {
                 if (!pendingModelConsent || pendingModelConsent.id === String(event.id || "")) hideModelConsent();
                 setNote("modelNote", eventText(event, "error.MODEL_DOWNLOAD_FAILED"));
                 break;
+            case "modelDownloadSource":
+                $("activeModelSource").hidden = false;
+                $("activeModelSource").textContent = event.source === "auto" ? t("voice.downloadSource.probing") : t("voice.downloadSource.active", { source: t("voice.downloadSource." + event.source) });
+                break;
             case "modelImportStatus":
                 renderImportStatus(event);
                 break;
@@ -2239,6 +2372,7 @@ window.FeelimeSettings = {
                 $("userFontNote").textContent = userFontNoteHold;
                 break;
             case "asrNote":
+                if (typeof event.submittedHotwords === "string" && event.submittedHotwords !== asrHotwordsSubmitted) break;
                 if (typeof event.hotwords === "string"
                     && asrHotwordsSubmitted !== null
                     && $("hotwords").value === asrHotwordsSubmitted) {
@@ -2615,6 +2749,7 @@ function renderLandscape(state) {
     if (hwkb && document.activeElement !== hwkb) hwkb.value = state.hwkbForm || "candidates";
     const qsp = $("quickSwitchPolicy");
     if (qsp && document.activeElement !== qsp) qsp.value = state.quickSwitchPolicy || "fixed";
+    document.querySelectorAll(".quick-pair-row").forEach(row => { row.hidden = state.quickSwitchPolicy === "follow"; });
     const ceil = $("landscapeCeil");
     const ceilOut = $("landscapeCeilOut");
     const ceilVal = Number(state.landscapeCeil);
@@ -3083,6 +3218,12 @@ function renderDpKeymap(scheme) {
 
 function renderIme(state) {
     const ime = state.ime || {};
+    const details = $("imeDetails");
+    if (details && details.dataset.initialized !== "1") {
+        details.open = !(ime.enabled && ime.isDefault); details.dataset.initialized = "1";
+    }
+    if (details && (!ime.enabled || !ime.isDefault)) details.open = true;
+    if ($("imeOverviewStatus")) $("imeOverviewStatus").textContent = ime.enabled && ime.isDefault ? (uiLocale === "en" ? "Ready" : "已就绪") : (uiLocale === "en" ? "Setup needed" : "需要设置");
     setLed("imeEnabledRow", !!ime.enabled);
     setLed("imeDefaultRow", !!ime.isDefault);
     $("btnEnableIme").hidden = !!ime.enabled;
@@ -3098,9 +3239,6 @@ function setLed(rowId, ok) {
 
 function renderVoice(state) {
     renderSpaceHold(state);
-    if (document.activeElement !== $("modelBackend")) {
-        $("modelBackend").value = state.modelBackend === "remote" ? "remote" : "auto";
-    }
     const source = state.modelDownloadSource || {};
     if (document.activeElement !== $("modelDownloadCustom")) {
         $("modelDownloadCustom").value = source.customBase || "";
@@ -3110,10 +3248,13 @@ function renderVoice(state) {
     const mic = state.mic || {};
     setLed("micRow", !!mic.granted);
     $("btnMic").hidden = !!mic.granted;
+    $("micRow").hidden = !!mic.granted;
     const host = $("modelRows");
     const models = Array.isArray(state.models) ? state.models : [];
     const existing = new Map([...host.querySelectorAll(".model")].map(node => [node.dataset.id, node]));
     const current = new Set();
+    const modelBusy = models.some(model => model.state === "downloading" || model.state === "importing");
+    $("asrEngine").disabled = modelBusy; $("asrMode").disabled = modelBusy;
     models.forEach(model => {
         current.add(model.id);
         let node = existing.get(model.id);
@@ -3122,8 +3263,16 @@ function renderVoice(state) {
             host.append(node);
         }
         updateModelRow(node, model);
+        const selectedSet = state.asr && state.asr.engine === "xasr" ? "xasr-set" : "default-set";
+        // Legacy single-model fixtures remain visible; production exposes two sets.
+        node.hidden = models.some(x => x.id === selectedSet) && model.id !== selectedSet;
     });
     existing.forEach((node, id) => { if (!current.has(id)) node.remove(); });
+    const sourceKey = source.active || "";
+    const sourceLabel = sourceKey ? t("voice.downloadSource." + sourceKey) : "";
+    $("activeModelSource").hidden = !sourceKey;
+    $("activeModelSource").textContent = sourceKey === "auto" ? t("voice.downloadSource.probing") : t("voice.downloadSource.active", { source: sourceLabel });
+    $("modelSourceSummary").textContent = t("voice.downloadSource." + (source.mode || "auto"));
 }
 
 /** 下载源单选行（podic UpdateSourcePicker 语义）：●/○ 选中、行内显示
@@ -3131,9 +3280,9 @@ function renderVoice(state) {
 function renderModelSourceRows(source, speed) {
     const host = $("modelSourceRows");
     if (!host) return;
-    const mode = ["gitee", "github", "ghproxy", "custom"].includes(source.mode) ? source.mode : "gitee";
+    const mode = ["auto", "gitee", "github", "ghproxy", "custom"].includes(source.mode) ? source.mode : "auto";
     const entries = Object.entries(speed).filter(([key]) => key !== "running");
-    const values = entries.map(([, value]) => value).filter(value => value > 0);
+    const values = entries.filter(([key]) => key !== "custom").map(([, value]) => value).filter(value => value > 0);
     const fastest = values.length ? Math.min(...values) : null;
     const button = $("btnSpeedTest");
     if (button) {
@@ -3142,6 +3291,7 @@ function renderModelSourceRows(source, speed) {
     }
     host.querySelectorAll(".source-row").forEach(node => node.remove());
     [
+        ["auto", "voice.downloadSource.auto"],
         ["gitee", "voice.downloadSource.gitee"],
         ["github", "voice.downloadSource.github"],
         ["ghproxy", "voice.downloadSource.ghproxy"],
@@ -3171,7 +3321,7 @@ function renderModelSourceRows(source, speed) {
         if (Object.prototype.hasOwnProperty.call(speed, value)) {
             const result = document.createElement("span");
             result.className = speed[value] > 0 ? "source-ms" : "source-fail";
-            result.textContent = speed[value] > 0 ? `${speed[value]} ms` : t("voice.downloadSource.unavailable");
+            result.textContent = speed[value] > 0 ? `${(250 / speed[value]).toFixed(1)} MB/s` : t("voice.downloadSource.unavailable");
             row.append(result);
         }
         row.addEventListener("click", () => {
@@ -3234,6 +3384,13 @@ function buildModelRow(model) {
         button("remove", "link", "model.remove"),
         button("import", "", "model.import"),
     );
+    const management = document.createElement("details");
+    management.className = "model-management";
+    const summary = document.createElement("summary");
+    summary.textContent = t("voice.model.manage");
+    management.append(summary);
+    management.append(actions.querySelector('[data-action="remove"]'), actions.querySelector('[data-action="import"]'));
+    actions.append(management);
     if (Array.isArray(model.members)) {
         const membersBox = document.createElement("div");
         membersBox.className = "model-members";
@@ -3350,6 +3507,10 @@ function updateModelRow(node, model) {
             break;
     }
     if (members) renderModelMembers(node, model);
+    node.dataset.ready = String(model.state === "installed" || model.state === "built_in");
+    const management = node.querySelector(".model-management");
+    if (management) management.hidden = remove.hidden && importer.hidden;
+    if (!download.hidden && !model.errorCode) download.textContent = t("model.download") + " · " + mb(model.downloadBytes || model.sizeBytes);
 }
 
 /** 整套卡片的成员列表（点「导入单个模型」展开）：每行一件，状态字与单卡
@@ -3494,7 +3655,7 @@ function clockLabel(epochMs) {
 function renderAsr(state) {
     const asr = state.asr || {};
     const engine = asr.engine === "xasr" ? "xasr" : "default";
-    $("asrEngine").querySelectorAll(".seg-btn").forEach(b => b.classList.toggle("selected", b.dataset.value === engine));
+    $("asrEngine").value = engine;
     // The native side falls back to the default engine while the X-ASR engine's
     // model files are missing, and also when they are present but failed to
     // load; the hint says which engine is really in effect. engineReady is
@@ -3516,17 +3677,25 @@ function renderAsr(state) {
         : t("voice.asr.lastEngine.never");
     // Recognition mode: which models a recording loads (two-pass / streaming-only / final-only).
     const mode = asr.mode === "streaming_only" ? "streaming_only" : asr.mode === "final_only" ? "final_only" : "two_pass";
-    $("asrMode").querySelectorAll(".seg-btn").forEach(b => b.classList.toggle("selected", b.dataset.value === mode));
+    const selection = asr.modeSelection || (asr.mode ? mode : "auto");
+    $("asrMode").value = ["two_pass", "streaming_only", "final_only"].includes(selection) ? selection : "auto";
+    const autoOption = $("asrMode").querySelector('option[value="auto"]');
+    if (autoOption) autoOption.textContent = t("voice.asr.mode.auto") + " · " + t(mode === "two_pass" ? "voice.asr.mode.twoPass" : mode === "final_only" ? "voice.asr.mode.finalOnly" : "voice.asr.mode.streamingOnly");
+    $("asrModeHint").textContent = t("voice.mode." + mode);
+    $("hotwordsEnabled").checked = asr.hotwordsEnabled !== false;
+    $("hotwordsEditor").hidden = asr.hotwordsEnabled === false;
     $("asrIdleUnload").checked = asr.idleUnload === true;
     // Both engines take hotwords (#124): the editor stays open and editable
     // under either engine.
     const effectiveEngine = engine === "xasr" && !xasrOff && !xasrFailed ? "xasr" : "default";
     $("hotwordsSummary").textContent = t(mode === "final_only" && effectiveEngine === "default"
-        ? "voice.asr.hotwordsFinalOnly" : "voice.asr.hotwordsLabel");
+        ? "voice.asr.hotwordsFinalOnly" : "voice.hotwords.help");
     const field = $("hotwords");
     field.disabled = false;
-    if ((asr.hotwords || "") === field.value) asrHotwordsDirty = false;
-    if (document.activeElement !== field && !asrHotwordsDirty) field.value = asr.hotwords || "";
+    if (document.activeElement !== field && !asrHotwordsDirty) {
+        field.value = asr.hotwords || "";
+        if (!$("hotwordRows").contains(document.activeElement)) renderHotwordRows(field.value);
+    }
     if (document.activeElement !== $("stripPeriod")) $("stripPeriod").checked = !!asr.stripPeriod;
     if (document.activeElement !== $("numItn")) $("numItn").checked = asr.itn === true;
 }
@@ -3653,6 +3822,11 @@ function focusSetting(id) {
     if (!el) return false;
     const page = el.closest(".page");
     if (page && page.dataset.page) showPage(page.dataset.page);
+    let ancestor = el.parentElement;
+    while (ancestor) {
+        if (ancestor.tagName === "DETAILS") ancestor.open = true;
+        ancestor = ancestor.parentElement;
+    }
     const row = el.closest(".row, label.row, section.card") || el;
     // 全程同步执行，不进 rAF/setTimeout：键盘 tile 深链时 WebView 正从
     // IME 覆盖下恢复，入队的 rAF 回调在 ace 真机上整批丢失；搜索点击
@@ -3745,6 +3919,30 @@ function runSettingsSearch(query) {
     box.hidden = false;
 }
 
+function decorateSettingsNavigation() {
+    document.querySelectorAll(".page-head").forEach(head => {
+        const back = head.querySelector(".page-back");
+        if (back) back.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 6-6 6 6 6M8 12h12"/></svg>';
+    });
+    const paths = {
+        appearance:'<circle cx="12" cy="12" r="8"/><path d="M12 4v16M4 12h16"/>',
+        input:'<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M7 9h1m3 0h1m3 0h1M7 13h1m3 0h1m3 0h1m-8 3h8"/>',
+        dict:'<path d="M4 4h7a3 3 0 0 1 3 3v13a4 4 0 0 0-4-2H4V4Zm10 3a3 3 0 0 1 3-3h3v14h-3a3 3 0 0 0-3 2"/>',
+        voice:'<rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3"/>',
+        update:'<path d="M12 16V3m-4 4 4-4 4 4M4 14v7h16v-7"/>',
+        backup:'<path d="M4 7h16v13H4V7Zm3-3h10v3M9 12h6"/>',
+        test:'<path d="m5 17 11-11 3 3L8 20H4v-4"/>',
+        about:'<circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10v1"/>'
+    };
+    document.querySelectorAll("#entries .entry").forEach(entry => {
+        if (entry.querySelector(".entry-icon")) return;
+        const icon = document.createElement("span"); icon.className = "entry-icon"; icon.setAttribute("aria-hidden", "true");
+        icon.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">' + (paths[entry.dataset.target] || paths.about) + '</svg>';
+        entry.insertBefore(icon, entry.firstChild);
+    });
+}
+decorateSettingsNavigation();
+
 $("settingsSearch").addEventListener("input", event => runSettingsSearch(event.target.value));
 
 /** 键盘选择（验收 2026-09-24）：菜单模式勾选 + 快捷切换对。真相源在
@@ -3784,7 +3982,10 @@ function selectedModeOrder(state) {
     return null;
 }
 
+let kbRowDragActive = false;
+let kbPendingState = null;
 function renderKeyboards(state) {
+    if (kbRowDragActive) { kbPendingState = state; return; }
     const host = $("kbModeList");
     if (!host) return;
     const selected = selectedMenuModes(state);
@@ -3798,14 +3999,14 @@ function renderKeyboards(state) {
         const found = KEYBOARD_MODES.find(([modeId]) => modeId === id);
         const label = found ? found[1] : id;
         const row = document.createElement("div");
-        row.className = "row switch-row";
+        row.className = "row switch-row keyboard-choice-row";
         const btns = document.createElement("span");
         btns.className = "kb-order-btns";
         // 拖动把手（用户验收二轮拍板：箭头按钮移除，拖动是唯一排序方式）。
         const drag = document.createElement("button");
         drag.type = "button";
         drag.className = "btn small kb-drag";
-        drag.textContent = "≡";
+        drag.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.5"/><circle cx="15" cy="6" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="9" cy="18" r="1.5"/><circle cx="15" cy="18" r="1.5"/></svg>';
         drag.setAttribute("aria-label", t("input.keyboards.drag"));
         drag.addEventListener("pointerdown", (e) => beginKbRowDrag(e, row, drag));
         btns.append(drag);
@@ -3824,10 +4025,17 @@ function renderKeyboards(state) {
         box.dataset.kbMode = id;
         box.checked = selected.includes(id);
         box.addEventListener("change", () => saveKeyboardSelectionFromUi());
-        lab.append(text, box);
-        row.append(btns, lab);
+        const avatar = document.createElement("span");
+        avatar.className = "keyboard-avatar";
+        avatar.setAttribute("aria-hidden", "true");
+        avatar.textContent = ({direct:"En",pinyin:"拼","double-pinyin":"双",t9:"九",stroke:"笔",flypy:"形",handwriting:"手",french:"Fr",russian:"Ру",japanese:"あ"})[id] || label.slice(0, 1);
+        lab.append(avatar, text, box);
+        row.classList.toggle("enabled", box.checked);
+        box.addEventListener("change", () => row.classList.toggle("enabled", box.checked));
+        row.append(lab, btns);
         host.append(row);
     });
+    if ($("keyboardEnabledCount")) $("keyboardEnabledCount").textContent = String(selected.length);
     renderQuickPairSelects(state);
 }
 
@@ -3842,6 +4050,7 @@ function beginKbRowDrag(e, row, handle) {
     const host = row.parentElement;
     if (!host) return;
     const pid = e.pointerId;
+    kbRowDragActive = true;
     let startY = e.clientY;
     let moved = false;
     // capture 与 move/up 监听挂 host（列表容器）而非 handle：让位的
@@ -3874,7 +4083,10 @@ function beginKbRowDrag(e, row, handle) {
         host.removeEventListener("pointercancel", finish);
         host.removeEventListener("lostpointercapture", finish);
         row.classList.remove("dragging");
+        kbRowDragActive = false;
+        const pending = kbPendingState; kbPendingState = null;
         if (moved) saveKeyboardSelectionFromUi();
+        else if (pending) renderKeyboards(pending);
     };
     host.addEventListener("pointermove", move);
     host.addEventListener("pointerup", finish);
@@ -3909,12 +4121,14 @@ function saveKeyboardSelectionFromUi() {
     const order = boxes.map(box => box.dataset.kbMode);
     const modes = boxes.filter(box => box.checked).map(box => box.dataset.kbMode);
     if (!modes.length) {
-        setNote("keyboardsNote", t("input.keyboards.hint"));
+        setNote("keyboardsNote", t("input.keyboards.minimum"));
+        renderKeyboards(lastState || {});
         return;
     }
     const pair = [$("quickPairA").value || modes[0], $("quickPairB").value || modes[0]]
         .filter(id => modes.includes(id));
     while (pair.length < 2) pair.push(modes.find(m => !pair.includes(m)) || modes[0]);
+    if ($("keyboardEnabledCount")) $("keyboardEnabledCount").textContent = String(modes.length);
     // 全序（含未勾项）落 feelime_mode_order——长按菜单/快捷设置拖拽的
     // 共用真相源；勾选集落 feelime_menu_modes。
     call("saveKeyboardSelection", JSON.stringify(modes), JSON.stringify(pair.slice(0, 2)), JSON.stringify(order));
@@ -4797,7 +5011,8 @@ $("scrubSpeed").addEventListener("change", submitFeelOptions);
 $("flickSwap").addEventListener("change", event => call("setFlickSwap", event.target.checked));
 $("doubleShiftLock").addEventListener("change", event => call("setDoubleShiftLock", event.target.checked));
 $("popupSnap").addEventListener("change", submitFeelOptions);
-$("modelBackend").addEventListener("change", event => call("setModelBackend", event.target.value));
+$("btnOpenModelSources").addEventListener("click", () => showPage("modelsources"));
+$("activeModelSource").addEventListener("click", () => showPage("modelsources"));
 $("spaceHoldEdit").addEventListener("click", openSpaceHoldEditor);
 $("btnSpeedTest").addEventListener("click", () => {
     setNote("modelNote", "");
@@ -4821,14 +5036,9 @@ $("modelConsentConfirm").addEventListener("click", () => {
 });
 
 let asrHotwordsSubmitted = null;
-$("asrEngine").addEventListener("click", event => {
-    const b = event.target.closest(".seg-btn");
-    if (b) call("setAsrEngine", b.dataset.value);
-});
-$("asrMode").addEventListener("click", event => {
-    const b = event.target.closest(".seg-btn");
-    if (b) call("setAsrRecognitionMode", b.dataset.value);
-});
+$("asrEngine").addEventListener("change", event => call("setAsrEngine", event.target.value));
+$("asrMode").addEventListener("change", event => call("setAsrRecognitionMode", event.target.value));
+$("hotwordsEnabled").addEventListener("change", event => call("setAsrHotwordsEnabled", event.target.checked));
 $("asrIdleUnload").addEventListener("change", event => call("setAsrIdleUnload", event.target.checked));
 $("hotwords").addEventListener("input", () => { asrHotwordsDirty = true; });
 // toggle 拨动即生效（与 #39-2 同案：此前只随「保存识别设置」提交，拨了
@@ -4839,6 +5049,65 @@ $("stripPeriod").addEventListener("change", event =>
     call("setAsrToggles", event.target.checked, $("numItn").checked));
 $("numItn").addEventListener("change", event =>
     call("setAsrToggles", $("stripPeriod").checked, event.target.checked));
+let hotwordSaveTimer;
+function syncHotwordRows(save) {
+    const rows = [...$("hotwordRows").querySelectorAll(".hotword-edit-row")];
+    $("hotwords").value = rows.map(row => {
+        const word = row.querySelector(".hotword-word").value.trim();
+        const weight = row.querySelector(".hotword-weight").value.trim();
+        return word ? word + (weight ? ":" + weight : "") : "";
+    }).join("\n");
+    asrHotwordsDirty = true;
+    if (save) {
+        clearTimeout(hotwordSaveTimer);
+        const invalid = rows.findIndex(row => {
+            const word = row.querySelector(".hotword-word").value.trim();
+            const input = row.querySelector(".hotword-weight");
+            const weight = input.value.trim();
+            return (!word && weight) || (input.validity && input.validity.badInput)
+                || (weight && (!/^\d+(\.\d)?$/.test(weight) || Number(weight) < 1 || Number(weight) > 20));
+        });
+        if (invalid >= 0) {
+            setNote("asrNote", uiLocale === "en" ? `Check word and weight on row ${invalid + 1} (1–20).` : `请检查第 ${invalid + 1} 行的词语和权重（1～20）。`);
+            return;
+        }
+        hotwordSaveTimer = setTimeout(() => $("btnSaveAsr").click(), 140);
+    }
+}
+function addHotwordRow(word, weight) {
+    const host = $("hotwordRows");
+    if (host.children.length >= 50) return;
+    const row = document.createElement("div"); row.className = "hotword-edit-row";
+    const wordInput = document.createElement("input");
+    wordInput.type = "text"; wordInput.className = "hotword-word"; wordInput.value = word || "";
+    wordInput.placeholder = t("voice.hotwords.word"); wordInput.setAttribute("aria-label", t("voice.hotwords.word"));
+    wordInput.maxLength = 30;
+    const weightInput = document.createElement("input");
+    weightInput.type = "number"; weightInput.className = "hotword-weight"; weightInput.value = weight || "";
+    weightInput.inputMode = "decimal";
+    weightInput.min = "1"; weightInput.max = "20"; weightInput.step = "0.1";
+    weightInput.placeholder = t("voice.hotwords.default"); weightInput.setAttribute("aria-label", t("voice.hotwords.weight"));
+    const remove = document.createElement("button"); remove.type = "button"; remove.className = "hotword-remove";
+    remove.setAttribute("aria-label", t("voice.hotwords.remove"));
+    remove.innerHTML = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13M10 10v7m4-7v7"/></svg>';
+    remove.addEventListener("click", () => { row.remove(); if (!host.children.length) addHotwordRow("", ""); $("btnAddHotword").disabled = host.children.length >= 50; syncHotwordRows(true); });
+    [wordInput, weightInput].forEach(input => {
+        input.addEventListener("input", () => syncHotwordRows(false));
+        input.addEventListener("blur", () => syncHotwordRows(true));
+        input.addEventListener("keydown", event => { if (event.key === "Enter") { event.preventDefault(); input.blur(); } });
+    });
+    row.append(wordInput, weightInput, remove); host.append(row);
+    $("btnAddHotword").disabled = host.children.length >= 50;
+    return wordInput;
+}
+function renderHotwordRows(raw) {
+    $("hotwordRows").textContent = "";
+    String(raw || "").split("\n").filter(x => x.trim()).forEach(line => {
+        const parts = line.trim().replace(/：/g, ":").split(":"); addHotwordRow(parts[0], parts[1] || "");
+    });
+    if (!$("hotwordRows").children.length) addHotwordRow("", "");
+}
+$("btnAddHotword").addEventListener("click", () => { const input = addHotwordRow("", ""); if (input) input.focus(); });
 $("btnSaveAsr").addEventListener("click", () => {
     asrHotwordsSubmitted = $("hotwords").value;
     call("saveAsrSettings", $("stripPeriod").checked, $("numItn").checked, $("hotwords").value);

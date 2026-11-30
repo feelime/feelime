@@ -270,11 +270,11 @@ class ModelManifestTest {
         assertEquals(ModelDownloadSource.GITHUB, ModelDownloadSource.fromValue("github"))
         assertEquals(ModelDownloadSource.GHPROXY, ModelDownloadSource.fromValue("ghproxy"))
         assertEquals(ModelDownloadSource.CUSTOM, ModelDownloadSource.fromValue("custom"))
-        // 遗留值与未知值/缺省一律迁移到 gitee（distribution 镜像，sha 兜底）。
-        assertEquals(ModelDownloadSource.GITEE, ModelDownloadSource.fromValue(null))
-        assertEquals(ModelDownloadSource.GITEE, ModelDownloadSource.fromValue("nonsense"))
-        assertEquals(ModelDownloadSource.GITEE, ModelDownloadSource.fromValue("hf_mirror"))
-        assertEquals(ModelDownloadSource.GITEE, ModelDownloadSource.fromValue("official"))
+        // Unset and legacy source defaults use automatic discovery.
+        assertEquals(ModelDownloadSource.AUTO, ModelDownloadSource.fromValue(null))
+        assertEquals(ModelDownloadSource.AUTO, ModelDownloadSource.fromValue("nonsense"))
+        assertEquals(ModelDownloadSource.AUTO, ModelDownloadSource.fromValue("hf_mirror"))
+        assertEquals(ModelDownloadSource.AUTO, ModelDownloadSource.fromValue("official"))
     }
 
     @Test

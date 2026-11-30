@@ -2044,7 +2044,134 @@ const I18N = {
     "error.INVALID_MODEL_SOURCE": "A custom source needs an HTTPS repository URL and its matching tar.bz2 archive URL."
   }
 };
-const PAGES = ["home", "appearance", "skin", "input", "pairs", "fuzzy", "landscape", "keyboards", "dict", "phrases", "userwords", "voice", "update", "backup", "about", "customkeys", "cksymbol", "cklang", "ckt9strip", "ckstrokestrip", "ckinkstrip", "cknumpadstrip", "licenses", "test"];
+Object.assign(I18N.zh, {
+  "voice.asr.engine.label": "\u8BC6\u522B\u7248\u672C",
+  "voice.asr.engine.default": "\u6807\u51C6\u7248",
+  "voice.asr.engine.xasr": "X-ASR 2026",
+  "voice.asr.engine.hintDefault": "\u4F7F\u7528\u6807\u51C6\u7248\uFF0C\u6A21\u578B\u5360\u7528\u8F83\u5C0F\u3002",
+  "voice.asr.engine.hintXasr": "\u652F\u6301\u4E2D\u82F1\u6DF7\u8BF4\uFF0C\u81EA\u5E26\u6807\u70B9\u3002",
+  "voice.asr.engine.hintMissing": "X-ASR \u5C1A\u672A\u4E0B\u8F7D\uFF0C\u5F53\u524D\u4F7F\u7528\u5B89\u88C5\u5305\u5185\u7684\u6807\u51C6\u7248\u3002",
+  "voice.asr.engine.hintLoadFailed": "X-ASR \u52A0\u8F7D\u5931\u8D25\uFF0C\u5F53\u524D\u4F7F\u7528\u6807\u51C6\u7248\uFF0C\u53EF\u91CD\u65B0\u4E0B\u8F7D\u540E\u91CD\u8BD5\u3002",
+  "voice.asr.mode.label": "\u8BC6\u522B\u6A21\u5F0F",
+  "voice.asr.mode.auto": "\u81EA\u52A8\u9009\u62E9",
+  "voice.asr.mode.twoPass": "\u6D41\u5F0F\uFF0B\u6574\u53E5",
+  "voice.asr.mode.streamingOnly": "\u4EC5\u6D41\u5F0F",
+  "voice.asr.mode.finalOnly": "\u4EC5\u6574\u53E5",
+  "voice.mode.streaming_only": "\u5B9E\u65F6\u51FA\u5B57\uFF0C\u5185\u5B58\u5360\u7528\u4F4E\uFF0C\u957F\u53E5\u51C6\u786E\u7387\u7565\u4F4E\u3002",
+  "voice.mode.two_pass": "\u5B9E\u65F6\u9884\u89C8\u540E\u6574\u53E5\u6821\u6B63\uFF0C\u66F4\u51C6\u786E\uFF0C\u5185\u5B58\u5360\u7528\u8F83\u9AD8\u3002",
+  "voice.mode.final_only": "\u6574\u53E5\u8BC6\u522B\u66F4\u51C6\u786E\uFF0C\u6CA1\u6709\u5B9E\u65F6\u6587\u5B57\u9884\u89C8\u3002",
+  "voice.asr.title": "\u8BC6\u522B\u9009\u9879",
+  "voice.readyHaptic": "\u8BED\u97F3\u5C31\u7EEA\u65F6\u9707\u52A8",
+  "voice.asr.numItn": "\u6570\u5B57\u81EA\u52A8\u8F6C\u6362",
+  "voice.asr.numItnHint": "\u4F8B\u5982\uFF1A\u4E09\u4E2A \u2192 3\u4E2A",
+  "voice.asr.stripHint": "\u95EE\u53F7\u548C\u53F9\u53F7\u4FDD\u7559",
+  "voice.asr.idleUnload": "\u7A7A\u95F2\u65F6\u91CA\u653E\u6A21\u578B",
+  "voice.asr.idleUnloadHint": "5 \u5206\u949F\u540E\u91CA\u653E\uFF0C\u518D\u6B21\u4F7F\u7528\u9700\u91CD\u65B0\u52A0\u8F7D",
+  "voice.hotwords.title": "\u70ED\u8BCD",
+  "voice.hotwords.enable": "\u542F\u7528\u70ED\u8BCD",
+  "voice.hotwords.subtitle": "\u4F18\u5148\u8BC6\u522B\u4EBA\u540D\u3001\u4EA7\u54C1\u540D\u7B49\u4E13\u6709\u8BCD",
+  "voice.hotwords.word": "\u8BCD\u8BED",
+  "voice.hotwords.weight": "\u6743\u91CD",
+  "voice.hotwords.default": "\u9ED8\u8BA4",
+  "voice.hotwords.add": "\uFF0B \u6DFB\u52A0\u70ED\u8BCD",
+  "voice.hotwords.remove": "\u5220\u9664\u70ED\u8BCD",
+  "voice.hotwords.help": "\u70ED\u8BCD\u4E0E\u6743\u91CD\u8BF4\u660E",
+  "voice.hotwords.explain": "\u6743\u91CD\u7559\u7A7A\u4F7F\u7528\u9ED8\u8BA4\u529B\u5EA6\u3002\u8303\u56F4 1\uFF5E20\uFF0C\u6700\u591A\u4E00\u4F4D\u5C0F\u6570\uFF1B\u8FC7\u9AD8\u53EF\u80FD\u8BEF\u8BC6\u522B\u5176\u4ED6\u8BCD\u3002\u6570\u5B57\u70ED\u8BCD\u8BF7\u5199\u6210\u6C49\u5B57\u8BFB\u97F3\uFF0C\u6700\u591A\u53EF\u6DFB\u52A0 50 \u4E2A\u70ED\u8BCD\u3002",
+  "voice.privacy": "\u8BED\u97F3\u5728\u8BBE\u5907\u4E0A\u8BC6\u522B\uFF0C\u4E0D\u4E0A\u4F20\u5F55\u97F3",
+  "voice.downloadSource.auto": "\u81EA\u52A8\u63A2\u6D4B",
+  "voice.downloadSource.choose": "\u4E0B\u8F7D\u6765\u6E90",
+  "voice.downloadSource.intro": "\u53EA\u5F71\u54CD\u4E0B\u8F7D\u901F\u5EA6\uFF0C\u4E0D\u5F71\u54CD\u8BC6\u522B\u6548\u679C\u3002\u66F4\u6362\u6765\u6E90\u4F1A\u6682\u505C\u5F53\u524D\u4E0B\u8F7D\uFF0C\u8FDB\u5EA6\u4FDD\u7559\u3002",
+  "voice.downloadSource.probeHint": "\u6D4B\u901F\u4F1A\u8BFB\u53D6\u5C11\u91CF\u6A21\u578B\u6570\u636E\u3002\u81EA\u52A8\u63A2\u6D4B\u4F1A\u5728\u4E0B\u8F7D\u524D\u9009\u62E9\u6700\u5FEB\u7684\u6765\u6E90\u3002",
+  "voice.downloadSource.active": "\u6B63\u5728\u4F7F\u7528 {source} \u4E0B\u8F7D \xB7 \u66F4\u6362\u6765\u6E90",
+  "voice.downloadSource.probing": "\u6B63\u5728\u6D4B\u901F\uFF0C\u9009\u62E9\u66F4\u5FEB\u7684\u4E0B\u8F7D\u6E90\u2026",
+  "voice.model.manage": "\u7BA1\u7406\u6A21\u578B",
+  "voice.model.ready": "\u6A21\u578B\u5DF2\u5C31\u7EEA",
+  "input.quickSwitch.title": "\u5FEB\u6377\u5207\u6362",
+  "input.quickSwitch.policy": "\u5207\u6362\u65B9\u5F0F",
+  "input.quickSwitch.policyHint": "\u5207\u6362\u952E\u6216 Ctrl\uFF0B\u7A7A\u683C\u3002",
+  "input.quickSwitch.fixed": "\u56FA\u5B9A\u4E24\u4E2A\u952E\u76D8",
+  "input.quickSwitch.follow": "\u5F53\u524D\u952E\u76D8 \u2194 \u82F1\u6587",
+  "input.keyboards.title": "\u83DC\u5355\u4E2D\u7684\u952E\u76D8",
+  "input.keyboards.enable": "\u9009\u62E9\u5E38\u7528\u7684\u952E\u76D8",
+  "input.keyboards.hint": "\u5F00\u542F\u540E\u663E\u793A\u5728\u5207\u6362\u83DC\u5355\uFF0C\u62D6\u52A8\u53F3\u4FA7\u628A\u624B\u8C03\u6574\u987A\u5E8F\u3002",
+  "input.keyboards.pairA": "\u7B2C\u4E00\u4E2A\u952E\u76D8",
+  "input.keyboards.pairB": "\u7B2C\u4E8C\u4E2A\u952E\u76D8",
+  "input.keyboards.pairHint": "\u9009\u62E9\u6700\u5E38\u7528\u7684\u4E24\u4E2A\uFF0C\u70B9\u51FB\u5207\u6362\u952E\u6765\u56DE\u5207\u6362\u3002",
+  "input.keyboards.manage": "\u952E\u76D8\u9009\u62E9\u4E0E\u5FEB\u6377\u5207\u6362",
+  "input.keyboards.manageHint": "\u9009\u62E9\u5E38\u7528\u952E\u76D8\uFF0C\u8C03\u6574\u83DC\u5355\u987A\u5E8F",
+  "input.keyboards.minimum": "\u8BF7\u81F3\u5C11\u4FDD\u7559\u4E00\u4E2A\u952E\u76D8\u3002",
+  "input.hwkb.formHint": "\u9009\u62E9\u8FDE\u63A5\u5916\u63A5\u952E\u76D8\u65F6\u7684\u663E\u793A\u65B9\u5F0F\u3002",
+  "input.custom.note": "\u66F4\u6539\u5728\u952E\u76D8\u4E0B\u6B21\u8F7D\u5165\u65F6\u751F\u6548\u3002",
+  "input.ink.delayHint": "\u6839\u636E\u81EA\u5DF1\u7684\u4E66\u5199\u901F\u5EA6\u9009\u62E9\u3002",
+  "input.double.hint": "\u5207\u6362\u5230\u53CC\u62FC\u952E\u76D8\u540E\u4F7F\u7528\u6240\u9009\u65B9\u6848\u3002",
+  "input.feel.cnEnComposingGuardHint": "\u7EC4\u8BCD\u65F6\u907F\u514D\u8BEF\u5207\u6362\u3002",
+  "entry.voice.subtitle": "\u8BC6\u522B\u6A21\u5F0F \xB7 \u70ED\u8BCD",
+  "hero.tag": "\u8F93\u5165\u6CD5\u8BBE\u7F6E"
+});
+Object.assign(I18N.en, {
+  "voice.asr.engine.label": "Recognition version",
+  "voice.asr.engine.default": "Standard",
+  "voice.asr.engine.xasr": "X-ASR 2026",
+  "voice.asr.engine.hintDefault": "Standard recognition with smaller models.",
+  "voice.asr.engine.hintXasr": "Chinese and English with built-in punctuation.",
+  "voice.asr.engine.hintMissing": "X-ASR is not downloaded. Using the bundled Standard model.",
+  "voice.asr.engine.hintLoadFailed": "X-ASR could not load. Using Standard; try downloading again.",
+  "voice.asr.mode.label": "Recognition mode",
+  "voice.asr.mode.auto": "Automatic",
+  "voice.asr.mode.twoPass": "Streaming + sentence",
+  "voice.asr.mode.streamingOnly": "Streaming only",
+  "voice.asr.mode.finalOnly": "Sentence only",
+  "voice.mode.streaming_only": "Live text, lower memory use; less accurate for long sentences.",
+  "voice.mode.two_pass": "Live preview with sentence correction; uses more memory.",
+  "voice.mode.final_only": "More accurate sentence recognition; no live preview.",
+  "voice.asr.title": "Recognition options",
+  "voice.readyHaptic": "Vibrate when ready",
+  "voice.asr.numItn": "Convert numbers",
+  "voice.asr.numItnHint": "For example: three items \u2192 3 items",
+  "voice.asr.stripHint": "Keep question and exclamation marks",
+  "voice.asr.idleUnload": "Release idle models",
+  "voice.asr.idleUnloadHint": "After 5 minutes; the next recording reloads them",
+  "voice.hotwords.title": "Hotwords",
+  "voice.hotwords.enable": "Use hotwords",
+  "voice.hotwords.subtitle": "Prefer names, products and specialist terms",
+  "voice.hotwords.word": "Word or phrase",
+  "voice.hotwords.weight": "Weight",
+  "voice.hotwords.default": "Default",
+  "voice.hotwords.add": "+ Add hotword",
+  "voice.hotwords.remove": "Delete hotword",
+  "voice.hotwords.help": "About hotwords and weights",
+  "voice.hotwords.explain": "Leave the weight empty for the default. Use 1\u201320, with at most one decimal place. Higher weights may bias unrelated words. Write numeric hotwords as spoken words. Up to 50 hotwords.",
+  "voice.privacy": "Speech is recognized on your device; recordings are not uploaded",
+  "voice.downloadSource.auto": "Automatic",
+  "voice.downloadSource.choose": "Download source",
+  "voice.downloadSource.intro": "Only affects downloads, not recognition. Changing sources pauses the download and keeps its progress.",
+  "voice.downloadSource.probeHint": "Speed tests read a small model sample. Automatic tests before downloading and chooses the fastest source.",
+  "voice.downloadSource.active": "Downloading via {source} \xB7 Change source",
+  "voice.downloadSource.probing": "Testing sources before downloading\u2026",
+  "voice.model.manage": "Manage models",
+  "voice.model.ready": "Models ready",
+  "input.quickSwitch.title": "Quick switch",
+  "input.quickSwitch.policy": "Switch behavior",
+  "input.quickSwitch.policyHint": "Use the keyboard switch key or Ctrl+Space.",
+  "input.quickSwitch.fixed": "Fixed pair",
+  "input.quickSwitch.follow": "Current \u2194 English",
+  "input.keyboards.title": "Keyboards in the menu",
+  "input.keyboards.enable": "Choose your keyboards",
+  "input.keyboards.hint": "Enable a keyboard to show it in the switch menu. Drag the handle to reorder.",
+  "input.keyboards.pairA": "First keyboard",
+  "input.keyboards.pairB": "Second keyboard",
+  "input.keyboards.pairHint": "Choose the two keyboards you use most.",
+  "input.keyboards.manage": "Keyboards & quick switch",
+  "input.keyboards.manageHint": "Choose keyboards and arrange the menu",
+  "input.keyboards.minimum": "Keep at least one keyboard enabled.",
+  "input.hwkb.formHint": "Choose what appears when a physical keyboard is connected.",
+  "input.custom.note": "Changes apply when the keyboard next loads.",
+  "input.ink.delayHint": "Choose a delay that matches your writing speed.",
+  "input.double.hint": "Used when the double-Pinyin keyboard is active.",
+  "entry.voice.subtitle": "Recognition mode \xB7 Hotwords",
+  "hero.tag": "Input method settings"
+});
+const PAGES = ["home", "appearance", "skin", "input", "pairs", "fuzzy", "landscape", "keyboards", "dict", "phrases", "userwords", "voice", "modelsources", "update", "backup", "about", "customkeys", "cksymbol", "cklang", "ckt9strip", "ckstrokestrip", "ckinkstrip", "cknumpadstrip", "licenses", "test"];
 const ERROR_KEYS = new Set(Object.keys(I18N.zh).filter((key) => key.startsWith("error.")));
 const progressPercent = {};
 const progressMember = {};
@@ -2251,6 +2378,10 @@ window.FeelimeSettings = {
         if (!pendingModelConsent || pendingModelConsent.id === String(event.id || "")) hideModelConsent();
         setNote("modelNote", eventText(event, "error.MODEL_DOWNLOAD_FAILED"));
         break;
+      case "modelDownloadSource":
+        $("activeModelSource").hidden = false;
+        $("activeModelSource").textContent = event.source === "auto" ? t("voice.downloadSource.probing") : t("voice.downloadSource.active", { source: t("voice.downloadSource." + event.source) });
+        break;
       case "modelImportStatus":
         renderImportStatus(event);
         break;
@@ -2319,6 +2450,7 @@ window.FeelimeSettings = {
         $("userFontNote").textContent = userFontNoteHold;
         break;
       case "asrNote":
+        if (typeof event.submittedHotwords === "string" && event.submittedHotwords !== asrHotwordsSubmitted) break;
         if (typeof event.hotwords === "string" && asrHotwordsSubmitted !== null && $("hotwords").value === asrHotwordsSubmitted) {
           $("hotwords").value = event.hotwords;
           asrHotwordsDirty = false;
@@ -2609,6 +2741,9 @@ function renderLandscape(state) {
   if (hwkb && document.activeElement !== hwkb) hwkb.value = state.hwkbForm || "candidates";
   const qsp = $("quickSwitchPolicy");
   if (qsp && document.activeElement !== qsp) qsp.value = state.quickSwitchPolicy || "fixed";
+  document.querySelectorAll(".quick-pair-row").forEach((row) => {
+    row.hidden = state.quickSwitchPolicy === "follow";
+  });
   const ceil = $("landscapeCeil");
   const ceilOut = $("landscapeCeilOut");
   const ceilVal = Number(state.landscapeCeil);
@@ -3020,6 +3155,13 @@ function renderDpKeymap(scheme) {
 __name(renderDpKeymap, "renderDpKeymap");
 function renderIme(state) {
   const ime = state.ime || {};
+  const details = $("imeDetails");
+  if (details && details.dataset.initialized !== "1") {
+    details.open = !(ime.enabled && ime.isDefault);
+    details.dataset.initialized = "1";
+  }
+  if (details && (!ime.enabled || !ime.isDefault)) details.open = true;
+  if ($("imeOverviewStatus")) $("imeOverviewStatus").textContent = ime.enabled && ime.isDefault ? uiLocale === "en" ? "Ready" : "\u5DF2\u5C31\u7EEA" : uiLocale === "en" ? "Setup needed" : "\u9700\u8981\u8BBE\u7F6E";
   setLed("imeEnabledRow", !!ime.enabled);
   setLed("imeDefaultRow", !!ime.isDefault);
   $("btnEnableIme").hidden = !!ime.enabled;
@@ -3035,9 +3177,6 @@ function setLed(rowId, ok) {
 __name(setLed, "setLed");
 function renderVoice(state) {
   renderSpaceHold(state);
-  if (document.activeElement !== $("modelBackend")) {
-    $("modelBackend").value = state.modelBackend === "remote" ? "remote" : "auto";
-  }
   const source = state.modelDownloadSource || {};
   if (document.activeElement !== $("modelDownloadCustom")) {
     $("modelDownloadCustom").value = source.customBase || "";
@@ -3047,10 +3186,14 @@ function renderVoice(state) {
   const mic = state.mic || {};
   setLed("micRow", !!mic.granted);
   $("btnMic").hidden = !!mic.granted;
+  $("micRow").hidden = !!mic.granted;
   const host = $("modelRows");
   const models = Array.isArray(state.models) ? state.models : [];
   const existing = new Map([...host.querySelectorAll(".model")].map((node) => [node.dataset.id, node]));
   const current = /* @__PURE__ */ new Set();
+  const modelBusy = models.some((model) => model.state === "downloading" || model.state === "importing");
+  $("asrEngine").disabled = modelBusy;
+  $("asrMode").disabled = modelBusy;
   models.forEach((model) => {
     current.add(model.id);
     let node = existing.get(model.id);
@@ -3059,18 +3202,25 @@ function renderVoice(state) {
       host.append(node);
     }
     updateModelRow(node, model);
+    const selectedSet = state.asr && state.asr.engine === "xasr" ? "xasr-set" : "default-set";
+    node.hidden = models.some((x) => x.id === selectedSet) && model.id !== selectedSet;
   });
   existing.forEach((node, id) => {
     if (!current.has(id)) node.remove();
   });
+  const sourceKey = source.active || "";
+  const sourceLabel = sourceKey ? t("voice.downloadSource." + sourceKey) : "";
+  $("activeModelSource").hidden = !sourceKey;
+  $("activeModelSource").textContent = sourceKey === "auto" ? t("voice.downloadSource.probing") : t("voice.downloadSource.active", { source: sourceLabel });
+  $("modelSourceSummary").textContent = t("voice.downloadSource." + (source.mode || "auto"));
 }
 __name(renderVoice, "renderVoice");
 function renderModelSourceRows(source, speed) {
   const host = $("modelSourceRows");
   if (!host) return;
-  const mode = ["gitee", "github", "ghproxy", "custom"].includes(source.mode) ? source.mode : "gitee";
+  const mode = ["auto", "gitee", "github", "ghproxy", "custom"].includes(source.mode) ? source.mode : "auto";
   const entries = Object.entries(speed).filter(([key]) => key !== "running");
-  const values = entries.map(([, value]) => value).filter((value) => value > 0);
+  const values = entries.filter(([key]) => key !== "custom").map(([, value]) => value).filter((value) => value > 0);
   const fastest = values.length ? Math.min(...values) : null;
   const button = $("btnSpeedTest");
   if (button) {
@@ -3079,6 +3229,7 @@ function renderModelSourceRows(source, speed) {
   }
   host.querySelectorAll(".source-row").forEach((node) => node.remove());
   [
+    ["auto", "voice.downloadSource.auto"],
     ["gitee", "voice.downloadSource.gitee"],
     ["github", "voice.downloadSource.github"],
     ["ghproxy", "voice.downloadSource.ghproxy"],
@@ -3108,7 +3259,7 @@ function renderModelSourceRows(source, speed) {
     if (Object.prototype.hasOwnProperty.call(speed, value)) {
       const result = document.createElement("span");
       result.className = speed[value] > 0 ? "source-ms" : "source-fail";
-      result.textContent = speed[value] > 0 ? `${speed[value]} ms` : t("voice.downloadSource.unavailable");
+      result.textContent = speed[value] > 0 ? `${(250 / speed[value]).toFixed(1)} MB/s` : t("voice.downloadSource.unavailable");
       row.append(result);
     }
     row.addEventListener("click", () => {
@@ -3168,6 +3319,13 @@ function buildModelRow(model) {
     button("remove", "link", "model.remove"),
     button("import", "", "model.import")
   );
+  const management = document.createElement("details");
+  management.className = "model-management";
+  const summary = document.createElement("summary");
+  summary.textContent = t("voice.model.manage");
+  management.append(summary);
+  management.append(actions.querySelector('[data-action="remove"]'), actions.querySelector('[data-action="import"]'));
+  actions.append(management);
   if (Array.isArray(model.members)) {
     const membersBox = document.createElement("div");
     membersBox.className = "model-members";
@@ -3276,6 +3434,10 @@ function updateModelRow(node, model) {
       break;
   }
   if (members) renderModelMembers(node, model);
+  node.dataset.ready = String(model.state === "installed" || model.state === "built_in");
+  const management = node.querySelector(".model-management");
+  if (management) management.hidden = remove.hidden && importer.hidden;
+  if (!download.hidden && !model.errorCode) download.textContent = t("model.download") + " \xB7 " + mb(model.downloadBytes || model.sizeBytes);
 }
 __name(updateModelRow, "updateModelRow");
 function renderModelMembers(node, model) {
@@ -3418,7 +3580,7 @@ __name(clockLabel, "clockLabel");
 function renderAsr(state) {
   const asr = state.asr || {};
   const engine = asr.engine === "xasr" ? "xasr" : "default";
-  $("asrEngine").querySelectorAll(".seg-btn").forEach((b) => b.classList.toggle("selected", b.dataset.value === engine));
+  $("asrEngine").value = engine;
   const xasrOff = engine === "xasr" && asr.engineReady !== true;
   const xasrFailed = engine === "xasr" && asr.engineReady === true && asr.engineLoadFailed === true;
   $("asrEngineHint").textContent = t(engine !== "xasr" ? "voice.asr.engine.hintDefault" : xasrOff ? "voice.asr.engine.hintMissing" : xasrFailed ? "voice.asr.engine.hintLoadFailed" : "voice.asr.engine.hintXasr");
@@ -3427,14 +3589,22 @@ function renderAsr(state) {
     time: clockLabel(asr.lastEngineAt) || "?"
   }) : t("voice.asr.lastEngine.never");
   const mode = asr.mode === "streaming_only" ? "streaming_only" : asr.mode === "final_only" ? "final_only" : "two_pass";
-  $("asrMode").querySelectorAll(".seg-btn").forEach((b) => b.classList.toggle("selected", b.dataset.value === mode));
+  const selection = asr.modeSelection || (asr.mode ? mode : "auto");
+  $("asrMode").value = ["two_pass", "streaming_only", "final_only"].includes(selection) ? selection : "auto";
+  const autoOption = $("asrMode").querySelector('option[value="auto"]');
+  if (autoOption) autoOption.textContent = t("voice.asr.mode.auto") + " \xB7 " + t(mode === "two_pass" ? "voice.asr.mode.twoPass" : mode === "final_only" ? "voice.asr.mode.finalOnly" : "voice.asr.mode.streamingOnly");
+  $("asrModeHint").textContent = t("voice.mode." + mode);
+  $("hotwordsEnabled").checked = asr.hotwordsEnabled !== false;
+  $("hotwordsEditor").hidden = asr.hotwordsEnabled === false;
   $("asrIdleUnload").checked = asr.idleUnload === true;
   const effectiveEngine = engine === "xasr" && !xasrOff && !xasrFailed ? "xasr" : "default";
-  $("hotwordsSummary").textContent = t(mode === "final_only" && effectiveEngine === "default" ? "voice.asr.hotwordsFinalOnly" : "voice.asr.hotwordsLabel");
+  $("hotwordsSummary").textContent = t(mode === "final_only" && effectiveEngine === "default" ? "voice.asr.hotwordsFinalOnly" : "voice.hotwords.help");
   const field = $("hotwords");
   field.disabled = false;
-  if ((asr.hotwords || "") === field.value) asrHotwordsDirty = false;
-  if (document.activeElement !== field && !asrHotwordsDirty) field.value = asr.hotwords || "";
+  if (document.activeElement !== field && !asrHotwordsDirty) {
+    field.value = asr.hotwords || "";
+    if (!$("hotwordRows").contains(document.activeElement)) renderHotwordRows(field.value);
+  }
   if (document.activeElement !== $("stripPeriod")) $("stripPeriod").checked = !!asr.stripPeriod;
   if (document.activeElement !== $("numItn")) $("numItn").checked = asr.itn === true;
 }
@@ -3534,6 +3704,11 @@ function focusSetting(id) {
   if (!el) return false;
   const page = el.closest(".page");
   if (page && page.dataset.page) showPage(page.dataset.page);
+  let ancestor = el.parentElement;
+  while (ancestor) {
+    if (ancestor.tagName === "DETAILS") ancestor.open = true;
+    ancestor = ancestor.parentElement;
+  }
   const row = el.closest(".row, label.row, section.card") || el;
   if (typeof row.scrollIntoView === "function") {
     row.scrollIntoView({ block: "center" });
@@ -3614,6 +3789,32 @@ function runSettingsSearch(query) {
   box.hidden = false;
 }
 __name(runSettingsSearch, "runSettingsSearch");
+function decorateSettingsNavigation() {
+  document.querySelectorAll(".page-head").forEach((head) => {
+    const back = head.querySelector(".page-back");
+    if (back) back.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 6-6 6 6 6M8 12h12"/></svg>';
+  });
+  const paths = {
+    appearance: '<circle cx="12" cy="12" r="8"/><path d="M12 4v16M4 12h16"/>',
+    input: '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M7 9h1m3 0h1m3 0h1M7 13h1m3 0h1m3 0h1m-8 3h8"/>',
+    dict: '<path d="M4 4h7a3 3 0 0 1 3 3v13a4 4 0 0 0-4-2H4V4Zm10 3a3 3 0 0 1 3-3h3v14h-3a3 3 0 0 0-3 2"/>',
+    voice: '<rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3"/>',
+    update: '<path d="M12 16V3m-4 4 4-4 4 4M4 14v7h16v-7"/>',
+    backup: '<path d="M4 7h16v13H4V7Zm3-3h10v3M9 12h6"/>',
+    test: '<path d="m5 17 11-11 3 3L8 20H4v-4"/>',
+    about: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10v1"/>'
+  };
+  document.querySelectorAll("#entries .entry").forEach((entry) => {
+    if (entry.querySelector(".entry-icon")) return;
+    const icon = document.createElement("span");
+    icon.className = "entry-icon";
+    icon.setAttribute("aria-hidden", "true");
+    icon.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">' + (paths[entry.dataset.target] || paths.about) + "</svg>";
+    entry.insertBefore(icon, entry.firstChild);
+  });
+}
+__name(decorateSettingsNavigation, "decorateSettingsNavigation");
+decorateSettingsNavigation();
 $("settingsSearch").addEventListener("input", (event) => runSettingsSearch(event.target.value));
 function selectedMenuModes(state) {
   const raw = state.keyboards && state.keyboards.menuModes || "";
@@ -3651,7 +3852,13 @@ function selectedModeOrder(state) {
   return null;
 }
 __name(selectedModeOrder, "selectedModeOrder");
+let kbRowDragActive = false;
+let kbPendingState = null;
 function renderKeyboards(state) {
+  if (kbRowDragActive) {
+    kbPendingState = state;
+    return;
+  }
   const host = $("kbModeList");
   if (!host) return;
   const selected = selectedMenuModes(state);
@@ -3661,13 +3868,13 @@ function renderKeyboards(state) {
     const found = KEYBOARD_MODES.find(([modeId]) => modeId === id);
     const label = found ? found[1] : id;
     const row = document.createElement("div");
-    row.className = "row switch-row";
+    row.className = "row switch-row keyboard-choice-row";
     const btns = document.createElement("span");
     btns.className = "kb-order-btns";
     const drag = document.createElement("button");
     drag.type = "button";
     drag.className = "btn small kb-drag";
-    drag.textContent = "\u2261";
+    drag.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.5"/><circle cx="15" cy="6" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="9" cy="18" r="1.5"/><circle cx="15" cy="18" r="1.5"/></svg>';
     drag.setAttribute("aria-label", t("input.keyboards.drag"));
     drag.addEventListener("pointerdown", (e) => beginKbRowDrag(e, row, drag));
     btns.append(drag);
@@ -3686,10 +3893,17 @@ function renderKeyboards(state) {
     box.dataset.kbMode = id;
     box.checked = selected.includes(id);
     box.addEventListener("change", () => saveKeyboardSelectionFromUi());
-    lab.append(text, box);
-    row.append(btns, lab);
+    const avatar = document.createElement("span");
+    avatar.className = "keyboard-avatar";
+    avatar.setAttribute("aria-hidden", "true");
+    avatar.textContent = { direct: "En", pinyin: "\u62FC", "double-pinyin": "\u53CC", t9: "\u4E5D", stroke: "\u7B14", flypy: "\u5F62", handwriting: "\u624B", french: "Fr", russian: "\u0420\u0443", japanese: "\u3042" }[id] || label.slice(0, 1);
+    lab.append(avatar, text, box);
+    row.classList.toggle("enabled", box.checked);
+    box.addEventListener("change", () => row.classList.toggle("enabled", box.checked));
+    row.append(lab, btns);
     host.append(row);
   });
+  if ($("keyboardEnabledCount")) $("keyboardEnabledCount").textContent = String(selected.length);
   renderQuickPairSelects(state);
 }
 __name(renderKeyboards, "renderKeyboards");
@@ -3699,6 +3913,7 @@ function beginKbRowDrag(e, row, handle) {
   const host = row.parentElement;
   if (!host) return;
   const pid = e.pointerId;
+  kbRowDragActive = true;
   let startY = e.clientY;
   let moved = false;
   try {
@@ -3733,7 +3948,11 @@ function beginKbRowDrag(e, row, handle) {
     host.removeEventListener("pointercancel", finish);
     host.removeEventListener("lostpointercapture", finish);
     row.classList.remove("dragging");
+    kbRowDragActive = false;
+    const pending = kbPendingState;
+    kbPendingState = null;
     if (moved) saveKeyboardSelectionFromUi();
+    else if (pending) renderKeyboards(pending);
   }, "finish");
   host.addEventListener("pointermove", move);
   host.addEventListener("pointerup", finish);
@@ -3768,11 +3987,13 @@ function saveKeyboardSelectionFromUi() {
   const order = boxes.map((box) => box.dataset.kbMode);
   const modes = boxes.filter((box) => box.checked).map((box) => box.dataset.kbMode);
   if (!modes.length) {
-    setNote("keyboardsNote", t("input.keyboards.hint"));
+    setNote("keyboardsNote", t("input.keyboards.minimum"));
+    renderKeyboards(lastState || {});
     return;
   }
   const pair = [$("quickPairA").value || modes[0], $("quickPairB").value || modes[0]].filter((id) => modes.includes(id));
   while (pair.length < 2) pair.push(modes.find((m) => !pair.includes(m)) || modes[0]);
+  if ($("keyboardEnabledCount")) $("keyboardEnabledCount").textContent = String(modes.length);
   call("saveKeyboardSelection", JSON.stringify(modes), JSON.stringify(pair.slice(0, 2)), JSON.stringify(order));
   renderQuickPairSelects({ keyboards: { menuModes: JSON.stringify(modes), quickPair: JSON.stringify(pair.slice(0, 2)), modeOrder: JSON.stringify(order) } });
   setNote("keyboardsNote", t("input.keyboards.saved"));
@@ -4563,7 +4784,8 @@ $("scrubSpeed").addEventListener("change", submitFeelOptions);
 $("flickSwap").addEventListener("change", (event) => call("setFlickSwap", event.target.checked));
 $("doubleShiftLock").addEventListener("change", (event) => call("setDoubleShiftLock", event.target.checked));
 $("popupSnap").addEventListener("change", submitFeelOptions);
-$("modelBackend").addEventListener("change", (event) => call("setModelBackend", event.target.value));
+$("btnOpenModelSources").addEventListener("click", () => showPage("modelsources"));
+$("activeModelSource").addEventListener("click", () => showPage("modelsources"));
 $("spaceHoldEdit").addEventListener("click", openSpaceHoldEditor);
 $("btnSpeedTest").addEventListener("click", () => {
   setNote("modelNote", "");
@@ -4586,20 +4808,102 @@ $("modelConsentConfirm").addEventListener("click", () => {
   call("confirmModelDownload", id, true);
 });
 let asrHotwordsSubmitted = null;
-$("asrEngine").addEventListener("click", (event) => {
-  const b = event.target.closest(".seg-btn");
-  if (b) call("setAsrEngine", b.dataset.value);
-});
-$("asrMode").addEventListener("click", (event) => {
-  const b = event.target.closest(".seg-btn");
-  if (b) call("setAsrRecognitionMode", b.dataset.value);
-});
+$("asrEngine").addEventListener("change", (event) => call("setAsrEngine", event.target.value));
+$("asrMode").addEventListener("change", (event) => call("setAsrRecognitionMode", event.target.value));
+$("hotwordsEnabled").addEventListener("change", (event) => call("setAsrHotwordsEnabled", event.target.checked));
 $("asrIdleUnload").addEventListener("change", (event) => call("setAsrIdleUnload", event.target.checked));
 $("hotwords").addEventListener("input", () => {
   asrHotwordsDirty = true;
 });
 $("stripPeriod").addEventListener("change", (event) => call("setAsrToggles", event.target.checked, $("numItn").checked));
 $("numItn").addEventListener("change", (event) => call("setAsrToggles", $("stripPeriod").checked, event.target.checked));
+let hotwordSaveTimer;
+function syncHotwordRows(save) {
+  const rows = [...$("hotwordRows").querySelectorAll(".hotword-edit-row")];
+  $("hotwords").value = rows.map((row) => {
+    const word = row.querySelector(".hotword-word").value.trim();
+    const weight = row.querySelector(".hotword-weight").value.trim();
+    return word ? word + (weight ? ":" + weight : "") : "";
+  }).join("\n");
+  asrHotwordsDirty = true;
+  if (save) {
+    clearTimeout(hotwordSaveTimer);
+    const invalid = rows.findIndex((row) => {
+      const word = row.querySelector(".hotword-word").value.trim();
+      const input = row.querySelector(".hotword-weight");
+      const weight = input.value.trim();
+      return !word && weight || input.validity && input.validity.badInput || weight && (!/^\d+(\.\d)?$/.test(weight) || Number(weight) < 1 || Number(weight) > 20);
+    });
+    if (invalid >= 0) {
+      setNote("asrNote", uiLocale === "en" ? `Check word and weight on row ${invalid + 1} (1\u201320).` : `\u8BF7\u68C0\u67E5\u7B2C ${invalid + 1} \u884C\u7684\u8BCD\u8BED\u548C\u6743\u91CD\uFF081\uFF5E20\uFF09\u3002`);
+      return;
+    }
+    hotwordSaveTimer = setTimeout(() => $("btnSaveAsr").click(), 140);
+  }
+}
+__name(syncHotwordRows, "syncHotwordRows");
+function addHotwordRow(word, weight) {
+  const host = $("hotwordRows");
+  if (host.children.length >= 50) return;
+  const row = document.createElement("div");
+  row.className = "hotword-edit-row";
+  const wordInput = document.createElement("input");
+  wordInput.type = "text";
+  wordInput.className = "hotword-word";
+  wordInput.value = word || "";
+  wordInput.placeholder = t("voice.hotwords.word");
+  wordInput.setAttribute("aria-label", t("voice.hotwords.word"));
+  wordInput.maxLength = 30;
+  const weightInput = document.createElement("input");
+  weightInput.type = "number";
+  weightInput.className = "hotword-weight";
+  weightInput.value = weight || "";
+  weightInput.inputMode = "decimal";
+  weightInput.min = "1";
+  weightInput.max = "20";
+  weightInput.step = "0.1";
+  weightInput.placeholder = t("voice.hotwords.default");
+  weightInput.setAttribute("aria-label", t("voice.hotwords.weight"));
+  const remove = document.createElement("button");
+  remove.type = "button";
+  remove.className = "hotword-remove";
+  remove.setAttribute("aria-label", t("voice.hotwords.remove"));
+  remove.innerHTML = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13M10 10v7m4-7v7"/></svg>';
+  remove.addEventListener("click", () => {
+    row.remove();
+    if (!host.children.length) addHotwordRow("", "");
+    $("btnAddHotword").disabled = host.children.length >= 50;
+    syncHotwordRows(true);
+  });
+  [wordInput, weightInput].forEach((input) => {
+    input.addEventListener("input", () => syncHotwordRows(false));
+    input.addEventListener("blur", () => syncHotwordRows(true));
+    input.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        input.blur();
+      }
+    });
+  });
+  row.append(wordInput, weightInput, remove);
+  host.append(row);
+  $("btnAddHotword").disabled = host.children.length >= 50;
+  return wordInput;
+}
+__name(addHotwordRow, "addHotwordRow");
+function renderHotwordRows(raw) {
+  $("hotwordRows").textContent = "";
+  String(raw || "").split("\n").filter((x) => x.trim()).forEach((line) => {
+    const parts = line.trim().replace(/：/g, ":").split(":");
+    addHotwordRow(parts[0], parts[1] || "");
+  });
+  if (!$("hotwordRows").children.length) addHotwordRow("", "");
+}
+__name(renderHotwordRows, "renderHotwordRows");
+$("btnAddHotword").addEventListener("click", () => {
+  const input = addHotwordRow("", "");
+  if (input) input.focus();
+});
 $("btnSaveAsr").addEventListener("click", () => {
   asrHotwordsSubmitted = $("hotwords").value;
   call("saveAsrSettings", $("stripPeriod").checked, $("numItn").checked, $("hotwords").value);

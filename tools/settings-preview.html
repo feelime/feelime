@@ -81,7 +81,7 @@ const state = {
   theme,
   channel: 'direct',
   modelBackend: 'remote',
-  modelDownloadSource: { mode: 'hf_mirror', customBase: '', customArchiveUrl: '' },
+  modelDownloadSource: { mode: 'auto', customBase: '', customArchiveUrl: '' },
   uiLanguage: 'auto',
   playDistribution: false,
   uiLocale: locale,
@@ -213,9 +213,18 @@ async function load() {
   let error;
   for (const [htmlPath, cssPath, jsPath] of paths) {
     try {
-      const [html, css, js] = await Promise.all([fetchText(htmlPath), fetchText(cssPath), fetchText(jsPath)]);
+      const [html, css, js, dp] = await Promise.all([fetchText(htmlPath), fetchText(cssPath), fetchText(jsPath), fetchText(jsPath.replace(/settings\.js$/, "dp-data.js"))]);
+      // Keep this bridge-shaped preview usable as new native methods are added.
+      const methods = [...js.matchAll(/\bcall\(\s*["']([A-Za-z0-9_]+)["']/g)].map(match => match[1]);
+      methods.push('imeGestureSupport', 'imeInputFocused');
+      methods.forEach(method => {
+        if (typeof window.PreviewBridge[method] !== 'function') {
+          window.PreviewBridge[method] = (...args) => log(method, args);
+        }
+      });
       const source = html
         .replace(/<link rel="stylesheet" href="settings\.css">/, () => '<style>' + css + '</style>')
+        .replace(/<script src="dp-data\.js"><\/script>/, () => '<script>' + dp + '<\/script>')
         .replace(/<script src="settings\.js"><\/script>/,
           () => '<script>window.Native=parent.PreviewBridge;<\/script><script>' + js + '<\/script>');
       frame.srcdoc = source;

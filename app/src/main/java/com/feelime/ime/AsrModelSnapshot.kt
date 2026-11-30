@@ -50,6 +50,11 @@ enum class AsrRecognitionMode(val value: String) {
         if (this == FINAL_ONLY) finalReady else streamingReady
 
     companion object {
+        /** A saved choice wins. An unset/automatic mode follows physical RAM. */
+        fun forMemory(value: String?, totalBytes: Long): AsrRecognitionMode =
+            entries.firstOrNull { it.value == value }
+                ?: if (totalBytes >= 10L * 1024 * 1024 * 1024) TWO_PASS else STREAMING_ONLY
+
         fun fromValue(value: String?): AsrRecognitionMode =
             entries.firstOrNull { it.value == value } ?: TWO_PASS
     }
