@@ -7950,7 +7950,9 @@ function decorateSettingsHints() {
         const row = label.closest(".row");
         if (!row || label.dataset.hintDecorated) return;
         label.dataset.hintDecorated = "1";
-        if (fullLine.some(id => row.querySelector("#" + id))) {
+        // Navigation rows are already buttons. A nested help action can
+        // steal their main tap, so their descriptions remain full-width.
+        if (row.tagName === "BUTTON" || row.querySelector(".chev, .entry-chevron") || fullLine.some(id => row.querySelector("#" + id))) {
             copy.classList.add("row-description");
             row.classList.add("row-with-description");
             row.append(copy);

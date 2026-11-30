@@ -6,6 +6,7 @@ native EditText inside SetupActivity, read via uiautomator dump; keyboard
 geometry is derived from screenshots by detecting the dark key grid.
 """
 import os
+import atexit
 import re
 import shlex
 import subprocess
@@ -111,7 +112,48 @@ def shell(cmd, timeout=30):
 
 
 # ------------------------------------------------------------ devtools oracle
-DEVTOOLS_PORT = __import__("os").environ.get("FEELIME_DEVTOOLS_PORT", "9223")
+# A fixed host port lets independent devices silently rebind one another's
+# CDP connection. adb tcp:0 reserves a free port for each driver/channel.
+# Keep explicit overrides for external tools that need a stable endpoint.
+DEVTOOLS_PORT = os.environ.get("FEELIME_DEVTOOLS_PORT", "")
+_SETTINGS_DEVTOOLS_PORT = str(int(DEVTOOLS_PORT) + 1) if DEVTOOLS_PORT not in ("", "0") else ""
+_AUTO_DEVTOOLS_PORTS = set()
+
+
+def _forward_devtools(pid, settings=False):
+    global DEVTOOLS_PORT, _SETTINGS_DEVTOOLS_PORT
+    port = _SETTINGS_DEVTOOLS_PORT if settings else DEVTOOLS_PORT
+    allocate = port in ("", "0")
+    result = subprocess.run(
+        ["adb", "-s", SERIAL, "forward", "tcp:0" if allocate else "tcp:" + port,
+         "localabstract:webview_devtools_remote_" + str(pid)],
+        capture_output=True, timeout=15,
+    )
+    if result.returncode:
+        raise OSError("DevTools forwarding failed: " + result.stderr.decode("utf-8", "replace"))
+    if allocate:
+        port = result.stdout.decode().strip()
+        if not port.isdigit():
+            raise OSError("adb did not return an allocated DevTools port")
+        _AUTO_DEVTOOLS_PORTS.add(port)
+        if settings:
+            _SETTINGS_DEVTOOLS_PORT = port
+        else:
+            DEVTOOLS_PORT = port
+    return port
+
+
+def _cleanup_devtools_forwards():
+    for port in _AUTO_DEVTOOLS_PORTS:
+        try:
+            subprocess.run(["adb", "-s", SERIAL, "forward", "--remove", "tcp:" + port],
+                           capture_output=True, timeout=3)
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+    _AUTO_DEVTOOLS_PORTS.clear()
+
+
+atexit.register(_cleanup_devtools_forwards)
 
 
 _DT_SOCKET = None
@@ -193,10 +235,7 @@ def _dt_connect():
         except OSError:
             pass
         _DT_SOCKET = None
-    subprocess.run(
-        ["adb", "-s", SERIAL, "forward", f"tcp:{DEVTOOLS_PORT}", f"localabstract:webview_devtools_remote_{pid}"],
-        capture_output=True, timeout=15,
-    )
+    _forward_devtools(pid)
     listing = subprocess.run(
         ["curl", "-s", "-m", "6", f"http://127.0.0.1:{DEVTOOLS_PORT}/json/list"],
         capture_output=True, timeout=10,
@@ -388,12 +427,7 @@ def devtools_eval_target(url_marker, expression):
         pid = shell(f"pidof {PKG}").strip().split()[0]
     except (IndexError, AttributeError):
         return None
-    port = str(int(DEVTOOLS_PORT) + 1)
-    _subprocess.run(
-        ["adb", "-s", SERIAL, "forward", f"tcp:{port}",
-         f"localabstract:webview_devtools_remote_{pid}"],
-        capture_output=True, timeout=15,
-    )
+    port = _forward_devtools(pid, settings=True)
     try:
         listing = _subprocess.run(
             ["curl", "-s", "-m", "6", f"http://127.0.0.1:{port}/json/list"],

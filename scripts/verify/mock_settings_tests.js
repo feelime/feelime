@@ -318,6 +318,8 @@ test('generated choice controls track disabled state, conditional visibility and
 
 test('important descriptions span their row and help survives translation without entering search labels', () => {
     const world = new SettingsWorld(); world.push({...BASE_STATE});
+    assert(!world.$('btnOpenCustomKeys').querySelector('.help-icon'), 'navigation has no nested help button');
+    assert(world.$('btnOpenCustomKeys').querySelector('.row-description'), 'navigation copy uses a full line');
     assert(world.$('toastMs').closest('.row').querySelector('.row-description'), 'toast explanation is full width');
     assert(world.$('kbHeight').closest('.row').querySelector('.row-description'), 'height explanation is full width');
     const help = world.doc.querySelector('.help-icon'); help.click();

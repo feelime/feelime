@@ -616,6 +616,7 @@ run_local_mock() {
     # @JavascriptInterface。WebView 漏注解是静默失败，mock 夹具还会
     # 自带假实现把问题盖住——只有静态对表能兜住。
     node "$HERE/bridge_surface_check.js"
+    python3 "$HERE/test_devtools_ports.py"
 }
 
 run_local_jvm() {
