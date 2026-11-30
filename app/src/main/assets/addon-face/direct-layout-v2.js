@@ -278,6 +278,13 @@
                     s.repeatTimer = setInterval(function () { apply(key, 'hold', key.tap, null); }, 75);
                 }, holdMs + 40);
             }
+            if ((hold && hold.type === 'none') || (!hold && !inherited(key))) {
+                s.holdTimer = setTimeout(function () {
+                    if (destroyed || sessions[s.id] !== s) return;
+                    s.consumed = true;
+                    record(key, 'hold', null, {status:'unbound'});
+                }, holdMs);
+            }
             if (hold && hold.type !== 'none') {
                 s.holdTimer = setTimeout(function () {
                     if (destroyed || sessions[s.id] !== s) return;

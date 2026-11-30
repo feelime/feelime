@@ -4565,7 +4565,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                 imeSwitchLabels: () => ({main:this.keyboardShort(this.currentKeyboardId()), alt:this.keyboardShort(this.quickSwitchTarget())}),
                 cursorGesture: key => {
                     const composition = this.composing;
-                    if (composition && !(key.tap?.text === ' ' && this.preeditScrub && PREEDIT_SCRUB_MODES.has(this.mode))) return null;
+                    if (composition && !this.preeditScrubEligible()) return null;
                     const id = 'dg'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
                     return {
                         move: steps => {

@@ -4395,9 +4395,8 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
         onPress: /* @__PURE__ */ __name(() => this.nativeKeyFeedback(), "onPress"),
         imeSwitchLabels: /* @__PURE__ */ __name(() => ({ main: this.keyboardShort(this.currentKeyboardId()), alt: this.keyboardShort(this.quickSwitchTarget()) }), "imeSwitchLabels"),
         cursorGesture: /* @__PURE__ */ __name((key) => {
-          var _a;
           const composition = this.composing;
-          if (composition && !(((_a = key.tap) == null ? void 0 : _a.text) === " " && this.preeditScrub && PREEDIT_SCRUB_MODES.has(this.mode))) return null;
+          if (composition && !this.preeditScrubEligible()) return null;
           const id = "dg" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
           return {
             move: /* @__PURE__ */ __name((steps) => {

@@ -5768,6 +5768,8 @@ test('custom backspace inherits delete/restore and vertical actions, with explic
     off.touchDown(plain,100,100);off.move(plain,50,100);off.touchUp(plain,50,100);
     off.touchDown(plain,100,100);off.move(plain,100,50);off.touchUp(plain,100,50);
     equal(off.native.of('backspaceN').length+off.native.of('deleteBeforeCursor').length,0,'opt-out disables inherited motion actions');
+    off.touchDown(plain,100,100);off.clock.advance(1000);off.touchUp(plain,100,100);
+    equal(off.native.of('backspace').length,0,'disabled hold does not become a release tap');
     off.tap(plain);equal(off.native.of('backspace').length,1,'opt-out keeps ordinary tap');
 });
 
