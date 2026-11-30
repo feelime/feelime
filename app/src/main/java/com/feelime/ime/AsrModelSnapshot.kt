@@ -1,7 +1,7 @@
 package com.feelime.ime
 
-/** Standard and X-ASR bilingual recognition chains. The distributed X-ASR
- * models have no sentence marks; both engines share the punctuation model. */
+/** Standard and X-ASR bilingual recognition chains. X-ASR's streaming and
+ * sentence models both restore punctuation without a separate model. */
 enum class AsrEngineKind(val value: String) {
     DEFAULT("default"),
     XASR("xasr");
@@ -9,13 +9,16 @@ enum class AsrEngineKind(val value: String) {
     val streamingRole: String get() = if (this == XASR) "asr-xasr-streaming" else "asr-streaming"
     val finalRole: String get() = if (this == XASR) "asr-xasr-final" else "asr-final"
     val punctuationRole: String get() = "punctuation"
+    val intrinsicPunctuation: Boolean get() = this == XASR
+    val streamingDirectory: String get() = if (this == XASR) "xasr-punct-streaming" else "asr-model"
+    val finalDirectory: String get() = if (this == XASR) "xasr-punct-final" else "final-model"
 
     /** The roles a recording of this engine loads under [mode]. */
     fun rolesFor(mode: AsrRecognitionMode): List<String> = buildList {
         if (mode.usesStreaming) add(streamingRole)
         if (mode.usesFinal) {
             add(finalRole)
-            add(punctuationRole)
+            if (!intrinsicPunctuation) add(punctuationRole)
         }
     }
 

@@ -59,9 +59,9 @@ object DefaultModelSet {
     }
 }
 
-/** X-ASR 引擎（issue #124）的模型（流式 + 整句 + 共享标点）在设置页作为一张
+/** X-ASR 引擎（issue #124）的模型（流式 + 整句，均自带标点）在设置页作为一张
  *  卡片。下载/删除/进度逻辑与 [DefaultModelSet] 共用，只有成员、id 和标题
- *  不同；无标点版 X-ASR 与标准引擎共用标点模型。 */
+ *  不同；X-ASR 不依赖标准引擎的独立标点模型。 */
 object XasrModelSet {
     /** 设置页 state.models 里这一张卡片的 id。 */
     const val ID = "xasr-set"

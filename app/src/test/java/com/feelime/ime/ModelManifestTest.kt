@@ -177,71 +177,71 @@ class ModelManifestTest {
         val manifest = ModelManifest.parse(repo.readText())
 
         val streaming = manifest.byRole(AsrEngineKind.XASR.streamingRole) ?: throw AssertionError("missing asr-xasr-streaming")
-        assertEquals("x-asr-streaming-zh-en", streaming.id)
-        assertEquals("xasr-streaming", streaming.dir)
+        assertEquals("x-asr-punct-streaming-zh-en", streaming.id)
+        assertEquals("xasr-punct-streaming", streaming.dir)
         assertTrue(streaming.verified)
         // 由几个上游模型拼成，没有单一官方归档可选：只能下载。
         assertFalse(streaming.importable)
         // 落盘路径 = AsrEngine.xasrStreamingConfig 读的路径。
         assertEquals(
             listOf(
-                "xasr-streaming/encoder.int8.onnx", "xasr-streaming/decoder.onnx", "xasr-streaming/joiner.int8.onnx",
-                "xasr-streaming/tokens.txt", "xasr-streaming/bpe.model",
+                "xasr-punct-streaming/encoder.int8.onnx", "xasr-punct-streaming/decoder.onnx", "xasr-punct-streaming/joiner.int8.onnx",
+                "xasr-punct-streaming/tokens.txt", "xasr-punct-streaming/bpe.model",
             ),
             streaming.files.map { it.path },
         )
         // 频道里的文件名互不重复，且非压缩文件按同名平铺。
         assertEquals(streaming.files.size, streaming.files.map { it.downloadPath }.distinct().size)
         assertTrue(streaming.files.filterNot { it.gunzip }.all { it.downloadPath == it.path.substringAfter('/') })
-        val streamEncoder = streaming.files.single { it.path == "xasr-streaming/encoder.int8.onnx" }
+        val streamEncoder = streaming.files.single { it.path == "xasr-punct-streaming/encoder.int8.onnx" }
         assertEquals("encoder.int8.onnx.gz", streamEncoder.downloadPath)
         assertEquals(2, streamEncoder.downloadParts)
-        assertEquals(116775490L, streamEncoder.downloadBytes)
+        assertEquals(116523947L, streamEncoder.downloadBytes)
         assertEquals(
-            "a248de8b743b74da7265ff3781c1262cb04eafa416dfcd965984117ef2416f1d",
+            "9d2eca200f7ede330b81b31d48ccdc427c35d0cfaf3b57641ac5a43381f337a9",
             streamEncoder.downloadSha256,
         )
         assertEquals(155276576L, streamEncoder.bytes)
         assertEquals(
-            "732981dbfc00a14e376d4b1eb78c48ff35f95f80484513c64f23ed167d78c836",
+            "017e3cf23097302dbc57ebd72cf4a209cf55c367920669e2d9ce9c0381a96ddd",
             streamEncoder.sha256,
         )
-        assertEquals(169585821L, streaming.totalBytes)
-        assertEquals(131084735L, streaming.totalDownloadBytes)
+        assertEquals(169345153L, streaming.totalBytes)
+        assertEquals(130592524L, streaming.totalDownloadBytes)
         for (source in listOf("gitee", "github", "ghproxy")) {
             val base = streaming.sources[source] ?: throw AssertionError("missing source $source")
             assertTrue(base.endsWith("/"))
         }
-        assertEquals(MODEL_DISTRIBUTION_ROOTS["gitee"]!! + "asr-xasr-streaming/", streaming.sources["gitee"])
+        assertEquals(MODEL_DISTRIBUTION_ROOTS["gitee"]!! + "asr-xasr-punct-streaming/", streaming.sources["gitee"])
 
         val final = manifest.byRole(AsrEngineKind.XASR.finalRole) ?: throw AssertionError("missing asr-xasr-final")
-        assertEquals("x-asr-offline-zh-en", final.id)
-        assertEquals("xasr-final", final.dir)
+        assertEquals("x-asr-punct-offline-zh-en", final.id)
+        assertEquals("xasr-punct-final", final.dir)
         assertTrue(final.verified)
         assertFalse(final.importable)
         assertEquals(
             listOf(
-                "xasr-final/encoder-epoch-99-avg-1.int8.onnx", "xasr-final/decoder-epoch-99-avg-1.onnx",
-                "xasr-final/joiner-epoch-99-avg-1.int8.onnx", "xasr-final/tokens.txt", "xasr-final/bpe.model",
+                "xasr-punct-final/encoder-epoch-99-avg-1.int8.onnx", "xasr-punct-final/decoder-epoch-99-avg-1.onnx",
+                "xasr-punct-final/joiner-epoch-99-avg-1.int8.onnx", "xasr-punct-final/tokens.txt", "xasr-punct-final/bpe.model",
             ),
             final.files.map { it.path },
         )
-        val finalEncoder = final.files.single { it.path == "xasr-final/encoder-epoch-99-avg-1.int8.onnx" }
+        val finalEncoder = final.files.single { it.path == "xasr-punct-final/encoder-epoch-99-avg-1.int8.onnx" }
         assertEquals("encoder-epoch-99-avg-1.int8.onnx.gz", finalEncoder.downloadPath)
         assertEquals(2, finalEncoder.downloadParts)
-        assertEquals(120211023L, finalEncoder.downloadBytes)
+        assertEquals(119948744L, finalEncoder.downloadBytes)
         assertEquals(
-            "b68f1c5ca13dbe72b1f3d5b2660597ecff363ab1133d63f2237cfe29c1114676",
+            "916c56d308b94a263b95bde99fdb0cdcddb7ec3cef12a87ffa5d4c2a84c41693",
             finalEncoder.downloadSha256,
         )
-        assertEquals(161015628L, finalEncoder.bytes)
+        assertEquals(161015713L, finalEncoder.bytes)
         assertEquals(
-            "fea6a8d0066b327401b603a7deff24e685379f523771bafd5127aa572018951c",
+            "7f6aa62056efd8af9da13e0faa81cd3f284d2fb2e3b63de56fd2dfd3450910dc",
             finalEncoder.sha256,
         )
-        assertEquals(175324873L, final.totalBytes)
-        assertEquals(134520268L, final.totalDownloadBytes)
-        assertEquals(MODEL_DISTRIBUTION_ROOTS["gitee"]!! + "asr-xasr-final/", final.sources["gitee"])
+        assertEquals(175084290L, final.totalBytes)
+        assertEquals(134017321L, final.totalDownloadBytes)
+        assertEquals(MODEL_DISTRIBUTION_ROOTS["gitee"]!! + "asr-xasr-punct-final/", final.sources["gitee"])
 
         // 分卷按 ceil(wire/2) 等分，两卷都压在 Gitee 单附件 100MB 以下。
         for (encoder in listOf(streamEncoder, finalEncoder)) {

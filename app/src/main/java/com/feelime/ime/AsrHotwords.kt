@@ -55,9 +55,9 @@ object AsrHotwords {
         return encodeWords(words, vocab)
     }
 
-    internal const val XASR_BPE_ASSET = "asr-hotwords/xasr-bpe.vocab"
-    internal const val XASR_BPE_SHA256 = "41309f1f587d09c669a38571d744696a846266116b1282dd0a75fed3af06bbb4"
-    internal const val XASR_TOKENS_SHA256 = "ad0df596d9cc60c90795409549ccf7d1c4f901bdc060dd6b2b067d9ef2fddfaf"
+    internal const val XASR_BPE_ASSET = "asr-hotwords/xasr-punct-bpe.vocab"
+    internal const val XASR_BPE_SHA256 = "4bd5e99eff7234648615bf1403906745a5d5699e486bd07c495c149e77c1cac0"
+    internal const val XASR_TOKENS_SHA256 = "b818a60878b9aae978cbb8ad594acbd403d76d1af2e31ef4197c84e2dbdba27c"
     internal const val XASR_DECODING_METHOD = "modified_beam_search_context"
 
     /** sherpa 1.13.6 expects a text BPE vocabulary and raw words. Each Chinese
@@ -74,7 +74,7 @@ object AsrHotwords {
         val target = File(context.filesDir, XASR_BPE_ASSET)
         target.parentFile!!.mkdirs()
         if (!target.isFile || !target.readBytes().contentEquals(bytes)) {
-            val temporary = File(target.parentFile, "xasr-bpe.vocab.tmp")
+            val temporary = File(target.parentFile, "xasr-punct-bpe.vocab.tmp")
             temporary.writeBytes(bytes)
             check(temporary.renameTo(target)) { "无法准备 X-ASR 热词词表" }
         }
@@ -100,7 +100,7 @@ object AsrHotwords {
      * uppercase); weight is the explicit per-word boost or null for the
      * global default; displayIndex keeps the original line number for
      * error messages after blank-line filtering. */
-    internal data class ParsedHotwordLine(val word: String, val weight: Double?, val displayIndex: Int)
+    internal data class ParsedHotwordLine(val word: String, val weight: Double?, val displayIndex: Int, val spelling: String = word)
 
     /** Syntax-level parsing shared by the settings save path (no model
      * needed) and encode(). Takes raw lines: blank lines are skipped but
@@ -139,10 +139,10 @@ object AsrHotwords {
             require(value.none { it == '/' || it == '#' || it == '<' || it == '>' || it.isISOControl() }) {
                 "第 ${index + 1} 行热词含不支持的分隔符，请只填写词语"
             }
-            // Both engines normalize to uppercase before encoding: the DEFAULT
-            // tokenizer is case-insensitive, and X-ASR's English pieces are all
-            // uppercase (▁THE + ED/ING subwords), so this matches both models.
-            val normalized = word.trim().replace(Regex("\\s+"), " ").uppercase(Locale.ROOT)
+            // Canonical uppercase keys deduplicate both engines; retain the
+            // original spelling for X-ASR's case-sensitive BPE vocabulary.
+            val spelling = word.trim().replace(Regex("\\s+"), " ")
+            val normalized = spelling.uppercase(Locale.ROOT)
             require(normalized.isNotEmpty() && normalized.length <= MAX_CHARS_PER_LINE) {
                 "第 ${index + 1} 行热词为空或过长"
             }
@@ -151,7 +151,7 @@ object AsrHotwords {
             }
             weights[normalized] = weight
             if (!seen.add(normalized)) return@mapIndexedNotNull null
-            ParsedHotwordLine(normalized, weight, index)
+            ParsedHotwordLine(normalized, weight, index, spelling)
         }
     }
 
@@ -184,19 +184,32 @@ object AsrHotwords {
     internal fun encodeXasrWords(words: List<String>, vocab: Set<String>): EncodedHotwords {
         val parsed = parseHotwordLines(words)
         return EncodedHotwords(
-            streamText = parsed.joinToString("/") { line ->
-                val phrase = encodeXasrPhrase(line.word, vocab)
-                phrase + (line.weight?.let { " :${formatWeight(xasrWeight(line.word, it))}" } ?: "")
-            },
+            streamText = parsed.flatMap { line ->
+                xasrSpellings(line.spelling).map { spelling ->
+                    val phrase = encodeXasrPhrase(spelling, vocab)
+                    phrase + (line.weight?.let { " :${formatWeight(xasrWeight(line.word, it))}" } ?: "")
+                }
+            }.distinct().joinToString("/"),
             phrases = parsed.map { it.word },
         )
     }
 
-    /** BPE splits Latin words into several rewarded pieces. Saturate their
-     * native score below 10, where stronger preferences otherwise consume the
-     * following spoken word. Keep stored user weights and Chinese scores. */
+    /** Cover normal prose casing as well as older saved ALL-CAPS entries.
+     * Keep explicit mixed-case product names supplied by the user. */
+    internal fun xasrSpellings(word: String): List<String> {
+        if (word.none { it in 'A'..'Z' || it in 'a'..'z' }) return listOf(word)
+        val lower = word.lowercase(Locale.ROOT)
+        val title = Regex("[a-z]+(?:['-][a-z]+)*").replace(lower) { it.value.replaceFirstChar(Char::uppercaseChar) }
+        val firstLatin = lower.indexOfFirst { it in 'a'..'z' }
+        val sentence = lower.replaceRange(firstLatin, firstLatin + 1, lower[firstLatin].uppercaseChar().toString())
+        return listOf(word, lower, title, sentence, word.uppercase(Locale.ROOT)).distinct()
+    }
+
+    /** The punctuation vocabulary has shorter, case-sensitive Latin pieces.
+     * Saturate below 5: higher scores can consume the following spoken word.
+     * Keep stored user weights and Chinese scores unchanged. */
     internal fun xasrWeight(word: String, weight: Double): Double =
-        if (word.any { it in 'A'..'Z' || it in 'a'..'z' }) 10.0 * (1.0 - exp(-weight / 6.0))
+        if (word.any { it in 'A'..'Z' || it in 'a'..'z' }) 5.0 * (1.0 - exp(-weight / 6.0))
         else weight
 
     internal fun encodeXasrPhrase(word: String, vocab: Set<String>): String {
@@ -214,7 +227,7 @@ object AsrHotwords {
                     require("▁$glyph" in vocab) { "X-ASR 热词不支持「$glyph」，请改用词表内的字或读音" }
                     words += glyph
                 }
-                cp in 'A'.code..'Z'.code || cp == 39 || cp == 45 -> latin.append(glyph)
+                cp in 'A'.code..'Z'.code || cp in 'a'.code..'z'.code || cp == 39 || cp == 45 -> latin.append(glyph)
                 else -> throw IllegalArgumentException("X-ASR 热词不支持「$glyph」，数字请写成汉字读音")
             }
         }
@@ -258,7 +271,7 @@ object AsrHotwords {
     /** X-ASR tokens live in the downloaded model dir (importable=false, so
      *  the Assets branch never fires in practice; kept for symmetry). */
     private fun readXasrTokens(context: Context, source: ModelSource, final: Boolean): ByteArray {
-        val path = if (final) "xasr-final/tokens.txt" else "xasr-streaming/tokens.txt"
+        val path = (if (final) AsrEngineKind.XASR.finalDirectory else AsrEngineKind.XASR.streamingDirectory) + "/tokens.txt"
         return if (source is ModelSource.Assets) context.assets.open(path).use { it.readBytes() }
         else File(source.pathFor(path)).readBytes()
     }

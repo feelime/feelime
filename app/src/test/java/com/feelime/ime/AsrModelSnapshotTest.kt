@@ -61,6 +61,15 @@ class AsrModelSnapshotTest {
 
     private val xasrRoles = listOf("asr-xasr-streaming", "asr-xasr-final")
 
+    @Test fun nativePunctuationNeverRequiresTheStandalonePunctuationModel() {
+        for (mode in AsrRecognitionMode.entries) {
+            val snapshot = AsrModelSnapshot.capture(ModelBackend.AUTO, fullManifest(), AsrEngineKind.XASR, mode) {
+                if (it == "punctuation") null else ModelSource.Assets
+            }
+            assertEquals(AsrEngineKind.XASR, snapshot.effectiveEngine())
+        }
+    }
+
     /** Both engines' roles present: the DEFAULT roles plus the XASR set
      *  (issue #124). */
     private fun fullManifest() = ModelManifest(
@@ -190,11 +199,11 @@ class AsrModelSnapshotTest {
         assertEquals(listOf("asr-final", "punctuation"),
             AsrEngineKind.DEFAULT.rolesFor(AsrRecognitionMode.FINAL_ONLY))
 
-        assertEquals(listOf("asr-xasr-streaming", "asr-xasr-final", "punctuation"),
+        assertEquals(listOf("asr-xasr-streaming", "asr-xasr-final"),
             AsrEngineKind.XASR.rolesFor(AsrRecognitionMode.TWO_PASS))
         assertEquals(listOf("asr-xasr-streaming"),
             AsrEngineKind.XASR.rolesFor(AsrRecognitionMode.STREAMING_ONLY))
-        assertEquals(listOf("asr-xasr-final", "punctuation"),
+        assertEquals(listOf("asr-xasr-final"),
             AsrEngineKind.XASR.rolesFor(AsrRecognitionMode.FINAL_ONLY))
     }
 

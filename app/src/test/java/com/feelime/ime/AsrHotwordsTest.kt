@@ -130,12 +130,34 @@ class AsrHotwordsTest {
     // X-ASR protocol on the pinned sherpa-onnx 1.13.6: native BPE encoding.
     private val xasrVocab = setOf("▁天", "▁气", "▁下", "▁雨", "▁姚", "▁程", "▁雾")
 
+    @Test fun caseSensitiveModelSupportsSavedCapsAndExplicitMixedCaseNames() {
+        assertEquals(listOf("CLAUDE", "claude", "Claude"), AsrHotwords.xasrSpellings("CLAUDE"))
+        assertTrue("ChatGPT" in AsrHotwords.xasrSpellings("ChatGPT"))
+        assertEquals(listOf("Don't Panic", "don't panic", "Don't panic", "DON'T PANIC"),
+            AsrHotwords.xasrSpellings("Don't Panic"))
+        val parsed = AsrHotwords.parseHotwordLines(listOf("ChatGPT:12", "chatgpt:12"))
+        assertEquals("ChatGPT", parsed.single().spelling)
+        assertEquals("CHATGPT", parsed.single().word)
+    }
+
+    @Test fun nativePunctuationVocabularyMatchesBothPinnedModels() {
+        val bytes = File("src/main/assets/" + AsrHotwords.XASR_BPE_ASSET).readBytes()
+        val digest = java.security.MessageDigest.getInstance("SHA-256").digest(bytes)
+            .joinToString("") { "%02x".format(it) }
+        assertEquals(AsrHotwords.XASR_BPE_SHA256, digest)
+        val manifest = ModelManifest.parse(File("../models/manifest.json").readText())
+        for (role in listOf("asr-xasr-streaming", "asr-xasr-final")) {
+            assertEquals(AsrHotwords.XASR_TOKENS_SHA256,
+                manifest.byRole(role)!!.files.single { it.path.endsWith("/tokens.txt") }.sha256)
+        }
+    }
+
     @Test fun xasrSeparatesHanziButKeepsEnglishWordsForNativeBpe() {
         assertEquals("天 气", AsrHotwords.encodeXasrPhrase("天气", xasrVocab))
         assertEquals("姚 程 FELIX", AsrHotwords.encodeXasrPhrase("姚程FELIX", xasrVocab))
         assertEquals("HELLO WORLD", AsrHotwords.encodeXasrPhrase("HELLO WORLD", xasrVocab))
         val encoded = AsrHotwords.encodeXasrWords(listOf("天气:15", "hello"), xasrVocab)
-        assertEquals("天 气 :15/HELLO", encoded.streamText)
+        assertEquals("天 气 :15/hello/Hello/HELLO", encoded.streamText)
         assertEquals(listOf("天气", "HELLO"), encoded.phrases)
     }
 
@@ -148,13 +170,13 @@ class AsrHotwordsTest {
     @Test fun xasrLatinWeightsStayMonotonicAndBoundedWhileChineseWeightsArePreserved() {
         val scores = (10..200).map { AsrHotwords.xasrWeight("HELLO", it / 10.0) }
         assertTrue(scores.zipWithNext().all { (a, b) -> b > a })
-        assertTrue(scores.all { it > 0 && it < 10 })
-        assertEquals("HELLO :8.6/天 气 :12", AsrHotwords.encodeXasrWords(
+        assertTrue(scores.all { it > 0 && it < 5 })
+        assertEquals("hello :4.3/Hello :4.3/HELLO :4.3/天 气 :12", AsrHotwords.encodeXasrWords(
             listOf("hello:12", "天气:12"), xasrVocab).streamText)
-        assertEquals("HELLO :9.2", AsrHotwords.encodeXasrWords(listOf("hello:15"), xasrVocab).streamText)
-        assertEquals("HELLO :9.6", AsrHotwords.encodeXasrWords(listOf("hello:20"), xasrVocab).streamText)
+        assertEquals("hello :4.6/Hello :4.6/HELLO :4.6", AsrHotwords.encodeXasrWords(listOf("hello:15"), xasrVocab).streamText)
+        assertEquals("hello :4.8/Hello :4.8/HELLO :4.8", AsrHotwords.encodeXasrWords(listOf("hello:20"), xasrVocab).streamText)
         assertEquals(12.0, AsrHotwords.xasrWeight("天气", 12.0), 0.0)
-        assertTrue(AsrHotwords.xasrWeight("天气HELLO", 20.0) < 10.0)
+        assertTrue(AsrHotwords.xasrWeight("天气HELLO", 20.0) < 5.0)
         // DEFAULT uses its existing native weight scale.
         assertEquals("HELLO :15", AsrHotwords.encodeWords(listOf("hello:15"),
             setOf("▁H", "▁E", "▁L", "▁O")).streamText)
@@ -169,12 +191,12 @@ class AsrHotwordsTest {
     }
 
     @Test fun exportProductionHotwordProtocolForPinnedNativeCompatibilityTest() {
-        val vocab = File("src/main/assets/asr-hotwords/xasr-bpe.vocab").readLines()
+        val vocab = File("src/main/assets/asr-hotwords/xasr-punct-bpe.vocab").readLines()
             .map { it.substringBefore('\t') }.toSet()
         val output = File("build/asr-xasr-hotwords.txt")
         output.parentFile!!.mkdirs()
         output.writeText(AsrHotwords.encodeXasrWords(listOf("天气:15", "hello:7", "电脑"), vocab).streamText)
-        assertEquals("天 气 :15/HELLO :6.9/电 脑", output.readText())
+        assertEquals("天 气 :15/hello :3.4/Hello :3.4/HELLO :3.4/电 脑", output.readText())
         // Optional private regression set: never store user audio/phrases in git.
         System.getenv("FEELIME_ASR_HOTWORDS_FILE")?.let { path ->
             File("build/asr-xasr-private-hotwords.txt").writeText(

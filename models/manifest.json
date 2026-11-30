@@ -86,100 +86,100 @@
       "title": "中英标点恢复"
     },
     {
-      "id": "x-asr-streaming-zh-en",
+      "id": "x-asr-punct-streaming-zh-en",
       "role": "asr-xasr-streaming",
-      "version": "2026-06-05",
+      "version": "2026-06-05-punct",
       "importable": false,
       "files": [
         {
-          "path": "xasr-streaming/encoder.int8.onnx",
+          "path": "xasr-punct-streaming/encoder.int8.onnx",
           "downloadPath": "encoder.int8.onnx.gz",
+          "sha256": "017e3cf23097302dbc57ebd72cf4a209cf55c367920669e2d9ce9c0381a96ddd",
+          "bytes": 155276576,
           "gunzip": true,
-          "downloadSha256": "a248de8b743b74da7265ff3781c1262cb04eafa416dfcd965984117ef2416f1d",
-          "downloadBytes": 116775490,
-          "downloadParts": 2,
-          "sha256": "732981dbfc00a14e376d4b1eb78c48ff35f95f80484513c64f23ed167d78c836",
-          "bytes": 155276576
+          "downloadSha256": "9d2eca200f7ede330b81b31d48ccdc427c35d0cfaf3b57641ac5a43381f337a9",
+          "downloadBytes": 116523947,
+          "downloadParts": 2
         },
         {
-          "path": "xasr-streaming/decoder.onnx",
+          "path": "xasr-punct-streaming/decoder.onnx",
           "downloadPath": "decoder.onnx",
-          "sha256": "fd2ac10c5936a1411f7a68e669e8cfec882b17791dd2ca44ab9baf69bb8ab855",
+          "sha256": "a1cbc9eac2d5e3fb6617a218c67ad6daaa7f4e0fd225f08b2c22ab0413c8c257",
           "bytes": 11309084
         },
         {
-          "path": "xasr-streaming/joiner.int8.onnx",
+          "path": "xasr-punct-streaming/joiner.int8.onnx",
           "downloadPath": "joiner.int8.onnx",
-          "sha256": "82e88dad29301e29144565cd3b7347fa163f07ddb30ea60346b7c4c536adf4ba",
+          "sha256": "aedb7fa697b2ab43f20499826fff7c997eea7d67db77be97769aeeeb726e63b3",
           "bytes": 2581422
         },
         {
-          "path": "xasr-streaming/tokens.txt",
+          "path": "xasr-punct-streaming/tokens.txt",
           "downloadPath": "tokens.txt",
-          "sha256": "ad0df596d9cc60c90795409549ccf7d1c4f901bdc060dd6b2b067d9ef2fddfaf",
-          "bytes": 59240
+          "sha256": "b818a60878b9aae978cbb8ad594acbd403d76d1af2e31ef4197c84e2dbdba27c",
+          "bytes": 58806
         },
         {
-          "path": "xasr-streaming/bpe.model",
+          "path": "xasr-punct-streaming/bpe.model",
           "downloadPath": "bpe.model",
-          "sha256": "f3858eb428e082d7e89f13b0711c7a2ce195fa98dd5b80879645d346fb3e01e7",
-          "bytes": 359499
+          "sha256": "f87a38025a5fdd1e4e9591f6a44bb81295097ce0b80df6f4ab9f44e52c64ca5f",
+          "bytes": 119265
         }
       ],
       "sources": {
-        "gitee": "https://gitee.com/feelime/distribution/releases/download/asr-xasr-streaming/",
-        "github": "https://github.com/feelime/distribution/releases/download/asr-xasr-streaming/",
-        "ghproxy": "https://gh-proxy.com/https://github.com/feelime/distribution/releases/download/asr-xasr-streaming/"
+        "gitee": "https://gitee.com/feelime/distribution/releases/download/asr-xasr-punct-streaming/",
+        "github": "https://github.com/feelime/distribution/releases/download/asr-xasr-punct-streaming/",
+        "ghproxy": "https://gh-proxy.com/https://github.com/feelime/distribution/releases/download/asr-xasr-punct-streaming/"
       },
-      "title": "新方案流式识别（X-ASR 中英）"
+      "title": "X-ASR 流式识别（中英，自带标点）"
     },
     {
-      "id": "x-asr-offline-zh-en",
+      "id": "x-asr-punct-offline-zh-en",
       "role": "asr-xasr-final",
-      "version": "2026-06-03",
+      "version": "2026-06-03-punct",
       "importable": false,
       "files": [
         {
-          "path": "xasr-final/encoder-epoch-99-avg-1.int8.onnx",
+          "path": "xasr-punct-final/encoder-epoch-99-avg-1.int8.onnx",
           "downloadPath": "encoder-epoch-99-avg-1.int8.onnx.gz",
+          "sha256": "7f6aa62056efd8af9da13e0faa81cd3f284d2fb2e3b63de56fd2dfd3450910dc",
+          "bytes": 161015713,
           "gunzip": true,
-          "downloadSha256": "b68f1c5ca13dbe72b1f3d5b2660597ecff363ab1133d63f2237cfe29c1114676",
-          "downloadBytes": 120211023,
-          "downloadParts": 2,
-          "sha256": "fea6a8d0066b327401b603a7deff24e685379f523771bafd5127aa572018951c",
-          "bytes": 161015628
+          "downloadSha256": "916c56d308b94a263b95bde99fdb0cdcddb7ec3cef12a87ffa5d4c2a84c41693",
+          "downloadBytes": 119948744,
+          "downloadParts": 2
         },
         {
-          "path": "xasr-final/decoder-epoch-99-avg-1.onnx",
+          "path": "xasr-punct-final/decoder-epoch-99-avg-1.onnx",
           "downloadPath": "decoder-epoch-99-avg-1.onnx",
-          "sha256": "fd2ac10c5936a1411f7a68e669e8cfec882b17791dd2ca44ab9baf69bb8ab855",
+          "sha256": "72f47405d3c1033bebccbef82f90071e7b4ba3e71b9c986f2b74244b25723aed",
           "bytes": 11309084
         },
         {
-          "path": "xasr-final/joiner-epoch-99-avg-1.int8.onnx",
+          "path": "xasr-punct-final/joiner-epoch-99-avg-1.int8.onnx",
           "downloadPath": "joiner-epoch-99-avg-1.int8.onnx",
-          "sha256": "82e88dad29301e29144565cd3b7347fa163f07ddb30ea60346b7c4c536adf4ba",
+          "sha256": "aedb7fa697b2ab43f20499826fff7c997eea7d67db77be97769aeeeb726e63b3",
           "bytes": 2581422
         },
         {
-          "path": "xasr-final/tokens.txt",
+          "path": "xasr-punct-final/tokens.txt",
           "downloadPath": "tokens.txt",
-          "sha256": "ad0df596d9cc60c90795409549ccf7d1c4f901bdc060dd6b2b067d9ef2fddfaf",
-          "bytes": 59240
+          "sha256": "b818a60878b9aae978cbb8ad594acbd403d76d1af2e31ef4197c84e2dbdba27c",
+          "bytes": 58806
         },
         {
-          "path": "xasr-final/bpe.model",
+          "path": "xasr-punct-final/bpe.model",
           "downloadPath": "bpe.model",
-          "sha256": "f3858eb428e082d7e89f13b0711c7a2ce195fa98dd5b80879645d346fb3e01e7",
-          "bytes": 359499
+          "sha256": "f87a38025a5fdd1e4e9591f6a44bb81295097ce0b80df6f4ab9f44e52c64ca5f",
+          "bytes": 119265
         }
       ],
       "sources": {
-        "gitee": "https://gitee.com/feelime/distribution/releases/download/asr-xasr-final/",
-        "github": "https://github.com/feelime/distribution/releases/download/asr-xasr-final/",
-        "ghproxy": "https://gh-proxy.com/https://github.com/feelime/distribution/releases/download/asr-xasr-final/"
+        "gitee": "https://gitee.com/feelime/distribution/releases/download/asr-xasr-punct-final/",
+        "github": "https://github.com/feelime/distribution/releases/download/asr-xasr-punct-final/",
+        "ghproxy": "https://gh-proxy.com/https://github.com/feelime/distribution/releases/download/asr-xasr-punct-final/"
       },
-      "title": "新方案整句识别（X-ASR 中英）"
+      "title": "X-ASR 整句识别（中英，自带标点）"
     }
   ]
 }

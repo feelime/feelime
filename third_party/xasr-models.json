@@ -1,0 +1,79 @@
+{
+  "component": "X-ASR bilingual native-punctuation models and hotword vocabulary",
+  "license": "Apache-2.0",
+  "licenseEvidence": "https://github.com/Gilgamesh-J/X-ASR/blob/main/LICENSE",
+  "licenseText": "app/src/main/assets/third-party/licenses/Apache-2.0.txt",
+  "models": [
+    {
+      "id": "x-asr-punct-streaming-zh-en",
+      "upstream": "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-x-asr-960ms-streaming-zipformer-transducer-zh-en-punct-int8-2026-06-05.tar.bz2",
+      "files": [
+        {
+          "path": "xasr-punct-streaming/encoder.int8.onnx",
+          "sha256": "017e3cf23097302dbc57ebd72cf4a209cf55c367920669e2d9ce9c0381a96ddd",
+          "bytes": 155276576
+        },
+        {
+          "path": "xasr-punct-streaming/decoder.onnx",
+          "sha256": "a1cbc9eac2d5e3fb6617a218c67ad6daaa7f4e0fd225f08b2c22ab0413c8c257",
+          "bytes": 11309084
+        },
+        {
+          "path": "xasr-punct-streaming/joiner.int8.onnx",
+          "sha256": "aedb7fa697b2ab43f20499826fff7c997eea7d67db77be97769aeeeb726e63b3",
+          "bytes": 2581422
+        },
+        {
+          "path": "xasr-punct-streaming/tokens.txt",
+          "sha256": "b818a60878b9aae978cbb8ad594acbd403d76d1af2e31ef4197c84e2dbdba27c",
+          "bytes": 58806
+        },
+        {
+          "path": "xasr-punct-streaming/bpe.model",
+          "sha256": "f87a38025a5fdd1e4e9591f6a44bb81295097ce0b80df6f4ab9f44e52c64ca5f",
+          "bytes": 119265
+        }
+      ],
+      "modifications": "Model bytes unchanged; encoder transported using deterministic gzip split in two parts."
+    },
+    {
+      "id": "x-asr-punct-offline-zh-en",
+      "upstream": "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-x-asr-zipformer-transducer-zh-en-punct-int8-2026-06-03.tar.bz2",
+      "files": [
+        {
+          "path": "xasr-punct-final/encoder-epoch-99-avg-1.int8.onnx",
+          "sha256": "7f6aa62056efd8af9da13e0faa81cd3f284d2fb2e3b63de56fd2dfd3450910dc",
+          "bytes": 161015713
+        },
+        {
+          "path": "xasr-punct-final/decoder-epoch-99-avg-1.onnx",
+          "sha256": "72f47405d3c1033bebccbef82f90071e7b4ba3e71b9c986f2b74244b25723aed",
+          "bytes": 11309084
+        },
+        {
+          "path": "xasr-punct-final/joiner-epoch-99-avg-1.int8.onnx",
+          "sha256": "aedb7fa697b2ab43f20499826fff7c997eea7d67db77be97769aeeeb726e63b3",
+          "bytes": 2581422
+        },
+        {
+          "path": "xasr-punct-final/tokens.txt",
+          "sha256": "b818a60878b9aae978cbb8ad594acbd403d76d1af2e31ef4197c84e2dbdba27c",
+          "bytes": 58806
+        },
+        {
+          "path": "xasr-punct-final/bpe.model",
+          "sha256": "f87a38025a5fdd1e4e9591f6a44bb81295097ce0b80df6f4ab9f44e52c64ca5f",
+          "bytes": 119265
+        }
+      ],
+      "modifications": "Model bytes unchanged; encoder transported using deterministic gzip split in two parts."
+    }
+  ],
+  "vocabulary": {
+    "path": "app/src/main/assets/asr-hotwords/xasr-punct-bpe.vocab",
+    "bytes": 54645,
+    "sha256": "4bd5e99eff7234648615bf1403906745a5d5699e486bd07c495c149e77c1cac0",
+    "sourceSha256": "f87a38025a5fdd1e4e9591f6a44bb81295097ce0b80df6f4ab9f44e52c64ca5f",
+    "recipe": "scripts/research/package-xasr-punct.py; sentencepiece 0.2.1, export all pieces with their original scores using .9g formatting."
+  }
+}

@@ -1,0 +1,185 @@
+{
+  "version": 1,
+  "models": [
+    {
+      "id": "streaming-zipformer-bilingual-zh-en",
+      "role": "asr-streaming",
+      "version": "2023-02-20",
+      "files": [
+        {
+          "path": "asr-model/encoder.int8.onnx",
+          "downloadPath": "encoder-epoch-99-avg-1.int8.onnx.gz",
+          "gunzip": true,
+          "downloadSha256": "7f5acf8cc2f8073d1887f8bf6cceaa3b41effe3e180ad3d7bf8fae832af441be",
+          "downloadBytes": 91524142,
+          "sha256": "SEE-DEV-MODELS",
+          "bytes": 0
+        },
+        {
+          "path": "asr-model/decoder.onnx",
+          "downloadPath": "decoder-epoch-99-avg-1.onnx",
+          "sha256": "SEE-DEV-MODELS",
+          "bytes": 0
+        },
+        {
+          "path": "asr-model/joiner.int8.onnx",
+          "downloadPath": "joiner-epoch-99-avg-1.int8.onnx",
+          "sha256": "SEE-DEV-MODELS",
+          "bytes": 0
+        },
+        {
+          "path": "asr-model/tokens.txt",
+          "downloadPath": "tokens.txt",
+          "sha256": "SEE-DEV-MODELS",
+          "bytes": 0
+        }
+      ],
+      "sources": {
+        "gitee": "https://gitee.com/feelime/distribution/releases/download/asr-streaming-zh-en/",
+        "github": "https://github.com/feelime/distribution/releases/download/asr-streaming-zh-en/",
+        "ghproxy": "https://gh-proxy.com/https://github.com/feelime/distribution/releases/download/asr-streaming-zh-en/"
+      },
+      "title": "流式语音识别（中英）"
+    },
+    {
+      "id": "paraformer-zh-small",
+      "role": "asr-final",
+      "version": "2024-03-09",
+      "files": [
+        {
+          "path": "final-model/model.int8.onnx",
+          "downloadPath": "model.int8.onnx",
+          "sha256": "SEE-DEV-MODELS",
+          "bytes": 0
+        },
+        {
+          "path": "final-model/tokens.txt",
+          "downloadPath": "tokens.txt",
+          "sha256": "SEE-DEV-MODELS",
+          "bytes": 0
+        }
+      ],
+      "sources": {
+        "gitee": "https://gitee.com/feelime/distribution/releases/download/asr-final-zh/",
+        "github": "https://github.com/feelime/distribution/releases/download/asr-final-zh/",
+        "ghproxy": "https://gh-proxy.com/https://github.com/feelime/distribution/releases/download/asr-final-zh/"
+      },
+      "title": "整句纠错识别"
+    },
+    {
+      "id": "offline-punct-zh-en",
+      "role": "punctuation",
+      "version": "2024-04-12-int8",
+      "files": [
+        {
+          "path": "punctuation/model.int8.onnx",
+          "downloadPath": "model.int8.onnx",
+          "sha256": "65a3fb9f5ad7bfb96bf69e0dc4481df97f6ee60513c1d94ce981ba6effd524b1",
+          "bytes": 75519198
+        }
+      ],
+      "sources": {
+        "gitee": "https://gitee.com/feelime/distribution/releases/download/asr-punct-zh-en/",
+        "github": "https://github.com/feelime/distribution/releases/download/asr-punct-zh-en/",
+        "ghproxy": "https://gh-proxy.com/https://github.com/feelime/distribution/releases/download/asr-punct-zh-en/"
+      },
+      "title": "中英标点恢复"
+    },
+    {
+      "id": "x-asr-streaming-zh-en",
+      "role": "asr-xasr-streaming",
+      "version": "2026-06-05",
+      "importable": false,
+      "files": [
+        {
+          "path": "xasr-streaming/encoder.int8.onnx",
+          "downloadPath": "encoder.int8.onnx.gz",
+          "gunzip": true,
+          "downloadSha256": "a248de8b743b74da7265ff3781c1262cb04eafa416dfcd965984117ef2416f1d",
+          "downloadBytes": 116775490,
+          "downloadParts": 2,
+          "sha256": "732981dbfc00a14e376d4b1eb78c48ff35f95f80484513c64f23ed167d78c836",
+          "bytes": 155276576
+        },
+        {
+          "path": "xasr-streaming/decoder.onnx",
+          "downloadPath": "decoder.onnx",
+          "sha256": "fd2ac10c5936a1411f7a68e669e8cfec882b17791dd2ca44ab9baf69bb8ab855",
+          "bytes": 11309084
+        },
+        {
+          "path": "xasr-streaming/joiner.int8.onnx",
+          "downloadPath": "joiner.int8.onnx",
+          "sha256": "82e88dad29301e29144565cd3b7347fa163f07ddb30ea60346b7c4c536adf4ba",
+          "bytes": 2581422
+        },
+        {
+          "path": "xasr-streaming/tokens.txt",
+          "downloadPath": "tokens.txt",
+          "sha256": "ad0df596d9cc60c90795409549ccf7d1c4f901bdc060dd6b2b067d9ef2fddfaf",
+          "bytes": 59240
+        },
+        {
+          "path": "xasr-streaming/bpe.model",
+          "downloadPath": "bpe.model",
+          "sha256": "f3858eb428e082d7e89f13b0711c7a2ce195fa98dd5b80879645d346fb3e01e7",
+          "bytes": 359499
+        }
+      ],
+      "sources": {
+        "gitee": "https://gitee.com/feelime/distribution/releases/download/asr-xasr-streaming/",
+        "github": "https://github.com/feelime/distribution/releases/download/asr-xasr-streaming/",
+        "ghproxy": "https://gh-proxy.com/https://github.com/feelime/distribution/releases/download/asr-xasr-streaming/"
+      },
+      "title": "新方案流式识别（X-ASR 中英）"
+    },
+    {
+      "id": "x-asr-offline-zh-en",
+      "role": "asr-xasr-final",
+      "version": "2026-06-03",
+      "importable": false,
+      "files": [
+        {
+          "path": "xasr-final/encoder-epoch-99-avg-1.int8.onnx",
+          "downloadPath": "encoder-epoch-99-avg-1.int8.onnx.gz",
+          "gunzip": true,
+          "downloadSha256": "b68f1c5ca13dbe72b1f3d5b2660597ecff363ab1133d63f2237cfe29c1114676",
+          "downloadBytes": 120211023,
+          "downloadParts": 2,
+          "sha256": "fea6a8d0066b327401b603a7deff24e685379f523771bafd5127aa572018951c",
+          "bytes": 161015628
+        },
+        {
+          "path": "xasr-final/decoder-epoch-99-avg-1.onnx",
+          "downloadPath": "decoder-epoch-99-avg-1.onnx",
+          "sha256": "fd2ac10c5936a1411f7a68e669e8cfec882b17791dd2ca44ab9baf69bb8ab855",
+          "bytes": 11309084
+        },
+        {
+          "path": "xasr-final/joiner-epoch-99-avg-1.int8.onnx",
+          "downloadPath": "joiner-epoch-99-avg-1.int8.onnx",
+          "sha256": "82e88dad29301e29144565cd3b7347fa163f07ddb30ea60346b7c4c536adf4ba",
+          "bytes": 2581422
+        },
+        {
+          "path": "xasr-final/tokens.txt",
+          "downloadPath": "tokens.txt",
+          "sha256": "ad0df596d9cc60c90795409549ccf7d1c4f901bdc060dd6b2b067d9ef2fddfaf",
+          "bytes": 59240
+        },
+        {
+          "path": "xasr-final/bpe.model",
+          "downloadPath": "bpe.model",
+          "sha256": "f3858eb428e082d7e89f13b0711c7a2ce195fa98dd5b80879645d346fb3e01e7",
+          "bytes": 359499
+        }
+      ],
+      "sources": {
+        "gitee": "https://gitee.com/feelime/distribution/releases/download/asr-xasr-final/",
+        "github": "https://github.com/feelime/distribution/releases/download/asr-xasr-final/",
+        "ghproxy": "https://gh-proxy.com/https://github.com/feelime/distribution/releases/download/asr-xasr-final/"
+      },
+      "title": "新方案整句识别（X-ASR 中英）"
+    }
+  ]
+}

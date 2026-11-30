@@ -8,6 +8,7 @@ mode, and checks model loads in each recording's own log window.
 """
 import json
 import os
+from pathlib import Path
 import time
 os.environ.setdefault('FEELIME_DEVICE_NO_APP_RESET', '1')
 import device_verify as d
@@ -23,6 +24,7 @@ def main():
     original = r['asr']
     d.shell('logcat -c')
     point = None
+    evidence = []
     try:
         for index, mode in enumerate(['streaming_only', 'final_only', 'final_only', 'two_pass']):
             d.shell(f'am start -n {d.PKG}/com.feelime.ime.SetupActivity --ez com.feelime.ime.extra.SHOW_DEBUG_FIXTURES true')
@@ -32,7 +34,7 @@ def main():
             models = g.settings_eval('lastState.models')
             assert len(models) == 2
             assert g.settings_eval('lastState.asr.engineReady'), 'models for this recognition mode are missing'
-            wanted = 1 if mode == 'streaming_only' else 2 if mode == 'final_only' else 3
+            wanted = 2 if mode == 'two_pass' else 1
             assert len(next((x for x in models if x['id'] == 'xasr-set'))['members']) == wanted
             c.launch_settings(with_fixtures=True)
             for _ in range(5):
@@ -57,6 +59,14 @@ def main():
             if index > 0:
                 assert len(loads) == (0 if index == 2 else 1), 'unexpected cache reload count'
             assert 'FATAL EXCEPTION' not in raw
+            if os.environ.get('FEELIME_ASR_MODES_OUTPUT'):
+                memory = []
+                for _ in range(3):
+                    memory.append(d.shell('dumpsys meminfo ' + d.PKG))
+                    time.sleep(0.5)
+                evidence.append(dict(mode=mode, loads=loads, memory=memory))
+                Path(os.environ['FEELIME_ASR_MODES_OUTPUT']).write_text(
+                    json.dumps(evidence, ensure_ascii=False, indent=2) + '\n')
             d.shell(f'am start -n {d.PKG}/com.feelime.ime.SetupActivity')
             time.sleep(0.5)
             g.settings_eval("window.FeelimeSettings.showPage('voice'); true")

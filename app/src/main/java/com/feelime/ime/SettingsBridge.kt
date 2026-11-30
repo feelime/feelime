@@ -1214,16 +1214,16 @@ class SettingsBridge(
             "标准引擎语音模型（流式识别 + 整句纠错 + 标点）",
             "Standard engine speech models (streaming + sentence correction + punctuation)")
         XasrModelSet.ID -> t(context,
-            "X-ASR 引擎语音模型（流式识别 + 整句 + 标点）",
-            "X-ASR engine speech models (streaming + sentence + punctuation)")
+            "X-ASR 引擎语音模型（流式 + 整句，自带标点）",
+            "X-ASR engine speech models (streaming + sentence, with punctuation)")
         else -> ""
     }
 
     private fun modelTitle(model: ModelSpec): String = when (model.id) {
         "streaming-zipformer-bilingual-zh-en" -> t(context, "流式语音识别（中英）", "Streaming speech recognition (Chinese/English)")
         "paraformer-zh-small" -> t(context, "整句纠错识别", "Full-sentence correction")
-        "x-asr-streaming-zh-en" -> t(context, "X-ASR 引擎流式识别（X-ASR 中英）", "X-ASR engine streaming recognition (X-ASR zh/en)")
-        "x-asr-offline-zh-en" -> t(context, "X-ASR 引擎整句识别（X-ASR 中英）", "X-ASR engine sentence recognition (X-ASR zh/en)")
+        "x-asr-punct-streaming-zh-en" -> t(context, "X-ASR 流式识别（中英，自带标点）", "X-ASR streaming recognition (zh/en, with punctuation)")
+        "x-asr-punct-offline-zh-en" -> t(context, "X-ASR 整句识别（中英，自带标点）", "X-ASR sentence recognition (zh/en, with punctuation)")
         "offline-punct-zh-en",
         "online-punct-en" -> t(context, "中英标点恢复", "Chinese-English punctuation restoration") // Keep old downloaded manifests readable during migration.
         else -> model.title
@@ -3666,7 +3666,7 @@ class SettingsBridge(
             return@guarded
         }
         val normalized = parsed.joinToString("\n") { line ->
-            line.word + (line.weight?.let { w -> ":${if (w % 1.0 == 0.0) w.toInt().toString() else w}" } ?: "")
+            line.spelling + (line.weight?.let { w -> ":${if (w % 1.0 == 0.0) w.toInt().toString() else w}" } ?: "")
         }
         asrPrefs().edit()
             .putBoolean(AsrSettings.KEY_STRIP_FINAL_PERIOD, stripPeriod)

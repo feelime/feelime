@@ -49,3 +49,9 @@ The archive is streamed through Apache Commons Compress 1.28.0, whose resolved
 runtime dependencies are commons-codec 1.19.0, commons-io 2.20.0 and
 commons-lang3 3.18.0. Their upstream sources, artifact hashes, and complete
 license/NOTICE texts are recorded in `model-archive.json` and `licenses/`.
+
+The optional X-ASR native-punctuation streaming and sentence models are
+unmodified Apache-2.0 exports from Gilgamesh-J/X-ASR via k2-fsa/sherpa-onnx.
+Their pinned files, source URLs and the derived text BPE vocabulary are recorded
+in [`xasr-models.json`](xasr-models.json). Both full and thin APKs contain the
+small piece/score vocabulary; model weights are downloaded separately.

@@ -57,11 +57,11 @@ class DefaultModelSetTest {
         val streaming = spec("asr-xasr-streaming", 300)
         val final = spec("asr-xasr-final", 200)
         val manifest = ModelManifest(listOf(streaming, final, this.streaming, this.final, this.punct))
-        assertEquals(listOf("asr-xasr-streaming", "asr-xasr-final", "punctuation"),
+        assertEquals(listOf("asr-xasr-streaming", "asr-xasr-final"),
             XasrModelSet.members(manifest, AsrRecognitionMode.TWO_PASS).map { it.role })
         assertEquals(listOf("asr-xasr-streaming"),
             XasrModelSet.members(manifest, AsrRecognitionMode.STREAMING_ONLY).map { it.role })
-        assertEquals(listOf("asr-xasr-final", "punctuation"),
+        assertEquals(listOf("asr-xasr-final"),
             XasrModelSet.members(manifest, AsrRecognitionMode.FINAL_ONLY).map { it.role })
     }
 

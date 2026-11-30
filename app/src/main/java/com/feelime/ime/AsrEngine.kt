@@ -63,8 +63,8 @@ internal fun streamingRecognizerConfig(source: ModelSource, hotwordVocab: String
 
 /** X-ASR streaming transducer. The raw, CJK-separated hotword protocol and
  * text BPE vocabulary also work on the pinned sherpa-onnx 1.13.6. */
-internal fun xasrStreamingConfig(source: ModelSource, hotwordVocab: String): OnlineRecognizerConfig {
-    fun path(file: String) = source.pathFor("xasr-streaming/$file")
+internal fun xasrStreamingConfig(source: ModelSource, hotwordVocab: String, directory: String = AsrEngineKind.XASR.streamingDirectory): OnlineRecognizerConfig {
+    fun path(file: String) = source.pathFor("${directory}/$file")
     return OnlineRecognizerConfig(
         featConfig = FeatureConfig(sampleRate = SAMPLE_RATE_ASR, featureDim = 80),
         modelConfig = OnlineModelConfig(
@@ -428,13 +428,7 @@ class AsrEngine(
                     .getOrElse { throw IllegalStateException("X-ASR offline failed to load", it) }
             }
         }
-        if (selected.mode.usesFinal) {
-            job("punctuation") {
-                postProcessor = TranscriptPostProcessor(context, modelStore, selected.sourceFor("punctuation"))
-            }
-        } else {
-            postProcessor = TranscriptPostProcessor(context, modelStore, null)
-        }
+        postProcessor = TranscriptPostProcessor(context, modelStore, null)
         return runCatching { runAsrModelLoads(jobs) }.exceptionOrNull()?.let {
             it.message ?: "X-ASR models failed to load"
         }
@@ -512,7 +506,7 @@ class AsrEngine(
                 chunks += 1
                 rawPartial = checkNotNull(recognizer).getResult(stream).text.trim()
                 if (rawPartial != previousRawPartial) {
-                    currentPartial = if (loadedEngine == AsrEngineKind.XASR) cyimeCleanModelText(rawPartial)
+                    currentPartial = if (loadedEngine == AsrEngineKind.XASR) cyimeCleanModelText(rawPartial, keepMarks = true)
                         else checkNotNull(postProcessor).partial(rawPartial)
                     previousRawPartial = rawPartial
                 }
@@ -535,6 +529,8 @@ class AsrEngine(
                     val refined = refine(endpointSamples, rawPartial, hotwords)
                     val finalText = checkNotNull(postProcessor).final(
                         refined,
+                        punctuated = loadedEngine.intrinsicPunctuation,
+                        keepCase = loadedEngine.intrinsicPunctuation,
                     )
                     Log.i(TAG, "endpoint")
                     transcriptLog(finalText.length) { "endpoint stream=[$rawPartial] refined=[$refined] final=[$finalText]" }
@@ -557,6 +553,8 @@ class AsrEngine(
             val refined = refine(utterance.takeAndClear(), streamTail, hotwords)
             val finalText = checkNotNull(postProcessor).final(
                 refined,
+                punctuated = loadedEngine.intrinsicPunctuation,
+                keepCase = loadedEngine.intrinsicPunctuation,
             )
             Log.i(TAG, "stopped")
             transcriptLog(finalText.length) { "stopped stream=[$streamTail] refined=[$refined] final=[$finalText]" }
@@ -695,7 +693,8 @@ class AsrEngine(
         var previousFinal = ""
         fun emit(samples: FloatArray) {
             if (samples.isEmpty() || released.get() || cancelRequested.get()) return
-            val text = activePostProcessor.final(checkNotNull(runFinalPass(samples, hotwords, required = true)))
+            val text = activePostProcessor.final(checkNotNull(runFinalPass(samples, hotwords, required = true)),
+                punctuated = loadedEngine.intrinsicPunctuation, keepCase = loadedEngine.intrinsicPunctuation)
             if (text.isNotBlank() && !released.get() && !cancelRequested.get()) {
                 listener.onFinal(AsrSegmentSpacing.forNext(previousFinal, text))
                 previousFinal = text
