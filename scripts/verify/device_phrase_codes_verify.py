@@ -920,9 +920,9 @@ def case_settings_json_focus(keyboard):
     keyboard = keyboard_qwerty() or keyboard
     backspace = keyboard.get("<backspace>") if keyboard else None
     timings = []
-    # Start the exact 12-key deletion at the end, so every expected value is
-    # unambiguous even after the scrub comparison above.
-    d.shell("input keyevent 123")
+    # Ctrl+End targets the whole document. Bare MOVE_END is only the visual
+    # line end in WebView, which changes when the textarea width changes.
+    d.shell("input keycombination 113 123")
     start_snapshot = wait_until(
         settings_json_snapshot,
         lambda value: value and value.get("focus") and
@@ -940,8 +940,11 @@ def case_settings_json_focus(keyboard):
             if not before.get("focus") or before_start != before.get("end"):
                 deletion_observations.append({"ok": False, "reason": "caret lost", "before": before})
                 break
-            expected_text = before_text[:-1]
-            expected_start = max(0, int(before_start) - 1)
+            if not isinstance(before_start, int) or before_start <= 0:
+                deletion_observations.append({"ok": False, "reason": "no text before caret", "before": before})
+                break
+            expected_start = before_start - 1
+            expected_text = before_text[:expected_start] + before_text[before_start:]
             started = time.monotonic()
             d.tap(*backspace, wait=0.0)
             observed = wait_until(
@@ -970,7 +973,7 @@ def case_settings_json_focus(keyboard):
     exact_twelve = (
         bool(backspace) and len(deletion_observations) == 12 and
         all(item.get("ok") for item in deletion_observations) and
-        value_after == value_start[:-12]
+        len(value_after) == len(value_start) - 12
     )
     record("JSON backspaces delete text without focus jump",
            exact_twelve and caret_after.get("focus") is True,
