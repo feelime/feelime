@@ -295,6 +295,8 @@ test('page-owned choices update the existing bridge once and Back closes the lis
     equal(world.lastCall('setUiLanguage').args, ['en', world.token], 'existing token protocol');
     assert(world.$('settingsOverlay').hidden, 'picker closes after selection');
     world.$('uiLanguageControl').click();
+    world.FeelimeSettings().onBridgeHello({token:world.token, uiLocale:'en'});
+    equal(world.lastCall('reportSettingsOverlay').args, [true, world.token], 'resume restores native overlay state');
     world.FeelimeSettings().backPressed();
     assert(world.$('settingsOverlay').hidden, 'Back consumes picker');
     equal(world.lastCall('reportSettingsOverlay').args, [false, world.token], 'native Back gate clears');

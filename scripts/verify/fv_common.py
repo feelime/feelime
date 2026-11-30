@@ -675,6 +675,10 @@ def launch_settings(with_fixtures=True):
     # 一个不带 extra 的 relaunch 会把测试编辑框藏掉，之后整个套件都在对着
     # 设置页瞎点（键盘永远唤不起来，2026-09-13 input-prefs v6 实录）。
     # 显式 with_fixtures=False 的套件（settings_entry/height_card）不受影响。
+    # A resumed activity can be readable over CDP while the display is off;
+    # physical taps are then ignored. Establish this prerequisite here.
+    d.shell("input keyevent KEYCODE_WAKEUP")
+    d.shell("wm dismiss-keyguard")
     extra = " --ez com.feelime.ime.extra.SHOW_DEBUG_FIXTURES true" if with_fixtures else ""
     d.shell(f"am start -n {d.PKG}/com.feelime.ime.SetupActivity{extra}")
     time.sleep(1.5)

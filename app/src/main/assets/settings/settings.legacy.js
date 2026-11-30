@@ -2354,6 +2354,7 @@ window.FeelimeSettings = {
     uiLocale = helloLocale || (uiChoice === "auto" ? browserLocale() : uiChoice);
     applyLocale();
     call("ready");
+    call("reportSettingsOverlay", !!settingsOverlay);
     if (!webdavFormInit) {
       webdavFormInit = true;
       webdavFillConfig();

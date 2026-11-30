@@ -2257,6 +2257,9 @@ window.FeelimeSettings = {
         uiLocale = helloLocale || (uiChoice === "auto" ? browserLocale() : uiChoice);
         applyLocale();
         call("ready");
+        // The activity re-sends hello on resume. Keep Back routed to an
+        // already-open page control after the native readiness reset.
+        call("reportSettingsOverlay", !!settingsOverlay);
         // WebDAV 表单回填要等 token 就位（native 侧 webdavGetConfig 带
         // token 门闸）；且只在首次握手做一次——onResume 会重推 hello，
         // 反复回填会把用户切去密码管理器前填了一半的表单冲掉
