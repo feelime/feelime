@@ -846,14 +846,14 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
         ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'],
         // 行首两位是半角 +/-（用户需求：数学/列表高频，中式标点已被
         // 主键盘标点槽与 T9/手写左列覆盖）；、；：？！～（）仍是全角。
-        // 前 30 格是历史面（有测试按序冻结），追加行只允许往后放。
         ['+', '-', '、', '；', '：', '？', '！', '～', '（', '）'],
-        ['“', '”', '‘', '’', '《', '》', '〈', '〉', '…', '·'],
+        ['“', '”', '‘', '’', '《', '》', '〈', '〉', '$', '·'],
         // 2026-10-28 用户定案：常用页扩到 60（6 行，可上滑）——
         // 破折号/人民币/温度/章节号、全角技术符、括号补系。
-        ['—', '￥', '℃', '℉', '§', '№', '＠', '＃', '＊', '＆'],
-        ['％', '＋', '＝', '＼', '／', '｜', '［', '］', '｛', '｝'],
-        ['〔', '〕', '〖', '〗', '【', '】', '＜', '＞', '々', '〇'],
+        ['…', '—', '￥', '℃', '℉', '§', '№', '＠', '＃', '＊'],
+        ['＆', '％', '＋', '＝', '＼', '／', '｜', '［', '］', '｛'],
+        ['｝', '〔', '〕', '〖', '〗', '【', '】', '＜', '＞', '々'],
+        ['〇'],
     ];
     const EN_COMMON_ROWS = [
         ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'],
@@ -861,7 +861,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
         // 引号 En 页那个 | 藏得太深）。
         ['-', '/', ':', ';', '(', ')', '|', '@', '+', '='],
         // # 同挪第 4 行，原位给 \（半角反斜杠，此前整键不可达）。
-        ['.', ',', '?', '!', '"', "'", '*', '\\', '%', '^'],
+        ['%', ',', '?', '!', '"', "'", '*', '\\', '$', '^'],
         // & # 打头进第 4 行；原 4-6 行字符顺延不删（用户定案：常用
         // 可以不止 6 行），尾行短行由渲染层补空格垫齐。
         ['&', '#', '°', '±', '×', '÷', 'µ', '©', '®', '™'],
@@ -6340,11 +6340,21 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
          * forcing an extra tap in English mode). */
         variantNow(catId) {
             if (this.tableVariants[catId]) return this.tableVariants[catId];
+            if (catId === 'common') {
+                const preferred = this.commonKeysConfig().preferred;
+                if (preferred === 'en' || preferred === 'zh') return preferred;
+            }
             return !this.chineseSymMode() ? 'en' : 'zh';
         }
 
         rowsFor(catId) {
             return VARIANT_TABLES[catId][this.variantNow(catId)];
+        }
+
+        commonKeysConfig() {
+            try {
+                return JSON.parse(localStorage.getItem(CUSTOM_KEYS_STORE) || 'null')?.commonKeys || {};
+            } catch (_) { return {}; }
         }
 
         commonRows() {
@@ -6616,7 +6626,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
 
         /** Validate a pasted JSON definition. Returns {rows} or
          * {error} with the FIRST problem (position + reason). */
-        parseCustomKeys(text) {
+        parseCustomKeys(text, limits = CUSTOM_LIMITS) {
             let data;
             try {
                 data = JSON.parse(text);
@@ -6628,8 +6638,8 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             }
             if (data.version !== 1) return { error: t("version 必须是 1") };
             if (!Array.isArray(data.rows)) return { error: t("rows 必须是数组") };
-            if (data.rows.length > CUSTOM_LIMITS.rows) {
-                return { error: t("最多 {0} 行（收到 {1} 行）", CUSTOM_LIMITS.rows, data.rows.length) };
+            if (data.rows.length > limits.rows) {
+                return { error: t("最多 {0} 行（收到 {1} 行）", limits.rows, data.rows.length) };
             }
             const rows = [];
             let total = 0;
@@ -6645,17 +6655,17 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                     }
                     const label = typeof cell.t === 'string' ? cell.t.trim() : '';
                     if (!label) return { error: t("{0} 缺少 t（键面）", at) };
-                    if ([...label].length > CUSTOM_LIMITS.labelChars) {
-                        return { error: t("「{0}」的 t 超过 {1} 字", label, CUSTOM_LIMITS.labelChars) };
+                    if ([...label].length > limits.labelChars) {
+                        return { error: t("「{0}」的 t 超过 {1} 字", label, limits.labelChars) };
                     }
                     const note = cell.note == null ? '' : String(cell.note);
-                    if ([...note].length > CUSTOM_LIMITS.noteChars) {
-                        return { error: t("「{0}」的 note 超过 {1} 字", label, CUSTOM_LIMITS.noteChars) };
+                    if ([...note].length > limits.noteChars) {
+                        return { error: t("「{0}」的 note 超过 {1} 字", label, limits.noteChars) };
                     }
                     const tap = typeof cell.tap === 'string' ? cell.tap : '';
                     if (!tap) return { error: t("{0}（「{1}」）缺少 tap（单击行为）", at, label) };
-                    if ([...tap].length > CUSTOM_LIMITS.tapChars) {
-                        return { error: t("「{0}」的 tap 超过 {1} 字符", label, CUSTOM_LIMITS.tapChars) };
+                    if ([...tap].length > limits.tapChars) {
+                        return { error: t("「{0}」的 tap 超过 {1} 字符", label, limits.tapChars) };
                     }
                     const parsed = this.parseTapDsl(tap);
                     if (parsed.error) return { error: t("「{0}」的 tap {1}", label, parsed.error) };
@@ -6682,8 +6692,8 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                     if (cell.align != null && !['left', 'center', 'right'].includes(cell.align)) {
                         return { error: t("「{0}」的 align 只能是：left/center/right", label) };
                     }
-                    if (++total > CUSTOM_LIMITS.keys) {
-                        return { error: t("键总数超过 {0}", CUSTOM_LIMITS.keys) };
+                    if (++total > limits.keys) {
+                        return { error: t("键总数超过 {0}", limits.keys) };
                     }
                     const clean = { t: label, tap, note };
                     if (cell.span === 2 || cell.span === 3) clean.span = cell.span;
@@ -6714,9 +6724,28 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             // 全空包 = 显式恢复一切默认（#118 起合法：只定制一个家族
             // 再「恢复默认」得到的空包必须能清掉旧镜像，否则键盘残留
             // 已删定制。旧「至少要定义一个键」的防御反而堵死恢复路径）。
-            const allEmpty = !rows.some(row => row.length) && !langParsed.value && !anyStrip;
+            let commonKeys;
+            if (data.commonKeys != null) {
+                const common = data.commonKeys;
+                if (!common || typeof common !== 'object' || Array.isArray(common)) {
+                    return { error: t("commonKeys 必须是对象") };
+                }
+                if (common.preferred != null && !['auto', 'en', 'zh'].includes(common.preferred)) {
+                    return { error: t("commonKeys.preferred 只能是 auto/en/zh") };
+                }
+                commonKeys = { preferred: common.preferred || 'auto' };
+                for (const variant of ['zh', 'en']) {
+                    if (common[variant] == null) continue;
+                    const parsed = this.parseCustomKeys(JSON.stringify({ version: 1, rows: common[variant] }),
+                        { ...CUSTOM_LIMITS, rows: 12, keys: 240 });
+                    if (parsed.error) return { error: 'commonKeys.' + variant + ': ' + parsed.error };
+                    commonKeys[variant] = parsed.rows;
+                }
+            }
+            const allEmpty = !rows.some(row => row.length) && !langParsed.value && !anyStrip && !commonKeys;
             if (allEmpty) return { rows: [], cleared: true };
             const out = { rows };
+            if (commonKeys) out.commonKeys = commonKeys;
             if (langParsed.value) out.langKeys = langParsed.value;
             for (const field of Object.keys(strips)) out[field] = strips[field];
             return out;
@@ -7193,6 +7222,68 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             return button;
         }
 
+        customKey(cell) {
+            // 退格也是表数据的一部分：tap 恰好是单个
+            // [backspace] 的 cell 渲染成specialKey 形态
+            // （桥专用通道 + 长按连删，与原右列同体验），
+            // 不指定就没有——不再硬编码右列。
+            if (this.customCellIsBackspace(cell)) {
+                return this.specialKey('backspace', ICONS.backspace,
+                    () => this.backspaceAction(),
+                    'kb-special sym-custom-key', 'repeat');
+            }
+            const button = document.createElement('button');
+            button.className = 'kb-key sym-custom-key';
+            const hueM = cell.color ? /^h(\d{1,3})(?:s(\d{1,3}))?$/.exec(cell.color) : null;
+            const hexM = cell.color ? /^#[0-9a-fA-F]{6}$/.test(cell.color) : false;
+            if (hexM) {
+                // #61 色号键帽：两墨色与底色的 WCAG 对比度
+                // 择优（review P5：亮度阈值在纯绿上误判）。
+                const chan = v => { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); };
+                const lum = hex => {
+                    const n = parseInt(hex.slice(1), 16);
+                    return .2126 * chan(n >> 16 & 255) + .7152 * chan(n >> 8 & 255) + .0722 * chan(n & 255);
+                };
+                const L = lum(cell.color);
+                const better = ink => (Math.max(L, ink) + .05) / (Math.min(L, ink) + .05);
+                button.style.background = cell.color;
+                button.style.borderColor = cell.color;
+                button.style.color = better(lum('#1a1a1a')) >= better(lum('#ffffff')) ? '#1a1a1a' : '#fff';
+            } else if (cell.color && !hueM && CUSTOM_KEY_COLORS.includes(cell.color)) {
+                button.classList.add('ck-' + cell.color);
+            } else if (hueM) {
+                const sat = hueM[2] != null ? hueM[2] : 65;
+                button.style.background = 'hsl(' + hueM[1] + ', ' + sat + '%, 45%)';
+                button.style.borderColor = 'hsl(' + hueM[1] + ', ' + sat + '%, 35%)';
+                button.style.color = '#fff';
+            }
+            if (cell.span === 2 || cell.span === 3) {
+                button.dataset.span = String(cell.span);
+            }
+            button.textContent = cell.t;
+            button.addEventListener('click', () => this.runCustomCell(cell));
+            if (cell.note) {
+                this.bindItemLongPress(button, () => {
+                    this.showKeyNote(button, cell.note);
+                    // 松手即收（用户语义，2026-10-04 真机实录
+                    // "松手不消失"）：note 的存活绑定本次触摸
+                    // 会话。不能只赌 showKeyNote 里的 1600ms
+                    // 定时器——IME WebView 冻结窗口整批丢
+                    // timer 是本项目有前科的平台行为，丢了
+                    // 浮层就无人能收。
+                    const dismiss = () => {
+                        const tip = document.getElementById('keyNote');
+                        if (tip) tip.remove();
+                        button.removeEventListener('touchend', dismiss);
+                        button.removeEventListener('touchcancel', dismiss);
+                    };
+                    button.addEventListener('touchend', dismiss, { passive: true });
+                    button.addEventListener('touchcancel', dismiss, { passive: true });
+                });
+            }
+            return button;
+        }
+
         renderSymbols() {
             // #39-12：定制 tab 的渲染（三行横滚条 + 右列删除），从旧版
             // 迁回——工具栏按钮直达此 tab，与数字/表情面板同模式。
@@ -7213,68 +7304,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                     const align = (row || []).map(c => c && c.align)
                         .find(a => a === 'left' || a === 'center' || a === 'right');
                     if (align) strip.dataset.align = align;
-                    (row || []).forEach(cell => {
-                        // 退格也是表数据的一部分：tap 恰好是单个
-                        // [backspace] 的 cell 渲染成specialKey 形态
-                        // （桥专用通道 + 长按连删，与原右列同体验），
-                        // 不指定就没有——不再硬编码右列。
-                        if (this.customCellIsBackspace(cell)) {
-                            strip.append(this.specialKey('backspace', ICONS.backspace,
-                                () => this.backspaceAction(),
-                                'kb-special sym-custom-key', 'repeat'));
-                            return;
-                        }
-                        const button = document.createElement('button');
-                        button.className = 'kb-key sym-custom-key';
-                        const hueM = cell.color ? /^h(\d{1,3})(?:s(\d{1,3}))?$/.exec(cell.color) : null;
-                        const hexM = cell.color ? /^#[0-9a-fA-F]{6}$/.test(cell.color) : false;
-                        if (hexM) {
-                            // #61 色号键帽：两墨色与底色的 WCAG 对比度
-                            // 择优（review P5：亮度阈值在纯绿上误判）。
-                            const chan = v => { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); };
-                            const lum = hex => {
-                                const n = parseInt(hex.slice(1), 16);
-                                return .2126 * chan(n >> 16 & 255) + .7152 * chan(n >> 8 & 255) + .0722 * chan(n & 255);
-                            };
-                            const L = lum(cell.color);
-                            const better = ink => (Math.max(L, ink) + .05) / (Math.min(L, ink) + .05);
-                            button.style.background = cell.color;
-                            button.style.borderColor = cell.color;
-                            button.style.color = better(lum('#1a1a1a')) >= better(lum('#ffffff')) ? '#1a1a1a' : '#fff';
-                        } else if (cell.color && !hueM && CUSTOM_KEY_COLORS.includes(cell.color)) {
-                            button.classList.add('ck-' + cell.color);
-                        } else if (hueM) {
-                            const sat = hueM[2] != null ? hueM[2] : 65;
-                            button.style.background = 'hsl(' + hueM[1] + ', ' + sat + '%, 45%)';
-                            button.style.borderColor = 'hsl(' + hueM[1] + ', ' + sat + '%, 35%)';
-                            button.style.color = '#fff';
-                        }
-                        if (cell.span === 2 || cell.span === 3) {
-                            button.dataset.span = String(cell.span);
-                        }
-                        button.textContent = cell.t;
-                        button.addEventListener('click', () => this.runCustomCell(cell));
-                        if (cell.note) {
-                            this.bindItemLongPress(button, () => {
-                                this.showKeyNote(button, cell.note);
-                                // 松手即收（用户语义，2026-10-04 真机实录
-                                // "松手不消失"）：note 的存活绑定本次触摸
-                                // 会话。不能只赌 showKeyNote 里的 1600ms
-                                // 定时器——IME WebView 冻结窗口整批丢
-                                // timer 是本项目有前科的平台行为，丢了
-                                // 浮层就无人能收。
-                                const dismiss = () => {
-                                    const tip = document.getElementById('keyNote');
-                                    if (tip) tip.remove();
-                                    button.removeEventListener('touchend', dismiss);
-                                    button.removeEventListener('touchcancel', dismiss);
-                                };
-                                button.addEventListener('touchend', dismiss, { passive: true });
-                                button.addEventListener('touchcancel', dismiss, { passive: true });
-                            });
-                        }
-                        strip.append(button);
-                    });
+                    (row || []).forEach(cell => strip.append(this.customKey(cell)));
                     rowsBox.append(strip);
                 });
                 wrap.append(rowsBox);
@@ -7290,6 +7320,26 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
 
             const grid = document.getElementById('symGrid');
             grid.replaceChildren();
+            const commonRows = this.symbolCat === 'common'
+                ? this.commonKeysConfig()[this.variantNow('common')] : null;
+            if (Array.isArray(commonRows)) {
+                const inner = document.createElement('div');
+                inner.className = 'sym-grid-inner';
+                commonRows.forEach(cells => {
+                    const row = this.row();
+                    row.classList.add('sym-common-row');
+                    row.style.setProperty('--common-columns', Math.max(10, cells.reduce((sum, cell) => sum + (cell.span || 1), 0)));
+                    const align = cells.map(cell => cell.align).find(a => ['left', 'center', 'right'].includes(a));
+                    if (align) row.dataset.align = align;
+                    cells.forEach(cell => row.append(this.customKey(cell)));
+                    inner.append(row);
+                });
+                grid.append(inner);
+                [...inner.children].forEach(row => this.fitCustomRow(row));
+                grid.scrollTop = 0;
+                grid.classList.toggle('sym-scrollable', grid.scrollHeight > grid.clientHeight);
+                return;
+            }
             if (this.symbolCat === 'arrows') {
                 // The 方向 category commits directional TEXT (design §2.4):
                 // the glyphs land literally - no key events, no repeat, no
@@ -10423,7 +10473,8 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             try {
                 // 符号页编辑器只动 rows；语言键盘定制段（langKeys）原样
                 // 带回，不被本入口的整包重写洗掉。
-                const payload = JSON.stringify({ version: 1, rows: parsed.rows,
+                const previous = JSON.parse(localStorage.getItem(CUSTOM_KEYS_STORE) || '{}');
+                const payload = JSON.stringify({ ...previous, ...parsed, version: 1, rows: parsed.rows,
                     langKeys: parsed.langKeys || this.storedLangKeys() || undefined });
                 localStorage.setItem(CUSTOM_KEYS_STORE, payload);
                 Native.setCustomKeys(payload, this.token);
@@ -12868,13 +12919,26 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                             // #116：数字九宫格层可见时立即重画；不可见则
                             // 等下次长按 123 进层时 renderNumpad 读新值。
                             const numpadChanged = stripChanged('numpad');
+                            const previousPreferred = this.commonKeysConfig().preferred || 'auto';
+                            const commonChanged = JSON.stringify(this.commonKeysConfig())
+                                !== JSON.stringify(parsed.commonKeys || {});
                             localStorage.setItem(CUSTOM_KEYS_STORE,
                                 JSON.stringify({ version: 1, rows: parsed.rows,
+                                    commonKeys: parsed.commonKeys || undefined,
                                     langKeys: parsed.langKeys || undefined,
                                     t9Strip: parsed.t9Strip || undefined,
                                     strokeStrip: parsed.strokeStrip || undefined,
                                     inkStrip: parsed.inkStrip || undefined,
                                     numpadStrip: parsed.numpadStrip || undefined }));
+                            if (commonChanged) {
+                                if (previousPreferred !== (parsed.commonKeys?.preferred || 'auto')) {
+                                    delete this.tableVariants.common;
+                                }
+                                if (!document.getElementById('symbolLayer').hidden) {
+                                    this.renderSymbolCats();
+                                    this.renderSymbols();
+                                }
+                            }
                             if (langChanged) this.rerenderLangKeys();
                             if (t9LikeChanged) this.renderT9Side();
                             if (numpadChanged && !document.getElementById('numPadLayer').hidden) {

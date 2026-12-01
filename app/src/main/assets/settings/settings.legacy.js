@@ -2045,6 +2045,34 @@ const I18N = {
   }
 };
 Object.assign(I18N.zh, {
+  "ck.common.title": "\u5E38\u7528\u952E\u76D8",
+  "ck.common.hint": "\u5206\u522B\u5B9A\u5236\u4E2D\u3001En\uFF0C\u9009\u62E9\u4F18\u5148\u5C55\u793A",
+  "ck.common.preferred": "\u4F18\u5148\u5C55\u793A",
+  "ck.common.auto": "\u968F\u8BED\u8A00\uFF08\u5F53\u524D\uFF09",
+  "ck.common.edit": "\u7F16\u8F91\u952E\u76D8",
+  "ck.common.reset": "\u6062\u590D\u672C\u9875\u9ED8\u8BA4",
+  "ck.common.deleteRowTitle": "\u5220\u9664\u884C",
+  "ck.common.deleteRow": "\u5220\u884C",
+  "ck.common.deleteRowAria": "\u5220\u9664\u7B2C {n} \u884C",
+  "ck.common.deleteRowConfirm": "\u5220\u9664\u7B2C {n} \u884C\u53CA\u5176\u4E2D\u7684 {count} \u4E2A\u6309\u952E\uFF1F",
+  "ck.common.addRow": "\uFF0B \u6DFB\u52A0\u4E00\u884C",
+  "ck.common.limit": "\u6700\u591A 12 \u884C\u3001240 \u4E2A\u952E"
+});
+Object.assign(I18N.en, {
+  "ck.common.title": "Common keyboard",
+  "ck.common.hint": "Customize Chinese and English, choose which opens first",
+  "ck.common.preferred": "Show first",
+  "ck.common.auto": "Follow current language",
+  "ck.common.edit": "Edit keyboard",
+  "ck.common.reset": "Reset this keyboard",
+  "ck.common.deleteRowTitle": "Delete row",
+  "ck.common.deleteRow": "Delete row",
+  "ck.common.deleteRowAria": "Delete row {n}",
+  "ck.common.deleteRowConfirm": "Delete row {n} and its {count} keys?",
+  "ck.common.addRow": "+ Add row",
+  "ck.common.limit": "Up to 12 rows and 240 keys"
+});
+Object.assign(I18N.zh, {
   "voice.asr.engine.label": "\u8BC6\u522B\u7248\u672C",
   "voice.asr.engine.default": "\u6807\u51C6\u7248",
   "voice.asr.engine.xasr": "X-ASR 2026",
@@ -2171,7 +2199,7 @@ Object.assign(I18N.en, {
   "entry.voice.subtitle": "Recognition mode \xB7 Hotwords",
   "hero.tag": "Input method settings"
 });
-const PAGES = ["home", "appearance", "skin", "input", "pairs", "fuzzy", "landscape", "keyboards", "dict", "phrases", "userwords", "voice", "modelsources", "update", "backup", "about", "customkeys", "cksymbol", "cklang", "ckt9strip", "ckstrokestrip", "ckinkstrip", "cknumpadstrip", "licenses", "test"];
+const PAGES = ["home", "appearance", "skin", "input", "pairs", "fuzzy", "landscape", "keyboards", "dict", "phrases", "userwords", "voice", "modelsources", "update", "backup", "about", "customkeys", "ckcommon", "cksymbol", "cklang", "ckt9strip", "ckstrokestrip", "ckinkstrip", "cknumpadstrip", "licenses", "test"];
 const ERROR_KEYS = new Set(Object.keys(I18N.zh).filter((key) => key.startsWith("error.")));
 const progressPercent = {};
 const progressMember = {};
@@ -2326,7 +2354,7 @@ window.FeelimeSettings = {
       openWebdav.hidden = true;
       return;
     }
-    if (typeof ckEditMode === "undefined" || currentPage !== "customkeys") return;
+    if (typeof ckEditMode === "undefined" || !["customkeys", "ckcommon"].includes(currentPage)) return;
     const openModal = [...document.querySelectorAll(".ck-modal")].find((el) => !el.hidden);
     if (openModal && openModal.id !== "ckBackModal" && openModal.id !== "ckLeaveModal") {
       openModal.hidden = true;
@@ -2337,7 +2365,7 @@ window.FeelimeSettings = {
       return;
     }
     if (typeof ckDirty !== "undefined" && ckDirty) {
-      const back = document.querySelector('.page[data-page="customkeys"] .page-back');
+      const back = document.querySelector('.page[data-page="' + currentPage + '"] .page-back');
       ckLeaveTarget = ((_a = back == null ? void 0 : back.dataset) == null ? void 0 : _a.back) || "input";
       document.getElementById("ckLeaveModal").hidden = false;
     }
@@ -2498,7 +2526,7 @@ function showPage(name) {
   dismissSettingsOverlay(false);
   if (typeof cancelStripDrag === "function") cancelStripDrag();
   if (!PAGES.includes(name)) return;
-  const CK_FAMILY = ["customkeys", "cksymbol", "cklang", "ckt9strip", "ckstrokestrip", "ckinkstrip", "cknumpadstrip"];
+  const CK_FAMILY = ["customkeys", "ckcommon", "cksymbol", "cklang", "ckt9strip", "ckstrokestrip", "ckinkstrip", "cknumpadstrip"];
   if (typeof ckDirty !== "undefined" && CK_FAMILY.includes(currentPage) && !CK_FAMILY.includes(name) && ckDirty) {
     ckLeaveTarget = name;
     document.getElementById("ckLeaveModal").hidden = false;
@@ -2506,6 +2534,7 @@ function showPage(name) {
   }
   const wasPreview = currentPage === "skin";
   const wasCustomkeys = currentPage === "customkeys";
+  if (typeof ckRows !== "undefined" && ckRows && name !== "ckcommon") ckSelectRows("custom");
   if (wasCustomkeys && name !== "customkeys" && typeof ckEditMode !== "undefined" && ckEditMode) {
     ckEditMode = false;
     document.body.classList.remove("ck-editing");
@@ -2513,6 +2542,10 @@ function showPage(name) {
     if (typeof ckReportState === "function") ckReportState();
   }
   if (typeof window.scrollTo === "function") pageScrolls[currentPage] = window.scrollY;
+  if (typeof ckEditMode !== "undefined" && ckEditMode) {
+    ckEndDragSession();
+    ckExitEditMode();
+  }
   currentPage = name;
   document.querySelectorAll("[data-page]").forEach((node) => {
     node.hidden = node.dataset.page !== name;
@@ -2522,11 +2555,24 @@ function showPage(name) {
     if (typeof memo === "number" && memo > 0) window.scrollTo(0, memo);
     else window.scrollTo(0, 0);
   }
-  if (["cksymbol", "cklang", "ckt9strip", "ckstrokestrip", "ckinkstrip", "cknumpadstrip"].includes(name)) {
+  if (["ckcommon", "cksymbol", "cklang", "ckt9strip", "ckstrokestrip", "ckinkstrip", "cknumpadstrip"].includes(name)) {
     if (!ckRows) ckLoad();
     const bar = document.getElementById("ckSaveBar");
     const pageEl = document.querySelector('[data-page="' + name + '"]');
     if (bar && pageEl && bar.parentElement !== pageEl) pageEl.append(bar);
+  }
+  if (name === "ckcommon" || name === "cksymbol") {
+    if (!ckRows) ckLoad();
+    ckSelectRows(name === "ckcommon" ? $("ckCommonVariant").value || "zh" : "custom");
+    const main = document.querySelector('[data-page="' + name + '"] main');
+    main.insertBefore($("ckRowsCard"), name === "cksymbol" ? main.querySelector(".ck-json-fold") : null);
+    if (name === "ckcommon") {
+      main.append($("ckCommonAddRow").parentElement);
+      $("ckCommonPreferred").value = ckCommonKeys.preferred || "auto";
+      $("ckCommonVariant").value = ckRowsTarget;
+      refreshSettingsSelects();
+    }
+    requestAnimationFrame(() => ckRenderRows());
   }
   if (name === "cklang") renderLangKb(ckLangCurrent);
   if (CK_STRIP_PAGES[name]) renderStripPage(CK_STRIP_PAGES[name]);
@@ -5357,6 +5403,53 @@ const CK_OPEN_PRESETS = [
   { label: "\u6709\u9053\u8BCD\u5178", t: "\u8BCD\u5178", uri: "youdaodict://" },
   { label: "\u767E\u5EA6\u641C\u7D22", t: "\u641C\u7D22", uri: "https://www.baidu.com/s?wd=" }
 ];
+const CK_COMMON_DEFAULTS = {
+  zh: [
+    ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"],
+    ["+", "-", "\u3001", "\uFF1B", "\uFF1A", "\uFF1F", "\uFF01", "\uFF5E", "\uFF08", "\uFF09"],
+    ["\u201C", "\u201D", "\u2018", "\u2019", "\u300A", "\u300B", "\u3008", "\u3009", "$", "\xB7"],
+    ["\u2026", "\u2014", "\uFFE5", "\u2103", "\u2109", "\xA7", "\u2116", "\uFF20", "\uFF03", "\uFF0A"],
+    ["\uFF06", "\uFF05", "\uFF0B", "\uFF1D", "\uFF3C", "\uFF0F", "\uFF5C", "\uFF3B", "\uFF3D", "\uFF5B"],
+    ["\uFF5D", "\u3014", "\u3015", "\u3016", "\u3017", "\u3010", "\u3011", "\uFF1C", "\uFF1E", "\u3005"],
+    ["\u3007"]
+  ],
+  en: [
+    ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"],
+    ["-", "/", ":", ";", "(", ")", "|", "@", "+", "="],
+    ["%", ",", "?", "!", '"', "'", "*", "\\", "$", "^"],
+    ["&", "#", "\xB0", "\xB1", "\xD7", "\xF7", "\xB5", "\xA9", "\xAE", "\u2122"],
+    ["\xA7", "\xB6", "\u2020", "\u2021", "\u2022", "\u2030", "\xA4", "\xAA", "\xBA", "\xA8"],
+    ["\xA6", "`", "\u2013", "\u2014", "\u2039", "\u203A", "\xAB", "\xBB", "{", "}"],
+    ["[", "]"]
+  ]
+};
+let ckSymbolRows = null;
+let ckCommonKeys = {};
+let ckRowsTarget = "custom";
+function ckCommonDefaults(variant) {
+  return CK_COMMON_DEFAULTS[variant].map((row) => row.map((value) => ({ t: value, tap: value })));
+}
+__name(ckCommonDefaults, "ckCommonDefaults");
+function ckStoreRows() {
+  if (ckRowsTarget === "custom") ckSymbolRows = ckRows;
+  else if (JSON.stringify(ckRows) === JSON.stringify(ckCommonDefaults(ckRowsTarget))) {
+    delete ckCommonKeys[ckRowsTarget];
+  } else ckCommonKeys[ckRowsTarget] = ckRows;
+}
+__name(ckStoreRows, "ckStoreRows");
+function ckSelectRows(target) {
+  if (target === ckRowsTarget) return;
+  if (ckEditMode) {
+    ckEndDragSession();
+    ckExitEditMode();
+  }
+  ckCloseModal();
+  $("ckDelCancel").click();
+  ckStoreRows();
+  ckRowsTarget = target;
+  ckRows = target === "custom" ? ckSymbolRows : ckCommonKeys[target] || ckCommonDefaults(target);
+}
+__name(ckSelectRows, "ckSelectRows");
 let ckRows = null;
 let ckEditorTarget = "cell";
 let spaceHoldRaw = "voice";
@@ -5465,6 +5558,7 @@ function ckLoad() {
   try {
     const parsed = JSON.parse($("customJson").value || "null");
     if (parsed && parsed.version === 1 && Array.isArray(parsed.rows)) rows = parsed.rows;
+    ckCommonKeys = parsed && parsed.commonKeys ? JSON.parse(JSON.stringify(parsed.commonKeys)) : {};
     ckLangKeys = parsed && parsed.langKeys && typeof parsed.langKeys === "object" && !Array.isArray(parsed.langKeys) ? parsed.langKeys : {};
     ckStrips = {
       t9: parsed && Array.isArray(parsed.t9Strip) ? parsed.t9Strip.slice() : null,
@@ -5474,8 +5568,10 @@ function ckLoad() {
     };
   } catch (_) {
   }
-  if (!rows || !rows.some((row) => row && row.length)) rows = JSON.parse(CK_TEMPLATE).rows;
+  if (!rows) rows = JSON.parse(CK_TEMPLATE).rows;
   ckRows = [0, 1, 2].map((i) => Array.isArray(rows[i]) ? rows[i].slice() : []);
+  ckSymbolRows = ckRows;
+  ckRowsTarget = "custom";
   ckJsonProjected = $("customJson").value;
 }
 __name(ckLoad, "ckLoad");
@@ -5600,6 +5696,15 @@ function ckRenderRows(skipFit) {
     add.setAttribute("aria-label", t("ck.add.aria", { n: r + 1 }));
     add.addEventListener("click", () => ckOpenNew(r));
     head.append(add);
+    if (ckRowsTarget !== "custom") {
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "ck-chip ck-head-delete";
+      remove.textContent = t("ck.common.deleteRow");
+      remove.setAttribute("aria-label", t("ck.common.deleteRowAria", { n: r + 1 }));
+      remove.addEventListener("click", () => ckConfirmDeleteRow(row));
+      head.append(remove);
+    }
     line.append(head);
     const strip = document.createElement("div");
     strip.className = "ck-chips ck-row-strip";
@@ -5657,12 +5762,43 @@ function ckRenderRows(skipFit) {
     fitted.push(strip);
   });
   if (!skipFit) fitted.forEach((s) => ckFitStrip(s, 55));
+  $("ckCommonAddRow").disabled = ckRows.length >= 12;
 }
 __name(ckRenderRows, "ckRenderRows");
 let ckEditMode = false;
 let ckPendingDelete = null;
+let ckPendingDeleteRow = null;
+function ckDeleteRow(row) {
+  const index = ckRows.indexOf(row);
+  if (index < 0) return;
+  ckEndDragSession();
+  ckRows.splice(index, 1);
+  ckRenderRows();
+  ckMarkDirty(true);
+}
+__name(ckDeleteRow, "ckDeleteRow");
+function ckConfirmDeleteRow(row) {
+  if (ckRowsTarget === "custom") return;
+  if (!row.length) {
+    ckDeleteRow(row);
+    return;
+  }
+  ckPendingDelete = null;
+  ckPendingDeleteRow = { rows: ckRows, row };
+  $("ckDelTitle").dataset.i18n = "ck.common.deleteRowTitle";
+  $("ckDelTitle").textContent = t("ck.common.deleteRowTitle");
+  $("ckDelText").textContent = t("ck.common.deleteRowConfirm", {
+    n: ckRows.indexOf(row) + 1,
+    count: row.length
+  });
+  $("ckDelModal").hidden = false;
+}
+__name(ckConfirmDeleteRow, "ckConfirmDeleteRow");
 function ckConfirmDelete(cell) {
+  ckPendingDeleteRow = null;
   ckPendingDelete = cell;
+  $("ckDelTitle").dataset.i18n = "ck.del.title";
+  $("ckDelTitle").textContent = t("ck.del.title");
   const modal = document.getElementById("ckDelModal");
   const label = cell.t || (cell.tap === "[backspace]" || cell.tap === "[bs]" ? "\u232B" : "");
   document.getElementById("ckDelText").textContent = t("ck.del.confirm", { t: label });
@@ -5905,6 +6041,10 @@ function ckOpenChip(r, c) {
 }
 __name(ckOpenChip, "ckOpenChip");
 function ckOpenNew(r) {
+  if (ckRowsTarget !== "custom" && ckRows.reduce((sum, row) => sum + row.length, 0) >= 240) {
+    setNote("ckSaveNote", t("ck.common.limit"));
+    return;
+  }
   ckEditorTarget = "cell";
   ckSel = { r, c: ckRows[r].length, isNew: true };
   ckDraft = {
@@ -6719,11 +6859,18 @@ $("ckBackStay").addEventListener("click", () => {
 });
 $("ckBackModalMask").addEventListener("click", () => $("ckBackStay").click());
 $("ckDelCancel").addEventListener("click", () => {
+  ckPendingDeleteRow = null;
   ckPendingDelete = null;
   document.getElementById("ckDelModal").hidden = true;
 });
 $("ckDelGo").addEventListener("click", () => {
   document.getElementById("ckDelModal").hidden = true;
+  const pendingRow = ckPendingDeleteRow;
+  ckPendingDeleteRow = null;
+  if (pendingRow) {
+    if (pendingRow.rows === ckRows) ckDeleteRow(pendingRow.row);
+    return;
+  }
   const cell = ckPendingDelete;
   ckPendingDelete = null;
   if (!cell || !ckRows) return;
@@ -6863,6 +7010,32 @@ document.querySelectorAll("[data-cklang]").forEach((row) => {
     showPage("cklang");
     renderLangKb(ckLangCurrent);
   });
+});
+$("ckCommonEntry").addEventListener("click", () => showPage("ckcommon"));
+$("ckCommonVariant").addEventListener("change", () => {
+  ckSelectRows($("ckCommonVariant").value);
+  ckRenderRows();
+});
+$("ckCommonPreferred").addEventListener("change", () => {
+  ckCommonKeys.preferred = $("ckCommonPreferred").value;
+  ckMarkDirty(true);
+});
+$("ckCommonAddRow").addEventListener("click", () => {
+  if (ckRows.length >= 12) return;
+  ckRows.push([]);
+  ckRenderRows();
+  ckMarkDirty(true);
+});
+$("ckCommonReset").addEventListener("click", () => {
+  ckCloseModal();
+  if (ckEditMode) {
+    ckEndDragSession();
+    ckExitEditMode();
+  }
+  delete ckCommonKeys[ckRowsTarget];
+  ckRows = ckCommonDefaults(ckRowsTarget);
+  ckRenderRows();
+  ckMarkDirty(true);
 });
 document.getElementById("ckSymbolEntry").addEventListener("click", () => showPage("cksymbol"));
 document.getElementById("ckT9StripEntry").addEventListener("click", () => showPage("ckt9strip"));
@@ -7221,7 +7394,11 @@ document.getElementById("cklangReset").addEventListener("click", () => {
   setNote("ckSaveNote", t("ck.lang.resetDone"));
 });
 function ckPackJson() {
-  const pack = { version: 1, rows: ckRows || [] };
+  ckStoreRows();
+  const pack = { version: 1, rows: ckSymbolRows || [] };
+  if (ckCommonKeys.zh || ckCommonKeys.en || ckCommonKeys.preferred && ckCommonKeys.preferred !== "auto") {
+    pack.commonKeys = ckCommonKeys;
+  }
   if (Object.keys(ckLangKeys).length) pack.langKeys = ckLangKeys;
   if (ckStrips.t9) pack.t9Strip = ckStrips.t9.slice();
   if (ckStrips.stroke) pack.strokeStrip = ckStrips.stroke.slice();
@@ -7246,6 +7423,9 @@ function ckAbsorbJson() {
     const parsed = JSON.parse($("customJson").value || "null");
     if (!parsed || parsed.version !== 1 || !Array.isArray(parsed.rows)) return false;
     ckRows = [0, 1, 2].map((i) => Array.isArray(parsed.rows[i]) ? parsed.rows[i].slice() : []);
+    ckSymbolRows = ckRows;
+    ckRowsTarget = "custom";
+    ckCommonKeys = parsed.commonKeys ? JSON.parse(JSON.stringify(parsed.commonKeys)) : {};
     ckLangKeys = parsed.langKeys && typeof parsed.langKeys === "object" && !Array.isArray(parsed.langKeys) ? parsed.langKeys : {};
     if (currentPage === "cksymbol") ckRenderRows();
     return true;

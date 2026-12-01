@@ -998,14 +998,14 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
     ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"],
     // 行首两位是半角 +/-（用户需求：数学/列表高频，中式标点已被
     // 主键盘标点槽与 T9/手写左列覆盖）；、；：？！～（）仍是全角。
-    // 前 30 格是历史面（有测试按序冻结），追加行只允许往后放。
     ["+", "-", "\u3001", "\uFF1B", "\uFF1A", "\uFF1F", "\uFF01", "\uFF5E", "\uFF08", "\uFF09"],
-    ["\u201C", "\u201D", "\u2018", "\u2019", "\u300A", "\u300B", "\u3008", "\u3009", "\u2026", "\xB7"],
+    ["\u201C", "\u201D", "\u2018", "\u2019", "\u300A", "\u300B", "\u3008", "\u3009", "$", "\xB7"],
     // 2026-10-28 用户定案：常用页扩到 60（6 行，可上滑）——
     // 破折号/人民币/温度/章节号、全角技术符、括号补系。
-    ["\u2014", "\uFFE5", "\u2103", "\u2109", "\xA7", "\u2116", "\uFF20", "\uFF03", "\uFF0A", "\uFF06"],
-    ["\uFF05", "\uFF0B", "\uFF1D", "\uFF3C", "\uFF0F", "\uFF5C", "\uFF3B", "\uFF3D", "\uFF5B", "\uFF5D"],
-    ["\u3014", "\u3015", "\u3016", "\u3017", "\u3010", "\u3011", "\uFF1C", "\uFF1E", "\u3005", "\u3007"]
+    ["\u2026", "\u2014", "\uFFE5", "\u2103", "\u2109", "\xA7", "\u2116", "\uFF20", "\uFF03", "\uFF0A"],
+    ["\uFF06", "\uFF05", "\uFF0B", "\uFF1D", "\uFF3C", "\uFF0F", "\uFF5C", "\uFF3B", "\uFF3D", "\uFF5B"],
+    ["\uFF5D", "\u3014", "\u3015", "\u3016", "\u3017", "\u3010", "\u3011", "\uFF1C", "\uFF1E", "\u3005"],
+    ["\u3007"]
   ];
   const EN_COMMON_ROWS = [
     ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"],
@@ -1013,7 +1013,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
     // 引号 En 页那个 | 藏得太深）。
     ["-", "/", ":", ";", "(", ")", "|", "@", "+", "="],
     // # 同挪第 4 行，原位给 \（半角反斜杠，此前整键不可达）。
-    [".", ",", "?", "!", '"', "'", "*", "\\", "%", "^"],
+    ["%", ",", "?", "!", '"', "'", "*", "\\", "$", "^"],
     // & # 打头进第 4 行；原 4-6 行字符顺延不删（用户定案：常用
     // 可以不止 6 行），尾行短行由渲染层补空格垫齐。
     ["&", "#", "\xB0", "\xB1", "\xD7", "\xF7", "\xB5", "\xA9", "\xAE", "\u2122"],
@@ -5411,10 +5411,22 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
      * forcing an extra tap in English mode). */
     variantNow(catId) {
       if (this.tableVariants[catId]) return this.tableVariants[catId];
+      if (catId === "common") {
+        const preferred = this.commonKeysConfig().preferred;
+        if (preferred === "en" || preferred === "zh") return preferred;
+      }
       return !this.chineseSymMode() ? "en" : "zh";
     }
     rowsFor(catId) {
       return VARIANT_TABLES[catId][this.variantNow(catId)];
+    }
+    commonKeysConfig() {
+      var _a;
+      try {
+        return ((_a = JSON.parse(localStorage.getItem(CUSTOM_KEYS_STORE) || "null")) == null ? void 0 : _a.commonKeys) || {};
+      } catch (_) {
+        return {};
+      }
     }
     commonRows() {
       return VARIANT_TABLES.common[this.variantNow("common")];
@@ -5683,7 +5695,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
     }
     /** Validate a pasted JSON definition. Returns {rows} or
      * {error} with the FIRST problem (position + reason). */
-    parseCustomKeys(text) {
+    parseCustomKeys(text, limits = CUSTOM_LIMITS) {
       let data;
       try {
         data = JSON.parse(text);
@@ -5695,8 +5707,8 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       }
       if (data.version !== 1) return { error: t("version \u5FC5\u987B\u662F 1") };
       if (!Array.isArray(data.rows)) return { error: t("rows \u5FC5\u987B\u662F\u6570\u7EC4") };
-      if (data.rows.length > CUSTOM_LIMITS.rows) {
-        return { error: t("\u6700\u591A {0} \u884C\uFF08\u6536\u5230 {1} \u884C\uFF09", CUSTOM_LIMITS.rows, data.rows.length) };
+      if (data.rows.length > limits.rows) {
+        return { error: t("\u6700\u591A {0} \u884C\uFF08\u6536\u5230 {1} \u884C\uFF09", limits.rows, data.rows.length) };
       }
       const rows = [];
       let total = 0;
@@ -5712,17 +5724,17 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
           }
           const label = typeof cell.t === "string" ? cell.t.trim() : "";
           if (!label) return { error: t("{0} \u7F3A\u5C11 t\uFF08\u952E\u9762\uFF09", at) };
-          if ([...label].length > CUSTOM_LIMITS.labelChars) {
-            return { error: t("\u300C{0}\u300D\u7684 t \u8D85\u8FC7 {1} \u5B57", label, CUSTOM_LIMITS.labelChars) };
+          if ([...label].length > limits.labelChars) {
+            return { error: t("\u300C{0}\u300D\u7684 t \u8D85\u8FC7 {1} \u5B57", label, limits.labelChars) };
           }
           const note = cell.note == null ? "" : String(cell.note);
-          if ([...note].length > CUSTOM_LIMITS.noteChars) {
-            return { error: t("\u300C{0}\u300D\u7684 note \u8D85\u8FC7 {1} \u5B57", label, CUSTOM_LIMITS.noteChars) };
+          if ([...note].length > limits.noteChars) {
+            return { error: t("\u300C{0}\u300D\u7684 note \u8D85\u8FC7 {1} \u5B57", label, limits.noteChars) };
           }
           const tap = typeof cell.tap === "string" ? cell.tap : "";
           if (!tap) return { error: t("{0}\uFF08\u300C{1}\u300D\uFF09\u7F3A\u5C11 tap\uFF08\u5355\u51FB\u884C\u4E3A\uFF09", at, label) };
-          if ([...tap].length > CUSTOM_LIMITS.tapChars) {
-            return { error: t("\u300C{0}\u300D\u7684 tap \u8D85\u8FC7 {1} \u5B57\u7B26", label, CUSTOM_LIMITS.tapChars) };
+          if ([...tap].length > limits.tapChars) {
+            return { error: t("\u300C{0}\u300D\u7684 tap \u8D85\u8FC7 {1} \u5B57\u7B26", label, limits.tapChars) };
           }
           const parsed = this.parseTapDsl(tap);
           if (parsed.error) return { error: t("\u300C{0}\u300D\u7684 tap {1}", label, parsed.error) };
@@ -5742,8 +5754,8 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
           if (cell.align != null && !["left", "center", "right"].includes(cell.align)) {
             return { error: t("\u300C{0}\u300D\u7684 align \u53EA\u80FD\u662F\uFF1Aleft/center/right", label) };
           }
-          if (++total > CUSTOM_LIMITS.keys) {
-            return { error: t("\u952E\u603B\u6570\u8D85\u8FC7 {0}", CUSTOM_LIMITS.keys) };
+          if (++total > limits.keys) {
+            return { error: t("\u952E\u603B\u6570\u8D85\u8FC7 {0}", limits.keys) };
           }
           const clean = { t: label, tap, note };
           if (cell.span === 2 || cell.span === 3) clean.span = cell.span;
@@ -5767,9 +5779,30 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
           anyStrip = true;
         }
       }
-      const allEmpty = !rows.some((row) => row.length) && !langParsed.value && !anyStrip;
+      let commonKeys;
+      if (data.commonKeys != null) {
+        const common = data.commonKeys;
+        if (!common || typeof common !== "object" || Array.isArray(common)) {
+          return { error: t("commonKeys \u5FC5\u987B\u662F\u5BF9\u8C61") };
+        }
+        if (common.preferred != null && !["auto", "en", "zh"].includes(common.preferred)) {
+          return { error: t("commonKeys.preferred \u53EA\u80FD\u662F auto/en/zh") };
+        }
+        commonKeys = { preferred: common.preferred || "auto" };
+        for (const variant of ["zh", "en"]) {
+          if (common[variant] == null) continue;
+          const parsed = this.parseCustomKeys(
+            JSON.stringify({ version: 1, rows: common[variant] }),
+            { ...CUSTOM_LIMITS, rows: 12, keys: 240 }
+          );
+          if (parsed.error) return { error: "commonKeys." + variant + ": " + parsed.error };
+          commonKeys[variant] = parsed.rows;
+        }
+      }
+      const allEmpty = !rows.some((row) => row.length) && !langParsed.value && !anyStrip && !commonKeys;
       if (allEmpty) return { rows: [], cleared: true };
       const out = { rows };
+      if (commonKeys) out.commonKeys = commonKeys;
       if (langParsed.value) out.langKeys = langParsed.value;
       for (const field of Object.keys(strips)) out[field] = strips[field];
       return out;
@@ -6188,6 +6221,62 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       });
       return button;
     }
+    customKey(cell) {
+      if (this.customCellIsBackspace(cell)) {
+        return this.specialKey(
+          "backspace",
+          ICONS.backspace,
+          () => this.backspaceAction(),
+          "kb-special sym-custom-key",
+          "repeat"
+        );
+      }
+      const button = document.createElement("button");
+      button.className = "kb-key sym-custom-key";
+      const hueM = cell.color ? /^h(\d{1,3})(?:s(\d{1,3}))?$/.exec(cell.color) : null;
+      const hexM = cell.color ? /^#[0-9a-fA-F]{6}$/.test(cell.color) : false;
+      if (hexM) {
+        const chan = /* @__PURE__ */ __name((v) => {
+          v /= 255;
+          return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+        }, "chan");
+        const lum = /* @__PURE__ */ __name((hex) => {
+          const n = parseInt(hex.slice(1), 16);
+          return 0.2126 * chan(n >> 16 & 255) + 0.7152 * chan(n >> 8 & 255) + 0.0722 * chan(n & 255);
+        }, "lum");
+        const L = lum(cell.color);
+        const better = /* @__PURE__ */ __name((ink) => (Math.max(L, ink) + 0.05) / (Math.min(L, ink) + 0.05), "better");
+        button.style.background = cell.color;
+        button.style.borderColor = cell.color;
+        button.style.color = better(lum("#1a1a1a")) >= better(lum("#ffffff")) ? "#1a1a1a" : "#fff";
+      } else if (cell.color && !hueM && CUSTOM_KEY_COLORS.includes(cell.color)) {
+        button.classList.add("ck-" + cell.color);
+      } else if (hueM) {
+        const sat = hueM[2] != null ? hueM[2] : 65;
+        button.style.background = "hsl(" + hueM[1] + ", " + sat + "%, 45%)";
+        button.style.borderColor = "hsl(" + hueM[1] + ", " + sat + "%, 35%)";
+        button.style.color = "#fff";
+      }
+      if (cell.span === 2 || cell.span === 3) {
+        button.dataset.span = String(cell.span);
+      }
+      button.textContent = cell.t;
+      button.addEventListener("click", () => this.runCustomCell(cell));
+      if (cell.note) {
+        this.bindItemLongPress(button, () => {
+          this.showKeyNote(button, cell.note);
+          const dismiss = /* @__PURE__ */ __name(() => {
+            const tip = document.getElementById("keyNote");
+            if (tip) tip.remove();
+            button.removeEventListener("touchend", dismiss);
+            button.removeEventListener("touchcancel", dismiss);
+          }, "dismiss");
+          button.addEventListener("touchend", dismiss, { passive: true });
+          button.addEventListener("touchcancel", dismiss, { passive: true });
+        });
+      }
+      return button;
+    }
     renderSymbols() {
       if (this.symbolCat === "custom") {
         const grid2 = document.getElementById("symGrid");
@@ -6202,63 +6291,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
           strip.className = "kb-row sym-custom-row";
           const align = (row || []).map((c) => c && c.align).find((a) => a === "left" || a === "center" || a === "right");
           if (align) strip.dataset.align = align;
-          (row || []).forEach((cell) => {
-            if (this.customCellIsBackspace(cell)) {
-              strip.append(this.specialKey(
-                "backspace",
-                ICONS.backspace,
-                () => this.backspaceAction(),
-                "kb-special sym-custom-key",
-                "repeat"
-              ));
-              return;
-            }
-            const button = document.createElement("button");
-            button.className = "kb-key sym-custom-key";
-            const hueM = cell.color ? /^h(\d{1,3})(?:s(\d{1,3}))?$/.exec(cell.color) : null;
-            const hexM = cell.color ? /^#[0-9a-fA-F]{6}$/.test(cell.color) : false;
-            if (hexM) {
-              const chan = /* @__PURE__ */ __name((v) => {
-                v /= 255;
-                return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
-              }, "chan");
-              const lum = /* @__PURE__ */ __name((hex) => {
-                const n = parseInt(hex.slice(1), 16);
-                return 0.2126 * chan(n >> 16 & 255) + 0.7152 * chan(n >> 8 & 255) + 0.0722 * chan(n & 255);
-              }, "lum");
-              const L = lum(cell.color);
-              const better = /* @__PURE__ */ __name((ink) => (Math.max(L, ink) + 0.05) / (Math.min(L, ink) + 0.05), "better");
-              button.style.background = cell.color;
-              button.style.borderColor = cell.color;
-              button.style.color = better(lum("#1a1a1a")) >= better(lum("#ffffff")) ? "#1a1a1a" : "#fff";
-            } else if (cell.color && !hueM && CUSTOM_KEY_COLORS.includes(cell.color)) {
-              button.classList.add("ck-" + cell.color);
-            } else if (hueM) {
-              const sat = hueM[2] != null ? hueM[2] : 65;
-              button.style.background = "hsl(" + hueM[1] + ", " + sat + "%, 45%)";
-              button.style.borderColor = "hsl(" + hueM[1] + ", " + sat + "%, 35%)";
-              button.style.color = "#fff";
-            }
-            if (cell.span === 2 || cell.span === 3) {
-              button.dataset.span = String(cell.span);
-            }
-            button.textContent = cell.t;
-            button.addEventListener("click", () => this.runCustomCell(cell));
-            if (cell.note) {
-              this.bindItemLongPress(button, () => {
-                this.showKeyNote(button, cell.note);
-                const dismiss = /* @__PURE__ */ __name(() => {
-                  const tip = document.getElementById("keyNote");
-                  if (tip) tip.remove();
-                  button.removeEventListener("touchend", dismiss);
-                  button.removeEventListener("touchcancel", dismiss);
-                }, "dismiss");
-                button.addEventListener("touchend", dismiss, { passive: true });
-                button.addEventListener("touchcancel", dismiss, { passive: true });
-              });
-            }
-            strip.append(button);
-          });
+          (row || []).forEach((cell) => strip.append(this.customKey(cell)));
           rowsBox.append(strip);
         });
         wrap.append(rowsBox);
@@ -6268,6 +6301,25 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       }
       const grid = document.getElementById("symGrid");
       grid.replaceChildren();
+      const commonRows = this.symbolCat === "common" ? this.commonKeysConfig()[this.variantNow("common")] : null;
+      if (Array.isArray(commonRows)) {
+        const inner2 = document.createElement("div");
+        inner2.className = "sym-grid-inner";
+        commonRows.forEach((cells) => {
+          const row = this.row();
+          row.classList.add("sym-common-row");
+          row.style.setProperty("--common-columns", Math.max(10, cells.reduce((sum, cell) => sum + (cell.span || 1), 0)));
+          const align = cells.map((cell) => cell.align).find((a) => ["left", "center", "right"].includes(a));
+          if (align) row.dataset.align = align;
+          cells.forEach((cell) => row.append(this.customKey(cell)));
+          inner2.append(row);
+        });
+        grid.append(inner2);
+        [...inner2.children].forEach((row) => this.fitCustomRow(row));
+        grid.scrollTop = 0;
+        grid.classList.toggle("sym-scrollable", grid.scrollHeight > grid.clientHeight);
+        return;
+      }
       if (this.symbolCat === "arrows") {
         const arrowsRows = [
           [["\u2190"], ["\u2191"], ["\u2192"], ["\u2193"], ["\u2194"], ["\u2195"], ["\u2196"], ["\u2197"], ["\u2198"], ["\u2199"]],
@@ -8920,7 +8972,10 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
         return;
       }
       try {
+        const previous = JSON.parse(localStorage.getItem(CUSTOM_KEYS_STORE) || "{}");
         const payload = JSON.stringify({
+          ...previous,
+          ...parsed,
           version: 1,
           rows: parsed.rows,
           langKeys: parsed.langKeys || this.storedLangKeys() || void 0
@@ -10462,6 +10517,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
     }
     /* ===== native callbacks ===== */
     onBridgeHello(payload) {
+      var _a;
       if (payload.nativeApiVersion < MIN_NATIVE_API) return;
       const provided = payload.capabilities || [];
       if (!REQUIRED_CAPABILITIES.every((cap) => provided.includes(cap))) return;
@@ -10734,11 +10790,14 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
               const t9LikeChanged = stripChanged("t9") || stripChanged("stroke");
               const inkChanged = stripChanged("ink");
               const numpadChanged = stripChanged("numpad");
+              const previousPreferred = this.commonKeysConfig().preferred || "auto";
+              const commonChanged = JSON.stringify(this.commonKeysConfig()) !== JSON.stringify(parsed.commonKeys || {});
               localStorage.setItem(
                 CUSTOM_KEYS_STORE,
                 JSON.stringify({
                   version: 1,
                   rows: parsed.rows,
+                  commonKeys: parsed.commonKeys || void 0,
                   langKeys: parsed.langKeys || void 0,
                   t9Strip: parsed.t9Strip || void 0,
                   strokeStrip: parsed.strokeStrip || void 0,
@@ -10746,6 +10805,15 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
                   numpadStrip: parsed.numpadStrip || void 0
                 })
               );
+              if (commonChanged) {
+                if (previousPreferred !== (((_a = parsed.commonKeys) == null ? void 0 : _a.preferred) || "auto")) {
+                  delete this.tableVariants.common;
+                }
+                if (!document.getElementById("symbolLayer").hidden) {
+                  this.renderSymbolCats();
+                  this.renderSymbols();
+                }
+              }
               if (langChanged) this.rerenderLangKeys();
               if (t9LikeChanged) this.renderT9Side();
               if (numpadChanged && !document.getElementById("numPadLayer").hidden) {

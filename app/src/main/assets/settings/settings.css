@@ -1112,6 +1112,7 @@ body.ck-editing #ckRowList, body.ck-editing #ckRowList * { touch-action: none; }
  * 保存条占用的空间从滚动区扣除（不 fixed 不遮挡——fixed+垫层会挡住
  * 页底内容，用户两轮实录）。body 底 padding 兜 safe area。 */
 .page[data-page="customkeys"],
+.page[data-page="ckcommon"],
 .page[data-page="cksymbol"],
 .page[data-page="cklang"],
 .page[data-page="ckt9strip"],
@@ -1187,12 +1188,14 @@ body.ck-editing #ckRowList, body.ck-editing #ckRowList * { touch-action: none; }
 /* flex 列容器会吞掉 page-head 的块级宽度（shrink-to-fit 后整体右移，
  * 与其他页左对齐不一致——用户实录）：显式拉满。 */
 .page[data-page="customkeys"] > .page-head,
+.page[data-page="ckcommon"] > .page-head,
 .page[data-page="cksymbol"] > .page-head,
 .page[data-page="cklang"] > .page-head,
 .page[data-page="ckt9strip"] > .page-head,
 .page[data-page="ckstrokestrip"] > .page-head,
 .page[data-page="ckinkstrip"] > .page-head { width: 100%; }
 .page[data-page="customkeys"] > main,
+.page[data-page="ckcommon"] > main,
 .page[data-page="cksymbol"] > main,
 .page[data-page="cklang"] > main,
 .page[data-page="ckt9strip"] > main,
@@ -1426,9 +1429,13 @@ select.ck-row2-ctl { flex: 1; padding: 8px 30px 8px 10px;
 .ck-head-add { margin-left: auto; flex: none; height: 26px; min-width: 26px;
     padding: 0 9px; border-radius: 7px; font-size: 0.8em; }
 
+.ck-head-delete { flex: none; height: 26px; min-width: 26px;
+    padding: 0 9px; border-radius: 7px; font-size: 0.8em; color: var(--danger); }
+
 /* 长按 chips 不触发文字选择/呼出菜单（用户实录）：交互元素禁选，
  * JSON textarea/input 保持可选可输。 */
 .page[data-page="customkeys"],
+.page[data-page="ckcommon"],
 .page[data-page="cksymbol"],
 .page[data-page="cklang"] {
     -webkit-user-select: none; user-select: none;
@@ -1436,6 +1443,8 @@ select.ck-row2-ctl { flex: 1; padding: 8px 30px 8px 10px;
 }
 .page[data-page="customkeys"] input,
 .page[data-page="customkeys"] textarea,
+.page[data-page="ckcommon"] input,
+.page[data-page="ckcommon"] textarea,
 .page[data-page="cksymbol"] input,
 .page[data-page="cksymbol"] textarea,
 .page[data-page="cklang"] input,

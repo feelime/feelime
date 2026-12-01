@@ -1937,6 +1937,23 @@ const I18N = {
     },
 };
 
+Object.assign(I18N.zh, {
+    "ck.common.title": "常用键盘", "ck.common.hint": "分别定制中、En，选择优先展示",
+    "ck.common.preferred": "优先展示", "ck.common.auto": "随语言（当前）",
+    "ck.common.edit": "编辑键盘", "ck.common.reset": "恢复本页默认",
+    "ck.common.deleteRowTitle": "删除行", "ck.common.deleteRow": "删行", "ck.common.deleteRowAria": "删除第 {n} 行",
+    "ck.common.deleteRowConfirm": "删除第 {n} 行及其中的 {count} 个按键？",
+    "ck.common.addRow": "＋ 添加一行", "ck.common.limit": "最多 12 行、240 个键",
+});
+Object.assign(I18N.en, {
+    "ck.common.title": "Common keyboard", "ck.common.hint": "Customize Chinese and English, choose which opens first",
+    "ck.common.preferred": "Show first", "ck.common.auto": "Follow current language",
+    "ck.common.edit": "Edit keyboard", "ck.common.reset": "Reset this keyboard",
+    "ck.common.deleteRowTitle": "Delete row", "ck.common.deleteRow": "Delete row", "ck.common.deleteRowAria": "Delete row {n}",
+    "ck.common.deleteRowConfirm": "Delete row {n} and its {count} keys?",
+    "ck.common.addRow": "+ Add row", "ck.common.limit": "Up to 12 rows and 240 keys",
+});
+
 // Shared concise copy for the refreshed settings.
 Object.assign(I18N.zh, {
     "voice.asr.engine.label": "识别版本",
@@ -2067,7 +2084,7 @@ Object.assign(I18N.en, {
 });
 
 // #39-12：customkeys（二级）与 customkeys-editor（三级）。
-const PAGES = ["home", "appearance", "skin", "input", "pairs", "fuzzy", "landscape", "keyboards", "dict", "phrases", "userwords", "voice", "modelsources", "update", "backup", "about", "customkeys", "cksymbol", "cklang", "ckt9strip", "ckstrokestrip", "ckinkstrip", "cknumpadstrip", "licenses", "test"];
+const PAGES = ["home", "appearance", "skin", "input", "pairs", "fuzzy", "landscape", "keyboards", "dict", "phrases", "userwords", "voice", "modelsources", "update", "backup", "about", "customkeys", "ckcommon", "cksymbol", "cklang", "ckt9strip", "ckstrokestrip", "ckinkstrip", "cknumpadstrip", "licenses", "test"];
 const ERROR_KEYS = new Set(Object.keys(I18N.zh).filter(key => key.startsWith("error.")));
 const progressPercent = {};
 /** 整套下载里最近一次进度事件点名的成员（事件自带，不拿状态去猜）。 */
@@ -2226,7 +2243,7 @@ window.FeelimeSettings = {
         const openWebdav = document.querySelector(
             "#webdavBackupModal:not([hidden]), #webdavRestoreModal:not([hidden])");
         if (openWebdav) { openWebdav.hidden = true; return; }
-        if (typeof ckEditMode === "undefined" || currentPage !== "customkeys") return;
+        if (typeof ckEditMode === "undefined" || !["customkeys", "ckcommon"].includes(currentPage)) return;
         // Android 惯例：BACK 先收最上层已开的对话框（ckDelModal/ckModal
         // 等开着时直接进编辑态确认会两框同屏，review P3-3）。
         const openModal = [...document.querySelectorAll(".ck-modal")]
@@ -2240,7 +2257,7 @@ window.FeelimeSettings = {
             return;
         }
         if (typeof ckDirty !== "undefined" && ckDirty) {
-            const back = document.querySelector('.page[data-page="customkeys"] .page-back');
+            const back = document.querySelector('.page[data-page="' + currentPage + '"] .page-back');
             ckLeaveTarget = back?.dataset?.back || "input";
             document.getElementById("ckLeaveModal").hidden = false;
         }
@@ -2436,7 +2453,7 @@ function showPage(name) {
     // 知道——用户验收实录；不用 confirm：WebChromeClient 不处理时恒
     // false 会把用户锁死）。收口在本函数里——包装外层函数会漏掉已
     // 导出的旧引用。ckEnter 同理在进页时统一触发。
-    const CK_FAMILY = ["customkeys", "cksymbol", "cklang", "ckt9strip", "ckstrokestrip", "ckinkstrip", "cknumpadstrip"];
+    const CK_FAMILY = ["customkeys", "ckcommon", "cksymbol", "cklang", "ckt9strip", "ckstrokestrip", "ckinkstrip", "cknumpadstrip"];
     if (typeof ckDirty !== "undefined" && CK_FAMILY.includes(currentPage)
         && !CK_FAMILY.includes(name) && ckDirty) {
         ckLeaveTarget = name;
@@ -2449,6 +2466,7 @@ function showPage(name) {
     // 页内深链会再次 showPage(本页)：customkeys 此时不能 ckMarkDirty(false)
     // ——脏标被清、内存编辑还在，离开不再确认，改动静默丢失（评审 P3-11）。
     const wasCustomkeys = currentPage === "customkeys";
+    if (typeof ckRows !== "undefined" && ckRows && name !== "ckcommon") ckSelectRows("custom");
     // 离开定制页时编辑态镜像回落（review P1-2）：页内 ‹ 不经编辑态出口
     // 直接翻页，ckEditMode 残留 true 会把壳侧 BACK 键分流成静默 no-op
     // （backPressed 只在本页响应）。与重进页 ckEnter() 强制 false 同
@@ -2463,6 +2481,10 @@ function showPage(name) {
     }
     // #51 离开页记滚动（早退分支没动 currentPage，无需记账）。
     if (typeof window.scrollTo === "function") pageScrolls[currentPage] = window.scrollY;
+    if (typeof ckEditMode !== "undefined" && ckEditMode) {
+        ckEndDragSession();
+        ckExitEditMode();
+    }
     currentPage = name;
     document.querySelectorAll("[data-page]").forEach(node => {
         node.hidden = node.dataset.page !== name;
@@ -2479,7 +2501,7 @@ function showPage(name) {
     // 动作）：DOM 随当前页移动（page = header + 滚动 main + 保存条的
     // flex 布局见 css）。离开家族（含回首页）时条随上一次所在子页
     // 隐藏，脏态由离开确认兜底。
-    if (["cksymbol", "cklang", "ckt9strip", "ckstrokestrip", "ckinkstrip", "cknumpadstrip"].includes(name)) {
+    if (["ckcommon", "cksymbol", "cklang", "ckt9strip", "ckstrokestrip", "ckinkstrip", "cknumpadstrip"].includes(name)) {
         // 深链直达（focusSetting/URL）没经过 ckEnter→ckLoad，rows=null：
         // 此时「保存全部」的整包会把已有定制覆盖掉（codex review P1——
         // rows 保底 [] 的前提是「草稿已加载」，未加载≠空表）。
@@ -2487,6 +2509,20 @@ function showPage(name) {
         const bar = document.getElementById("ckSaveBar");
         const pageEl = document.querySelector('[data-page="' + name + '"]');
         if (bar && pageEl && bar.parentElement !== pageEl) pageEl.append(bar);
+    }
+    if (name === "ckcommon" || name === "cksymbol") {
+        if (!ckRows) ckLoad();
+        ckSelectRows(name === "ckcommon" ? ($("ckCommonVariant").value || "zh") : "custom");
+        const main = document.querySelector('[data-page="' + name + '"] main');
+        main.insertBefore($("ckRowsCard"), name === "cksymbol" ? main.querySelector(".ck-json-fold") : null);
+        if (name === "ckcommon") {
+            // 加行放在按键列表之后。
+            main.append($("ckCommonAddRow").parentElement);
+            $("ckCommonPreferred").value = ckCommonKeys.preferred || "auto";
+            $("ckCommonVariant").value = ckRowsTarget;
+            refreshSettingsSelects();
+        }
+        requestAnimationFrame(() => ckRenderRows());
     }
     if (name === "cklang") renderLangKb(ckLangCurrent);
     if (CK_STRIP_PAGES[name]) renderStripPage(CK_STRIP_PAGES[name]);
@@ -5613,6 +5649,47 @@ const CK_OPEN_PRESETS = [
     { label: "有道词典", t: "词典", uri: "youdaodict://" },
     { label: "百度搜索", t: "搜索", uri: "https://www.baidu.com/s?wd=" },
 ];
+const CK_COMMON_DEFAULTS = {
+    zh: [
+        ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'],
+        ['+', '-', '、', '；', '：', '？', '！', '～', '（', '）'],
+        ['“', '”', '‘', '’', '《', '》', '〈', '〉', '$', '·'],
+        ['…', '—', '￥', '℃', '℉', '§', '№', '＠', '＃', '＊'],
+        ['＆', '％', '＋', '＝', '＼', '／', '｜', '［', '］', '｛'],
+        ['｝', '〔', '〕', '〖', '〗', '【', '】', '＜', '＞', '々'],
+        ['〇'],
+    ],
+    en: [
+        ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'],
+        ['-', '/', ':', ';', '(', ')', '|', '@', '+', '='],
+        ['%', ',', '?', '!', '"', "'", '*', '\\', '$', '^'],
+        ['&', '#', '°', '±', '×', '÷', 'µ', '©', '®', '™'],
+        ['§', '¶', '†', '‡', '•', '‰', '¤', 'ª', 'º', '¨'],
+        ['¦', '`', '–', '—', '‹', '›', '«', '»', '{', '}'],
+        ['[', ']'],
+    ],
+};
+let ckSymbolRows = null;
+let ckCommonKeys = {};
+let ckRowsTarget = "custom";
+function ckCommonDefaults(variant) {
+    return CK_COMMON_DEFAULTS[variant].map(row => row.map(value => ({ t: value, tap: value })));
+}
+function ckStoreRows() {
+    if (ckRowsTarget === "custom") ckSymbolRows = ckRows;
+    else if (JSON.stringify(ckRows) === JSON.stringify(ckCommonDefaults(ckRowsTarget))) {
+        delete ckCommonKeys[ckRowsTarget];
+    } else ckCommonKeys[ckRowsTarget] = ckRows;
+}
+function ckSelectRows(target) {
+    if (target === ckRowsTarget) return;
+    if (ckEditMode) { ckEndDragSession(); ckExitEditMode(); }
+    ckCloseModal();
+    $("ckDelCancel").click();
+    ckStoreRows();
+    ckRowsTarget = target;
+    ckRows = target === "custom" ? ckSymbolRows : ckCommonKeys[target] || ckCommonDefaults(target);
+}
 let ckRows = null;
 // #50 三轮：编辑弹层的目标（cell=定制键 | space=长按空格虚拟键）与
 // 长按空格当前动作（归一后 "voice"|"none"|tap DSL 串）。
@@ -5747,6 +5824,7 @@ function ckLoad() {
     try {
         const parsed = JSON.parse($("customJson").value || "null");
         if (parsed && parsed.version === 1 && Array.isArray(parsed.rows)) rows = parsed.rows;
+        ckCommonKeys = parsed && parsed.commonKeys ? JSON.parse(JSON.stringify(parsed.commonKeys)) : {};
         // 语言键盘定制段同步进草稿（rows 为空模板时 langKeys 仍独立生效）。
         ckLangKeys = parsed && parsed.langKeys && typeof parsed.langKeys === "object"
             && !Array.isArray(parsed.langKeys) ? parsed.langKeys : {};
@@ -5758,8 +5836,10 @@ function ckLoad() {
             numpad: parsed && Array.isArray(parsed.numpadStrip) ? parsed.numpadStrip.slice() : null,
         };
     } catch (_) { /* textarea 空/坏 JSON → 模板 */ }
-    if (!rows || !rows.some(row => row && row.length)) rows = JSON.parse(CK_TEMPLATE).rows;
+    if (!rows) rows = JSON.parse(CK_TEMPLATE).rows;
     ckRows = [0, 1, 2].map(i => Array.isArray(rows[i]) ? rows[i].slice() : []);
+    ckSymbolRows = ckRows;
+    ckRowsTarget = "custom";
     // 草稿来源就是本 textarea：对齐投影基准，进符号页时按草稿重新
     // 投影（统一为缩进格式）而不是被当成「手上有更新」再吸收一遍。
     ckJsonProjected = $("customJson").value;
@@ -5923,6 +6003,15 @@ function ckRenderRows(skipFit) {
         add.setAttribute("aria-label", t("ck.add.aria", { n: r + 1 }));
         add.addEventListener("click", () => ckOpenNew(r));
         head.append(add);
+        if (ckRowsTarget !== "custom") {
+            const remove = document.createElement("button");
+            remove.type = "button";
+            remove.className = "ck-chip ck-head-delete";
+            remove.textContent = t("ck.common.deleteRow");
+            remove.setAttribute("aria-label", t("ck.common.deleteRowAria", { n: r + 1 }));
+            remove.addEventListener("click", () => ckConfirmDeleteRow(row));
+            head.append(remove);
+        }
         line.append(head);
         const strip = document.createElement("div");
         strip.className = "ck-chips ck-row-strip";
@@ -5990,6 +6079,7 @@ function ckRenderRows(skipFit) {
     // 读是强制布局，每帧跨键重渲再叠 3 行×多轮布局读，真机主线程爆掉
     // 拖影卡成"没跟手"（用户三轮实录）。松手的最终渲染恢复 fit。
     if (!skipFit) fitted.forEach(s => ckFitStrip(s, 55));
+    $("ckCommonAddRow").disabled = ckRows.length >= 12;
 }
 
 /** 长按 = 进入可移动模式并拖起该键（键盘工具栏编辑同款形态：× 删除、
@@ -5998,8 +6088,32 @@ let ckEditMode = false;
 /** 删除确认（2026-10-04）：× 点击先弹框，确认才真删。待删存 cell
  *  引用而非坐标——确认期间行可能因拖动重排，引用稳定。 */
 let ckPendingDelete = null;
+let ckPendingDeleteRow = null;
+function ckDeleteRow(row) {
+    const index = ckRows.indexOf(row);
+    if (index < 0) return;
+    ckEndDragSession();
+    ckRows.splice(index, 1);
+    ckRenderRows();
+    ckMarkDirty(true);
+}
+function ckConfirmDeleteRow(row) {
+    if (ckRowsTarget === "custom") return;
+    if (!row.length) { ckDeleteRow(row); return; }
+    ckPendingDelete = null;
+    ckPendingDeleteRow = { rows: ckRows, row };
+    $("ckDelTitle").dataset.i18n = "ck.common.deleteRowTitle";
+    $("ckDelTitle").textContent = t("ck.common.deleteRowTitle");
+    $("ckDelText").textContent = t("ck.common.deleteRowConfirm", {
+        n: ckRows.indexOf(row) + 1, count: row.length,
+    });
+    $("ckDelModal").hidden = false;
+}
 function ckConfirmDelete(cell) {
+    ckPendingDeleteRow = null;
     ckPendingDelete = cell;
+    $("ckDelTitle").dataset.i18n = "ck.del.title";
+    $("ckDelTitle").textContent = t("ck.del.title");
     const modal = document.getElementById("ckDelModal");
     const label = cell.t || (cell.tap === "[backspace]" || cell.tap === "[bs]" ? "⌫" : "");
     document.getElementById("ckDelText").textContent = t("ck.del.confirm", { t: label });
@@ -6280,6 +6394,9 @@ function ckOpenChip(r, c) {
 }
 
 function ckOpenNew(r) {
+    if (ckRowsTarget !== "custom" && ckRows.reduce((sum, row) => sum + row.length, 0) >= 240) {
+        setNote("ckSaveNote", t("ck.common.limit")); return;
+    }
     ckEditorTarget = "cell";
     ckSel = { r, c: ckRows[r].length, isNew: true };
     ckDraft = { t: "", mode: "single", single: "esc", text: "", comboKey: "s",
@@ -7149,11 +7266,18 @@ $("ckBackStay").addEventListener("click", () => {
 });
 $("ckBackModalMask").addEventListener("click", () => $("ckBackStay").click());
 $("ckDelCancel").addEventListener("click", () => {
+    ckPendingDeleteRow = null;
     ckPendingDelete = null;
     document.getElementById("ckDelModal").hidden = true;
 });
 $("ckDelGo").addEventListener("click", () => {
     document.getElementById("ckDelModal").hidden = true;
+    const pendingRow = ckPendingDeleteRow;
+    ckPendingDeleteRow = null;
+    if (pendingRow) {
+        if (pendingRow.rows === ckRows) ckDeleteRow(pendingRow.row);
+        return;
+    }
     const cell = ckPendingDelete;
     ckPendingDelete = null;
     if (!cell || !ckRows) return;
@@ -7316,6 +7440,29 @@ document.querySelectorAll("[data-cklang]").forEach(row => {
         showPage("cklang");
         renderLangKb(ckLangCurrent);
     });
+});
+$("ckCommonEntry").addEventListener("click", () => showPage("ckcommon"));
+$("ckCommonVariant").addEventListener("change", () => {
+    ckSelectRows($("ckCommonVariant").value);
+    ckRenderRows();
+});
+$("ckCommonPreferred").addEventListener("change", () => {
+    ckCommonKeys.preferred = $("ckCommonPreferred").value;
+    ckMarkDirty(true);
+});
+$("ckCommonAddRow").addEventListener("click", () => {
+    if (ckRows.length >= 12) return;
+    ckRows.push([]);
+    ckRenderRows();
+    ckMarkDirty(true);
+});
+$("ckCommonReset").addEventListener("click", () => {
+    ckCloseModal();
+    if (ckEditMode) { ckEndDragSession(); ckExitEditMode(); }
+    delete ckCommonKeys[ckRowsTarget];
+    ckRows = ckCommonDefaults(ckRowsTarget);
+    ckRenderRows();
+    ckMarkDirty(true);
 });
 document.getElementById("ckSymbolEntry").addEventListener("click", () => showPage("cksymbol"));
 document.getElementById("ckT9StripEntry").addEventListener("click", () => showPage("ckt9strip"));
@@ -7624,7 +7771,11 @@ function ckPackJson() {
     // rows==null 校验会整包拒绝（INVALID_CUSTOM_JSON，静默 toast 在
     // 控制台看不到）——语言键盘定制在真机上保存假死。空数组与
     // 「没有定制键行」同义。
-    const pack = { version: 1, rows: ckRows || [] };
+    ckStoreRows();
+    const pack = { version: 1, rows: ckSymbolRows || [] };
+    if (ckCommonKeys.zh || ckCommonKeys.en || (ckCommonKeys.preferred && ckCommonKeys.preferred !== "auto")) {
+        pack.commonKeys = ckCommonKeys;
+    }
     if (Object.keys(ckLangKeys).length) pack.langKeys = ckLangKeys;
     // #112 符号栏三段：null=未定制（键盘用内置默认）；空数组=显式清空
     // 会退回默认（键盘端空表 fallback 默认，与「空 rows=无定制键行」同义）。
@@ -7652,6 +7803,9 @@ function ckAbsorbJson() {
         const parsed = JSON.parse($("customJson").value || "null");
         if (!parsed || parsed.version !== 1 || !Array.isArray(parsed.rows)) return false;
         ckRows = [0, 1, 2].map(i => Array.isArray(parsed.rows[i]) ? parsed.rows[i].slice() : []);
+        ckSymbolRows = ckRows;
+        ckRowsTarget = "custom";
+        ckCommonKeys = parsed.commonKeys ? JSON.parse(JSON.stringify(parsed.commonKeys)) : {};
         ckLangKeys = parsed.langKeys && typeof parsed.langKeys === "object"
             && !Array.isArray(parsed.langKeys) ? parsed.langKeys : {};
         if (currentPage === "cksymbol") ckRenderRows();

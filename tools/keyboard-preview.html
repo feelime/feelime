@@ -952,6 +952,13 @@ build();
                     }
                 }, 120);
             }
+        } else if (act === 'common') {
+            const el = win.document.querySelector('[data-role="symbols"]');
+            if (el) {
+                const r = el.getBoundingClientRect();
+                touch(win, el, 'touchstart', r.x + r.width / 2, r.y + r.height / 2);
+                touch(win, el, 'touchend', r.x + r.width / 2, r.y + r.height / 2);
+            }
         } else if (act === 't9' || act === 't9popup' || act === 't9cancel' || act === 't9track') {
             document.getElementById('actT9').click();
         } else if (act === 'handwriting') {

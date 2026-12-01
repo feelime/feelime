@@ -1369,14 +1369,14 @@ test('navigation: home starts as the only visible page; showPage swaps and repor
         [...world.doc.querySelectorAll('[data-page]')].map(p => [p.dataset.page, p.hidden]));
     equal(hiddenMap(), {
         home: false, appearance: true, skin: true, input: true, pairs: true, fuzzy: true, landscape: true, keyboards: true, dict: true, userwords: true, phrases: true, voice: true, modelsources: true, update: true,
-        backup: true, about: true, customkeys: true, cksymbol: true, cklang: true,
+        backup: true, about: true, customkeys: true, ckcommon: true, cksymbol: true, cklang: true,
         ckt9strip: true, ckstrokestrip: true, ckinkstrip: true, cknumpadstrip: true, licenses: true, test: true,
     }, 'initial: home visible, sub-pages hidden');
 
     world.FeelimeSettings().showPage('voice');
     equal(hiddenMap(), {
         home: true, appearance: true, skin: true, input: true, pairs: true, fuzzy: true, landscape: true, keyboards: true, dict: true, userwords: true, phrases: true, voice: false, modelsources: true, update: true,
-        backup: true, about: true, customkeys: true, cksymbol: true, cklang: true,
+        backup: true, about: true, customkeys: true, ckcommon: true, cksymbol: true, cklang: true,
         ckt9strip: true, ckstrokestrip: true, ckinkstrip: true, cknumpadstrip: true, licenses: true, test: true,
     }, 'voice page visible, everything else hidden');
     equal(world.lastCall('reportPage').args, ['voice', 'home', world.token], 'reportPage(page, parent) on sub-page');
@@ -4124,6 +4124,66 @@ test('paired symbols page: grouped pickers toggle per-symbol and echo state', {s
     world.push({ ...BASE_STATE, pairedCn: '【［', pairedEn: '([' });
     equal(cn.filter(b => b.checked).map(b => b.value).join(''), '【［', 'state narrows the chinese checks');
     equal(en.filter(b => b.checked).map(b => b.value).join(''), '([', 'state narrows the english checks');
+});
+
+test('common rows: empty deletion, confirm/cancel, renumbering and save preserve other tables', () => {
+    const preset = { version: 1, rows: [[{ t: '原', tap: '原有定制' }], [], []],
+        langKeys: { english: { q: { up: 'Q' } } }, numpadStrip: ['$', '%'],
+        commonKeys: { preferred: 'en', zh: [[{ t: '甲', tap: '甲' }], [{ t: '乙', tap: '乙' }]],
+            en: [[{ t: '$', tap: '$' }]] } };
+    const world = new SettingsWorld();
+    world.push({ ...BASE_STATE, custom: { enabled: false, json: JSON.stringify(preset) } });
+    world.FeelimeSettings().showPage('ckcommon');
+    assert(world.$('ckCommonPreferredControl').textContent.includes('En'), 'saved preference is visible on entry');
+    const lines = () => world.$('ckRowList').querySelectorAll('.ck-row-line');
+    const deletes = () => world.$('ckRowList').querySelectorAll('.ck-head-delete');
+    world.$('ckCommonAddRow').click();
+    equal(lines().length, 3, 'new empty row visible');
+    deletes()[2].click();
+    equal(lines().length, 2, 'empty row deletes immediately');
+    assert(world.$('ckDelModal').hidden, 'empty row needs no confirmation');
+    deletes()[0].click();
+    assert(!world.$('ckDelModal').hidden, 'nonempty deletion asks first');
+    equal(world.$('ckDelTitle').textContent, '删除行', 'confirmation names the entire row');
+    assert(world.$('ckDelText').textContent.includes('1'), 'confirmation identifies the row and key count');
+    world.$('ckDelCancel').click();
+    equal(lines().length, 2, 'cancel preserves content');
+    deletes()[0].click();
+    world.$('ckDelGo').click();
+    equal(lines().length, 1, 'confirmed deletion removes entire row');
+    equal(lines()[0].querySelector('.ck-row-head span').textContent, '第 1 行', 'remaining row is renumbered');
+    world.$('ckSave').click();
+    const pack = JSON.parse(world.lastCall('saveCustom').args[0]);
+    equal(pack.commonKeys.zh, [[{ t: '乙', tap: '乙' }]], 'deleted row stays deleted in saved data');
+    equal(pack.commonKeys.en, preset.commonKeys.en, 'English table untouched');
+    equal(pack.commonKeys.preferred, 'en', 'preferred variant untouched');
+    equal(pack.rows, preset.rows, 'custom symbol table untouched');
+    equal(pack.langKeys, preset.langKeys, 'language gestures untouched');
+    equal(pack.numpadStrip, preset.numpadStrip, 'other strips untouched');
+    equal(world.lastCall('saveCustom').args[1], false, 'common settings save even with custom symbols disabled');
+    const reload = new SettingsWorld();
+    reload.push({ ...BASE_STATE, custom: { enabled: false, json: JSON.stringify(pack) } });
+    reload.FeelimeSettings().showPage('ckcommon');
+    equal(reload.$('ckRowList').querySelectorAll('.ck-row-line').length, 1, 'saved deletion survives reload');
+});
+
+test('common rows: delete all, add back and recover row capacity', () => {
+    const world = new SettingsWorld();
+    world.push({ ...BASE_STATE, custom: { enabled: true, json: JSON.stringify({ version: 1, rows: [],
+        commonKeys: { zh: [[{ t: '字', tap: '字' }]] } }) } });
+    world.FeelimeSettings().showPage('ckcommon');
+    world.$('ckRowList').querySelector('.ck-head-delete').click();
+    world.$('ckDelGo').click();
+    equal(world.$('ckRowList').querySelectorAll('.ck-row-line').length, 0, 'last row can be deleted');
+    world.$('ckSave').click();
+    equal(JSON.parse(world.lastCall('saveCustom').args[0]).commonKeys.zh, [], 'empty table is explicit');
+    for (let n = 0; n < 12; n++) world.$('ckCommonAddRow').click();
+    equal(world.$('ckRowList').querySelectorAll('.ck-row-line').length, 12, 'can rebuild from empty');
+    assert(world.$('ckCommonAddRow').disabled, 'row cap disables adding');
+    world.$('ckRowList').querySelector('.ck-head-delete').click();
+    assert(!world.$('ckCommonAddRow').disabled, 'deletion frees row capacity');
+    world.$('ckCommonAddRow').click();
+    equal(world.$('ckRowList').querySelectorAll('.ck-row-line').length, 12, 'freed capacity is reusable');
 });
 
 // 统计必须在全部测试注册之后求值（曾因提前求值吞掉尾部用例的失败，

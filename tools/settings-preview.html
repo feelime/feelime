@@ -75,7 +75,7 @@ const token = 'preview-settings-token';
 const THEMES = ['dark', 'light'];
 let theme = 'dark';
 let locale = 'zh';
-let currentPage = 'home';
+let currentPage = new URLSearchParams(location.search).get('page') || 'home';
 
 const state = {
   theme,

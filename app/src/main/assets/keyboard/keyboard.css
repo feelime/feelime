@@ -3413,3 +3413,19 @@ body[data-floating="on"] #candidateBar .tool svg {
  * 换行（用户实测）。悬浮态降档 + 通用 nowrap 兜底断行。 */
 .t9-group { white-space: nowrap; }
 body[data-floating="on"] .t9-group.t9-cjk { font-size: 13px; }
+
+/* 常用定制沿用十列宽度、三行可视高度，更多行竖滚。 */
+.sym-common-row { flex-shrink: 0; touch-action: pan-y; }
+.sym-common-row .sym-custom-key {
+    flex: none;
+    min-width: 0;
+    max-width: none;
+    width: calc((100% - (var(--common-columns, 10) - 1) * var(--kb-gap)) / var(--common-columns, 10));
+    padding: 0 .15em;
+    font-size: min(20px, calc(var(--kb-row-h, 44px) * 0.46));
+}
+.sym-common-row .sym-custom-key[data-span="2"] { width: calc(2 * (100% + var(--kb-gap)) / var(--common-columns, 10) - var(--kb-gap)); min-width: 0; max-width: none; }
+.sym-common-row .sym-custom-key[data-span="3"] { width: calc(3 * (100% + var(--kb-gap)) / var(--common-columns, 10) - var(--kb-gap)); min-width: 0; max-width: none; }
+.sym-common-row[data-align="center"] > :first-child { margin-left: auto; }
+.sym-common-row[data-align="center"] > :last-child { margin-right: auto; }
+.sym-common-row[data-align="right"] > :first-child { margin-left: auto; }

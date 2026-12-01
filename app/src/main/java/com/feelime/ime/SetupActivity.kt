@@ -492,7 +492,7 @@ class SetupActivity : AppCompatActivity() {
             // JS 变化点上报，页内 ‹ 离开不走编辑态出口时可能残留 true——
             // 无 subPageName 门闸的话 BACK 在任意页被吞、finish() 永远
             // 走不到。subPageName 由 reportPage 维护，对残留状态免疫。
-            if ((bridge.ckEditing || bridge.ckDirty) && bridge.subPageName == "customkeys") {
+            if ((bridge.ckEditing || bridge.ckDirty) && bridge.subPageName in setOf("customkeys", "ckcommon")) {
                 bridge.evaluate(
                     "window.FeelimeSettings && window.FeelimeSettings.backPressed" +
                         " && window.FeelimeSettings.backPressed()",

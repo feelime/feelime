@@ -2973,7 +2973,7 @@ test('123 opens on 常用: digits row 1, zh rows for Chinese', {since: '3.73.50'
     assert(!world.$('symbolLayer').hidden, 'symbols visible');
     // 竖向滚动改造后行数不设限；常用 3.73.54 起扩到 60（6 行，可上滑）。
     const rows = () => [...world.$('symGrid').querySelectorAll('.kb-row')];
-    equal(rows().length, 6, 'six rows');
+    equal(rows().length, 7, 'seven rows including the moved ellipsis');
     equal(
         [...rows()[0].children].map(k => k.textContent).join(''),
         '1234567890',
@@ -3788,10 +3788,10 @@ test('scrollable categories render all rows; cells stay click-only', {since: '3.
     // 常用表扩容后 6 行（可上滑，历史 30 格逐字在前）。
     world.tap(world.document.querySelector('[data-sym-cat="common"]'));
     const commonRows = [...world.$('symGrid').querySelectorAll('.kb-row')];
-    equal(commonRows.length, 6, 'common renders its 6 rows');
+    equal(commonRows.length, 7, 'common renders all 7 rows');
     equal([...commonRows[2].children].map(k => k.textContent).join(''),
-        '“”‘’《》〈〉…·', 'common historical rows stay verbatim');
-    assert([...commonRows[5].children].map(k => k.textContent).join('').includes('〇'),
+        '“”‘’《》〈〉$·', 'dollar takes the ellipsis slot');
+    assert([...commonRows[6].children].map(k => k.textContent).join('').includes('〇'),
         'common appended rows ride at the end');
 });
 
@@ -12022,7 +12022,7 @@ test('common-en: | and \\ take the &/# slots; & # lead row 4; nothing dropped (u
     const rowText = r => [...r.children].map(k => k.textContent).join('');
     equal(rows.length, 7, 'tab grows to 7 rows, nothing deleted');
     equal(rowText(rows[1]), '-/:;()|@+=', '| takes the & slot on row 2');
-    equal(rowText(rows[2]), '. , ? ! " \' * \\ % ^'.replace(/ /g, ''), '\\ takes the # slot on row 3');
+    equal(rowText(rows[2]), '% , ? ! " \' * \\ $ ^'.replace(/ /g, ''), '\\ takes the # slot on row 3');
     equal(rowText(rows[3]), '&#°±×÷µ©®™', '& # lead row 4, old row 4 follows');
     equal(rowText(rows[6]), '[]', 'short tail row carries the old row 6 tail');
     // 原字符一个没丢：全表拼接仍含旧 60 格的全部字符
@@ -12323,6 +12323,42 @@ test('paired symbols: macros, handwriting fallback and legacy shells stay litera
     equal(JSON.stringify(world.native.of('commitText').map(c => c.args[0])),
         JSON.stringify(['(', '【', '[']), 'all three paths preserve literal insertion');
     equal(world.native.of('inputSymbol').length, 0, 'these sources do not request pairing');
+});
+
+test('common customization: native preferences, temporary flip, live updates and reset', {since: '3.73.132'}, () => {
+    const world = fresh({ mode: 'pinyin' });
+    const open = () => world.tap(world.document.querySelector('[data-role="symbols"]'));
+    const face = () => [...world.$('symGrid').querySelectorAll('.kb-key')].map(k => k.textContent).join('');
+    const badge = () => world.document.querySelector('[data-sym-cat="common"] .cat-sub').textContent;
+    const update = commonKeys => {
+        world.native.customKeysPayload = JSON.stringify({ version: 1, rows: [], commonKeys });
+        world.hello({ mode: 'pinyin' });
+    };
+    update({ preferred: 'en', zh: [[{ t: '中', tap: '中文' }]], en: [[{ t: '$', tap: '$' }]] });
+    open();
+    equal(badge(), 'En', 'English preference wins in Chinese input mode');
+    equal(face(), '$', 'native English custom rows rendered');
+    world.tap(world.$('symGrid').querySelector('.kb-key'));
+    equal(world.native.of('commitText').slice(-1)[0].args[0], '$', 'custom dollar is clickable');
+    world.tap(world.document.querySelector('[data-sym-cat="common"]'));
+    equal(badge(), '中', 'second tap temporarily flips the common table');
+    equal(face(), '中', 'Chinese rows stay separate');
+    update({ preferred: 'en', zh: [[{ t: '新', tap: '更新' }]], en: [[{ t: '$', tap: '$' }]] });
+    equal(face(), '新', 'live row update preserves the temporary table choice');
+    world.tap(world.$('symGrid').querySelector('.kb-key'));
+    equal(world.native.of('commitText').slice(-1)[0].args[0], '更新', 'label and output can differ');
+    update({ preferred: 'en', en: [] });
+    equal(world.$('symGrid').querySelectorAll('.kb-row')[2].children[8].textContent, '$',
+        'removing the pinned Chinese customization restores its stock table');
+    update({ preferred: 'zh', zh: [] });
+    equal(face(), '', 'explicit empty rows stay empty');
+    update({ preferred: 'auto' });
+    equal(badge(), '中', 'auto follows current Chinese mode');
+    equal(world.$('symGrid').querySelectorAll('.kb-row')[2].children[8].textContent, '$', 'stock Chinese dollar position');
+    world.tap(world.document.querySelector('[data-sym-cat="common"]'));
+    const en = world.$('symGrid').querySelectorAll('.kb-row')[2];
+    equal(en.children[8].textContent, '$', 'stock English dollar uses the same cell');
+    equal(en.children[0].textContent, '%', 'percent replaces period');
 });
 
 console.log(`\n== mock-bridge suite: ${passed} passed, ${failed} failed` +
