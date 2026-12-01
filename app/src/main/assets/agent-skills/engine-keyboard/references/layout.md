@@ -29,3 +29,7 @@
 replaceRows 整份替换行；setAlts 整份替换角标，空对象清空。setKeyOptions 的 value 为整份 keyOptions 表（按组首字母索引）；例如 {"op":"setKeyOptions","value":{"q":{"style":{"fontSize":16},"down":{"type":"edit","name":"paste"}}}}。可配置 style/label/altText/up/down/hold/inheritGestures/horizontalGesture，不可改 tap/id/width/face/icon。
 
 引擎布局没有 replaceKey/setBinding op；修改混排动作键时读取当前布局、只调整目标键，再 replaceRows 或 replace_layout。
+
+例如 18 组 `qw er ty ui o p / as df gh j k l / zx c v b n m`，keyOptions 和 alts 只能使用 `q e t u o p a d g j k l z c v b n m` 这 18 个组首字母，不能沿用 26 键模板的 w/r/y 等索引。混排动作键的 id 也不能放进 keyOptions。改分组时要同时重建或清空旧索引表。
+
+分组主字默认大写；要求小写时要显式写 label，例如 `"q":{"label":"qw","style":{"fontSize":18,"fontFamily":"monospace"}}`。只改字体不会改变大小写。先在本地按 rows 推导合法索引，一次提交完整配置；工具返回的布局已通过结构校验，不必为了重复确认而原样重写。

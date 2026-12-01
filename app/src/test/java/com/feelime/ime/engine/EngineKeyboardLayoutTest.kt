@@ -119,6 +119,21 @@ class EngineKeyboardLayoutTest {
     }
 
     @Test
+    fun invalidGroupOptionsReportAllInvalidAndAllowedKeys() {
+        try {
+            KeyAppearance.options(JSONObject("""{"w":{},"r":{},"backspace":{}}"""), setOf('q', 'e'), "keyOptions")
+            fail("non-representative keys must be rejected")
+        } catch (error: AddonException) {
+            assertEquals(
+                "keyOptions has non-representative keys: backspace, r, w. " +
+                    "Allowed group representatives: e, q. " +
+                    "Use each group's first letter only; put action-key options on the key object in rows.",
+                error.message,
+            )
+        }
+    }
+
+    @Test
     fun rowKeyLimitMatchesTheInstaller() {
         val letters = "abcdefghijklmnopqrstuvwxyz".map { it.toString() }
         val layout = JSONObject()

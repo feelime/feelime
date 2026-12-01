@@ -38,8 +38,15 @@ object KeyAppearance {
     fun options(raw: Any?, representatives: Set<Char>, where: String): JSONObject {
         val obj = raw as? JSONObject ?: throw AddonException("BAD_LAYOUT", "$where must be an object")
         val out = JSONObject()
-        for (key in obj.keys().asSequence().toList().sorted()) {
-            if (key.length != 1 || key[0] !in representatives) throw AddonException("BAD_LAYOUT", "$where.$key is not a group representative")
+        val keys = obj.keys().asSequence().toList().sorted()
+        val invalid = keys.filter { it.length != 1 || it[0] !in representatives }
+        if (invalid.isNotEmpty()) throw AddonException(
+            "BAD_LAYOUT",
+            "$where has non-representative keys: ${invalid.joinToString(", ")}. " +
+                "Allowed group representatives: ${representatives.sorted().joinToString(", ")}. " +
+                "Use each group's first letter only; put action-key options on the key object in rows.",
+        )
+        for (key in keys) {
             val fields = obj.optJSONObject(key) ?: throw AddonException("BAD_LAYOUT", "$where.$key must be an object")
             val synthetic = JSONObject(fields.toString()).put("id", "group_$key")
                 .apply { if (!has("label")) put("label", key.uppercase()) }

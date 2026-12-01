@@ -890,8 +890,7 @@ object KeyboardAgent {
     }
 
     /** 在草稿副本上执行操作（纯函数，便于 JVM 覆盖）；持久化由调用方负责。 */
-    /** 拼音/双拼/九宫格草稿的操作：键面只有分组与角标，不产生 v2 那套手势动作。
-     *  支持 replaceRows（整组替换行）与 setAlts（整份替换角标）。 */
+    /** 引擎草稿的行、角标与分组键面配置；混排动作键通过行对象修改。 */
     internal fun applyEngineOps(draft: KeyboardDraft, ops: JSONArray): KeyboardDraft {
         if (ops.length() == 0) return draft
         val layout = JSONObject(draft.layout.toString())
@@ -904,7 +903,7 @@ object KeyboardAgent {
                 "setAlts", "setKeyOptions" -> setOf("op", "value")
                 else -> throw AgentException(
                     "OPS_INVALID",
-                    "/ops/$i: engine keyboards only support replaceRows/setAlts",
+                    "/ops/$i: engine keyboards only support replaceRows/setAlts/setKeyOptions; edit mixed action keys in rows",
                 )
             }
             val fields = op.keys()
