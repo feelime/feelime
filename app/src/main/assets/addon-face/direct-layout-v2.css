@@ -36,14 +36,15 @@
     background: var(--pressed, rgba(0, 0, 0, .12));
 }
 
-.d2-root .d2-alt {
+/* 字体的完整行框包含上下伸出的笔画；优先级须覆盖宿主 .kb-key.kb-letter 的固定槽高。 */
+.d2-root .d2-key .d2-alt {
     position: absolute;
     top: var(--cap-top, 3px);
     left: 0;
     right: 0;
-    height: var(--cap-alt-size, 9px);
+    height: auto;
     font-size: var(--cap-alt-size, 9px);
-    line-height: 1;
+    line-height: normal;
     font-weight: 400;
     color: var(--muted, #888);
     white-space: nowrap;
@@ -51,14 +52,14 @@
     text-overflow: ellipsis;
 }
 
-.d2-root .d2-label {
+.d2-root .d2-key .d2-label {
     position: absolute;
     bottom: var(--cap-bottom, 4px);
     left: 0;
     right: 0;
-    height: var(--cap-main-size, 22px);
+    height: auto;
     font-size: var(--cap-main-size, 22px);
-    line-height: 1;
+    line-height: normal;
     font-weight: 400;
     white-space: nowrap;
     overflow: hidden;
