@@ -857,7 +857,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
     });
   }
   __name(translateStaticUi, "translateStaticUi");
-  const KEYBOARD_VERSION = "3.76.1";
+  const KEYBOARD_VERSION = "3.76.2";
   const PAIR_OPEN_SYMBOLS = /* @__PURE__ */ new Set(["(", "\uFF08", "[", "\u3010", "{", "\u300A", "\u300C", "\u300E"]);
   const EXCLUSIVE_VIEWS = {
     settings: { el: "settingsPanel", openClass: "open", close: "closeSettingsPanel", returnField: "settingsReturnLayer" },
@@ -3089,10 +3089,13 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
           return { span: 1, units: 1, gaps: 0 };
         }
         const span = Math.max(1, ...groups.map((g) => String(g).length));
+        const actions = config.keys.filter((key) => key && typeof key === "object");
+        const flags = Number(!!config.shift) + Number(!!config.backspace);
+        const actionUnits = actions.reduce((sum, key) => sum + (Number(key.width) || 1), 0);
         return {
           span,
-          units: Math.max(1, groups.length * span),
-          gaps: Math.max(0, groups.length - 1)
+          units: Math.max(1, (groups.length + actionUnits + flags) * span),
+          gaps: Math.max(0, config.keys.length + flags - 1)
         };
       }, "groupRowMetrics");
       let groupAlignRef = null;
@@ -3121,7 +3124,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
           let groupSpan = 0;
           if (grouped) {
             const own = groupRowMetrics(config);
-            const ref = config.shift && config.backspace && groupAlignRef ? groupAlignRef : own;
+            const ref = config.shift && config.backspace && groupAlignRef && own.units / own.span <= groupAlignRef.units / groupAlignRef.span ? groupAlignRef : own;
             groupSpan = ref.span;
             row.classList.add("kb-align-grouped");
             if (config.indent || config.shift) row.classList.add("kb-align-inset");

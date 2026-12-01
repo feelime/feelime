@@ -515,7 +515,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
         });
     }
 
-    const KEYBOARD_VERSION = '3.76.1';
+    const KEYBOARD_VERSION = '3.76.2';
     const PAIR_OPEN_SYMBOLS = new Set(['(', '（', '[', '【', '{', '《', '「', '『']);
     // #39-12 收口：整屏级互斥视图注册表（单一事实源）。统计浮层、
     // 定制面板两轮同款叠层事故的根因是互关调用散装在各个 toggle 里，
@@ -3027,10 +3027,13 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                 // 用户裁定（2026-11-22）：同一排的字母键一律等宽——L/M
                 // 这类单字母组不再只占半格。组内字母数只影响键面文字。
                 const span = Math.max(1, ...groups.map(g => String(g).length));
+                const actions = config.keys.filter(key => key && typeof key === 'object');
+                const flags = Number(!!config.shift) + Number(!!config.backspace);
+                const actionUnits = actions.reduce((sum, key) => sum + (Number(key.width) || 1), 0);
                 return {
                     span,
-                    units: Math.max(1, groups.length * span),
-                    gaps: Math.max(0, groups.length - 1),
+                    units: Math.max(1, (groups.length + actionUnits + flags) * span),
+                    gaps: Math.max(0, config.keys.length + flags - 1),
                 };
             };
             let groupAlignRef = null;
@@ -3073,7 +3076,8 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                 let groupSpan = 0;
                 if (grouped) {
                     const own = groupRowMetrics(config);
-                    const ref = (config.shift && config.backspace && groupAlignRef)
+                    const ref = (config.shift && config.backspace && groupAlignRef &&
+                        own.units / own.span <= groupAlignRef.units / groupAlignRef.span)
                         ? groupAlignRef : own;
                     groupSpan = ref.span;
                     row.classList.add('kb-align-grouped');

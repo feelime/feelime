@@ -5757,7 +5757,12 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
             // oplus gesture nav: the collapse/switch handles sit higher than
             // the reported nav reserve (ace: reserve 16px, handles ~24dp).
             val floor = oplusInsetFloor()
-            val reserved = maxOf(metrics.windowInsets.getInsets(types).bottom, floor)
+            // IME 自己绘制的导航栏可能比 WindowMetrics 报告的系统手势条更高。
+            // 和框架 NavigationBarController 使用同一个 decor inset，避免底行被其遮挡；
+            // decor 已消费/尚未到达时仍保留 WindowMetrics 的有效读数。
+            val decorBottom = window?.window?.decorView?.rootWindowInsets
+                ?.getInsets(types)?.bottom ?: 0
+            val reserved = maxOf(metrics.windowInsets.getInsets(types).bottom, decorBottom, floor)
             if (reserved == 0) return 0
             // #39 横屏底部【恢复】safe area（用户 2026-10-07 复核拍板）：
             // 导航条可见性跟随宿主 app，第三方 app 里 IME 的 hide 藏不掉

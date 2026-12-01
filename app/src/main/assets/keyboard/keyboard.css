@@ -794,9 +794,8 @@ body.landscape { --kb-gap: 4px; }
  * 公式与 kb-align-9 行内 kb-mod/kb-letter 同款，两处改动须同步。 */
 .kb-key.kb-unit-9 { width: calc(var(--kb-indent) + (100% - 2 * var(--kb-indent) - 8 * var(--kb-gap)) / 9); flex: none; }
 .kb-key.kb-unit-9.kb-bottom-num { width: calc((100% - 2 * var(--kb-indent) - 8 * var(--kb-gap)) / 9); }
-/* 分组键位（可加载策略，14 键等）：每行按最宽行的单位数换算键宽，
- * 分组键宽 = 组内字母数 × 单位宽。第三行填不满的宽度由两侧功能键
- * 吸收，字母列与第二行对齐（z 落在 s 正下方）。 */
+/* 分组键每行等宽，先为混排动作键与行首尾功能键预留单位。
+ * 只有参考行的列数足够时才沿用其字母列宽，避免 18 键等布局挤掉功能键。 */
 .kb-align-grouped > .kb-group {
     width: calc(var(--kb-span) * (100% - var(--kb-gaps) * var(--kb-gap)) / var(--kb-units));
     flex: none;
