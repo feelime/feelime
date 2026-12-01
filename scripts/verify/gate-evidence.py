@@ -27,6 +27,7 @@ import fnmatch
 import json
 import os
 import pathlib
+import re
 import subprocess
 import sys
 
@@ -37,20 +38,17 @@ LEDGER = pathlib.Path(os.environ.get(
     os.path.expanduser("~/.config/feelime/gate-evidence.jsonl")))
 TRIGGER_MAP = json.loads((HERE / "gate-trigger-map.json").read_text())
 
-# 与 run-all.sh SEGMENTS 保持一致（check 用它枚举段；record 不校验——
-# 单跑子段（前缀匹配）也允许记账，check 只认这里的完整 label）。
-ALL_SEGMENTS = [
-    "1/11 css-lint", "2/11 mock-suites", "3/11 jvm",
-    "5/11 base", "6/11 gesture", "6b/11 voice-hold", "7/11 extended",
-    "8/11 editor", "9/11 panel",
-    "9a caps-flick", "9b settings-phrases", "9c keymap", "9d pool",
-    "9e control-layer", "9f ctrl-switch", "9g backspace", "9h delete",
-    "9i fn-voice", "9j height-card", "9k phrase-codes", "9l editor-modes",
-    "9m replay-geometry", "9n feel-degrade", "9o input-prefs", "9p t9",
-    "9q appearance", "9r stroke", "9s handwriting",
-    "10/11 resource", "11/11 asr",
-]
-LOCAL_SEGMENTS = {"1/11 css-lint", "2/11 mock-suites", "3/11 jvm"}
+# Read the runner's canonical registry: a newly added gate must also appear
+# in release-evidence checks without maintaining a second list by hand.
+_registry = re.search(r"^SEGMENTS=\(\n(.*?)^\)",
+                      (HERE / "run-all.sh").read_text(), re.M | re.S)
+if _registry is None:
+    raise RuntimeError("run-all.sh segment registry not found")
+_specs = re.findall(r'^\s*"([^"\n]+)\|(local|device|asr)"\s*(?:#.*)?$', _registry[1], re.M)
+if not _specs:
+    raise RuntimeError("run-all.sh segment registry is empty")
+ALL_SEGMENTS = [label for label, _ in _specs]
+LOCAL_SEGMENTS = {label for label, kind in _specs if kind == "local"}
 
 
 def git(*args, cwd=REPO):

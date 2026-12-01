@@ -607,7 +607,8 @@ def devtools_preedit():
 
 def devtools_candidates():
     return devtools_eval(
-        "[...document.getElementById('candidates').children].map(c => c.textContent)"
+        "[...document.querySelectorAll('#candidates .candidate:not(.clipboard-suggestion)')]"
+        ".map(c => c.textContent)"
     ) or []
 
 

@@ -28,7 +28,7 @@ RESULTS = []
 DELETE_WORD_LABELS = ("删除自造词", "Delete learned word")
 
 STATE_JS = ("(() => ({ composing: document.body.classList.contains('composing'),"
-            " cands: [...document.querySelectorAll('#candidates .candidate')].map(b => b.textContent),"
+            " cands: [...document.querySelectorAll('#candidates .candidate:not(.clipboard-suggestion)')].map(b => b.textContent),"
             " toast: document.getElementById('toast').textContent,"
             " menuOpen: document.getElementById('itemMenu').classList.contains('open'),"
             " menuItems: [...document.getElementById('itemMenu').children].map(b =>"
@@ -97,7 +97,7 @@ def compose(word, wait=1.2):
 
 
 def click_candidate(text):
-    return ev("(() => { const b = [...document.querySelectorAll('#candidates .candidate')]"
+    return ev("(() => { const b = [...document.querySelectorAll('#candidates .candidate:not(.clipboard-suggestion)')]"
               "   .find(x => x.textContent === '" + text + "');"
               " if (!b) return 'no'; b.click(); return 'ok'; })()")
 
@@ -126,7 +126,7 @@ def teach_nini():
             click_candidate("你拟")
             time.sleep(0.8)
             if state()["composing"]:
-                ev("(() => { const b = document.querySelector('#candidates .candidate');"
+                ev("(() => { const b = document.querySelector('#candidates .candidate:not(.clipboard-suggestion)');"
                    " if (b) b.click(); return 'ok'; })()")
                 time.sleep(0.8)
         else:
@@ -237,7 +237,7 @@ def main():
             click_candidate("妮妮")
             time.sleep(0.8)
             if state()["composing"]:
-                ev("(() => { const b = document.querySelector('#candidates .candidate');"
+                ev("(() => { const b = document.querySelector('#candidates .candidate:not(.clipboard-suggestion)');"
                    " if (b) b.click(); return 'ok'; })()")
                 time.sleep(0.8)
         compose("nini", wait=1.2)

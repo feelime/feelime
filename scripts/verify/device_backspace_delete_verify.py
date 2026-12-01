@@ -30,7 +30,7 @@ LEARNED_DELETE_TOAST_MARKERS = ("已从自选词词库删除", "learned words")
 
 STATE_JS = ("(() => ({ composing: document.body.classList.contains('composing'),"
             " preedit: document.getElementById('preeditLine').textContent,"
-            " cands: [...document.querySelectorAll('#candidates .candidate')].map(b => b.textContent),"
+            " cands: [...document.querySelectorAll('#candidates .candidate:not(.clipboard-suggestion)')].map(b => b.textContent),"
             " toast: document.getElementById('toast').textContent,"
             " menuOpen: document.getElementById('itemMenu').classList.contains('open'),"
             " menuItems: [...document.getElementById('itemMenu').children].map(b =>"
@@ -130,7 +130,7 @@ def boost_word(word, attempts=8):
             return True, f"head after {i} boosts"
         if word in st["cands"]:
             idx = st["cands"].index(word)
-            ok = ev("(() => { const b = document.querySelectorAll('#candidates .candidate')[" + str(idx) + "];"
+            ok = ev("(() => { const b = document.querySelectorAll('#candidates .candidate:not(.clipboard-suggestion)')[" + str(idx) + "];"
                     " if (!b) return 'no'; b.click(); return 'ok'; })()")
             if ok != "ok":
                 return False, "candidate click failed"
@@ -138,7 +138,7 @@ def boost_word(word, attempts=8):
             # Continuous word-building: a partial pick leaves the rest
             # composing - finish it so the whole phrase commits together.
             if state()["composing"]:
-                ev("(() => { const b = document.querySelector('#candidates .candidate');"
+                ev("(() => { const b = document.querySelector('#candidates .candidate:not(.clipboard-suggestion)');"
                    " if (b) b.click(); return 'ok'; })()")
                 time.sleep(1.0)
         else:
@@ -211,7 +211,7 @@ def main():
         if text not in st["cands"]:
             return "absent"
         idx = st["cands"].index(text)
-        return ev("(() => { const b = document.querySelectorAll('#candidates .candidate')[" + str(idx) + "];"
+        return ev("(() => { const b = document.querySelectorAll('#candidates .candidate:not(.clipboard-suggestion)')[" + str(idx) + "];"
                   " if (!b) return 'no'; b.click(); return 'ok'; })()")
 
     # 你拟 is not a word in any dictionary (the table DOES carry names -
@@ -245,7 +245,7 @@ def main():
             click_candidate(target)
             time.sleep(0.8)
             if state()["composing"]:
-                ev("(() => { const b = document.querySelector('#candidates .candidate');"
+                ev("(() => { const b = document.querySelector('#candidates .candidate:not(.clipboard-suggestion)');"
                    " if (b) b.click(); return 'ok'; })()")
                 time.sleep(0.8)
         else:

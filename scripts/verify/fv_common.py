@@ -473,6 +473,11 @@ def _hit_test_ok(selector):
         " if (el && el.dataset.customControlId) el = document.getElementById(el.dataset.customControlId);"
         " if (!el) return false; const r = el.getBoundingClientRect();"
         " if (r.width <= 0 || r.height <= 0) return false;"
+        " const style = getComputedStyle(document.documentElement);"
+        " const safeTop = Math.max(24, parseFloat(style.getPropertyValue('--app-inset-top')) || 0);"
+        " const safeBottom = parseFloat(style.getPropertyValue('--app-inset-bottom')) || 0;"
+        " const cy = r.top + r.height / 2;"
+        " if (cy <= safeTop || cy >= window.innerHeight - safeBottom) return false;"
         " const hit = document.elementFromPoint(r.left + r.width / 2,"
         " r.top + r.height / 2);"
         " return !!(hit && (hit === el || el.contains(hit))); })()"
@@ -481,6 +486,27 @@ def _hit_test_ok(selector):
 
 
 def settings_tap(selector, wait=0.7, scroll=True):
+    # Closed <details> descendants can retain nonzero layout rectangles while
+    # being clipped from hit testing. Open outer summaries with actual taps
+    # before trying to scroll or tap the requested control.
+    for _ in range(8):
+        closed = sev("(() => { let el = document.querySelector(" + _quoted(selector) + ");"
+                     " if (el && el.dataset.customControlId) el = document.getElementById(el.dataset.customControlId);"
+                     " if (!el) return false; let node = el.parentElement, outer = null;"
+                     " while (node) { if (node.tagName === 'DETAILS' && !node.open) {"
+                     " const summary = [...node.children].find(c => c.tagName === 'SUMMARY');"
+                     " if (summary && !summary.contains(el)) outer = summary; } node = node.parentElement; }"
+                     " if (!outer) return false;"
+                     " document.querySelectorAll('[data-fv-disclosure]').forEach(e => e.removeAttribute('data-fv-disclosure'));"
+                     " outer.setAttribute('data-fv-disclosure', '1'); return true; })()")
+        if closed is not True:
+            break
+        summary_selector = 'summary[data-fv-disclosure="1"]'
+        if not settings_tap(summary_selector, wait=0.3, scroll=scroll):
+            return False
+        if not wait_until(lambda: sev("document.querySelector('summary[data-fv-disclosure=\"1\"]')?.parentElement.open")):
+            print(f"settings_tap: disclosure did not open for {selector}", flush=True)
+            return False
     # An open IME plus the native test editor can leave only 200 CSS pixels
     # for the page, so reaching controls below the model rows takes >4 swipes.
     geometry = None
@@ -557,7 +583,7 @@ def settings_tap(selector, wait=0.7, scroll=True):
             cx, cy, iw, ih = moved
             sx = round(left + cx / iw * (right - left))
             sy = round(top + cy / ih * (bottom - top))
-            if left <= sx < right and top <= sy < bottom:
+            if left <= sx < right and top <= sy < bottom and _hit_test_ok(selector):
                 d.tap(sx, sy, wait=wait)
                 return True
         # Scroll the settings page with the real Android gesture until the
@@ -594,8 +620,10 @@ def pick_select_option(selector, option_text, wait=1.0, expect_value=None):
     custom = sev("document.querySelector(" + _quoted(selector) + ")?.dataset.customControlId")
     if custom:
         if not settings_tap("#" + custom, wait=0.3):
+            print(f"select {selector}: trigger tap failed", flush=True)
             return False
         if not wait_until(lambda: sev("!document.getElementById('settingsOverlay').hidden && document.getElementById('settingsOverlay').classList.contains('select-overlay')")):
+            print(f"select {selector}: choice panel did not open", flush=True)
             return False
         wanted = [option_text] if isinstance(option_text, str) else list(option_text)
         target = sev("(() => { const options = [...document.querySelectorAll('#settingsChoices .settings-option')];"
@@ -603,14 +631,19 @@ def pick_select_option(selector, option_text, wait=1.0, expect_value=None):
                      " const el = options.find(el => value !== null ? el.dataset.value === String(value) : wanted.includes(el.querySelector('span').textContent.trim()));"
                      " return el ? el.dataset.value : null; })()")
         if target is None:
+            print(f"select {selector}: wanted option not in panel", flush=True)
             d.shell("input keyevent KEYCODE_BACK")
             return False
         option_selector = '#settingsChoices .settings-option[data-value=' + json.dumps(str(target)) + ']'
         # settings_tap scrolls the nearest container and injects physical taps.
         if not settings_tap(option_selector, wait=wait):
+            print(f"select {selector}: option tap failed", flush=True)
             d.shell("input keyevent KEYCODE_BACK")
             return False
-        return sev("document.querySelector(" + _quoted(selector) + ")?.value") == target
+        actual = sev("document.querySelector(" + _quoted(selector) + ")?.value")
+        if actual != target:
+            print(f"select {selector}: backing value did not match the chosen option", flush=True)
+        return actual == target
     wanted = [option_text] if isinstance(option_text, str) else list(option_text)
     if not settings_tap(selector, wait=wait):
         return False
