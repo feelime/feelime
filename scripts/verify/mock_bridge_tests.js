@@ -12475,6 +12475,25 @@ test('clipboard undo follows native availability and refresh preserves scroll, e
     kb.onClipboard({items,canUndo:false});assert(w.$('panelUndoDelete').hidden,'undo consumed');
 });
 
+test('clipboard action uses visible text without waiting for a native flush or stale save', {since:'3.74.2'}, () => {
+    const w=touchWorld({clipboardPasteLimit:100000}), kb=w.context.testKeyboard;
+    kb.openPanelEditor({id:'a1',text:'original',time:1},'clipboard');
+    const session=kb.panelSession;
+    w.$('clipboardCardInput').value='edited 中文😀';
+    kb.savePanelEditor();
+    equal(w.native.of('panelFlush').length,0,'clipboard save needs no engine ack');
+    equal(w.native.of('updateClipboard')[0].args[1],'edited 中文😀','save captures visible draft');
+    // Paste remains usable even if a previously requested save has not replied.
+    w.$('clipboardCardInput').value='final draft';
+    kb.panelSavePending=true;
+    w.$('phraseCardCancel').click();
+    equal(w.native.of('pasteText').slice(-1)[0].args[0],'final draft','paste uses current contents immediately');
+    assert(!kb.phraseCardOpen(),'paste closes card');
+    kb.onPanelFlushed({session});kb.onPanelCommit({session,text:'late'});
+    equal(w.native.of('pasteText').length,1,'late engine callbacks cannot repeat paste');
+    equal(w.$('clipboardCardInput').value,'','late commit cannot reopen or alter closed editor');
+});
+
 console.log(`\n== mock-bridge suite: ${passed} passed, ${failed} failed` +
     (skipped ? `, ${skipped} skipped (era-gated)` : '') +
     ` [keyboard ${KEYBOARD_VERSION}] ==`);

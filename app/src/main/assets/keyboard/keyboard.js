@@ -370,7 +370,7 @@
         });
     }
 
-    const KEYBOARD_VERSION = '3.74.1';
+    const KEYBOARD_VERSION = '3.74.2';
     const PAIR_OPEN_SYMBOLS = new Set(['(', '（', '[', '【', '{', '《', '「', '『']);
     // #39-12 收口：整屏级互斥视图注册表（单一事实源）。统计浮层、
     // 定制面板两轮同款叠层事故的根因是互关调用散装在各个 toggle 里，
@@ -12385,7 +12385,18 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
         }
 
         savePanelEditor(action = 'save') {
-            if (this.panelSavePending || this.clipboardEditPending) return;
+            // Clipboard actions use the text the user can see, including an
+            // unfinished spelling mirrored by onPanelComposing (design §3.4a).
+            // A flush ack belongs to a native selection session that can change
+            // on blur/restart; waiting for it can strand an already complete draft.
+            if (this.editorMode === 'clipboard') {
+                if (action === 'save' && this.clipboardEditPending) return;
+                this.clipboardEditorAction = action;
+                this.panelSavePending = false;
+                this.finishSavePanelEditor();
+                return;
+            }
+            if (this.panelSavePending) return;
             this.clipboardEditorAction = action;
             if (!this.settingsInputFocus) return this.finishSavePanelEditor();
             this.panelSavePending = true;

@@ -14,6 +14,13 @@ E = d.devtools_eval
 
 
 def click(selector):
+    if selector in ('#phraseCardSave', '#phraseCardCancel', '#phraseCardClose'):
+        # A DOM click skips focus/blur and the device's actual touch dispatch.
+        d._DT_PID = None; d._dt_connect()
+        rect = E("(() => {const r=document.querySelector(" + json.dumps(selector) +
+                 ").getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()")
+        d.tap(*d.devtools_to_screen(rect['x'], rect['y']), .4)
+        return True
     return E(f"document.querySelector({json.dumps(selector)}).click();true")
 
 

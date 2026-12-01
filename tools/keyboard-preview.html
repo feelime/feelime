@@ -974,6 +974,9 @@ build();
                     }
                 }, 120);
             }
+        } else if (act === 'candidates' || act === 'expanded') {
+            document.getElementById('actCompose').click();
+            if (act === 'expanded') setTimeout(() => win.document.getElementById('composeExpand').click(), 200);
         } else if (act === 'common') {
             const el = win.document.querySelector('[data-role="symbols"]');
             if (el) {
