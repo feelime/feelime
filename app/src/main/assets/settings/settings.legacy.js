@@ -3326,15 +3326,20 @@ function buildModelRow(model) {
   const management = document.createElement("details");
   management.className = "model-management";
   const summary = document.createElement("summary");
-  summary.textContent = t("voice.model.manage");
+  summary.className = "settings-disclosure";
+  summary.innerHTML = '<span class="model-management-label"></span><svg class="settings-chevron" viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg>';
+  summary.querySelector(".model-management-label").textContent = t("voice.model.manage");
   management.append(summary);
-  management.append(actions.querySelector('[data-action="remove"]'), actions.querySelector('[data-action="import"]'));
-  actions.append(management);
+  const managementActions = document.createElement("div");
+  managementActions.className = "model-management-actions";
+  managementActions.append(actions.querySelector('[data-action="remove"]'), actions.querySelector('[data-action="import"]'));
+  management.append(managementActions);
+  node.append(management);
   if (Array.isArray(model.members)) {
     const membersBox = document.createElement("div");
     membersBox.className = "model-members";
     membersBox.hidden = true;
-    node.append(membersBox);
+    management.append(membersBox);
   }
   return node;
 }
@@ -3440,7 +3445,11 @@ function updateModelRow(node, model) {
   if (members) renderModelMembers(node, model);
   node.dataset.ready = String(model.state === "installed" || model.state === "built_in");
   const management = node.querySelector(".model-management");
-  if (management) management.hidden = remove.hidden && importer.hidden;
+  if (management) {
+    management.hidden = remove.hidden && importer.hidden;
+    management.querySelector(".model-management-label").textContent = t("voice.model.manage");
+  }
+  node.querySelector(".model-actions").hidden = download.hidden && cancel.hidden;
   if (!download.hidden && !model.errorCode) download.textContent = t("model.download") + " \xB7 " + mb(model.downloadBytes || model.sizeBytes);
 }
 __name(updateModelRow, "updateModelRow");
@@ -3602,7 +3611,7 @@ function renderAsr(state) {
   $("hotwordsEditor").hidden = asr.hotwordsEnabled === false;
   $("asrIdleUnload").checked = asr.idleUnload === true;
   const effectiveEngine = engine === "xasr" && !xasrOff && !xasrFailed ? "xasr" : "default";
-  $("hotwordsSummary").textContent = t(mode === "final_only" && effectiveEngine === "default" ? "voice.asr.hotwordsFinalOnly" : "voice.hotwords.help");
+  $("hotwordsSummaryLabel").textContent = t(mode === "final_only" && effectiveEngine === "default" ? "voice.asr.hotwordsFinalOnly" : "voice.hotwords.help");
   const field = $("hotwords");
   field.disabled = false;
   if (document.activeElement !== field && !asrHotwordsDirty) {
