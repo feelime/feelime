@@ -282,7 +282,13 @@ def main():
            f" leaked={[labels for labels in deep if has_text(texts, *labels)]}"
            f" fav_gone={fav_gone}")
 
-    texts = page_texts("input")
+    page_texts("input")
+    # The compact settings page folds the double-pinyin card by default.
+    # Open its real summary before checking the controls; use page text so
+    # entries below the viewport are not dropped by accessibility clipping.
+    sev("(() => { const d = document.getElementById('dpTitle').closest('details');"
+        " if (d && !d.open) d.querySelector('summary').click(); return true; })()")
+    texts = [sev("document.querySelector('[data-page=\"input\"]').innerText") or ""]
     dp_options = sev("[...document.querySelectorAll('#dpScheme option')]"
                      ".map(o => o.value).join(',')") or ""
     dp_dom = sev("JSON.stringify({title: !!document.getElementById('dpTitle'),"
@@ -292,18 +298,20 @@ def main():
         dp_dom = json.loads(dp_dom)
     except ValueError:
         dp_dom = {}
-    # 2026-09-30 拆页：模糊音/键盘选择收进三级页，定制按键收进
-    # customkeys 三级页（插入模板按钮随之迁走）——input 页断言改为
-    # 三个入口行 + 双拼卡本体。
-    record("键盘与输入 page groups 双拼三方案 + 三个三级入口",
+    nav_ready = sev("['btnOpenCustomKeys','btnOpenFuzzy','btnOpenKeyboards'].every(id => {"
+                    " const e = document.getElementById(id); return !!e && !e.hidden"
+                    " && e.getClientRects().length > 0; })")
+    hint_ready = sev("(() => { const copy = document.querySelector('[data-i18n=\"input.double.hint\"]');"
+                     " const help = copy.closest('.row').querySelector('.help-icon');"
+                     " if (!help) return false; help.click();"
+                     " const ok = document.getElementById('settingsDialogText').textContent === copy.textContent;"
+                     " document.getElementById('settingsDialogClose').click(); return ok; })()")
+    record("键盘与输入 page groups 双拼方案、三个入口与帮助提示",
            dp_dom.get("title") is True and dp_dom.get("chart") == 3
            and dp_options == "ziranma,flypy,sogou,ziguang"
-           and has_text(texts, "管理定制按键", "Manage custom keys")
-           and has_text(texts, "管理模糊音", "Manage fuzzy pinyin")
-           and has_text(texts, "管理键盘与快捷切换", "Manage keyboards & quick switch")
-           and has_text(texts, "Takes effect when the keyboard", "切到「双拼」模式")
+           and nav_ready is True and hint_ready is True
            and has_none(texts, "离线中英混合语音输入法", "Offline Chinese-English voice input"),
-           f"opts={dp_options} dom={dp_dom}")
+           f"opts={dp_options} dom={dp_dom} nav={nav_ready} help={hint_ready}")
 
     # ---- #1b (settings side) the key map chart follows the scheme, live ----
     sev("window.FeelimeSettings.showPage('input')")
@@ -371,13 +379,16 @@ def main():
     time.sleep(1.0)
 
     texts = page_texts("voice")
-    record("语音识别 page merges voice models + asr settings",
-           has_text(texts, "语音模型", "voice models")
-           and has_text(texts, "断点续传", "resume and per-file verification")
-           and has_text(texts, "去掉句尾句号", "Remove final periods")
-           and has_text(texts, "保存识别设置", "Save recognition options"),
-           "sample=" + str(sorted(t[:18] for t in texts
-                                   if "模型" in t or "model" in t.casefold())[:3]))
+    voice_dom = sev("(() => { const p = document.querySelector('[data-page=\"voice\"]');"
+                    " const visible = s => { const e = p.querySelector(s);"
+                    " return !!e && !e.hidden && e.getClientRects().length > 0; };"
+                    " return {engine: visible('#asrEngineControl'), models: visible('#modelRows')"
+                    " && p.querySelector('#modelRows').children.length > 0,"
+                    " source: visible('#btnOpenModelSources'), period: visible('#stripPeriod'),"
+                    " hotwords: visible('#hotwordsEnabled')}; })()") or {}
+    record("语音识别 page merges voice models + auto-saved asr settings",
+           all(voice_dom.get(key) is True for key in ('engine', 'models', 'source', 'period', 'hotwords')),
+           f"controls={voice_dom}")
 
     texts = page_texts("update")
     record("键盘热更新 page exposes source / check / restore",

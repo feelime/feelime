@@ -187,7 +187,7 @@ profiles（2026-11-14 codex 方案落地：所有 profile 自动含本地三段�
 | --- | --- |
 | daily | 本地三层 + base、gesture、editor、panel、control-layer |
 | quick | 本地三层 + base、extended、feel-degrade、input-prefs、panel、height-card |
-| input | 本地三层 + base、feel-degrade、input-prefs、t9、appearance、stroke、handwriting |
+| input | 本地三层 + base、feel-degrade、input-prefs、t9、appearance、stroke、handwriting、clipboard-suggestion |
 | keyboard-js | 本地三层 + base、extended、caps-flick、keymap、pool |
 | native-engine | 本地三层 + base、extended、backspace、delete |
 | kotlin-service | 本地三层 + base、editor、feel-degrade、handwriting、resource |
@@ -602,3 +602,7 @@ X-ASR 模型已就绪并已选中该引擎时，可在设备锁内运行
 额外长按符号、边缘 L 原位松手、手写拼音、123 互斥提示、分词键动作
 保存与恢复、超过 2000 字完整粘贴、新复制内容一次提示、独立振动参数
 与光标反馈。强度体感仍须由使用者在目标设备确认。
+
+复制提示专项使用 `run-all.sh 9t`（input profile 自动包含）：系统剪贴板实际复制
+→ 首次显示提示 → 完整粘贴 → 重开不重复 → 删除最新条目不提示旧内容
+→ 杀进程重开仍不重复。只在可复位的模拟器上执行，测试会写入生成的复制内容。

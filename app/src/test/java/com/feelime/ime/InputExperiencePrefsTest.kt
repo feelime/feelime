@@ -115,4 +115,18 @@ class InputExperiencePrefsTest {
         assertEquals(listOf("2$text"), store.items().map { it.text })
     }
 
+    @Test fun rejectedClipboardCaptureDoesNotReplaceHistoryOrCreateANewSuggestion() {
+        val context = TestContext()
+        val store = ClipboardStore(context)
+        assertTrue(store.record("existing"))
+        assertNotNull(store.takeSuggestion())
+        val tooLarge = "汉".repeat(1_500_000)
+        assertFalse(store.record(tooLarge))
+        assertEquals(listOf("existing"), store.items().map { it.text })
+        assertNull(store.takeSuggestion())
+        assertTrue(InputExperiencePrefs.set(context, "clipboardBudgetMiB", "8"))
+        assertTrue(store.record(tooLarge))
+        assertEquals(tooLarge, store.takeSuggestion()?.text)
+    }
+
 }

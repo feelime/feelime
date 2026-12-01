@@ -123,10 +123,17 @@ class ClipboardStore(private val context: Context) {
         if (text.isEmpty()) return
         val fingerprint = fingerprintOf(text)
         if (suppress.shouldSuppress(fingerprint)) return
-        // 焦点补采只填隐藏期间的新内容；真实复制事件仍刷新排序与时间。
-        if (suppress.unchangedFocus(fingerprint, fromFocus)) return
-        record(text)
-        suppress.onRecorded(fingerprint)
+        // The system timestamp identifies a copy across process restarts and
+        // distinguishes copying the same text again while the IME is hidden.
+        // Persist only a timestamp + fingerprint, never the clipboard text.
+        val sourceStamp = clip.description.timestamp.takeIf { it > 0 }?.let { "$it:$fingerprint" }
+        if (sourceStamp != null) {
+            if (suggestionPrefs.getString("capture_seen", "") == sourceStamp) return
+        } else if (suppress.unchangedFocus(fingerprint, fromFocus)) return
+        if (record(text)) {
+            if (sourceStamp != null) suggestionPrefs.edit().putString("capture_seen", sourceStamp).apply()
+            suppress.onRecorded(fingerprint)
+        }
     }
 
     private var registered = false
@@ -143,14 +150,14 @@ class ClipboardStore(private val context: Context) {
         registered = false
     }
 
-    fun record(text: String) {
+    fun record(text: String): Boolean {
         synchronized(prefs) {
             val items = PanelCodec.parse(prefs.getString(KEY, "").orEmpty())
             val next = PanelStoreOps.insert(
                 items, text, nextId(), System.currentTimeMillis(),
                 com.feelime.ime.InputExperiencePrefs.number(context, "clipboardBudgetMiB") * 1024 * 1024,
                 com.feelime.ime.InputExperiencePrefs.number(context, "clipboardMaxItems"),
-            ) ?: return
+            ) ?: return false
             prefs.edit().putString(KEY, PanelCodec.serialize(next)).apply()
             val captured = next.first()
             suggestionPrefs.edit().putString("suggestion_pending", "${captured.id}:${captured.time}").apply()
@@ -159,6 +166,7 @@ class ClipboardStore(private val context: Context) {
         // service push so an open clipboard panel hot-refreshes instead
         // of waiting for the next getClipboard pull.
         onChanged?.invoke()
+        return true
     }
 
     /** Fired after a capture actually persisted a new entry. The service
