@@ -3468,7 +3468,7 @@ body.landscape #phraseCard[data-editor="clipboard"] .pc-actions { flex-direction
 .panel-edit.active-touch, button.panel-remove.active-touch, #panelUndoDelete.active-touch { background: var(--pressed); }
 
 /* Calculator uses the existing keyboard surfaces and the complete key area. */
-#calculatorLayer { position: absolute; inset: 0; z-index: 15; display: flex; flex-direction: column;
+#calculatorLayer { position: relative; flex: 1; min-height: 0; z-index: 15; display: flex; flex-direction: column;
     padding: 5px; gap: 4px; background: var(--bg); }
 .calc-head { display: flex; align-items: center; gap: 8px; min-height: 30px; font-size: 14px; }
 .calc-output-modes { display: flex; gap: 2px; padding: 2px; border-radius: var(--radius-card); background: var(--panel); margin-left: auto; }

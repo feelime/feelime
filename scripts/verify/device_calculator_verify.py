@@ -21,7 +21,7 @@ def tap(selector, settle=.2):
 def expression(value):
     tap('[data-calc="C"]')
     for key in value:
-        tap('[data-calc=' + json.dumps(key) + ']', .06)
+        tap('[data-calc=' + json.dumps(key, ensure_ascii=False) + ']', .06)
     tap('[data-calc="="]')
 
 
@@ -48,14 +48,15 @@ def main():
             tap('#toolCalculator');tap('#toolbarEditDone')
         tap('#toolCalculator')
         check('calculator: optional tool opens full panel', E('!document.getElementById("calculatorLayer").hidden'))
+        check('calculator: all keys respect keyboard safe padding', E("(() => {const kb=document.getElementById('softKeyboard'),r=kb.getBoundingClientRect(),s=getComputedStyle(kb);return [...document.querySelectorAll('.calc-key')].every(k=>{const b=k.getBoundingClientRect();return b.bottom<=r.bottom-parseFloat(s.paddingBottom)+1 && b.top>=r.top+parseFloat(s.paddingTop)-1})})()"))
         expression('(0.1+0.2)×3')
         check('calculator: parentheses and decimal arithmetic', E('document.getElementById("calculatorResult").textContent')=='0.9')
         tap('[data-calc-output="result"]');tap('#calculatorInsert',.5)
         check('calculator: only result reaches host', host()=='0.9')
         check('calculator: toolbar is restored after insertion', E('!document.getElementById("candidateBar").hidden'))
         d.clear_field();tap('#toolCalculator');tap('[data-calc-output="expression"]');time.sleep(.3)
-        check('calculator: insertion mode reaches native preferences', E('Feelime.debugState().calculatorExpression') is True)
-        check('calculator: insert label identifies output', E('document.getElementById("calculatorInsert").textContent')=='上屏算式＋结果')
+        check('calculator: insertion mode reaches native preferences', 'name="input_calculatorExpression" value="true"' in d.shell('run-as '+d.PKG+' cat shared_prefs/feelime_keyboard.xml'))
+        check('calculator: insert label identifies output', E('document.getElementById("calculatorInsert").getAttribute("data-i18n")')=='上屏算式＋结果')
         tap('#calculatorInsert',.5)
         check('calculator: expression and result reach host', host()=='(0.1+0.2)×3 = 0.9')
         d.clear_field();tap('#toolCalculator');expression('1÷3×3−1')

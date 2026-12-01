@@ -1899,7 +1899,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             this.floatGeom = null;
             this.bubbleLinger = 400;
             // toast 停留时长（设置页外观页滑杆 300-10000ms，默认 1600）。
-            // keyNote 按键气泡不走这里，仍是固定 1600ms。
+            // keyNote 按键气泡不走这里，基准保持 1600ms，长文可延长。
             this.toastMs = 1600;
             // 色彩模式（auto/light/dark）：真相源是 native pref theme_mode，
             // hello 下发、tile 循环上报。AGENTS.md「设置不走 localStorage」。
