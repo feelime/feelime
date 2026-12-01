@@ -187,8 +187,8 @@ profiles（2026-11-14 codex 方案落地：所有 profile 自动含本地三段�
 | --- | --- |
 | daily | 本地三层 + base、gesture、editor、panel、control-layer |
 | quick | 本地三层 + base、extended、feel-degrade、input-prefs、panel、height-card |
-| input | 本地三层 + base、feel-degrade、input-prefs、t9、appearance、stroke、handwriting、clipboard-suggestion |
-| keyboard-js | 本地三层 + base、extended、caps-flick、keymap、pool |
+| input | 本地三层 + base、feel-degrade、input-prefs、t9、appearance、stroke、handwriting、clipboard-suggestion、calculator |
+| keyboard-js | 本地三层 + base、extended、caps-flick、keymap、pool、calculator |
 | native-engine | 本地三层 + base、extended、backspace、delete |
 | kotlin-service | 本地三层 + base、editor、feel-degrade、handwriting、resource |
 | voice | 本地三层 + gesture、voice-hold、fn-voice、asr |
