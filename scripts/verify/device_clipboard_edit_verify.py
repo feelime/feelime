@@ -65,12 +65,14 @@ def main():
         check('X discards unsaved draft', items()[3]['text'] == full)
         click(f'[data-item-id="{target["id"]}"] .panel-edit');draft('')
         # Exercise pending native composition: Save/Paste must flush it before reading the draft.
+        # The floating editor changes the WebView's screen origin.
+        d._DT_PID = None; d._dt_connect()
         kb = d.key_geometry();d.type_word(kb, 'ni', wait=.2)
         wait(lambda: E("document.getElementById('clipboardCardInput').value"), 'redirected composition')
         click('#phraseCardCancel')
         wait(lambda: not E("!document.getElementById('phraseCard').hidden"), 'paste closes editor')
         pasted = html.unescape(d.field_text_retry() or '')
-        check('paste flushes native composition into host instead of editor', bool(pasted) and pasted != 'ni')
+        check('paste flushes unfinished pinyin verbatim into host', pasted == 'ni')
         check('paste does not silently save draft', items()[3]['text'] == full)
         d.prepare();click('#clipboardButton');time.sleep(.5)
         persisted = E("[...document.querySelectorAll('#panelList .panel-text')].map(e=>e.textContent)")
