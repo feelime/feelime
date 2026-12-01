@@ -152,6 +152,8 @@ class ClipboardStore(private val context: Context) {
                 com.feelime.ime.InputExperiencePrefs.number(context, "clipboardMaxItems"),
             ) ?: return
             prefs.edit().putString(KEY, PanelCodec.serialize(next)).apply()
+            val captured = next.first()
+            suggestionPrefs.edit().putString("suggestion_pending", "${captured.id}:${captured.time}").apply()
         }
         // New content landed (listener or focus re-capture): let the
         // service push so an open clipboard panel hot-refreshes instead
@@ -181,8 +183,8 @@ class ClipboardStore(private val context: Context) {
     fun takeSuggestion(): PanelItem? = synchronized(prefs) {
         val item = items().firstOrNull() ?: return@synchronized null
         val stamp = "${item.id}:${item.time}"
-        if (suggestionPrefs.getString("suggestion_seen", "") == stamp) return@synchronized null
-        suggestionPrefs.edit().putString("suggestion_seen", stamp).apply()
+        if (suggestionPrefs.getString("suggestion_pending", "") != stamp) return@synchronized null
+        suggestionPrefs.edit().remove("suggestion_pending").apply()
         item
     }
 

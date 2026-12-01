@@ -425,6 +425,10 @@ class UserdataBackup(
                 // 同源）。登记的意义：范围钳制 + 拒绝错误类型——通用分支对
                 // 未登记键连字符串 "120" 都放行，读侧 getInt 才会崩（#61 P6）。
                 PREF_KEYCAP_FONT to KEYCAP_FONT_RANGE,
+                "input_clipboardMaxItems" to (50..2000),
+                "input_clipboardBudgetMiB" to (1..16),
+                "input_hapticAmplitude" to (1..100),
+                "input_hapticDuration" to (1..60),
             ),
         )
 
@@ -460,6 +464,8 @@ class UserdataBackup(
                 PREF_KEY_SOUND,
                 PREF_KEY_HAPTIC,
                 PREF_PAIRED_SYMBOLS,
+                "input_numberFirst", "input_inkPinyin", "input_clipboardSuggestion",
+                "input_cursorFeedback", "input_clipboardClearHaptic",
             ),
             UPDATE_PREFS to setOf("update_auto_check_enabled"),
         )

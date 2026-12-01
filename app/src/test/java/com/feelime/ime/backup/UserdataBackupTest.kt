@@ -343,6 +343,35 @@ class UserdataBackupTest {
     }
 
     @Test
+    fun inputExperiencePrefsRoundTripAndRejectInvalidTypesBeforeAnyWrite() {
+        val values = mapOf<String, Any>(
+            "input_numberFirst" to true, "input_inkPinyin" to true,
+            "input_clipboardSuggestion" to false, "input_cursorFeedback" to true,
+            "input_clipboardClearHaptic" to false, "input_clipboardMaxItems" to 2000,
+            "input_clipboardBudgetMiB" to 16, "input_hapticAmplitude" to 1,
+            "input_hapticDuration" to 3,
+        )
+        val prefs = FakePrefs()
+        values.forEach { (key, value) -> prefs.put("feelime_keyboard", key, value) }
+        val bytes = UserdataBackup(prefs, newDir()).export().toString().toByteArray()
+        val restored = FakePrefs()
+        assertTrue(UserdataBackup(restored, newDir()).restore(bytes) is UserdataBackup.RestoreResult.Ok)
+        values.forEach { (key, value) -> assertEquals(value, restored.all("feelime_keyboard")[key]) }
+        for ((key, value) in values) {
+            val badValues = if (value is Int) listOf("1", 0, 2001) else listOf("true", 1)
+            for (bad in badValues) {
+                val payload = JSONObject().put("kind", UserdataBackup.KIND).put("version", 1)
+                    .put("settings", JSONObject().put("feelime_keyboard", JSONObject().put(key, bad)))
+                val target = FakePrefs().also { it.put("feelime_ui", "theme", "dark") }
+                val outcome = UserdataBackup(target, newDir()).restore(payload.toString().toByteArray())
+                assertTrue("$key=$bad must be rejected", outcome is UserdataBackup.RestoreResult.Fail)
+                assertEquals("dark", target.all("feelime_ui")["theme"])
+                assertTrue(target.all("feelime_keyboard").isEmpty())
+            }
+        }
+    }
+
+    @Test
     fun emptyBackupOverwritesTargetState() {
         // 空备份 = 导出方的真实状态（全新安装）：恢复要清空目标，
         // 而不是把旧数据留下。

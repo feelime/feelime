@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.SharedPreferences
 import com.feelime.ime.panel.ClipboardStore
+import com.feelime.ime.panel.PanelCodec
 import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
@@ -85,4 +86,33 @@ class InputExperiencePrefsTest {
         store.record("new item")
         assertEquals(50, store.items().size)
     }
+    @Test fun deletingLatestDoesNotTurnOlderHistoryIntoANewCopySuggestion() {
+        val context = TestContext()
+        val store = ClipboardStore(context)
+        store.record("older")
+        assertNotNull(store.takeSuggestion())
+        store.record("newer")
+        val latest = store.takeSuggestion()!!
+        // Panel mutations replace the stored list; suggestion state must not infer
+        // new copies from the next visible history item.
+        context.getSharedPreferences("feelime_clipboard", Context.MODE_PRIVATE).edit()
+            .putString("items", PanelCodec.serialize(store.items().filter { it.id != latest.id })).commit()
+        assertEquals("older", store.items().first().text)
+        assertNull(store.takeSuggestion())
+        store.record("pending")
+        context.getSharedPreferences("feelime_clipboard", Context.MODE_PRIVATE).edit()
+            .putString("items", PanelCodec.serialize(store.items().drop(1))).commit()
+        assertNull(store.takeSuggestion())
+    }
+    @Test fun loweringClipboardBudgetDropsOldEntriesWithoutTruncatingUnicode() {
+        val context = TestContext()
+        val store = ClipboardStore(context)
+        val text = "汉".repeat(200_000)
+        repeat(3) { store.record("$it$text") }
+        assertEquals(3, store.items().size)
+        assertTrue(InputExperiencePrefs.set(context, "clipboardBudgetMiB", "1"))
+        store.enforceLimits()
+        assertEquals(listOf("2$text"), store.items().map { it.text })
+    }
+
 }

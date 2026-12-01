@@ -274,11 +274,12 @@ update/），完整设置页在 `app/src/main/assets/settings/`。
 ### 3.1 结构与入口
 
 - **面板动作分发（#50/#65）**：长按空格动作与定制键 `[panel:x]` 步骤共用
-  `runPanelStep` 唯一分发点，七目标：`clipboard`/`favorites`（本面板双
+  `runPanelStep` 唯一分发点：`clipboard`/`favorites`（本面板双
   tab）、`edit`（快捷编辑面板）、`control`（控制键层）、`emoji`（数字
   键盘表情子视图，工具栏 Emoji 按钮同款入口）、`custom`（符号面板定制
   tab，打开语义——重复触发停在定制 tab；工具栏按钮另持 toggle 语义）、
-  `kaomoji`（颜文字 tab，#67）。
+  `kaomoji`（颜文字 tab，#67）、`symbols`（符号面板）、`numpad`（数字键盘）、
+  `voice`（语音输入）。
   `custom` 空表（含「只有语言键定制、符号行全空」）时 toast 引导去设置
   页（`hasCustomRows` 判空，三处入口共用）。设置页的
   `CK_PANEL_TARGETS` 与键盘侧 `PANEL_STEPS` 同源，两侧同步改。
