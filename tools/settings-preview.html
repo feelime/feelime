@@ -194,7 +194,18 @@ window.PreviewBridge = {
   deleteModel(id, ...args) { log('deleteModel', [id, ...args]); },
   setAsrIdleUnload(enabled, ...args) { log('setAsrIdleUnload', [enabled, ...args]); state.asr.idleUnload = !!enabled; pushState(); },
   saveAsrSettings(...args) { log('saveAsrSettings', args); },
-  saveCustom(...args) { log('saveCustom', args); },
+  setInputOption(key, value, ...args) {
+    log('setInputOption', [key, value, ...args]);
+    state[key] = ['numberFirst','inkPinyin','clipboardSuggestion','cursorFeedback','clipboardClearHaptic'].includes(key) ? value === '1' : Number(value);
+    if (key === 'numberFirst' && value === '1') state.bottomSymSplit = false;
+    pushState();
+  },
+  setBottomSymSplit(on, ...args) {
+    log('setBottomSymSplit', [on, ...args]); state.bottomSymSplit = on;
+    if (on) state.numberFirst = false; pushState();
+  },
+  setCustomEnabled(on, ...args) { log('setCustomEnabled', [on, ...args]); state.custom.enabled = on; pushState(); },
+  saveCustom(json, enabled, ...args) { log('saveCustom', [json, enabled, ...args]); state.custom = { ...state.custom, json, enabled }; },
   checkUpdate(...args) { log('checkUpdate', args); notify({ type: 'updateError', code: 'TIMEOUT' }); },
   installZip(...args) { log('installZip', args); },
   restoreBuiltInKeyboard(...args) { log('restoreBuiltInKeyboard', args); },
@@ -233,6 +244,8 @@ async function load() {
         frame.contentWindow.FeelimeSettings.onBridgeHello({ token, theme, uiLanguage: state.uiLanguage, uiLocale: locale });
         pushState();
         showPage(currentPage);
+        const focus = new URLSearchParams(location.search).get('focus');
+        if (focus) frame.contentWindow.FeelimeSettings.focusSetting(focus);
       }, { once: true });
       return;
     } catch (caught) { error = caught; }

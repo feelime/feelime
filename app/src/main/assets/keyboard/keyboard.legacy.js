@@ -93,6 +93,9 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
     "\u901A\u914D\u7B26\u53EA\u80FD\u7528\u4E00\u4E2A": "Only one wildcard at a time",
     "\u65E5\u672C\u8A9E Romaji": "Japanese",
     "\u5E38\u7528": "Common",
+    "\u7C98\u8D34\u65B0\u590D\u5236\u5185\u5BB9": "Paste newly copied text",
+    "\u5206\u8BCD\u952E\u9700\u8981\u952E\u9762\u548C\u70B9\u51FB\u52A8\u4F5C": "The Split key needs a label and an action",
+    "\u989D\u5916\u7B26\u53F7\u6700\u591A 8 \u4E2A\uFF0C\u6BCF\u4E2A 1\u20133 \u4E2A\u5B57\u7B26": "Use up to 8 symbols, each 1\u20133 characters",
     "\u5B9A\u5236": "Custom",
     "\u6700\u8FD1": "Recent",
     "\u5F15\u53F7": "Quotes",
@@ -351,7 +354,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
     });
   }
   __name(translateStaticUi, "translateStaticUi");
-  const KEYBOARD_VERSION = "3.73.132";
+  const KEYBOARD_VERSION = "3.74.0";
   const PAIR_OPEN_SYMBOLS = /* @__PURE__ */ new Set(["(", "\uFF08", "[", "\u3010", "{", "\u300A", "\u300C", "\u300E"]);
   const EXCLUSIVE_VIEWS = {
     settings: { el: "settingsPanel", openClass: "open", close: "closeSettingsPanel", returnField: "settingsReturnLayer" },
@@ -361,7 +364,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
     modeMenu: { el: "modeMenu", openClass: "open", close: "closeModeMenu" }
   };
   const MERGEABLE_14 = /* @__PURE__ */ new Set(["pinyin", "double-pinyin", "direct"]);
-  const PANEL_STEPS = /* @__PURE__ */ new Set(["clipboard", "favorites", "kaomoji", "edit", "control", "emoji", "custom"]);
+  const PANEL_STEPS = /* @__PURE__ */ new Set(["clipboard", "favorites", "kaomoji", "edit", "control", "emoji", "custom", "symbols", "numpad", "voice"]);
   function isSymbolicText(text) {
     if (!text) return false;
     return [...String(text)].every((ch) => !new RegExp("\\p{L}", "u").test(ch) && !new RegExp("\\p{N}", "u").test(ch));
@@ -1790,6 +1793,11 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       this.preeditScrub = false;
       this.scrubGestureId = null;
       this.bottomSymSplit = false;
+      this.numberFirst = false;
+      this.inkPinyin = false;
+      this.clipSuggestion = null;
+      this.clipboardSuggestion = true;
+      this.clipboardPasteLimit = 2e3;
       this.floating = false;
       this.floatGeom = null;
       this.bubbleLinger = 400;
@@ -2467,7 +2475,8 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
           else if (letters === 11) row.classList.add("kb-align-11");
         }
         if (config.shift) {
-          row.append(this.isChineseMode() ? this.mode === "double-pinyin" && (dpScheme === "sogou" || dpScheme === "ziguang") ? this.specialKey("sep", "ing", () => this.call(() => Native.key(";", this.token)), "kb-wide-1_4 kb-mod sep") : this.specialKey("sep", t("\u5206\u8BCD"), () => this.call(() => Native.key("'", this.token)), "kb-wide-1_4 kb-mod sep") : this.specialKey("shift", ICONS.shift, () => this.toggleShift(), "kb-wide-1_4 kb-mod shift", "lock"));
+          const separator = (this.langKeysTable() || {})["'"];
+          row.append(this.isChineseMode() && separator ? this.specialKey("sep", separator.t, () => this.runCustomCell(separator), "kb-wide-1_4 kb-mod sep") : this.isChineseMode() ? this.mode === "double-pinyin" && (dpScheme === "sogou" || dpScheme === "ziguang") ? this.specialKey("sep", "ing", () => this.call(() => Native.key(";", this.token)), "kb-wide-1_4 kb-mod sep") : this.specialKey("sep", t("\u5206\u8BCD"), () => this.call(() => Native.key("'", this.token)), "kb-wide-1_4 kb-mod sep") : this.specialKey("shift", ICONS.shift, () => this.toggleShift(), "kb-wide-1_4 kb-mod shift", "lock"));
         }
         if (String(config.keys).includes("|")) {
           String(config.keys).split("|").forEach((group) => {
@@ -2501,7 +2510,13 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
           "kb-special kb-bottom-num kb-unit-9"
         ));
       } else {
-        bottom.append(this.specialKey("symbols", "123", () => this.showSymbols(), "kb-wide-2_1 kb-special", "numpad"));
+        bottom.append(this.specialKey(
+          "symbols",
+          "123",
+          () => this.numberFirst ? this.showNumpad() : this.showSymbols(),
+          "kb-wide-2_1 kb-special",
+          this.numberFirst ? "symbols" : "numpad"
+        ));
       }
       bottom.append(this.letterKey("."));
       const space = this.spaceKey();
@@ -3259,7 +3274,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
         this.showToast(t("\u624B\u5199\u8BC6\u522B\u5931\u8D25"));
         return;
       }
-      const candidates = Array.isArray(payload.candidates) ? payload.candidates.filter((item) => item && item.text).map((item) => ({ id: `ink:${item.text}`, text: item.text })) : [];
+      const candidates = Array.isArray(payload.candidates) ? payload.candidates.filter((item) => item && item.text).map((item) => ({ id: `ink:${item.text}`, text: item.text, pinyin: item.pinyin || "" })) : [];
       this.assocWords = [];
       this.inkCandidates = candidates;
       this.renderCandidates(this.lastEngineState || {});
@@ -3336,6 +3351,10 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       const w = T9_SYLLABLE_INDEX.w || {};
       const out = [];
       parts.forEach((part) => {
+        if (/^[2-9]$/.test(part)) {
+          out.push((LAYOUTS.t9.alts[part] || part).split("").join("/"));
+          return;
+        }
         let i = 0;
         while (i < part.length) {
           if (!/[a-z2-9]/.test(part.charAt(i))) {
@@ -4091,6 +4110,13 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
             longFired = true;
             this.toggleModeMenu();
           }, this.holdMs);
+        } else if (button.dataset.lp === "symbols") {
+          holdTimer = setTimeout(() => {
+            if (!this.swiping) {
+              longFired = true;
+              this.showSymbols();
+            }
+          }, this.holdMs);
         } else if (button.dataset.lp === "numpad") {
           holdTimer = setTimeout(() => {
             if (!this.swiping) {
@@ -4653,7 +4679,16 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
         { char: syms[1], literal: true },
         ...letters.map((ch) => ({ char: ch.toUpperCase(), literal: true }))
       ].filter((cell) => cell.char);
-      this.openT9Popup(button, cells, { grid: true, press });
+      const extra = (this.t9LangKeyCell(key) || {}).extraSyms || [];
+      const groups = [
+        letters.map((char) => ({ char, literal: true })),
+        [{ char: syms[0], literal: true }, { char: key, literal: true }, { char: syms[1], literal: true }]
+      ];
+      for (let i = 0; i < extra.length; i += 4) {
+        groups.push(extra.slice(i, i + 4).map((char) => ({ char, literal: true })));
+      }
+      groups.push(letters.map((char) => ({ char: char.toUpperCase(), literal: true })));
+      this.openT9Popup(button, cells, { grid: true, groups, press });
     }
     /** 笔画长按（issue #18，用户定稿 2026-09-19）：与 T9 同款三排——
      * 小写字母组 / 左符号 · 数字 · 右符号 / 大写字母组。字母组沿用
@@ -4697,7 +4732,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       const inner = document.getElementById("keyPopupInner");
       inner.classList.add(opts.grid ? "t9-grid3" : "t9-row");
       inner.replaceChildren();
-      const defs = cells.map((cell) => typeof cell === "object" ? cell : { char: cell });
+      const defs = (opts.groups ? opts.groups.flat() : cells).map((cell) => typeof cell === "object" ? cell : { char: cell });
       const makeItem = /* @__PURE__ */ __name((def) => {
         const item = document.createElement("div");
         item.className = "kp-item";
@@ -4707,7 +4742,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       const items = [];
       if (opts.grid) {
         const per = (defs.length - 3) / 2;
-        [defs.slice(0, per), defs.slice(per, per + 3), defs.slice(per + 3)].forEach((group) => {
+        (opts.groups || [defs.slice(0, per), defs.slice(per, per + 3), defs.slice(per + 3)]).forEach((group) => {
           const row = document.createElement("div");
           row.className = "kp-row";
           group.forEach((def) => {
@@ -4742,7 +4777,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
         const mid = (items[0].cx + items[1].cx) / 2;
         selected = opts.initialX < mid ? items[0] : items[1];
       } else if (opts.grid || opts.middle) {
-        selected = items[Math.floor(items.length / 2)];
+        selected = items.find((cell) => cell.char === button.dataset.key) || items[Math.floor(items.length / 2)];
       } else {
         selected = items[0];
       }
@@ -4853,7 +4888,9 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       if (key === "." && !this.chineseSymMode()) {
         anchor = this.altCandidates(key)[0] || upper;
       }
-      const selected = cells.find((cell) => cell.char === anchor) || cells[0];
+      const rowKeys = [...button.parentElement.children].filter((el) => el.classList && el.classList.contains("kb-key"));
+      const edge = new RegExp("^\\p{L}$", "u").test(key) ? rowKeys[0] === button ? cells[0] : rowKeys[rowKeys.length - 1] === button ? cells[cells.length - 1] : null : null;
+      const selected = edge || cells.find((cell) => cell.char === anchor) || cells[0];
       selected.item.classList.add("sel");
       this.popup = {
         key,
@@ -5175,6 +5212,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
      * there. Closes every panel/layer and returns to the letters (the
      * active MODE is untouched - renderMode would also drop it). */
     resetToHome() {
+      this.clipSuggestion = null;
       this.cancelTouches();
       this.closeOtherViews();
       this.clearEditorStrip();
@@ -5833,6 +5871,17 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
           if ([...key].length !== 1) {
             return { ok: false, error: t("langKeys.{0} \u7684\u952E\u540D\u5FC5\u987B\u662F\u5355\u5B57\u7B26\uFF1A{1}", lay, key) };
           }
+          if (key === "'" && (lay === "pinyin" || lay === "dp")) {
+            const cell2 = table[key];
+            if (!cell2 || typeof cell2.t !== "string" || !cell2.t.trim() || [...cell2.t.trim()].length > 12 || typeof cell2.tap !== "string" || !cell2.tap || [...cell2.tap].length > CUSTOM_LIMITS.tapChars) {
+              return { ok: false, error: t("\u5206\u8BCD\u952E\u9700\u8981\u952E\u9762\u548C\u70B9\u51FB\u52A8\u4F5C") };
+            }
+            const parsed = this.parseTapDsl(cell2.tap);
+            if (parsed.error) return { ok: false, error: parsed.error };
+            cleanTable[key] = { t: cell2.t.trim(), tap: cell2.tap };
+            any = true;
+            continue;
+          }
           if (lay === "t9") {
             if (!/^[1-9]$/.test(key)) {
               return { ok: false, error: t("langKeys.t9 \u7684\u952E\u540D\u5FC5\u987B\u662F 1-9\uFF1A{0}", key) };
@@ -5845,6 +5894,12 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
               return { ok: false, error: t("langKeys.t9.{0} \u4E0D\u652F\u6301 alt \u5B57\u6BB5", key) };
             }
             const clean2 = {};
+            if (cell2.extraSyms != null) {
+              if (key === "1" || !Array.isArray(cell2.extraSyms) || cell2.extraSyms.length > 8 || cell2.extraSyms.some((v) => typeof v !== "string" || !v || [...v].length > 3)) {
+                return { ok: false, error: t("\u989D\u5916\u7B26\u53F7\u6700\u591A 8 \u4E2A\uFF0C\u6BCF\u4E2A 1\u20133 \u4E2A\u5B57\u7B26") };
+              }
+              clean2.extraSyms = cell2.extraSyms.slice();
+            }
             if (cell2.syms != null) {
               if (key === "1") {
                 return { ok: false, error: t("langKeys.t9.1 \u4E0D\u652F\u6301 syms\uFF081 \u952E\u6CA1\u6709\u957F\u6309\u5F39\u5C42\uFF09") };
@@ -6011,7 +6066,10 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
     /** #50 面板动作分发（唯一入口）：长按空格动作与定制按键
      *  [panel:x] 步骤共用。一次性打开，无收尾语义。 */
     runPanelStep(target) {
-      if (target === "clipboard") this.openPanel("clipboard");
+      if (target === "symbols") this.showSymbols();
+      else if (target === "numpad") this.showNumpad();
+      else if (target === "voice") this.toggleVoice();
+      else if (target === "clipboard") this.openPanel("clipboard");
       else if (target === "favorites") this.openPanel("favorites");
       else if (target === "edit") this.toggleEditPanel();
       else if (target === "control") this.setControlView(true);
@@ -9606,6 +9664,23 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       });
       return out;
     }
+    appendClipboardSuggestion(bar, state) {
+      if (state.composing || this.voiceState !== "idle" || !this.clipboardSuggestion || !this.clipSuggestion || this.panelOpen || this.mode === "handwriting" && this.inkStrokes.length || [...this.clipSuggestion.text].length > this.clipboardPasteLimit) return false;
+      const item = this.clipSuggestion;
+      const button = document.createElement("button");
+      button.id = "clipboardSuggestion";
+      button.className = "candidate clipboard-suggestion";
+      button.textContent = [...item.text].slice(0, 60).join("");
+      button.setAttribute("aria-label", t("\u7C98\u8D34\u65B0\u590D\u5236\u5185\u5BB9"));
+      button.addEventListener("mousedown", (event) => event.preventDefault());
+      button.addEventListener("click", () => {
+        this.call(() => Native.pasteText(item.text, this.token));
+        this.clipSuggestion = null;
+        this.renderCandidates(this.lastEngineState || {});
+      });
+      bar.append(button);
+      return true;
+    }
     renderCandidates(state) {
       if (this.variantReplaying) return;
       if (this.mode === "handwriting") {
@@ -9622,10 +9697,18 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
           const button = document.createElement("button");
           button.className = candidate.assoc ? "candidate assoc" : index === 0 ? "candidate first" : "candidate";
           button.textContent = candidate.text;
+          if (this.inkPinyin && candidate.pinyin) {
+            button.classList.add("ink-with-pinyin");
+            const reading = document.createElement("small");
+            reading.className = "ink-pinyin";
+            reading.textContent = candidate.pinyin;
+            button.append(reading);
+          }
           button.addEventListener("click", () => candidate.assoc ? this.commitAssocWord(candidate.text) : this.commitInkCandidate(candidate));
           button.addEventListener("mousedown", (event) => event.preventDefault());
           inkBar.append(button);
         });
+        if (!ink.length && !this.assocWords.length) this.appendClipboardSuggestion(inkBar, state);
         inkBar.scrollLeft = inkHeld;
         this.applyInkBarChrome();
         return;
@@ -9660,6 +9743,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
         bar.scrollLeft = held;
         return;
       }
+      if (!ordered.length && this.appendClipboardSuggestion(bar, state)) return;
       ordered.forEach((candidate, index) => {
         if (appendOnly && index < existing.length) return;
         const button = document.createElement("button");
@@ -9917,7 +10001,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
         const row = document.createElement(this.panelTab === "favorites" ? "div" : "button");
         row.className = "panel-item";
         row.dataset.itemId = item.id;
-        const tooLong = [...item.text].length > MAX_COMMIT_CODE_POINTS;
+        const tooLong = [...item.text].length > (this.panelTab === "clipboard" ? this.clipboardPasteLimit : MAX_COMMIT_CODE_POINTS);
         if (tooLong) row.classList.add("disabled");
         const commit = /* @__PURE__ */ __name(() => {
           if (tooLong) return;
@@ -10440,12 +10524,17 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       el.addEventListener("touchcancel", clear, { passive: true });
     }
     onClipboard(payload) {
+      if (Object.prototype.hasOwnProperty.call(payload, "suggestion")) {
+        this.clipSuggestion = payload.suggestion;
+      }
       this.clipboardItems = (payload.items || []).map((item) => ({
         id: String(item.id),
         text: String(item.text),
         time: Number(item.time) || 0
       }));
+      if (this.clipSuggestion && !this.clipboardItems.some((item) => item.id === this.clipSuggestion.id)) this.clipSuggestion = null;
       if (this.panelOpen && this.panelTab === "clipboard") this.renderPanel();
+      else this.renderCandidates(this.lastEngineState || {});
     }
     /** 导入备份后原生把 localStorage 级设置推回来（userdata.md §1.4）。
      * 白名单外的键一律忽略；主题当场生效，语言变化重走一次渲染。 */
@@ -10608,6 +10697,13 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
         this.bottomSymSplit = payload.bottomSymSplit;
         this.rerenderLangKeys();
       }
+      if (typeof payload.numberFirst === "boolean" && payload.numberFirst !== this.numberFirst) {
+        this.numberFirst = payload.numberFirst;
+        this.rerenderLangKeys();
+      }
+      if (typeof payload.inkPinyin === "boolean") this.inkPinyin = payload.inkPinyin;
+      if (typeof payload.clipboardSuggestion === "boolean") this.clipboardSuggestion = payload.clipboardSuggestion;
+      if (Number.isInteger(payload.clipboardPasteLimit)) this.clipboardPasteLimit = payload.clipboardPasteLimit;
       const lingerMs = Number(payload.bubbleLinger);
       if (lingerMs >= 0) this.bubbleLinger = lingerMs;
       const toastMs = Number(payload.toastMs);

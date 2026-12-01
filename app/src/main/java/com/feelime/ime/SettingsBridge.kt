@@ -1044,6 +1044,7 @@ class SettingsBridge(
             .put("cnEnComposingGuard", readCnEnComposingGuard(context))
             .put("preeditScrub", readPreeditScrub(context))
             .put("bottomSymSplit", readBottomSymSplit(context))
+            .apply { InputExperiencePrefs.writeState(this, context) }
             .put("voiceReadyHaptic", readVoiceReadyHapticEnabled(context))
             .put("bubbleLinger", readBubbleLinger(context))
             .put("toastMs", readToastMs(context))
@@ -2226,11 +2227,23 @@ class SettingsBridge(
         pushState()
     }
 
+    @JavascriptInterface
+    fun setInputOption(name: String, value: String, token: String) = guarded(token) {
+        if (!InputExperiencePrefs.set(context, name, value)) return@guarded
+        if (name == "clipboardMaxItems" || name == "clipboardBudgetMiB") {
+            com.feelime.ime.panel.ClipboardStore(context).enforceLimits()
+        }
+        context.sendBroadcast(Intent(ACTION_KEYBOARD_PREFS_CHANGED).setPackage(context.packageName))
+        pushState()
+    }
+
     /** 底行符号/数字分键（#113，默认关）。 */
     @JavascriptInterface
     fun setBottomSymSplit(on: Boolean, token: String) = guarded(token) {
         context.getSharedPreferences(KEYBOARD_PREFS_FILE, Context.MODE_PRIVATE)
-            .edit().putBoolean(PREF_BOTTOM_SYM_SPLIT, on).commit()
+            .edit().putBoolean(PREF_BOTTOM_SYM_SPLIT, on).apply {
+                if (on) putBoolean("input_numberFirst", false)
+            }.commit()
         context.sendBroadcast(
             Intent(ACTION_KEYBOARD_PREFS_CHANGED).setPackage(context.packageName),
         )

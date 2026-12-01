@@ -7,6 +7,8 @@
 # 流程里，不依赖任何人记得。
 #
 # 用法: scripts/install-debug-apk.sh <adb-serial> [--no-build] [--allow-stale]
+#   FEELIME_INSTALL_SSH + FEELIME_INSTALL_URL：在目标机下载并核验同一 APK，
+#     再通过目标机本地 adb 安装，避免远程 adb 传输大包。
 #   --no-build     跳过 gradlew（用现有产物）
 #   --allow-stale  产物与 repo 有差异仍强装（显式承认装旧包，仅在复现
 #                  历史 bug 需要旧产物时使用）
@@ -89,7 +91,23 @@ if [[ -n "$newest_src" ]]; then
 fi
 
 echo "== install to $serial =="
-adb -s "$serial" install -r --no-streaming "$APK"
+if [[ -n "${FEELIME_INSTALL_SSH:-}" || -n "${FEELIME_INSTALL_URL:-}" ]]; then
+    : "${FEELIME_INSTALL_SSH:?HTTP install needs an SSH target}"
+    : "${FEELIME_INSTALL_URL:?HTTP install needs the exact APK URL}"
+    apk_sha=$(sha256sum "$APK" | cut -d' ' -f1)
+    printf -v remote_command 'bash -s -- %q %q' "$FEELIME_INSTALL_URL" "$apk_sha"
+    ssh "$FEELIME_INSTALL_SSH" "$remote_command" <<'REMOTE'
+set -euo pipefail
+apk_file=$(mktemp /tmp/feelime-install.XXXXXX.apk)
+trap 'rm -f "$apk_file"' EXIT
+curl --noproxy '*' --fail --location --retry 3 --output "$apk_file" "$1"
+printf '%s  %s\n' "$2" "$apk_file" | sha256sum --check -
+adb connect 127.0.0.1:5555
+adb -s 127.0.0.1:5555 install -r -t "$apk_file"
+REMOTE
+else
+    adb -s "$serial" install -r --no-streaming "$APK"
+fi
 
 cat <<'NOTE'
 == 提醒 ==

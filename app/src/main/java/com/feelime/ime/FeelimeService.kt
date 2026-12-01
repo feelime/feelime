@@ -805,6 +805,7 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
         // P2-F 后半（codex 二轮）：service 未运行时用户切模糊音，换频道的
         // 广播无人收——启动时补判目标变体是否缺失（custom 基底 + prism
         // 在 = no-op，秒回）。
+        com.feelime.ime.engine.BaseDictInstaller.ensureT9Initials(this)
         com.feelime.ime.engine.BaseDictInstaller.ensureFuzzyVariantIfNeeded(this)
         UiLanguage.preferences(this)
             .registerOnSharedPreferenceChangeListener(uiLanguageListener)
@@ -819,7 +820,7 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
         // A capture that actually persisted (listener copy or focus
         // re-capture) pushes immediately: an open clipboard panel
         // hot-refreshes instead of waiting for the next getClipboard.
-        clipboardStore.onChanged = { main.post { pushClipboard() } }
+        clipboardStore.onChanged = { main.post { pushClipboard(isInputViewShown) } }
         // Panel-side freshness: mutations made in SetupActivity must reach an
         // open favorites tab on the keyboard . Removals through the
         // panel push themselves; this listener covers the Setup->panel
@@ -1679,12 +1680,13 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
         // made while hidden, except for sensitive editors.
         clipboardStore.collectEnabled = !isSensitiveEditor()
         if (clipboardStore.collectEnabled) clipboardStore.captureCurrent()
- // A fresh show always lands on the main view - a
+        // A fresh show always lands on the main view - a
         // keyboard hidden from the symbol layer must not come back there.
         if (!restarting) {
             installBottomInsetWatcher()
             evaluate("window.Feelime && window.Feelime.resetToHome && window.Feelime.resetToHome()")
         }
+        pushClipboard(suggest = true)
     }
 
     override fun onDestroy() {
@@ -2960,6 +2962,7 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
             .put("cnEnComposingGuard", readCnEnComposingGuard(this))
             .put("preeditScrub", com.feelime.ime.readPreeditScrub(this))
             .put("bottomSymSplit", com.feelime.ime.readBottomSymSplit(this))
+            .apply { InputExperiencePrefs.writeState(this, this@FeelimeService) }
             .put("bubbleLinger", readBubbleLinger(this))
             .put("toastMs", readToastMs(this))
             // #39 横屏三级页三项 + 挖孔安全区实测值（css px，竖屏恒 0）。
@@ -3034,7 +3037,7 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
         evaluate("window.Feelime && window.Feelime.onEditorInfo($payload)")
     }
 
-    private fun pushClipboard() {
+    private fun pushClipboard(suggest: Boolean = false) {
         // Password fields get an empty list: password managers' copied content
         // must not be renderable on screen while a sensitive editor is focused.
         val sensitive = isSensitiveEditor()
@@ -3047,6 +3050,11 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
                 }
             },
         )
+        if (suggest && pageReady) {
+            val item = if (!sensitive && InputExperiencePrefs.enabled(this, "clipboardSuggestion")) clipboardStore.takeSuggestion() else null
+            if (item != null) payload.put("suggestion",
+                JSONObject().put("id", item.id).put("time", item.time).put("text", item.text))
+        }
         evaluate("window.Feelime && window.Feelime.onClipboard && window.Feelime.onClipboard($payload)")
     }
 
@@ -3370,6 +3378,14 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
             Diagnostics.log("inkDispatch", "req=$reqId invalid result ${it.javaClass.simpleName}")
             HandwritingInk.resultPayload(reqId, emptyList(), "failed")
         }
+        if (InputExperiencePrefs.enabled(this, "inkPinyin")) {
+            val list = payload.optJSONArray("candidates")
+            for (i in 0 until (list?.length() ?: 0)) {
+                val item = list?.optJSONObject(i) ?: continue
+                val readings = com.feelime.ime.engine.CustomPhraseStore.autoPinyinCodes(this, item.optString("text"))
+                item.put("pinyin", readings.joinToString("/"))
+            }
+        }
         onMain {
             if (pageToken != this.pageToken || handwritingEngine == null) return@onMain
             evaluate("window.Feelime && window.Feelime.onInkCandidates && window.Feelime.onInkCandidates($payload)")
@@ -3429,6 +3445,7 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
                         runCatching { KeyboardUpdateCenter.store(this@FeelimeService).onHandshakeComplete() }
                     }
                     pushEditorInfo()
+                    if (firstReady && isInputViewShown) pushClipboard(suggest = true)
                     // #H（design §5.4，codex 评审 P1-8）：重推缓存的最后
                     // 一次引擎状态——无副作用的快照，不重放 commit；JS
                     // 收到后驱动 reportHwKeys（首个有效 state 后才接管）。
@@ -3873,6 +3890,19 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
             }
         }
 
+        private fun cursorFeedback(steps: Int) {
+            if (!InputExperiencePrefs.enabled(this@FeelimeService, "cursorFeedback")) return
+            val generation = inputConnectionGeneration
+            repeat(kotlin.math.abs(steps).coerceAtMost(8)) { index ->
+                main.postDelayed({
+                    if (generation == inputConnectionGeneration && isInputViewShown) {
+                        if (readKeyHapticEnabled(this@FeelimeService)) playKeyHaptic()
+                        if (readKeySoundEnabled(this@FeelimeService)) playKeySound()
+                    }
+                }, index * 20L)
+            }
+        }
+
         private fun playKeyHaptic() {
             runCatching {
                 val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -3886,15 +3916,13 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
                 // 效果在 MIUI 上静默无效（真机实录 2026-09-27，验收反馈
                 // 「震动无效」）——MIUI 对 VibrationEffect 预定义语义的支持
                 // 参差，裸波形全 ROM 可用。丢掉新马达的 click 曲线精细度，
-                // 换确定性。#39-14 强度档：无幅度马达用时长近似
-                // （12/20/32ms），有幅度控制用振幅（80/160/255）。
-                val strength = readKeyHapticStrength(this@FeelimeService)
+                // 换确定性。强度与时长独立；无幅度控制的马达只应用时长。
                 if (vibrator.hasAmplitudeControl()) {
-                    val amplitude = intArrayOf(80, 160, 255)[strength]
+                    val amplitude = (InputExperiencePrefs.number(this@FeelimeService, "hapticAmplitude") * 255 / 100).coerceIn(1, 255)
                     vibrator.vibrate(VibrationEffect.createWaveform(
-                        longArrayOf(0, 18), intArrayOf(0, amplitude), -1))
+                        longArrayOf(0, InputExperiencePrefs.number(this@FeelimeService, "hapticDuration").toLong()), intArrayOf(0, amplitude), -1))
                 } else {
-                    val ms = longArrayOf(12, 20, 32)[strength]
+                    val ms = InputExperiencePrefs.number(this@FeelimeService, "hapticDuration").toLong()
                     vibrator.vibrate(VibrationEffect.createWaveform(longArrayOf(0, ms), -1))
                 }
             }
@@ -4274,6 +4302,7 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
                 rejectedCalls += 1
                 return@guarded
             }
+            cursorFeedback(delta)
             moveCursorWithinEditor(delta)
         }
 
@@ -4289,6 +4318,7 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
                 rejectedCalls += 1
                 return@guarded
             }
+            cursorFeedback(steps)
             if (::coordinator.isInitialized && scrubCursorLockedToPreedit(gestureId)) {
                 coordinator.movePreeditCursor(steps)
             } else {
@@ -4958,9 +4988,9 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
         /** Shared payload validation for the two literal-commit bridges:
          * non-empty, within [MAX_COMMIT_CODE_POINTS], no NUL and no
          * unpaired surrogates. */
-        private fun isValidCommitPayload(text: String): Boolean =
+        private fun isValidCommitPayload(text: String, limit: Int = MAX_COMMIT_CODE_POINTS): Boolean =
             text.isNotEmpty() &&
-                text.codePointCount(0, text.length) <= MAX_COMMIT_CODE_POINTS &&
+                text.codePointCount(0, text.length) <= limit &&
                 runCatching {
                     var index = 0
                     while (index < text.length) {
@@ -5000,10 +5030,10 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
 
         /** Panel paste that is NOT typing (issue #44): clipboard/favorites
          * entries land through the same channel but must not feed #41
-         * stats. Validation identical to [commitText]. */
+         * stats. Uses its own larger paste limit; scalar validation matches [commitText]. */
         @JavascriptInterface
         fun pasteText(text: String, token: String) = guarded(token, limited = false) {
-            if (!isValidCommitPayload(text)) {
+            if (!isValidCommitPayload(text, InputExperiencePrefs.PASTE_CODE_POINTS)) {
                 rejectedCalls += 1
                 return@guarded
             }
@@ -5064,7 +5094,10 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
         @JavascriptInterface
         fun clearClipboard(token: String) = guarded(token, limited = true) {
             clipboardStore.clear()
-            main.post { pushClipboard() }
+            main.post {
+                if (InputExperiencePrefs.enabled(this@FeelimeService, "clipboardClearHaptic") && readKeyHapticEnabled(this@FeelimeService)) playKeyHaptic()
+                pushClipboard()
+            }
         }
 
         @JavascriptInterface

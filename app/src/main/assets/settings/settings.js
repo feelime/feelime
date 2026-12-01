@@ -921,7 +921,7 @@ const I18N = {
         "input.feel.preeditScrub": "空格横滑移动拼音光标",
         "input.feel.preeditScrubHint": "输入拼音时左右滑动空格键，移动拼音串内的光标方便修改错字；没有输入时仍移动正文光标。默认开启，不需要可在本行关掉。目前支持全拼与双拼（#103）。",
         "input.feel.bottomSymSplit": "底行符号/数字分键",
-        "input.feel.bottomSymSplitHint": "开启后键盘底行左下的【123】拆成【符号】和【123】两个键：符号进符号面板，123 直接进数字键盘。默认关闭，关闭时点 123 进符号面板、长按进数字键盘（#113）。",
+        "input.feel.bottomSymSplitHint": "开启后拆成符号与数字两个键，并自动关闭「123 单击进数字键盘」。",
         "voice.readyHaptic": "语音就绪震动",
         "voice.readyHapticHint": "语音模型加载完成、开始聆听时震动提示一下；模型已就绪的再次进入不震（默认关闭）。",
         "input.feel.keyBubbleHint": "按下按键时在键帽上方放大显示所按的字符，方便确认有没有按错（默认关闭）。",
@@ -1815,7 +1815,7 @@ const I18N = {
         "input.feel.preeditScrub": "Space swipe moves pinyin caret",
         "input.feel.preeditScrubHint": "While composing, swipe the space key sideways to move the caret inside the pinyin string for quick edits; with no composition it still moves the text caret. On by default; turn it off from this row. Pinyin & double-pinyin only for now (#103).",
         "input.feel.bottomSymSplit": "Split bottom symbols/digits key",
-        "input.feel.bottomSymSplitHint": "Splits the bottom-left [123] key into [Symbols] and [123]: symbols opens the symbol panel, 123 goes straight to the number pad. Off by default; when off, tapping 123 opens symbols and long-press opens the number pad (#113).",
+        "input.feel.bottomSymSplitHint": "Splits symbols and numbers into two keys. Enabling this turns off Tap 123 for numbers.",
         "voice.readyHaptic": "Vibrate when voice is ready",
         "voice.readyHapticHint": "A short buzz once the speech model finishes loading and listening starts; re-entering with the model already loaded does not buzz (off by default).",
         "input.feel.keyBubbleHint": "Enlarge the pressed character above the keycap while held, so mis-presses are obvious (off by default).",
@@ -1954,6 +1954,68 @@ Object.assign(I18N.en, {
     "ck.common.addRow": "+ Add row", "ck.common.limit": "Up to 12 rows and 240 keys",
 });
 
+Object.assign(I18N.zh, {
+    "experience.disabledSplit": "已自动关闭「底行符号/数字分键」。",
+    "experience.disabledFirst": "已自动关闭「123 单击进数字键盘」。",
+    "experience.numberFirst": "123 单击进数字键盘",
+    "experience.numberFirstHint": "单击打开数字键盘，长按打开符号。开启会自动关闭「底行符号/数字分键」。",
+    "experience.inkPinyin": "手写候选显示拼音",
+    "experience.inkPinyinHint": "候选下方显示读音，多音字并列显示，帮助认识不会读的字。",
+    "experience.clipboardTitle": "剪贴板",
+    "experience.clipboardSuggestion": "顶栏显示新复制内容",
+    "experience.clipboardSuggestionHint": "复制后第一次唤起键盘可一键粘贴，再次唤起不重复提示。",
+    "experience.clipboardMaxItems": "最多保留条数",
+    "experience.clipboardBudgetMiB": "总文本容量",
+    "experience.clipboardBudgetHint": "达到条数或总容量上限时，删除最旧记录；单次可完整粘贴最多 10 万字符。",
+    "experience.hapticAmplitude": "振动强度",
+    "experience.hapticDuration": "振动时长",
+    "experience.hapticHint": "可分别调节强弱和长短；马达不支持强度调节时，仅时长生效。",
+    "experience.cursorFeedback": "移动光标时反馈",
+    "experience.cursorFeedbackHint": "每移动一步发出声音或振动，遵循按键声音和按键振动开关。",
+    "experience.clipboardClearHaptic": "清空剪贴板后振动",
+    "experience.clipboardClearHapticHint": "确认清空后反馈一次，需要开启按键振动。",
+    "experience.extraSyms": "额外长按符号",
+    "experience.extraSymsHint": "用空格分隔，最多 8 个，每个 1–3 个字符；原有左右符号保留。",
+    "experience.extraSymsError": "额外符号最多 8 个，每个 1–3 个字符",
+    "experience.sepHint": "点「分词」可定制键面和点击动作；退格、123、中英与回车保持固定。",
+    "experience.sepReset": "恢复分词默认",
+    "experience.symbols": "符号面板",
+    "experience.numpad": "数字键盘",
+    "experience.voice": "语音输入",
+    "experience.splitHint": "开启后拆成符号与数字两个键，并自动关闭「123 单击进数字键盘」。",
+    "experience.clipPaste": "粘贴新复制内容"
+});
+Object.assign(I18N.en, {
+    "experience.disabledSplit": "Split symbols/digits keys turned off automatically.",
+    "experience.disabledFirst": "Tap 123 for numbers turned off automatically.",
+    "experience.numberFirst": "Tap 123 for numbers",
+    "experience.numberFirstHint": "Tap opens numbers; hold opens symbols. Enabling this turns off the split symbols/digits keys.",
+    "experience.inkPinyin": "Show pinyin on handwriting candidates",
+    "experience.inkPinyinHint": "Shows available pronunciations beneath each candidate, including multiple readings.",
+    "experience.clipboardTitle": "Clipboard",
+    "experience.clipboardSuggestion": "Suggest newly copied text",
+    "experience.clipboardSuggestionHint": "Offers one-tap paste on the first keyboard opening after a copy; does not repeat on reopening.",
+    "experience.clipboardMaxItems": "Maximum entries",
+    "experience.clipboardBudgetMiB": "Total text capacity",
+    "experience.clipboardBudgetHint": "Oldest entries are removed at either limit. Paste up to 100,000 characters at once.",
+    "experience.hapticAmplitude": "Vibration strength",
+    "experience.hapticDuration": "Vibration duration",
+    "experience.hapticHint": "Adjust strength and duration independently. Motors without amplitude control use duration only.",
+    "experience.cursorFeedback": "Feedback while moving the cursor",
+    "experience.cursorFeedbackHint": "Each step follows the key sound and vibration switches.",
+    "experience.clipboardClearHaptic": "Vibrate after clearing clipboard",
+    "experience.clipboardClearHapticHint": "One vibration after confirmation, when key vibration is enabled.",
+    "experience.extraSyms": "Additional hold symbols",
+    "experience.extraSymsHint": "Separate with spaces: up to 8 symbols of 1–3 characters each. The left and right symbols stay available.",
+    "experience.extraSymsError": "Use up to 8 symbols, each 1–3 characters",
+    "experience.sepHint": "Tap Split to customize its label and action. Backspace, 123, language and Enter stay fixed.",
+    "experience.sepReset": "Restore default Split key",
+    "experience.symbols": "Symbols",
+    "experience.numpad": "Number pad",
+    "experience.voice": "Voice input",
+    "experience.splitHint": "Splits symbols and numbers into two keys. Enabling this turns off Tap 123 for numbers.",
+    "experience.clipPaste": "Paste newly copied text"
+});
 // Shared concise copy for the refreshed settings.
 Object.assign(I18N.zh, {
     "voice.asr.engine.label": "识别版本",
@@ -2771,6 +2833,7 @@ function render(state) {
     renderVoice(state);
     renderAsr(state);
     renderCustom(state);
+    renderExperience(state);
     renderKeyboards(state);
     renderCustomPhrases(state);
     renderUserWords(state);
@@ -3752,15 +3815,42 @@ function renderAsr(state) {
     if (document.activeElement !== $("numItn")) $("numItn").checked = asr.itn === true;
 }
 
+const EXPERIENCE_BOOLS = ['numberFirst', 'inkPinyin', 'clipboardSuggestion', 'cursorFeedback', 'clipboardClearHaptic'];
+const EXPERIENCE_NUMBERS = ['clipboardMaxItems', 'clipboardBudgetMiB', 'hapticAmplitude', 'hapticDuration'];
+function renderExperience(state) {
+    const defaults = { clipboardMaxItems: 200, clipboardBudgetMiB: 4, hapticAmplitude: 31, hapticDuration: 18 };
+    EXPERIENCE_BOOLS.forEach(key => { $(key).checked = state[key] === undefined
+        ? ['clipboardSuggestion', 'clipboardClearHaptic'].includes(key) : state[key] === true; });
+    EXPERIENCE_NUMBERS.forEach(key => {
+        if (document.activeElement !== $(key)) $(key).value = String(state[key] ?? defaults[key]);
+        const output = $(key + 'Out');
+        if (output) output.textContent = $(key).value + (key === 'hapticAmplitude' ? '%' : ' ms');
+    });
+    $('hapticAmplitude').disabled = state.keyHapticAmplitude === false;
+}
+EXPERIENCE_BOOLS.forEach(key => $(key).addEventListener('change', () => {
+    if (key === 'numberFirst' && $(key).checked) {
+        if ($('bottomSymSplit').checked) setNote('bottomNumberModeNote', t('experience.disabledSplit'));
+        $('bottomSymSplit').checked = false;
+    }
+    call('setInputOption', key, $(key).checked ? '1' : '0');
+}));
+EXPERIENCE_NUMBERS.forEach(key => {
+    $(key).addEventListener('input', () => {
+        const output = $(key + 'Out');
+        if (output) output.textContent = $(key).value + (key === 'hapticAmplitude' ? '%' : ' ms');
+    });
+    $(key).addEventListener('change', () => call('setInputOption', key, $(key).value));
+});
+
 function renderCustom(state) {
     const custom = state.custom || {};
     $("customSummary").textContent = customSummary(custom.summary);
     const ckStatus = document.getElementById("ckStatus");
     if (ckStatus) ckStatus.textContent = customSummary(custom.summary);
-    // 开关只管符号页定制（用户裁定 2026-10-12）：关闭时首页入口卡随
-    // 之隐藏（undefined=未下发=默认显示，与 native 恒推 enabled 对齐）。
+    // #125：开关只停用符号表，设置入口保留，关闭后仍能重新开启。
     const symCard = document.getElementById("ckSymCard");
-    if (symCard) symCard.hidden = custom.enabled === false;
+    if (symCard) symCard.hidden = false;
     if (document.activeElement !== $("customEnabled")) $("customEnabled").checked = !!custom.enabled;
     if (document.activeElement !== $("customJson") && !$(`customJson`).value && !ckDirty) {
         $("customJson").value = custom.json || "";
@@ -4982,7 +5072,13 @@ $("pairedSymbols").addEventListener("change", event => call("setPairedSymbols", 
 $("btnOpenPairs").addEventListener("click", () => showPage("pairs"));
 $("cnEnComposingGuard").addEventListener("change", event => call("setCnEnComposingGuard", event.target.checked));
 $("preeditScrub").addEventListener("change", event => call("setPreeditScrub", event.target.checked));
-$("bottomSymSplit").addEventListener("change", event => call("setBottomSymSplit", event.target.checked));
+$("bottomSymSplit").addEventListener("change", event => {
+    if (event.target.checked) {
+        if ($('numberFirst').checked) setNote('bottomNumberModeNote', t('experience.disabledFirst'));
+        $('numberFirst').checked = false;
+    }
+    call("setBottomSymSplit", event.target.checked);
+});
 $("voiceReadyHaptic").addEventListener("change", event => call("setVoiceReadyHaptic", event.target.checked));
 $("bubbleLinger").addEventListener("change", event => {
     call("setBubbleLinger", parseInt(event.target.value, 10) || 0);
@@ -5611,6 +5707,7 @@ const CK_PANEL_TARGETS = [
     ["edit", "voice.hold.edit"],
     ["control", "voice.hold.control"],
     ["custom", "voice.hold.custom"],
+    ["symbols", "experience.symbols"], ["numpad", "experience.numpad"], ["voice", "experience.voice"],
 ];
 const CK_PANEL_RE = new RegExp("^\\[panel:(" +
     CK_PANEL_TARGETS.map(([value]) => value).join("|") + ")\\]$");
@@ -6612,6 +6709,16 @@ function openLangKeyEditor(lay, key) {
         t("ck.lang.editTitle").replace("{0}", key === "." ? "，" : key.toUpperCase());
 }
 
+function openSepKeyEditor(lay) {
+    const cell = (ckLangKeys[lay] || {})["'"] || { t: t('ck.lang.shiftKey'), tap: "'" };
+    ckEditorTarget = 'cell'; ckSel = { isNew: false, separator: lay };
+    ckDraft = { t: cell.t, note: '', color: '', span: 0,
+        mods: new Set(['ctrl']), single: 'esc', comboKey: 's', panel: 'numpad', ...ckTapParse(cell.tap) };
+    ckBuildForm(); ckOpenModal(false);
+    $('ckModalTitle').textContent = t('ck.lang.shiftKey');
+
+}
+
 /** #118/#119 T9 键编辑器：2-9 键左右长按符号两个输入框（预填当前值，
  *  必填 ≤3 字）+ 全键的上滑/下滑槽；1 键没有字母组/长按弹层，改开放
  *  单击槽（默认=符号行）。槽复用语言键盘键的小节组件（#119）。 */
@@ -6622,6 +6729,7 @@ function openT9KeyEditor(key) {
     ckDraft = {
         langLay: "t9", langKey: key,
         syms: Array.isArray(cell.syms) && cell.syms.length === 2 ? cell.syms.slice() : null,
+        extraSyms: Array.isArray(cell.extraSyms) ? cell.extraSyms.join(" ") : "",
         tap: ckLangSlotParse(cell.tap),
         up: ckLangSlotParse(cell.up), down: ckLangSlotParse(cell.down),
         t: "", text: "", single: "esc", comboKey: "s",
@@ -6646,6 +6754,7 @@ function ckBuildT9KeyForm(body, d) {
     } else {
         const def = LANG_KB.t9.keySymbols[d.langKey] || ["", ""];
         const cur = d.syms && d.syms.length === 2 ? d.syms : def;
+        d.syms = cur.slice();
         const wrap = document.createElement("div");
         wrap.className = "ck-t9-form";
         for (const [idx, labelKey] of [[0, "ck.lang.t9SymL"], [1, "ck.lang.t9SymR"]]) {
@@ -6669,6 +6778,13 @@ function ckBuildT9KeyForm(body, d) {
             wrap.append(field);
         }
         body.append(wrap);
+        const extra = document.createElement('input');
+        extra.id = 'ckT9ExtraSyms'; extra.type = 'text'; extra.value = d.extraSyms || '';
+        extra.placeholder = t('experience.extraSymsHint');
+        extra.addEventListener('input', () => { d.extraSyms = extra.value; });
+        body.append(ckField(t('experience.extraSyms'), extra));
+        const extraHint = document.createElement('p'); extraHint.className = 'hint';
+        extraHint.textContent = t('experience.extraSymsHint'); body.append(extraHint);
     }
     const slots = d.langKey === "1"
         ? [["tap", "ck.lang.slotTap"], ["up", "ck.lang.slotUp"], ["down", "ck.lang.slotDown"]]
@@ -6841,6 +6957,17 @@ function ckBuildForm() {
     body.append(holder);
     ckBuildAction(holder);
 
+    if (ckSel && ckSel.separator) {
+        const separatorLay = ckSel.separator;
+        const reset = document.createElement('button'); reset.type = 'button'; reset.className = 'btn';
+        reset.textContent = t('experience.sepReset');
+        reset.addEventListener('click', () => {
+            delete (ckLangKeys[separatorLay] || {})["'"];
+            ckCloseModal(); renderLangKb(separatorLay); ckMarkDirty(true);
+        });
+        body.append(reset);
+        return;
+    }
     // 颜色：默认 / 自定义（自定义才展开 hue 滑块行）。cell.color 记
     // "h<度数>"（0-359）渲染按 hsl 算；旧色板名兼容读。
     if (ckEditorTarget !== "cell") {
@@ -7146,6 +7273,11 @@ $("ckApply").addEventListener("click", () => {
                 return setNote("ckEditNote", t("ck.err.t9Syms"));
             }
             cell.syms = [l, r];
+            const extra = (d.extraSyms || '').trim().split(/\s+/).filter(Boolean);
+            if (extra.length > 8 || extra.some(v => [...v].length > 3)) {
+                return setNote('ckEditNote', t('experience.extraSymsError'));
+            }
+            if (extra.length) cell.extraSyms = extra;
         }
         const slots = d.langKey === "1" ? ["tap", "up", "down"] : ["up", "down"];
         const slotErr = ckValidateLangSlots(d, slots);
@@ -7237,6 +7369,12 @@ $("ckApply").addEventListener("click", () => {
         renderLangKb(lay);
         refreshLangCounts();
         ckMarkDirty(true);
+        return;
+    }
+    if (ckSel && ckSel.separator) {
+        const lay = ckSel.separator;
+        (ckLangKeys[lay] = ckLangKeys[lay] || {})["'"] = { t: d.t.trim(), tap };
+        ckCloseModal(); renderLangKb(lay); refreshLangCounts(); ckMarkDirty(true);
         return;
     }
     const cell = { t: d.t.trim(), tap, note: d.note || "" };
@@ -7338,7 +7476,7 @@ function renderLangKb(lay) {
         return;
     }
     if (hintEl) hintEl.textContent = t("ck.lang.hint1");
-    if (hint2El) hint2El.textContent = t("ck.lang.hint2");
+    if (hint2El) hint2El.textContent = t(conf.leftKey === "shift" ? "ck.lang.hint2" : "experience.sepHint");
     const rows = conf.rows.map(String);
     rows.forEach((rowKeys, idx) => {
         const rowEl = document.createElement("div");
@@ -7346,9 +7484,13 @@ function renderLangKb(lay) {
         if (idx === 2) {
             // 第三行左键复刻真实键盘（LANG_KB.leftKey）：中文键盘「分词」
             // / 非中文键盘 Shift 图标（⇧ 近似 ICONS.shift）。
-            const shift = document.createElement("span");
-            shift.className = "ck-lang-key ck-lang-key-sp ck-lang-w15";
-            shift.textContent = conf.leftKey === "shift" ? "\u21e7" : t("ck.lang.shiftKey");
+            const shift = document.createElement(conf.leftKey === 'shift' ? 'span' : 'button');
+            shift.className = "ck-lang-key ck-lang-w15" + (conf.leftKey === 'shift' ? ' ck-lang-key-sp' : '');
+            if (conf.leftKey !== 'shift') {
+                shift.type = 'button';
+                shift.addEventListener('click', () => openSepKeyEditor(lay));
+            }
+            shift.textContent = conf.leftKey === "shift" ? "\u21e7" : (table["'"]?.t || t("ck.lang.shiftKey"));
             rowEl.append(shift);
         }
         [...rowKeys].forEach(key => rowEl.append(ckLangKeyEl(lay, key, table[key])));

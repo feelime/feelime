@@ -106,11 +106,18 @@ object PanelStoreOps {
         val next = ArrayList<PanelItem>(deduped.size + 1)
         next.add(PanelItem(id, time, text))
         next.addAll(deduped)
-        while (next.size > maxItems || budgetOf(next) > textBudgetBytes) {
-            if (next.size == 1) return null
-            next.removeAt(next.size - 1)
+        return trim(next, textBudgetBytes, maxItems)
+    }
+
+    /** Drop oldest entries in linear time, preserving complete text and item identity. */
+    fun trim(items: List<PanelItem>, textBudgetBytes: Int, maxItems: Int): List<PanelItem> {
+        var end = items.size.coerceAtMost(maxItems.coerceAtLeast(0))
+        var bytes = (0 until end).sumOf { items[it].text.encodeToByteArray().size.toLong() }
+        while (end > 0 && bytes > textBudgetBytes) {
+            end -= 1
+            bytes -= items[end].text.encodeToByteArray().size
         }
-        return next
+        return items.take(end)
     }
 
     fun remove(items: List<PanelItem>, id: String): List<PanelItem> = items.filterNot { it.id == id }

@@ -102,6 +102,9 @@
         "通配符只能用一个": "Only one wildcard at a time",
         "日本語 Romaji": "Japanese",
         "常用": "Common",
+        "粘贴新复制内容": "Paste newly copied text",
+        "分词键需要键面和点击动作": "The Split key needs a label and an action",
+        "额外符号最多 8 个，每个 1–3 个字符": "Use up to 8 symbols, each 1–3 characters",
         "定制": "Custom",
         "最近": "Recent",
         "引号": "Quotes",
@@ -360,7 +363,7 @@
         });
     }
 
-    const KEYBOARD_VERSION = '3.73.132';
+    const KEYBOARD_VERSION = '3.74.0';
     const PAIR_OPEN_SYMBOLS = new Set(['(', '（', '[', '【', '{', '《', '「', '『']);
     // #39-12 收口：整屏级互斥视图注册表（单一事实源）。统计浮层、
     // 定制面板两轮同款叠层事故的根因是互关调用散装在各个 toggle 里，
@@ -386,7 +389,7 @@
      *  的表情子视图（工具栏 Emoji 按钮同款入口）、custom=符号面板定制
      *  tab（工具栏定制按钮的直达逻辑，空表引导去设置）。设置页的
      *  CK_PANEL_TARGETS 与此表同源，两侧同步改。 */
-    const PANEL_STEPS = new Set(['clipboard', 'favorites', 'kaomoji', 'edit', 'control', 'emoji', 'custom']);
+    const PANEL_STEPS = new Set(['clipboard', 'favorites', 'kaomoji', 'edit', 'control', 'emoji', 'custom', 'symbols', 'numpad', 'voice']);
 
     /** 纯符号词条判定（issue #17）：每个字符既不是字母（含汉字）也不是
      *  数字——↑✓★🐱♂ 这类 custom_phrase 符号词。用于渲染层把它们重排
@@ -1761,6 +1764,11 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             // #113 底行符号/数字分键（默认关）：开=底行左下拆【符号】+【123】
             // 两键（123 直达数字键盘）；关=存量单键（点=符号面板/长按=数字）。
             this.bottomSymSplit = false;
+            this.numberFirst = false;
+            this.inkPinyin = false;
+            this.clipSuggestion = null;
+            this.clipboardSuggestion = true;
+            this.clipboardPasteLimit = 2000;
             // #55 悬浮键盘几何（css px，画布坐标=WebView 视口）：
             // spike 首版内存态（方向无关），进悬浮时按视口给安全初值。
             this.floating = false;
@@ -2721,7 +2729,10 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                     // Sogou and Ziguang double pinyin put the ing final on
                     // the ';' key (that wide slot), so there the key IS a
                     // letter key.
-                    row.append(this.isChineseMode()
+                    const separator = (this.langKeysTable() || {})["'"];
+                    row.append(this.isChineseMode() && separator
+                        ? this.specialKey('sep', separator.t, () => this.runCustomCell(separator), 'kb-wide-1_4 kb-mod sep')
+                        : this.isChineseMode()
                         ? (this.mode === 'double-pinyin' && (dpScheme === 'sogou' || dpScheme === 'ziguang')
                             ? this.specialKey('sep', 'ing', () => this.call(() => Native.key(';', this.token)), 'kb-wide-1_4 kb-mod sep')
                             : this.specialKey('sep', t("分词"), () => this.call(() => Native.key("'", this.token)), 'kb-wide-1_4 kb-mod sep'))
@@ -2767,7 +2778,9 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                 bottom.append(this.specialKey('numpad', '123', () => this.showNumpad(),
                     'kb-special kb-bottom-num kb-unit-9'));
             } else {
-                bottom.append(this.specialKey('symbols', '123', () => this.showSymbols(), 'kb-wide-2_1 kb-special', 'numpad'));
+                bottom.append(this.specialKey('symbols', '123',
+                    () => this.numberFirst ? this.showNumpad() : this.showSymbols(),
+                    'kb-wide-2_1 kb-special', this.numberFirst ? 'symbols' : 'numpad'));
             }
             bottom.append(this.letterKey('.'));
             // 26 键空格挂 data-key 借横滑光标 scrub 通道（手势层只认
@@ -3621,7 +3634,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             }
             const candidates = Array.isArray(payload.candidates)
                 ? payload.candidates.filter(item => item && item.text)
-                    .map(item => ({ id: `ink:${item.text}`, text: item.text }))
+                    .map(item => ({ id: `ink:${item.text}`, text: item.text, pinyin: item.pinyin || '' }))
                 : [];
             // 手写候选与联想词互斥：新识别到达即让上屏后的联想词退场。
             this.assocWords = [];
@@ -3708,6 +3721,10 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             const w = T9_SYLLABLE_INDEX.w || {};
             const out = [];
             parts.forEach(part => {
+                if (/^[2-9]$/.test(part)) {
+                    out.push((LAYOUTS.t9.alts[part] || part).split('').join('/'));
+                    return;
+                }
                 let i = 0;
                 while (i < part.length) {
                     // 已选汉字（连续造词的 preedit 前缀）原样保留，读音只
@@ -4633,6 +4650,10 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                         longFired = true;
                         this.toggleModeMenu();
                     }, this.holdMs);
+                } else if (button.dataset.lp === 'symbols') {
+                    holdTimer = setTimeout(() => {
+                        if (!this.swiping) { longFired = true; this.showSymbols(); }
+                    }, this.holdMs);
                 } else if (button.dataset.lp === 'numpad') {
                     // Long-press 123 opens the nine-pad; the plain tap
                     // still opens the symbol layer (fired on touchend).
@@ -5406,7 +5427,14 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                 { char: syms[1], literal: true },
                 ...letters.map(ch => ({ char: ch.toUpperCase(), literal: true })),
             ].filter(cell => cell.char);
-            this.openT9Popup(button, cells, { grid: true, press });
+            const extra = (this.t9LangKeyCell(key) || {}).extraSyms || [];
+            const groups = [letters.map(char => ({ char, literal: true })),
+                [{ char: syms[0], literal: true }, { char: key, literal: true }, { char: syms[1], literal: true }]];
+            for (let i = 0; i < extra.length; i += 4) {
+                groups.push(extra.slice(i, i + 4).map(char => ({ char, literal: true })));
+            }
+            groups.push(letters.map(char => ({ char: char.toUpperCase(), literal: true })));
+            this.openT9Popup(button, cells, { grid: true, groups, press });
         }
 
         /** 笔画长按（issue #18，用户定稿 2026-09-19）：与 T9 同款三排——
@@ -5449,7 +5477,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             const inner = document.getElementById('keyPopupInner');
             inner.classList.add(opts.grid ? 't9-grid3' : 't9-row');
             inner.replaceChildren();
-            const defs = cells.map(cell => (typeof cell === 'object' ? cell : { char: cell }));
+            const defs = (opts.groups ? opts.groups.flat() : cells).map(cell => (typeof cell === 'object' ? cell : { char: cell }));
             const makeItem = def => {
                 const item = document.createElement('div');
                 item.className = 'kp-item';
@@ -5463,7 +5491,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                 // 三行各占一行容器：行内居中（符号行 3 格窄于字母行也能
                 // 对齐中轴），最近中心选格只认 cx/cy，DOM 层级无关。
                 const per = (defs.length - 3) / 2;
-                [defs.slice(0, per), defs.slice(per, per + 3), defs.slice(per + 3)]
+                (opts.groups || [defs.slice(0, per), defs.slice(per, per + 3), defs.slice(per + 3)])
                     .forEach(group => {
                         const row = document.createElement('div');
                         row.className = 'kp-row';
@@ -5500,7 +5528,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                 const mid = (items[0].cx + items[1].cx) / 2;
                 selected = opts.initialX < mid ? items[0] : items[1];
             } else if (opts.grid || opts.middle) {
-                selected = items[Math.floor(items.length / 2)];
+                selected = items.find(cell => cell.char === button.dataset.key) || items[Math.floor(items.length / 2)];
             } else {
                 selected = items[0];
             }
@@ -5623,7 +5651,11 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             if (key === '.' && !this.chineseSymMode()) {
                 anchor = this.altCandidates(key)[0] || upper;
             }
-            const selected = cells.find(cell => cell.char === anchor) || cells[0];
+            const rowKeys = [...button.parentElement.children].filter(el => el.classList && el.classList.contains('kb-key'));
+            const edge = /^\p{L}$/u.test(key)
+                ? (rowKeys[0] === button ? cells[0]
+                    : rowKeys[rowKeys.length - 1] === button ? cells[cells.length - 1] : null) : null;
+            const selected = edge || cells.find(cell => cell.char === anchor) || cells[0];
             selected.item.classList.add('sel');
             this.popup = { key, cells, selected, cancelled: false,
                 openedAt: Date.now() }; // 长按浮层取证：见另一赋值点注释
@@ -6063,6 +6095,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
          * there. Closes every panel/layer and returns to the letters (the
          * active MODE is untouched - renderMode would also drop it). */
         resetToHome() {
+            this.clipSuggestion = null;
             // 回主视图 = 上一个输入会话的触摸账本/浮层全部作废
             // （onStartInputView 非 restarting 路径也走这里；键盘收起
             // 期间丢掉的 end 不能让浮层跨会话存活——codex 复发分析 4.5）。
@@ -6777,6 +6810,18 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                     if ([...key].length !== 1) {
                         return { ok: false, error: t("langKeys.{0} 的键名必须是单字符：{1}", lay, key) };
                     }
+                    if (key === "'" && (lay === 'pinyin' || lay === 'dp')) {
+                        const cell = table[key];
+                        if (!cell || typeof cell.t !== 'string' || !cell.t.trim() || [...cell.t.trim()].length > 12 ||
+                            typeof cell.tap !== 'string' || !cell.tap || [...cell.tap].length > CUSTOM_LIMITS.tapChars) {
+                            return { ok: false, error: t('分词键需要键面和点击动作') };
+                        }
+                        const parsed = this.parseTapDsl(cell.tap);
+                        if (parsed.error) return { ok: false, error: parsed.error };
+                        cleanTable[key] = { t: cell.t.trim(), tap: cell.tap };
+                        any = true;
+                        continue;
+                    }
                     // #118/#119：T9 布局接受 1-9 键。可定制面：
                     //   syms  仅 2-9（1 键没有字母组/长按弹层，无左右符号）
                     //   tap   仅 1（其余键单击=通配数字，是打字主通道）
@@ -6796,6 +6841,13 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                             return { ok: false, error: t("langKeys.t9.{0} 不支持 alt 字段", key) };
                         }
                         const clean = {};
+                        if (cell.extraSyms != null) {
+                            if (key === '1' || !Array.isArray(cell.extraSyms) || cell.extraSyms.length > 8 ||
+                                cell.extraSyms.some(v => typeof v !== 'string' || !v || [...v].length > 3)) {
+                                return { ok: false, error: t('额外符号最多 8 个，每个 1–3 个字符') };
+                            }
+                            clean.extraSyms = cell.extraSyms.slice();
+                        }
                         if (cell.syms != null) {
                             if (key === '1') {
                                 return { ok: false, error: t("langKeys.t9.1 不支持 syms（1 键没有长按弹层）") };
@@ -6971,7 +7023,10 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
         /** #50 面板动作分发（唯一入口）：长按空格动作与定制按键
          *  [panel:x] 步骤共用。一次性打开，无收尾语义。 */
         runPanelStep(target) {
-            if (target === 'clipboard') this.openPanel('clipboard');
+            if (target === 'symbols') this.showSymbols();
+            else if (target === 'numpad') this.showNumpad();
+            else if (target === 'voice') this.toggleVoice();
+            else if (target === 'clipboard') this.openPanel('clipboard');
             else if (target === 'favorites') this.openPanel('favorites');
             else if (target === 'edit') this.toggleEditPanel();
             else if (target === 'control') this.setControlView(true);
@@ -11342,6 +11397,25 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             return out;
         }
 
+        appendClipboardSuggestion(bar, state) {
+            if (state.composing || this.voiceState !== 'idle' || !this.clipboardSuggestion ||
+                !this.clipSuggestion || this.panelOpen ||
+                (this.mode === 'handwriting' && this.inkStrokes.length) ||
+                [...this.clipSuggestion.text].length > this.clipboardPasteLimit) return false;
+            const item = this.clipSuggestion;
+            const button = document.createElement('button');
+            button.id = 'clipboardSuggestion'; button.className = 'candidate clipboard-suggestion';
+            button.textContent = [...item.text].slice(0, 60).join('');
+            button.setAttribute('aria-label', t('粘贴新复制内容'));
+            button.addEventListener('mousedown', event => event.preventDefault());
+            button.addEventListener('click', () => {
+                this.call(() => Native.pasteText(item.text, this.token));
+                this.clipSuggestion = null; this.renderCandidates(this.lastEngineState || {});
+            });
+            bar.append(button);
+            return true;
+        }
+
         renderCandidates(state) {
             // Variant replay bursts intermediate events: freeze the bar like
             // the grid (the replay's target echo repaints it).
@@ -11366,6 +11440,12 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                     button.className = candidate.assoc ? 'candidate assoc'
                         : (index === 0 ? 'candidate first' : 'candidate');
                     button.textContent = candidate.text;
+                    if (this.inkPinyin && candidate.pinyin) {
+                        button.classList.add('ink-with-pinyin');
+                        const reading = document.createElement('small');
+                        reading.className = 'ink-pinyin'; reading.textContent = candidate.pinyin;
+                        button.append(reading);
+                    }
                     button.addEventListener('click', () => (candidate.assoc
                         ? this.commitAssocWord(candidate.text)
                         : this.commitInkCandidate(candidate)));
@@ -11374,6 +11454,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                     button.addEventListener('mousedown', event => event.preventDefault());
                     inkBar.append(button);
                 });
+                if (!ink.length && !this.assocWords.length) this.appendClipboardSuggestion(inkBar, state);
                 inkBar.scrollLeft = inkHeld;
                 // 互斥态（整行替换工具栏）跟候选走，每次重渲染都对账。
                 this.applyInkBarChrome();
@@ -11425,6 +11506,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                 bar.scrollLeft = held;
                 return;
             }
+            if (!ordered.length && this.appendClipboardSuggestion(bar, state)) return;
             // The bar renders the WHOLE accumulated pool (same pool
             // the expanded grid scrolls) - native paging must not cap it at
             // one page, and swiping the bar reveals the rest. The first pool
@@ -11838,7 +11920,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                 const row = document.createElement(this.panelTab === 'favorites' ? 'div' : 'button');
                 row.className = 'panel-item';
                 row.dataset.itemId = item.id;
-                const tooLong = [...item.text].length > MAX_COMMIT_CODE_POINTS;
+                const tooLong = [...item.text].length > (this.panelTab === 'clipboard' ? this.clipboardPasteLimit : MAX_COMMIT_CODE_POINTS);
                 if (tooLong) row.classList.add('disabled');
 
                 const commit = () => {
@@ -12453,10 +12535,15 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
         }
 
         onClipboard(payload) {
+            if (Object.prototype.hasOwnProperty.call(payload, 'suggestion')) {
+                this.clipSuggestion = payload.suggestion;
+            }
             this.clipboardItems = (payload.items || []).map(item => ({
                 id: String(item.id), text: String(item.text), time: Number(item.time) || 0,
             }));
+            if (this.clipSuggestion && !this.clipboardItems.some(item => item.id === this.clipSuggestion.id)) this.clipSuggestion = null;
             if (this.panelOpen && this.panelTab === 'clipboard') this.renderPanel();
+            else this.renderCandidates(this.lastEngineState || {});
         }
 
         /** 导入备份后原生把 localStorage 级设置推回来（userdata.md §1.4）。
@@ -12668,6 +12755,12 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                 this.bottomSymSplit = payload.bottomSymSplit;
                 this.rerenderLangKeys();
             }
+            if (typeof payload.numberFirst === 'boolean' && payload.numberFirst !== this.numberFirst) {
+                this.numberFirst = payload.numberFirst; this.rerenderLangKeys();
+            }
+            if (typeof payload.inkPinyin === 'boolean') this.inkPinyin = payload.inkPinyin;
+            if (typeof payload.clipboardSuggestion === 'boolean') this.clipboardSuggestion = payload.clipboardSuggestion;
+            if (Number.isInteger(payload.clipboardPasteLimit)) this.clipboardPasteLimit = payload.clipboardPasteLimit;
             const lingerMs = Number(payload.bubbleLinger);
             if (lingerMs >= 0) this.bubbleLinger = lingerMs;
             // 旧 APK 不带 toastMs 时不覆盖默认值（同 keyBubble/preeditScrub 守卫）。

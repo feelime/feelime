@@ -536,8 +536,9 @@
           <option value="2" data-i18n="input.ink.slow">慢（约 1200 毫秒）</option>
         </select>
       </div>
-    </section>
+<label class="row switch-row" for="inkPinyin"><span class="row-label"><span data-i18n="experience.inkPinyin">手写候选显示拼音</span><small data-i18n="experience.inkPinyinHint">候选下方显示读音，多音字并列显示，帮助认识不会读的字。</small></span><input type="checkbox" id="inkPinyin" class="toggle"></label>    </section>
 
+    <section class="card" id="sec-clipboard"><div class="section-heading"><h2 data-i18n="experience.clipboardTitle">剪贴板</h2></div><label class="row switch-row" for="clipboardSuggestion"><span class="row-label"><span data-i18n="experience.clipboardSuggestion">顶栏显示新复制内容</span><small data-i18n="experience.clipboardSuggestionHint">复制后第一次唤起键盘可一键粘贴，再次唤起不重复提示。</small></span><input type="checkbox" id="clipboardSuggestion" class="toggle"></label><label class="row" for="clipboardMaxItems"><span class="row-label" data-i18n="experience.clipboardMaxItems">最多保留条数</span><select id="clipboardMaxItems"><option value="50">50</option><option value="200">200</option><option value="500">500</option><option value="1000">1000</option><option value="2000">2000</option></select></label><label class="row" for="clipboardBudgetMiB"><span class="row-label" data-i18n="experience.clipboardBudgetMiB">总文本容量</span><select id="clipboardBudgetMiB"><option value="1">1 MiB</option><option value="4">4 MiB</option><option value="8">8 MiB</option><option value="16">16 MiB</option></select></label><p class="hint" data-i18n="experience.clipboardBudgetHint">达到条数或总容量上限时，删除最旧记录；单次可完整粘贴最多 10 万字符。</p></section>
     <section class="card" id="sec-feel" aria-labelledby="feelTitle">
       <details class="setting-group"><summary class="settings-disclosure"><div class="section-heading"><h2 id="feelTitle" data-i18n="input.feel.title">键盘手感</h2><span class="eyebrow" data-i18n="input.feel.badge">微调</span></div><svg class="settings-chevron" viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg></summary>
       <!-- 字母键盘布局（#36 全局化）：拼音/双拼/英文共用的形态参数，
@@ -672,7 +673,7 @@
           <small data-i18n="input.feel.bottomSymSplitHint">开启后键盘底行左下的【123】拆成【符号】和【123】两个键：符号进符号面板，123 直接进数字键盘。默认关闭，关闭时点 123 进符号面板、长按进数字键盘（#113）。</small>
         </span>
         <input type="checkbox" id="bottomSymSplit" data-keywords="底行 符号 数字 123 九宫格 分键 拆分 numpad symbols split bottom" class="toggle">
-      </label>
+      </label><label class="row switch-row" for="numberFirst"><span class="row-label"><span data-i18n="experience.numberFirst">123 单击进数字键盘</span><small data-i18n="experience.numberFirstHint">单击打开数字键盘，长按打开符号。开启会自动关闭「底行符号/数字分键」。</small></span><input type="checkbox" id="numberFirst" class="toggle"></label><p id="bottomNumberModeNote" class="hint block" role="status" aria-live="polite"></p>
 
       <div class="row language-row">
         <span class="row-label">
@@ -738,7 +739,7 @@
         <input type="checkbox" id="keyHaptic" class="toggle">
       </label>
       <!-- #39-14 振动强度：有幅度马达走振幅档，无幅度机型按时长近似。 -->
-      <div class="row language-row" id="keyHapticStrengthRow">
+      <div class="row language-row" id="keyHapticStrengthRow" hidden>
         <span class="row-label">
           <span data-i18n="input.feel.keyHapticStrength">振动强度</span>
           <small id="keyHapticStrengthHint" data-i18n="input.feel.keyHapticStrengthHint">本机马达不支持强弱调节时按轻重的时长近似。</small>
@@ -749,7 +750,7 @@
           <option value="2" data-i18n="input.feel.hapticStrong">强</option>
         </select>
       </div>
-      <p id="feelNote" class="hint block"></p>
+<label class="row" for="hapticAmplitude"><span class="row-label" data-i18n="experience.hapticAmplitude">振动强度</span><span class="range-group"><output id="hapticAmplitudeOut" class="range-out">31%</output><input id="hapticAmplitude" type="range" class="slider" min="1" max="100" value="31"></span></label><label class="row" for="hapticDuration"><span class="row-label" data-i18n="experience.hapticDuration">振动时长</span><span class="range-group"><output id="hapticDurationOut" class="range-out">18 ms</output><input id="hapticDuration" type="range" class="slider" min="1" max="60" value="18"></span></label><p class="hint" data-i18n="experience.hapticHint">可分别调节强弱和长短；马达不支持强度调节时，仅时长生效。</p><label class="row switch-row" for="cursorFeedback"><span class="row-label"><span data-i18n="experience.cursorFeedback">移动光标时反馈</span><small data-i18n="experience.cursorFeedbackHint">每移动一步发出声音或振动，遵循按键声音和按键振动开关。</small></span><input type="checkbox" id="cursorFeedback" class="toggle"></label><label class="row switch-row" for="clipboardClearHaptic"><span class="row-label"><span data-i18n="experience.clipboardClearHaptic">清空剪贴板后振动</span><small data-i18n="experience.clipboardClearHapticHint">确认清空后反馈一次，需要开启按键振动。</small></span><input type="checkbox" id="clipboardClearHaptic" class="toggle"></label>      <p id="feelNote" class="hint block"></p>
     </details>
     </section>
 

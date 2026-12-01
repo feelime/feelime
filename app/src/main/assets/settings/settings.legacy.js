@@ -1025,7 +1025,7 @@ const I18N = {
     "input.feel.preeditScrub": "\u7A7A\u683C\u6A2A\u6ED1\u79FB\u52A8\u62FC\u97F3\u5149\u6807",
     "input.feel.preeditScrubHint": "\u8F93\u5165\u62FC\u97F3\u65F6\u5DE6\u53F3\u6ED1\u52A8\u7A7A\u683C\u952E\uFF0C\u79FB\u52A8\u62FC\u97F3\u4E32\u5185\u7684\u5149\u6807\u65B9\u4FBF\u4FEE\u6539\u9519\u5B57\uFF1B\u6CA1\u6709\u8F93\u5165\u65F6\u4ECD\u79FB\u52A8\u6B63\u6587\u5149\u6807\u3002\u9ED8\u8BA4\u5F00\u542F\uFF0C\u4E0D\u9700\u8981\u53EF\u5728\u672C\u884C\u5173\u6389\u3002\u76EE\u524D\u652F\u6301\u5168\u62FC\u4E0E\u53CC\u62FC\uFF08#103\uFF09\u3002",
     "input.feel.bottomSymSplit": "\u5E95\u884C\u7B26\u53F7/\u6570\u5B57\u5206\u952E",
-    "input.feel.bottomSymSplitHint": "\u5F00\u542F\u540E\u952E\u76D8\u5E95\u884C\u5DE6\u4E0B\u7684\u3010123\u3011\u62C6\u6210\u3010\u7B26\u53F7\u3011\u548C\u3010123\u3011\u4E24\u4E2A\u952E\uFF1A\u7B26\u53F7\u8FDB\u7B26\u53F7\u9762\u677F\uFF0C123 \u76F4\u63A5\u8FDB\u6570\u5B57\u952E\u76D8\u3002\u9ED8\u8BA4\u5173\u95ED\uFF0C\u5173\u95ED\u65F6\u70B9 123 \u8FDB\u7B26\u53F7\u9762\u677F\u3001\u957F\u6309\u8FDB\u6570\u5B57\u952E\u76D8\uFF08#113\uFF09\u3002",
+    "input.feel.bottomSymSplitHint": "\u5F00\u542F\u540E\u62C6\u6210\u7B26\u53F7\u4E0E\u6570\u5B57\u4E24\u4E2A\u952E\uFF0C\u5E76\u81EA\u52A8\u5173\u95ED\u300C123 \u5355\u51FB\u8FDB\u6570\u5B57\u952E\u76D8\u300D\u3002",
     "voice.readyHaptic": "\u8BED\u97F3\u5C31\u7EEA\u9707\u52A8",
     "voice.readyHapticHint": "\u8BED\u97F3\u6A21\u578B\u52A0\u8F7D\u5B8C\u6210\u3001\u5F00\u59CB\u8046\u542C\u65F6\u9707\u52A8\u63D0\u793A\u4E00\u4E0B\uFF1B\u6A21\u578B\u5DF2\u5C31\u7EEA\u7684\u518D\u6B21\u8FDB\u5165\u4E0D\u9707\uFF08\u9ED8\u8BA4\u5173\u95ED\uFF09\u3002",
     "input.feel.keyBubbleHint": "\u6309\u4E0B\u6309\u952E\u65F6\u5728\u952E\u5E3D\u4E0A\u65B9\u653E\u5927\u663E\u793A\u6240\u6309\u7684\u5B57\u7B26\uFF0C\u65B9\u4FBF\u786E\u8BA4\u6709\u6CA1\u6709\u6309\u9519\uFF08\u9ED8\u8BA4\u5173\u95ED\uFF09\u3002",
@@ -1921,7 +1921,7 @@ const I18N = {
     "input.feel.preeditScrub": "Space swipe moves pinyin caret",
     "input.feel.preeditScrubHint": "While composing, swipe the space key sideways to move the caret inside the pinyin string for quick edits; with no composition it still moves the text caret. On by default; turn it off from this row. Pinyin & double-pinyin only for now (#103).",
     "input.feel.bottomSymSplit": "Split bottom symbols/digits key",
-    "input.feel.bottomSymSplitHint": "Splits the bottom-left [123] key into [Symbols] and [123]: symbols opens the symbol panel, 123 goes straight to the number pad. Off by default; when off, tapping 123 opens symbols and long-press opens the number pad (#113).",
+    "input.feel.bottomSymSplitHint": "Splits symbols and numbers into two keys. Enabling this turns off Tap 123 for numbers.",
     "voice.readyHaptic": "Vibrate when voice is ready",
     "voice.readyHapticHint": "A short buzz once the speech model finishes loading and listening starts; re-entering with the model already loaded does not buzz (off by default).",
     "input.feel.keyBubbleHint": "Enlarge the pressed character above the keycap while held, so mis-presses are obvious (off by default).",
@@ -2071,6 +2071,68 @@ Object.assign(I18N.en, {
   "ck.common.deleteRowConfirm": "Delete row {n} and its {count} keys?",
   "ck.common.addRow": "+ Add row",
   "ck.common.limit": "Up to 12 rows and 240 keys"
+});
+Object.assign(I18N.zh, {
+  "experience.disabledSplit": "\u5DF2\u81EA\u52A8\u5173\u95ED\u300C\u5E95\u884C\u7B26\u53F7/\u6570\u5B57\u5206\u952E\u300D\u3002",
+  "experience.disabledFirst": "\u5DF2\u81EA\u52A8\u5173\u95ED\u300C123 \u5355\u51FB\u8FDB\u6570\u5B57\u952E\u76D8\u300D\u3002",
+  "experience.numberFirst": "123 \u5355\u51FB\u8FDB\u6570\u5B57\u952E\u76D8",
+  "experience.numberFirstHint": "\u5355\u51FB\u6253\u5F00\u6570\u5B57\u952E\u76D8\uFF0C\u957F\u6309\u6253\u5F00\u7B26\u53F7\u3002\u5F00\u542F\u4F1A\u81EA\u52A8\u5173\u95ED\u300C\u5E95\u884C\u7B26\u53F7/\u6570\u5B57\u5206\u952E\u300D\u3002",
+  "experience.inkPinyin": "\u624B\u5199\u5019\u9009\u663E\u793A\u62FC\u97F3",
+  "experience.inkPinyinHint": "\u5019\u9009\u4E0B\u65B9\u663E\u793A\u8BFB\u97F3\uFF0C\u591A\u97F3\u5B57\u5E76\u5217\u663E\u793A\uFF0C\u5E2E\u52A9\u8BA4\u8BC6\u4E0D\u4F1A\u8BFB\u7684\u5B57\u3002",
+  "experience.clipboardTitle": "\u526A\u8D34\u677F",
+  "experience.clipboardSuggestion": "\u9876\u680F\u663E\u793A\u65B0\u590D\u5236\u5185\u5BB9",
+  "experience.clipboardSuggestionHint": "\u590D\u5236\u540E\u7B2C\u4E00\u6B21\u5524\u8D77\u952E\u76D8\u53EF\u4E00\u952E\u7C98\u8D34\uFF0C\u518D\u6B21\u5524\u8D77\u4E0D\u91CD\u590D\u63D0\u793A\u3002",
+  "experience.clipboardMaxItems": "\u6700\u591A\u4FDD\u7559\u6761\u6570",
+  "experience.clipboardBudgetMiB": "\u603B\u6587\u672C\u5BB9\u91CF",
+  "experience.clipboardBudgetHint": "\u8FBE\u5230\u6761\u6570\u6216\u603B\u5BB9\u91CF\u4E0A\u9650\u65F6\uFF0C\u5220\u9664\u6700\u65E7\u8BB0\u5F55\uFF1B\u5355\u6B21\u53EF\u5B8C\u6574\u7C98\u8D34\u6700\u591A 10 \u4E07\u5B57\u7B26\u3002",
+  "experience.hapticAmplitude": "\u632F\u52A8\u5F3A\u5EA6",
+  "experience.hapticDuration": "\u632F\u52A8\u65F6\u957F",
+  "experience.hapticHint": "\u53EF\u5206\u522B\u8C03\u8282\u5F3A\u5F31\u548C\u957F\u77ED\uFF1B\u9A6C\u8FBE\u4E0D\u652F\u6301\u5F3A\u5EA6\u8C03\u8282\u65F6\uFF0C\u4EC5\u65F6\u957F\u751F\u6548\u3002",
+  "experience.cursorFeedback": "\u79FB\u52A8\u5149\u6807\u65F6\u53CD\u9988",
+  "experience.cursorFeedbackHint": "\u6BCF\u79FB\u52A8\u4E00\u6B65\u53D1\u51FA\u58F0\u97F3\u6216\u632F\u52A8\uFF0C\u9075\u5FAA\u6309\u952E\u58F0\u97F3\u548C\u6309\u952E\u632F\u52A8\u5F00\u5173\u3002",
+  "experience.clipboardClearHaptic": "\u6E05\u7A7A\u526A\u8D34\u677F\u540E\u632F\u52A8",
+  "experience.clipboardClearHapticHint": "\u786E\u8BA4\u6E05\u7A7A\u540E\u53CD\u9988\u4E00\u6B21\uFF0C\u9700\u8981\u5F00\u542F\u6309\u952E\u632F\u52A8\u3002",
+  "experience.extraSyms": "\u989D\u5916\u957F\u6309\u7B26\u53F7",
+  "experience.extraSymsHint": "\u7528\u7A7A\u683C\u5206\u9694\uFF0C\u6700\u591A 8 \u4E2A\uFF0C\u6BCF\u4E2A 1\u20133 \u4E2A\u5B57\u7B26\uFF1B\u539F\u6709\u5DE6\u53F3\u7B26\u53F7\u4FDD\u7559\u3002",
+  "experience.extraSymsError": "\u989D\u5916\u7B26\u53F7\u6700\u591A 8 \u4E2A\uFF0C\u6BCF\u4E2A 1\u20133 \u4E2A\u5B57\u7B26",
+  "experience.sepHint": "\u70B9\u300C\u5206\u8BCD\u300D\u53EF\u5B9A\u5236\u952E\u9762\u548C\u70B9\u51FB\u52A8\u4F5C\uFF1B\u9000\u683C\u3001123\u3001\u4E2D\u82F1\u4E0E\u56DE\u8F66\u4FDD\u6301\u56FA\u5B9A\u3002",
+  "experience.sepReset": "\u6062\u590D\u5206\u8BCD\u9ED8\u8BA4",
+  "experience.symbols": "\u7B26\u53F7\u9762\u677F",
+  "experience.numpad": "\u6570\u5B57\u952E\u76D8",
+  "experience.voice": "\u8BED\u97F3\u8F93\u5165",
+  "experience.splitHint": "\u5F00\u542F\u540E\u62C6\u6210\u7B26\u53F7\u4E0E\u6570\u5B57\u4E24\u4E2A\u952E\uFF0C\u5E76\u81EA\u52A8\u5173\u95ED\u300C123 \u5355\u51FB\u8FDB\u6570\u5B57\u952E\u76D8\u300D\u3002",
+  "experience.clipPaste": "\u7C98\u8D34\u65B0\u590D\u5236\u5185\u5BB9"
+});
+Object.assign(I18N.en, {
+  "experience.disabledSplit": "Split symbols/digits keys turned off automatically.",
+  "experience.disabledFirst": "Tap 123 for numbers turned off automatically.",
+  "experience.numberFirst": "Tap 123 for numbers",
+  "experience.numberFirstHint": "Tap opens numbers; hold opens symbols. Enabling this turns off the split symbols/digits keys.",
+  "experience.inkPinyin": "Show pinyin on handwriting candidates",
+  "experience.inkPinyinHint": "Shows available pronunciations beneath each candidate, including multiple readings.",
+  "experience.clipboardTitle": "Clipboard",
+  "experience.clipboardSuggestion": "Suggest newly copied text",
+  "experience.clipboardSuggestionHint": "Offers one-tap paste on the first keyboard opening after a copy; does not repeat on reopening.",
+  "experience.clipboardMaxItems": "Maximum entries",
+  "experience.clipboardBudgetMiB": "Total text capacity",
+  "experience.clipboardBudgetHint": "Oldest entries are removed at either limit. Paste up to 100,000 characters at once.",
+  "experience.hapticAmplitude": "Vibration strength",
+  "experience.hapticDuration": "Vibration duration",
+  "experience.hapticHint": "Adjust strength and duration independently. Motors without amplitude control use duration only.",
+  "experience.cursorFeedback": "Feedback while moving the cursor",
+  "experience.cursorFeedbackHint": "Each step follows the key sound and vibration switches.",
+  "experience.clipboardClearHaptic": "Vibrate after clearing clipboard",
+  "experience.clipboardClearHapticHint": "One vibration after confirmation, when key vibration is enabled.",
+  "experience.extraSyms": "Additional hold symbols",
+  "experience.extraSymsHint": "Separate with spaces: up to 8 symbols of 1\u20133 characters each. The left and right symbols stay available.",
+  "experience.extraSymsError": "Use up to 8 symbols, each 1\u20133 characters",
+  "experience.sepHint": "Tap Split to customize its label and action. Backspace, 123, language and Enter stay fixed.",
+  "experience.sepReset": "Restore default Split key",
+  "experience.symbols": "Symbols",
+  "experience.numpad": "Number pad",
+  "experience.voice": "Voice input",
+  "experience.splitHint": "Splits symbols and numbers into two keys. Enabling this turns off Tap 123 for numbers.",
+  "experience.clipPaste": "Paste newly copied text"
 });
 Object.assign(I18N.zh, {
   "voice.asr.engine.label": "\u8BC6\u522B\u7248\u672C",
@@ -2774,6 +2836,7 @@ function render(state) {
   renderVoice(state);
   renderAsr(state);
   renderCustom(state);
+  renderExperience(state);
   renderKeyboards(state);
   renderCustomPhrases(state);
   renderUserWords(state);
@@ -3668,13 +3731,43 @@ function renderAsr(state) {
   if (document.activeElement !== $("numItn")) $("numItn").checked = asr.itn === true;
 }
 __name(renderAsr, "renderAsr");
+const EXPERIENCE_BOOLS = ["numberFirst", "inkPinyin", "clipboardSuggestion", "cursorFeedback", "clipboardClearHaptic"];
+const EXPERIENCE_NUMBERS = ["clipboardMaxItems", "clipboardBudgetMiB", "hapticAmplitude", "hapticDuration"];
+function renderExperience(state) {
+  const defaults = { clipboardMaxItems: 200, clipboardBudgetMiB: 4, hapticAmplitude: 31, hapticDuration: 18 };
+  EXPERIENCE_BOOLS.forEach((key) => {
+    $(key).checked = state[key] === void 0 ? ["clipboardSuggestion", "clipboardClearHaptic"].includes(key) : state[key] === true;
+  });
+  EXPERIENCE_NUMBERS.forEach((key) => {
+    var _a;
+    if (document.activeElement !== $(key)) $(key).value = String((_a = state[key]) != null ? _a : defaults[key]);
+    const output = $(key + "Out");
+    if (output) output.textContent = $(key).value + (key === "hapticAmplitude" ? "%" : " ms");
+  });
+  $("hapticAmplitude").disabled = state.keyHapticAmplitude === false;
+}
+__name(renderExperience, "renderExperience");
+EXPERIENCE_BOOLS.forEach((key) => $(key).addEventListener("change", () => {
+  if (key === "numberFirst" && $(key).checked) {
+    if ($("bottomSymSplit").checked) setNote("bottomNumberModeNote", t("experience.disabledSplit"));
+    $("bottomSymSplit").checked = false;
+  }
+  call("setInputOption", key, $(key).checked ? "1" : "0");
+}));
+EXPERIENCE_NUMBERS.forEach((key) => {
+  $(key).addEventListener("input", () => {
+    const output = $(key + "Out");
+    if (output) output.textContent = $(key).value + (key === "hapticAmplitude" ? "%" : " ms");
+  });
+  $(key).addEventListener("change", () => call("setInputOption", key, $(key).value));
+});
 function renderCustom(state) {
   const custom = state.custom || {};
   $("customSummary").textContent = customSummary(custom.summary);
   const ckStatus = document.getElementById("ckStatus");
   if (ckStatus) ckStatus.textContent = customSummary(custom.summary);
   const symCard = document.getElementById("ckSymCard");
-  if (symCard) symCard.hidden = custom.enabled === false;
+  if (symCard) symCard.hidden = false;
   if (document.activeElement !== $("customEnabled")) $("customEnabled").checked = !!custom.enabled;
   if (document.activeElement !== $("customJson") && !$(`customJson`).value && !ckDirty) {
     $("customJson").value = custom.json || "";
@@ -4759,7 +4852,13 @@ $("pairedSymbols").addEventListener("change", (event) => call("setPairedSymbols"
 $("btnOpenPairs").addEventListener("click", () => showPage("pairs"));
 $("cnEnComposingGuard").addEventListener("change", (event) => call("setCnEnComposingGuard", event.target.checked));
 $("preeditScrub").addEventListener("change", (event) => call("setPreeditScrub", event.target.checked));
-$("bottomSymSplit").addEventListener("change", (event) => call("setBottomSymSplit", event.target.checked));
+$("bottomSymSplit").addEventListener("change", (event) => {
+  if (event.target.checked) {
+    if ($("numberFirst").checked) setNote("bottomNumberModeNote", t("experience.disabledFirst"));
+    $("numberFirst").checked = false;
+  }
+  call("setBottomSymSplit", event.target.checked);
+});
 $("voiceReadyHaptic").addEventListener("change", (event) => call("setVoiceReadyHaptic", event.target.checked));
 $("bubbleLinger").addEventListener("change", (event) => {
   call("setBubbleLinger", parseInt(event.target.value, 10) || 0);
@@ -5365,7 +5464,10 @@ const CK_PANEL_TARGETS = [
   ["emoji", "voice.hold.emoji"],
   ["edit", "voice.hold.edit"],
   ["control", "voice.hold.control"],
-  ["custom", "voice.hold.custom"]
+  ["custom", "voice.hold.custom"],
+  ["symbols", "experience.symbols"],
+  ["numpad", "experience.numpad"],
+  ["voice", "experience.voice"]
 ];
 const CK_PANEL_RE = new RegExp("^\\[panel:(" + CK_PANEL_TARGETS.map(([value]) => value).join("|") + ")\\]$");
 const CK_COLORS = ["blue", "green", "orange", "red", "purple"];
@@ -6230,6 +6332,26 @@ function openLangKeyEditor(lay, key) {
   document.getElementById("ckModalTitle").textContent = t("ck.lang.editTitle").replace("{0}", key === "." ? "\uFF0C" : key.toUpperCase());
 }
 __name(openLangKeyEditor, "openLangKeyEditor");
+function openSepKeyEditor(lay) {
+  const cell = (ckLangKeys[lay] || {})["'"] || { t: t("ck.lang.shiftKey"), tap: "'" };
+  ckEditorTarget = "cell";
+  ckSel = { isNew: false, separator: lay };
+  ckDraft = {
+    t: cell.t,
+    note: "",
+    color: "",
+    span: 0,
+    mods: /* @__PURE__ */ new Set(["ctrl"]),
+    single: "esc",
+    comboKey: "s",
+    panel: "numpad",
+    ...ckTapParse(cell.tap)
+  };
+  ckBuildForm();
+  ckOpenModal(false);
+  $("ckModalTitle").textContent = t("ck.lang.shiftKey");
+}
+__name(openSepKeyEditor, "openSepKeyEditor");
 function openT9KeyEditor(key) {
   ckEditorTarget = "t9key";
   ckSel = null;
@@ -6238,6 +6360,7 @@ function openT9KeyEditor(key) {
     langLay: "t9",
     langKey: key,
     syms: Array.isArray(cell.syms) && cell.syms.length === 2 ? cell.syms.slice() : null,
+    extraSyms: Array.isArray(cell.extraSyms) ? cell.extraSyms.join(" ") : "",
     tap: ckLangSlotParse(cell.tap),
     up: ckLangSlotParse(cell.up),
     down: ckLangSlotParse(cell.down),
@@ -6268,6 +6391,7 @@ function ckBuildT9KeyForm(body, d) {
   } else {
     const def = LANG_KB.t9.keySymbols[d.langKey] || ["", ""];
     const cur = d.syms && d.syms.length === 2 ? d.syms : def;
+    d.syms = cur.slice();
     const wrap = document.createElement("div");
     wrap.className = "ck-t9-form";
     for (const [idx, labelKey] of [[0, "ck.lang.t9SymL"], [1, "ck.lang.t9SymR"]]) {
@@ -6290,6 +6414,19 @@ function ckBuildT9KeyForm(body, d) {
       wrap.append(field);
     }
     body.append(wrap);
+    const extra = document.createElement("input");
+    extra.id = "ckT9ExtraSyms";
+    extra.type = "text";
+    extra.value = d.extraSyms || "";
+    extra.placeholder = t("experience.extraSymsHint");
+    extra.addEventListener("input", () => {
+      d.extraSyms = extra.value;
+    });
+    body.append(ckField(t("experience.extraSyms"), extra));
+    const extraHint = document.createElement("p");
+    extraHint.className = "hint";
+    extraHint.textContent = t("experience.extraSymsHint");
+    body.append(extraHint);
   }
   const slots = d.langKey === "1" ? [["tap", "ck.lang.slotTap"], ["up", "ck.lang.slotUp"], ["down", "ck.lang.slotDown"]] : [["up", "ck.lang.slotUp"], ["down", "ck.lang.slotDown"]];
   for (const [slot, labelKey] of slots) {
@@ -6456,6 +6593,21 @@ function ckBuildForm() {
   holder.id = "ckActionHolder";
   body.append(holder);
   ckBuildAction(holder);
+  if (ckSel && ckSel.separator) {
+    const separatorLay = ckSel.separator;
+    const reset = document.createElement("button");
+    reset.type = "button";
+    reset.className = "btn";
+    reset.textContent = t("experience.sepReset");
+    reset.addEventListener("click", () => {
+      delete (ckLangKeys[separatorLay] || {})["'"];
+      ckCloseModal();
+      renderLangKb(separatorLay);
+      ckMarkDirty(true);
+    });
+    body.append(reset);
+    return;
+  }
   if (ckEditorTarget !== "cell") {
     const faceRow = document.createElement("div");
     faceRow.id = "ckSpaceFaceRow";
@@ -6764,6 +6916,11 @@ $("ckApply").addEventListener("click", () => {
         return setNote("ckEditNote", t("ck.err.t9Syms"));
       }
       cell2.syms = [l, r];
+      const extra = (d.extraSyms || "").trim().split(/\s+/).filter(Boolean);
+      if (extra.length > 8 || extra.some((v) => [...v].length > 3)) {
+        return setNote("ckEditNote", t("experience.extraSymsError"));
+      }
+      if (extra.length) cell2.extraSyms = extra;
     }
     const slots = d.langKey === "1" ? ["tap", "up", "down"] : ["up", "down"];
     const slotErr = ckValidateLangSlots(d, slots);
@@ -6832,6 +6989,15 @@ $("ckApply").addEventListener("click", () => {
     if (Object.keys(cell2).length) table[key] = cell2;
     else delete table[key];
     if (!Object.keys(table).length) delete ckLangKeys[lay];
+    ckCloseModal();
+    renderLangKb(lay);
+    refreshLangCounts();
+    ckMarkDirty(true);
+    return;
+  }
+  if (ckSel && ckSel.separator) {
+    const lay = ckSel.separator;
+    (ckLangKeys[lay] = ckLangKeys[lay] || {})["'"] = { t: d.t.trim(), tap };
     ckCloseModal();
     renderLangKb(lay);
     refreshLangCounts();
@@ -6922,15 +7088,20 @@ function renderLangKb(lay) {
     return;
   }
   if (hintEl) hintEl.textContent = t("ck.lang.hint1");
-  if (hint2El) hint2El.textContent = t("ck.lang.hint2");
+  if (hint2El) hint2El.textContent = t(conf.leftKey === "shift" ? "ck.lang.hint2" : "experience.sepHint");
   const rows = conf.rows.map(String);
   rows.forEach((rowKeys, idx) => {
+    var _a;
     const rowEl = document.createElement("div");
     rowEl.className = "ck-lang-row" + (idx === 1 ? " ck-lang-indent" : "");
     if (idx === 2) {
-      const shift = document.createElement("span");
-      shift.className = "ck-lang-key ck-lang-key-sp ck-lang-w15";
-      shift.textContent = conf.leftKey === "shift" ? "\u21E7" : t("ck.lang.shiftKey");
+      const shift = document.createElement(conf.leftKey === "shift" ? "span" : "button");
+      shift.className = "ck-lang-key ck-lang-w15" + (conf.leftKey === "shift" ? " ck-lang-key-sp" : "");
+      if (conf.leftKey !== "shift") {
+        shift.type = "button";
+        shift.addEventListener("click", () => openSepKeyEditor(lay));
+      }
+      shift.textContent = conf.leftKey === "shift" ? "\u21E7" : ((_a = table["'"]) == null ? void 0 : _a.t) || t("ck.lang.shiftKey");
       rowEl.append(shift);
     }
     [...rowKeys].forEach((key) => rowEl.append(ckLangKeyEl(lay, key, table[key])));

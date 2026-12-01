@@ -130,6 +130,7 @@ class MockSettingsNative {
     setSpaceHoldAction(...a) { this._rec("setSpaceHoldAction", a); }
     setSpaceHoldTap(...a) { this._rec("setSpaceHoldTap", a); }
     setKeySoundVolume(...a) { this._rec('setKeySoundVolume', a); }
+    setInputOption(...a) { this._rec('setInputOption', a); }
     setKeyHapticStrength(...a) { this._rec('setKeyHapticStrength', a); }
     // /R8: page reporting (BACK returns home first) + about-page
     // one-tap copy.
@@ -2468,7 +2469,7 @@ test('issue-65: panel targets offer emoji/custom end to end', () => {
     modeSel.value = 'panel'; fire(modeSel, 'change');
     const targetSel = world.doc.getElementById('ckPanelTarget');
     equal([...targetSel.querySelectorAll('option')].map(o => o.value).join(','),
-        'clipboard,favorites,emoji,edit,control,custom', 'six panel targets offered');
+        'clipboard,favorites,emoji,edit,control,custom,symbols,numpad,voice', 'panel targets include numeric/symbol/voice actions');
     targetSel.value = 'emoji'; fire(targetSel, 'change');
     world.$('ckApply').click();
     equal(world.lastCall('setSpaceHoldTap').args, ['dsl:[panel:emoji]', world.token],
@@ -3073,9 +3074,9 @@ test('lang keys: entry page lists keyboards and counts customized keys', () => {
     const kb = world.doc.getElementById('cklangKb');
     const allKeys = kb.querySelectorAll('.ck-lang-key');
     const locked = kb.querySelectorAll('.ck-lang-key-sp');
-    equal(allKeys.length - locked.length, 27,
-        '26 letters + comma key are customizable');
-    equal(locked.length, 6, 'locked keys: shift/split/bs/123/space/cnEn/enter');
+    equal(allKeys.length - locked.length, 28,
+        '26 letters + comma + separator are customizable');
+    equal(locked.length, 5, 'locked keys: bs/123/space/cnEn/enter');
     } catch (e) { console.error('STACK', e.stack); throw e; }
 });
 
@@ -3430,7 +3431,7 @@ test('lang keys preview: left key and punct alt mirror the real keyboard (排版
         'punct slot default alt is 。');
 });
 
-test('custom keys: symbol-page switch hides the home entry card when off (开关迁移裁定)', () => {
+test('custom keys: disabled symbol table keeps its settings entry (#125)', () => {
     const world = new SettingsWorld();
     const S = world.FeelimeSettings();
     const card = () => world.doc.getElementById('ckSymCard');
@@ -3443,7 +3444,7 @@ test('custom keys: symbol-page switch hides the home entry card when off (开关
     const state = JSON.parse(JSON.stringify(BASE_STATE));
     state.custom.enabled = false;
     world.push(state);
-    equal(card().hidden, true, 'entry hidden when the switch is off');
+    equal(card().hidden, false, 'disabled table remains reachable to turn it back on');
     const state2 = JSON.parse(JSON.stringify(BASE_STATE));
     state2.custom.enabled = true;
     world.push(state2);
@@ -4184,6 +4185,56 @@ test('common rows: delete all, add back and recover row capacity', () => {
     assert(!world.$('ckCommonAddRow').disabled, 'deletion frees row capacity');
     world.$('ckCommonAddRow').click();
     equal(world.$('ckRowList').querySelectorAll('.ck-row-line').length, 12, 'freed capacity is reusable');
+});
+
+
+test('1.5 input settings: mutually exclusive notices and independent feedback controls', () => {
+    const w = new SettingsWorld();
+    const change = id => w.$(id).listeners.find(l => l.type === 'change').handler({target:w.$(id)});
+    w.push({ ...BASE_STATE, bottomSymSplit: true });
+    w.$('numberFirst').checked = true; change('numberFirst');
+    equal(w.$('bottomSymSplit').checked, false, 'enabling numeric tap clears split locally');
+    assert(w.$('bottomNumberModeNote').textContent.includes('关闭'), 'automatic change has a visible notice');
+    equal(w.lastCall('setInputOption').args, ['numberFirst', '1', w.token], 'native saves both values');
+    w.$('bottomSymSplit').checked = true; change('bottomSymSplit');
+    equal(w.$('numberFirst').checked, false, 'enabling split clears numeric tap locally');
+    for (const [id, value] of [['hapticAmplitude','1'], ['hapticDuration','3'], ['clipboardMaxItems','2000'], ['clipboardBudgetMiB','16']]) {
+        w.$(id).value = value; change(id);
+        equal(w.lastCall('setInputOption').args, [id, value, w.token], 'native persists '+id);
+    }
+});
+
+test('1.5 T9 extras: save all symbols and reject over-limit without losing draft', () => {
+    const w = new SettingsWorld(); w.push({ ...BASE_STATE });
+    w.FeelimeSettings().showPage('cklang'); w.doc.querySelector('[data-cklang="t9"]').click();
+    [...w.$('cklangKb').querySelectorAll('.ck-lang-key')].find(el => el.querySelector('.ck-t9-sup')?.textContent === '5').click();
+    const extra = w.$('ckT9ExtraSyms');
+    extra.value = '$ % + = * / ~ @ !'; extra.listeners.find(l => l.type === 'input').handler();
+    w.$('ckApply').click();
+    assert(!w.$('ckModal').hidden, 'invalid extras keep editor open');
+    assert(w.$('ckEditNote').textContent.includes('8'), 'limit explained');
+    extra.value = '$ % + = * / ~ @'; extra.listeners.find(l => l.type === 'input').handler();
+    w.$('ckApply').click(); w.$('ckSave').click();
+    equal(JSON.parse(w.lastCall('saveCustom').args[0]).langKeys.t9['5'].extraSyms,
+        ['$','%','+','=','*','/','~','@'], 'all additional symbols saved');
+});
+
+test('1.5 separator: panel action survives form rebuild, reload and reset', () => {
+    const w = new SettingsWorld(); w.push({ ...BASE_STATE }); w.FeelimeSettings().showPage('cklang');
+    const sep = () => [...w.$('cklangKb').querySelectorAll('button')].find(el => el.textContent === '分词');
+    sep().click();
+    w.$('ckMode').value = 'panel'; w.$('ckMode').listeners.find(l => l.type === 'change').handler();
+    const panels = w.$('ckActionHolder').querySelector('select');
+    panels.value = 'numpad'; panels.listeners.find(l => l.type === 'change').handler();
+    w.$('ckApply').click(); w.$('ckSave').click();
+    const pack = JSON.parse(w.lastCall('saveCustom').args[0]);
+    equal(pack.langKeys.pinyin["'"].tap, '[panel:numpad]', 'panel choice stored');
+    sep().click();
+    equal(w.$('ckMode').value, 'panel', 'stored action restored');
+    equal(w.$('ckActionHolder').querySelector('select').value, 'numpad', 'stored target restored');
+    [...w.$('ckEditBody').querySelectorAll('button')].find(el => el.textContent.includes('恢复')).click();
+    w.$('ckSave').click();
+    assert(!JSON.parse(w.lastCall('saveCustom').args[0]).langKeys?.pinyin?.["'"], 'reset removes only separator override');
 });
 
 // 统计必须在全部测试注册之后求值（曾因提前求值吞掉尾部用例的失败，

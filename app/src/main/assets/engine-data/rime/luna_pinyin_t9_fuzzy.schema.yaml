@@ -404,6 +404,7 @@ speller:
   - "derive/en$/eng/"
   - "derive/ing$/in/"
   - "derive/in$/ing/"
+  - "derive/^([a-z]).+$/$1/"
   - "derive/^(.*)a(.*)$/$1A$2/"
   - "derive/^a(.*)$/A$1/"
   - "derive/^(.*)b(.*)$/$1B$2/"

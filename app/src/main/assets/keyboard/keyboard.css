@@ -3429,3 +3429,8 @@ body[data-floating="on"] .t9-group.t9-cjk { font-size: 13px; }
 .sym-common-row[data-align="center"] > :first-child { margin-left: auto; }
 .sym-common-row[data-align="center"] > :last-child { margin-right: auto; }
 .sym-common-row[data-align="right"] > :first-child { margin-left: auto; }
+
+/* Optional handwriting readings share the existing candidate-bar height. */
+.candidate.ink-with-pinyin { display: flex; flex-direction: column; justify-content: center; line-height: 1.1; }
+.ink-pinyin { display: block; font-size: 10px; line-height: 1.1; color: var(--muted); }
+.clipboard-suggestion { max-width: 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }

@@ -12361,6 +12361,71 @@ test('common customization: native preferences, temporary flip, live updates and
     equal(en.children[0].textContent, '%', 'percent replaces period');
 });
 
+
+test('1.5 numeric tap: tap opens numpad, hold opens symbols, preference updates live', {since:'3.74.0'}, () => {
+    const w = touchWorld({ mode:'pinyin', numberFirst:true }); const kb = w.context.testKeyboard;
+    w.tap(w.document.querySelector('[data-role="symbols"]'));
+    assert(!w.$('numPadLayer').hidden, 'tap opens numeric panel');
+    kb.resetToHome();
+    const key = w.document.querySelector('[data-role="symbols"]');
+    w.touchDown(key,20,20); w.clock.advance(360); w.touchUp(key,20,20);
+    assert(!w.$('symbolLayer').hidden, 'hold opens symbol panel');
+    kb.resetToHome(); w.hello({mode:'pinyin',numberFirst:false});
+    w.tap(w.document.querySelector('[data-role="symbols"]'));
+    assert(!w.$('symbolLayer').hidden, 'turning preference off restores tap symbols');
+});
+
+test('1.5 edge long hold: L preselects l and release commits it immediately', {since:'3.74.0'}, () => {
+    const w = touchWorld({mode:'direct'}); const kb=w.context.testKeyboard;
+    const key=w.key('l'); w.touchDown(key,20,20); w.clock.advance(360);
+    equal(kb.popup.selected.char,'l','right edge preselection');
+    w.touchUp(key,20,20);
+    equal(w.native.of('key').slice(-1)[0].args[0],'l','no sideways motion needed');
+});
+
+test('1.5 T9 extras retain every letter and original symbols with numeric preselection', {since:'3.74.0'}, () => {
+    const w=touchWorld({mode:'t9'}); const kb=w.context.testKeyboard;
+    w.native.customKeysPayload=JSON.stringify({version:1,rows:[],langKeys:{t9:{'5':{syms:['、','：'],extraSyms:['$','%','+','=','*','/','~','@']}}}});
+    w.hello({mode:'t9'}); w.engineState({mode:'t9',phase:'READY',composing:'',candidates:[]});
+    const key=w.key('5'); w.touchDown(key,20,20);w.clock.advance(360);
+    equal([...w.document.querySelectorAll('#keyPopup .kp-item')].map(el=>el.textContent).join(''),'jkl、5：$%+=*/~@JKL','complete popup');
+    equal(kb.popup.selected.char,'5','numeric cell remains default');
+    kb.closePopup(true);
+    kb.openT9HoldPopup(key);
+    kb.popup.selected=kb.popup.cells.find(item=>item.char==='$'); kb.closePopup(false);
+    equal(w.native.of('commitText').slice(-1)[0].args[0],'$','additional symbol commits literally');
+});
+
+test('1.5 custom separator can open numpad without changing letter gestures', {since:'3.74.0'}, () => {
+    const w=fresh({mode:'pinyin'});
+    w.native.customKeysPayload=JSON.stringify({version:1,rows:[],langKeys:{pinyin:{"'":{t:'数字',tap:'[panel:numpad]'}}}});
+    w.hello({mode:'pinyin'});
+    const sep=w.document.querySelector('[data-role="sep"]'); equal(sep.textContent,'数字','custom face');w.tap(sep);
+    assert(!w.$('numPadLayer').hidden,'custom separator dispatches panel action');
+});
+
+test('1.5 clipboard hint pastes full long Unicode text and does not reappear on refresh', {since:'3.74.0'}, () => {
+    const w=touchWorld({clipboardPasteLimit:100000,clipboardSuggestion:true}); const kb=w.context.testKeyboard;
+    const text='汉😀'.repeat(2000), item={id:'capture',text,time:1};
+    w.context.window.Feelime.onClipboard({items:[item],suggestion:item});
+    assert(w.$('clipboardSuggestion'),'new capture has idle hint');
+    w.tap(w.$('clipboardSuggestion'));
+    equal(w.native.of('pasteText').slice(-1)[0].args[0],text,'full text reaches dedicated paste bridge');
+    w.context.window.Feelime.onClipboard({items:[item]});
+    assert(!w.$('clipboardSuggestion'),'plain history refresh cannot resurrect hint');
+    w.context.window.Feelime.onClipboard({items:[item],suggestion:item}); kb.resetToHome();
+    w.context.window.Feelime.onClipboard({items:[item]});
+    assert(!w.$('clipboardSuggestion'),'reopen without new capture stays clear');
+});
+
+test('1.5 handwriting pinyin is a label and never part of committed text', {since:'3.74.0'}, () => {
+    const w=handwritingWorld({inkPinyin:true}); inkStroke(w,[[20,20],[40,30],[60,40]]);
+    w.context.window.Feelime.onInkCandidates({reqId:1,candidates:[{text:'中',pinyin:'zhong',score:1}],error:null});
+    equal(w.$('candidates').querySelector('.ink-pinyin').textContent,'zhong','reading displayed');
+    w.tap(w.$('candidates').children[0]);
+    equal(w.native.of('commitAssoc').slice(-1)[0].args[0],'中','candidate commits only original character');
+});
+
 console.log(`\n== mock-bridge suite: ${passed} passed, ${failed} failed` +
     (skipped ? `, ${skipped} skipped (era-gated)` : '') +
     ` [keyboard ${KEYBOARD_VERSION}] ==`);

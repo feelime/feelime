@@ -193,7 +193,8 @@ def hybrid_speller(patches: list, fuzzy: list = None) -> str:
     fuzzy_lines = "".join(f'  - "{r}"\n' for r in (fuzzy or []))
     rule_lines = "".join(f'  - "derive/{p}/{r}/"\n' for p, r in protect_rules())
     patch_lines = "".join(f'  - "{p}"\n' for p in patches)
-    return (head + filter_lines + fuzzy_lines + rule_lines + patch_lines
+    initial_lines = '  - "derive/^([a-z]).+$/$1/"\n'
+    return (head + filter_lines + fuzzy_lines + initial_lines + rule_lines + patch_lines
             + f'  - "{XLIT}"\n'
             + f'  - "{RESTORE}"\n')
 

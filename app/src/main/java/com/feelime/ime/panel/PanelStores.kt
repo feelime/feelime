@@ -72,6 +72,8 @@ class ClipSuppressPolicy(private val onMarkerChanged: (String?) -> Unit = {}) {
 class ClipboardStore(private val context: Context) {
     private val prefs = context.applicationContext
         .getSharedPreferences("feelime_clipboard", Context.MODE_PRIVATE)
+    private val suggestionPrefs = context.applicationContext
+        .getSharedPreferences("feelime_clipboard_meta", Context.MODE_PRIVATE)
     private val idCounter = AtomicLong(System.currentTimeMillis())
 
     /** Suppression marker lives in prefs (fingerprint only) so it survives
@@ -89,7 +91,7 @@ class ClipboardStore(private val context: Context) {
         mainHandler.post { onClipChanged() }
     }
 
-    private val mainHandler = Handler(Looper.getMainLooper())
+    private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
 
     /** Runs on the main thread; reads the volatile sensitivity flag once. */
     private fun onClipChanged() {
@@ -146,9 +148,10 @@ class ClipboardStore(private val context: Context) {
             val items = PanelCodec.parse(prefs.getString(KEY, "").orEmpty())
             val next = PanelStoreOps.insert(
                 items, text, nextId(), System.currentTimeMillis(),
-                TEXT_BUDGET_BYTES, MAX_ITEMS,
+                com.feelime.ime.InputExperiencePrefs.number(context, "clipboardBudgetMiB") * 1024 * 1024,
+                com.feelime.ime.InputExperiencePrefs.number(context, "clipboardMaxItems"),
             ) ?: return
-            prefs.edit().putString(KEY, PanelCodec.serialize(next)).commit()
+            prefs.edit().putString(KEY, PanelCodec.serialize(next)).apply()
         }
         // New content landed (listener or focus re-capture): let the
         // service push so an open clipboard panel hot-refreshes instead
@@ -164,6 +167,23 @@ class ClipboardStore(private val context: Context) {
 
     fun items(): List<PanelItem> = synchronized(prefs) {
         PanelCodec.parse(prefs.getString(KEY, "").orEmpty())
+    }
+
+    fun enforceLimits() = synchronized(prefs) {
+        val items = items()
+        val next = PanelStoreOps.trim(items,
+            com.feelime.ime.InputExperiencePrefs.number(context, "clipboardBudgetMiB") * 1024 * 1024,
+            com.feelime.ime.InputExperiencePrefs.number(context, "clipboardMaxItems"))
+        if (next.size != items.size) prefs.edit().putString(KEY, PanelCodec.serialize(next)).apply()
+    }
+
+    /** Consume the newest capture once, only when the keyboard is actually shown. */
+    fun takeSuggestion(): PanelItem? = synchronized(prefs) {
+        val item = items().firstOrNull() ?: return@synchronized null
+        val stamp = "${item.id}:${item.time}"
+        if (suggestionPrefs.getString("suggestion_seen", "") == stamp) return@synchronized null
+        suggestionPrefs.edit().putString("suggestion_seen", stamp).apply()
+        item
     }
 
     /** Mutations are serialized onto the main thread WITH the listener/focus
@@ -231,10 +251,7 @@ class ClipboardStore(private val context: Context) {
     private companion object {
         const val KEY = "items"
         const val SUPPRESS_KEY = "suppress_fingerprint"
-        // Design budget: 64KiB total minus ~8KiB metadata headroom, counting
-        // text UTF-8 bytes only.
-        const val TEXT_BUDGET_BYTES = 56 * 1024
-        const val MAX_ITEMS = 50
+
     }
 }
 

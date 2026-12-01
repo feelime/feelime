@@ -318,8 +318,10 @@ function hostBackspace() {
 }
 
 /* ---- 空操作桥：记录每一次调用，输入键喂给假引擎 ---- */
+let previewCustomJson = '';
 function makeBridge() {
     const bridgeTable = {
+        customKeys() { return previewCustomJson; },
         keyboardReady(version, minApi, caps) {
             log('keyboardReady', `键盘 ${esc(version)}，能力 <code>${esc(caps)}</code>`);
         },
@@ -583,6 +585,8 @@ function pushHello() {
         'compose-control-v1', 'unicode-compose-v1', 'cursor-repeat-v1', 'cursor-delta-v1', 'panel-compose-v1', 'favorites-v2', 'ime-control-v1',
         'key-event-v1', 'keyboard-height-reset-v1', 'keyboard-update-status-v1', 'text-input-v1', 'voice-session-v1', 'voice-cancel-v1'];
     win.Feelime.onBridgeHello({
+        ...previewPrefs,
+        clipboardPasteLimit: 100000,
         nativeApiVersion: 1,
         capabilities: caps,
         uiLocale: document.getElementById('previewLocale').value,
@@ -959,12 +963,18 @@ build();
                 touch(win, el, 'touchstart', r.x + r.width / 2, r.y + r.height / 2);
                 touch(win, el, 'touchend', r.x + r.width / 2, r.y + r.height / 2);
             }
+        } else if (act === 'cliphint') {
+            win.Feelime.onClipboard({ items: panelClip, suggestion: panelClip[0] });
+        } else if (act === 't9extras') {
+            previewCustomJson = JSON.stringify({ version: 1, rows: [], langKeys: { t9: { '5': { extraSyms: ['@', '#', '$', '%', '+', '-', '*', '/'] } } } });
+            document.getElementById('actT9').click();
+            pushHello();
         } else if (act === 't9' || act === 't9popup' || act === 't9cancel' || act === 't9track') {
             document.getElementById('actT9').click();
         } else if (act === 'handwriting') {
             document.getElementById('actHandwriting').click();
         }
-        if (act === 't9popup' || act === 't9cancel' || act === 't9track') {
+        if (act === 't9extras' || act === 't9popup' || act === 't9cancel' || act === 't9track') {
             // 按住 5 键到长按阈值，弹层出现；（t9cancel）再滑出取消圈；
             // （t9track）手指停在键与浮层之间——高亮应已投影跟手。
             setTimeout(() => {

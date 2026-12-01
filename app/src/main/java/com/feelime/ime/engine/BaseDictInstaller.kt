@@ -390,6 +390,20 @@ object BaseDictInstaller {
         }
     }
 
+    /** Rebuild an imported base once when its T9 spelling rules predate 1.5.0. */
+    fun ensureT9Initials(context: Context) {
+        val prefs = context.getSharedPreferences(PREF_FILE, Context.MODE_PRIVATE)
+        if (prefs.getString(KEY_MODE, "builtin") != "custom" || building.get()) return
+        val schema = File(context.filesDir, "rime-user/build/luna_pinyin_t9.schema.yaml")
+        if (!schema.isFile || runCatching { schema.readText().contains("derive/^([a-z]).+$/\$1/") }.getOrDefault(false)) return
+        val sha = prefs.getString(KEY_SOURCE_SHA, null) ?: return
+        migrateLegacyArchive(context)
+        if (!slotDir(context, sha.take(12)).isDirectory) return
+        android.util.Log.i("FeelimeBaseDict", "upgrade imported T9 initials")
+        runCatching { activateAsync(context, sha.take(12), { }, { }) }
+            .onFailure { android.util.Log.w("FeelimeBaseDict", "T9 upgrade deferred", it) }
+    }
+
     /** #35 延迟编译的补编入口：模糊音组合切换且目标变体 prism 缺失时，
      *  从留档源恢复编译现场，单独编这一个变体（真机 ~1.5min）。期间
      *  输入按严格全拼降级（fuzzySchemaId 找不到变体回落 null，现状

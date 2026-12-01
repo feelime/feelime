@@ -133,6 +133,12 @@ def main():
     record("t9: idle strip shows common characters",
            "，" in cells and "。" in cells, f"{cells[:6]}")
 
+    # #117: all initials in the digit group compete in the real engine.
+    d.clear_field(kb)
+    type_digits(geo, "3")
+    single = wait_candidates()
+    record("t9: single 3 offers 的 first", bool(single) and single[0] == "的", f"candidates={single[:6]}")
+
     # ===== 回归：点按数字流 =====
     d.clear_field(kb)
     type_digits(geo, "94664")
