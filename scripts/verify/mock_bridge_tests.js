@@ -3468,8 +3468,8 @@ test('panel head carries no toolbar icons; a single X closes (#39-4)', {since: '
     // hidden 但仍属 head 固定件。
     const ids = [...head().children].map(el => el.id)
         .filter(id => id && id !== 'kaomojiTabs');
-    equal(ids.join(','), 'panelClear,panelManage,panelClose',
-        `head = clear/manage + X only (no toolbar icons, no hide): ${ids}`);
+    equal(ids.join(','), verAtLeast(KEYBOARD_VERSION, '3.74.1') ? 'panelUndoDelete,panelClear,panelManage,panelClose' : 'panelClear,panelManage,panelClose',
+        `head = undo/clear/manage + X (no toolbar icons, no hide): ${ids}`);
     // 工具栏整条隐藏：右组（含语音输入）一颗都进不了面板头。
     equal(world.$('candidateBar').hidden, true, 'toolbar hidden while the panel owns the row');
     // tab 切换走 head 内的 tab 按钮。
@@ -12424,6 +12424,55 @@ test('1.5 handwriting pinyin is a label and never part of committed text', {sinc
     equal(w.$('candidates').querySelector('.ink-pinyin').textContent,'zhong','reading displayed');
     w.tap(w.$('candidates').children[0]);
     equal(w.native.of('commitAssoc').slice(-1)[0].args[0],'中','candidate commits only original character');
+});
+
+test('clipboard editor saves exact long draft without closing and pastes after releasing redirect', {since:'3.74.1'}, () => {
+    const w=touchWorld({clipboardPasteLimit:100000}), kb=w.context.testKeyboard;
+    const item={id:'a1',text:'original',time:1};
+    w.context.window.Feelime.onClipboard({items:[item]}); kb.openPanel('clipboard');
+    w.$('panelList').querySelector('.panel-edit').click();
+    equal(kb.editorMode,'clipboard','pen opens clipboard editor');
+    const text='  汉😀\n'.repeat(1000); w.$('clipboardCardInput').value=text;
+    kb.savePanelEditor();
+    kb.onPanelFlushed({session:kb.panelSession});
+    const save=w.native.of('updateClipboard').slice(-1)[0];
+    equal(save.args[1],text,'save preserves full text and whitespace');
+    assert(kb.phraseCardOpen(),'save stays open');
+    assert(w.$('phraseCardSave').disabled,'await native persistence');
+    kb.onClipboardEdited({requestId:save.args[2],success:true});
+    assert(!w.$('phraseCardSave').disabled,'ack enables next save');
+    const draft='paste unsaved draft'; w.$('clipboardCardInput').value=draft;
+    kb.savePanelEditor('paste'); kb.onPanelFlushed({session:kb.panelSession});
+    equal(w.native.of('pasteText').slice(-1)[0].args[0],draft,'paste uses current draft');
+    assert(!kb.phraseCardOpen() && !kb.panelOpen,'paste closes editor and panel');
+    assert(!kb.settingsInputFocus,'host redirect released');
+    equal(w.native.of('updateClipboard').length,1,'paste does not silently save');
+});
+
+test('clipboard save failure retains draft; X discards edits without pasting', {since:'3.74.1'}, () => {
+    const w=touchWorld(), kb=w.context.testKeyboard;
+    kb.openPanelEditor({id:'a1',text:'original',time:1},'clipboard');
+    w.$('clipboardCardInput').value='draft'; kb.savePanelEditor();kb.onPanelFlushed({session:kb.panelSession});
+    kb.onClipboardEdited({requestId:w.native.of('updateClipboard')[0].args[2],success:false});
+    assert(kb.phraseCardOpen(),'failed save stays open'); equal(w.$('clipboardCardInput').value,'draft','draft retained');
+    w.$('phraseCardClose').click();
+    assert(!kb.phraseCardOpen(),'X closes'); equal(w.native.of('pasteText').length,0,'X never pastes');
+    equal(kb.panelTab,'clipboard','X returns to clipboard');
+});
+
+test('clipboard undo follows native availability and refresh preserves scroll, external entry resets', {since:'3.74.1'}, () => {
+    const w=touchWorld(), kb=w.context.testKeyboard;
+    const items=Array.from({length:30},(_,n)=>({id:n.toString(16),text:'item '+n,time:n}));
+    kb.onClipboard({items,canUndo:false});kb.openPanel('clipboard');
+    assert(w.$('panelUndoDelete').hidden,'no undo initially');
+    w.$('panelList').scrollTop=350;kb.onClipboard({items,canUndo:true});
+    equal(w.$('panelList').scrollTop,350,'refresh preserves position');
+    assert(!w.$('panelUndoDelete').hidden,'one deletion exposes undo');
+    w.$('panelUndoDelete').click(); equal(w.native.of('undoClipboardDelete').length,1,'undo goes native');
+    kb.openPanelEditor(items[10],'clipboard');kb.closePanelEditor();
+    equal(w.$('panelList').scrollTop,350,'editing return preserves position');
+    kb.closePanel();kb.openPanel('clipboard');equal(w.$('panelList').scrollTop,0,'external reopen starts at newest');
+    kb.onClipboard({items,canUndo:false});assert(w.$('panelUndoDelete').hidden,'undo consumed');
 });
 
 console.log(`\n== mock-bridge suite: ${passed} passed, ${failed} failed` +

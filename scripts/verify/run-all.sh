@@ -747,7 +747,9 @@ for entry in "${SEGMENTS[@]}"; do
                 "9q appearance") run_suite "$label" python3 "$HERE/device_appearance_verify.py" ;;
                 "9r stroke") run_suite "$label" python3 "$HERE/device_stroke_verify.py" ;;
                 "9s handwriting") run_suite "$label" python3 "$HERE/device_handwriting_verify.py" ;;
-                "9t clipboard-suggestion") run_suite "$label" python3 "$HERE/device_clipboard_suggestion_verify.py" ;;
+                "9t clipboard-suggestion")
+                    run_suite "$label" python3 "$HERE/device_clipboard_suggestion_verify.py"
+                    run_suite "$label" python3 "$HERE/device_clipboard_edit_verify.py" ;;
                 "10/11 resource") run_suite "$label" python3 "$HERE/device_resource_verify.py" --apk "$FEELIME_VERIFY_APK" ;;
                 *) echo "unknown device segment: $label" >&2; exit 2 ;;
             esac

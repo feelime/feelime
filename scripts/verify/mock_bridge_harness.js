@@ -984,6 +984,12 @@ class MockNative {
     removeClipboard(id, token) {
         this._record('removeClipboard', [id, token]);
     }
+    updateClipboard(id, text, requestId, token) {
+        this._record('updateClipboard', [id, text, requestId, token]);
+    }
+    undoClipboardDelete(token) {
+        this._record('undoClipboardDelete', [token]);
+    }
     clearClipboard(token) {
         this._record('clearClipboard', [token]);
     }

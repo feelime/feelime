@@ -93,6 +93,13 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
     "\u901A\u914D\u7B26\u53EA\u80FD\u7528\u4E00\u4E2A": "Only one wildcard at a time",
     "\u65E5\u672C\u8A9E Romaji": "Japanese",
     "\u5E38\u7528": "Common",
+    "\u7F16\u8F91\u526A\u8D34\u677F": "Edit clipboard entry",
+    "\u526A\u8D34\u677F\u5185\u5BB9": "Clipboard text",
+    "\u64A4\u9500\u5220\u9664": "Undo delete",
+    "\u5DF2\u4FDD\u5B58": "Saved",
+    "\u8BF7\u586B\u5199\u526A\u8D34\u677F\u5185\u5BB9": "Enter clipboard text",
+    "\u5185\u5BB9\u8D85\u8FC7\u5355\u6B21\u7C98\u8D34\u4E0A\u9650": "Text exceeds the paste limit",
+    "\u526A\u8D34\u677F\u4FDD\u5B58\u5931\u8D25": "Could not save clipboard entry",
     "\u7C98\u8D34\u65B0\u590D\u5236\u5185\u5BB9": "Paste newly copied text",
     "\u5206\u8BCD\u952E\u9700\u8981\u952E\u9762\u548C\u70B9\u51FB\u52A8\u4F5C": "The Split key needs a label and an action",
     "\u989D\u5916\u7B26\u53F7\u6700\u591A 8 \u4E2A\uFF0C\u6BCF\u4E2A 1\u20133 \u4E2A\u5B57\u7B26": "Use up to 8 symbols, each 1\u20133 characters",
@@ -354,7 +361,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
     });
   }
   __name(translateStaticUi, "translateStaticUi");
-  const KEYBOARD_VERSION = "3.74.0";
+  const KEYBOARD_VERSION = "3.74.1";
   const PAIR_OPEN_SYMBOLS = /* @__PURE__ */ new Set(["(", "\uFF08", "[", "\u3010", "{", "\u300A", "\u300C", "\u300E"]);
   const EXCLUSIVE_VIEWS = {
     settings: { el: "settingsPanel", openClass: "open", close: "closeSettingsPanel", returnField: "settingsReturnLayer" },
@@ -1794,7 +1801,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       this.scrubGestureId = null;
       this.bottomSymSplit = false;
       this.numberFirst = false;
-      this.inkPinyin = false;
+      this.inkPinyin = true;
       this.clipSuggestion = null;
       this.clipboardSuggestion = true;
       this.clipboardPasteLimit = 2e3;
@@ -2125,6 +2132,10 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
           this.armPanelClear(true);
         }
       });
+      this.bindPressFeedback(document.getElementById("panelUndoDelete"));
+      document.getElementById("panelUndoDelete").addEventListener("click", () => {
+        this.call(() => Native.undoClipboardDelete(this.token));
+      });
       document.getElementById("panelManage").addEventListener("click", () => this.openPanelEditor(null));
       const editorInput = document.getElementById("panelEditorInput");
       editorInput.addEventListener("focus", () => this.setPanelInput(true));
@@ -2147,7 +2158,10 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       document.getElementById("panelEditorSave").addEventListener("click", () => this.savePanelEditor());
       document.getElementById("panelEditorCancel").addEventListener("click", () => this.closePanelEditor());
       document.getElementById("phraseCardSave").addEventListener("click", () => this.savePanelEditor());
-      document.getElementById("phraseCardCancel").addEventListener("click", () => this.closePanelEditor());
+      document.getElementById("phraseCardCancel").addEventListener("click", () => {
+        if (this.editorMode === "clipboard") this.savePanelEditor("paste");
+        else this.closePanelEditor();
+      });
       document.getElementById("phraseCardClose").addEventListener("click", () => this.closePanelEditor());
       const nudgeRank = /* @__PURE__ */ __name((step) => {
         const value = document.getElementById("phraseCardRankValue");
@@ -9881,9 +9895,11 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       this.customEditRow = null;
       this.editorReturn = null;
       this.editorMode = null;
+      this.clipboardEditPending = null;
+      document.getElementById("clipboardCardInput").value = "";
       this.hwNotifyPanelHeight();
     }
-    openPanel(tab) {
+    openPanel(tab, resetScroll = true) {
       if (!this.ready) return;
       const want = ["favorites", "kaomoji"].includes(tab) ? tab : "clipboard";
       this.panelTab = want;
@@ -9912,6 +9928,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       document.getElementById("panelClear").hidden = this.panelTab !== "clipboard";
       document.getElementById("panelManage").hidden = this.panelTab !== "favorites";
       this.renderPanel();
+      if (this.panelTab === "clipboard" && resetScroll) document.getElementById("panelList").scrollTop = 0;
       if (this.panelTab === "clipboard") Native.getClipboard(this.token);
       else if (this.panelTab === "favorites") Native.getFavorites(this.token);
     }
@@ -9981,12 +9998,14 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       }
     }
     renderPanel() {
+      document.getElementById("panelUndoDelete").hidden = this.panelTab !== "clipboard" || !this.clipboardCanUndo;
       const list = document.getElementById("panelList");
       if (this.panelTab === "kaomoji") {
         this.renderKaomoji();
         return;
       }
       const empty = document.getElementById("panelEmpty");
+      const scrollTop = list.scrollTop;
       list.replaceChildren();
       const layer = document.getElementById("panelLayer");
       const items = this.panelTab === "clipboard" ? this.clipboardItems : this.favoriteItems;
@@ -9998,7 +10017,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
         return;
       }
       items.forEach((item) => {
-        const row = document.createElement(this.panelTab === "favorites" ? "div" : "button");
+        const row = document.createElement("div");
         row.className = "panel-item";
         row.dataset.itemId = item.id;
         const tooLong = [...item.text].length > (this.panelTab === "clipboard" ? this.clipboardPasteLimit : MAX_COMMIT_CODE_POINTS);
@@ -10022,7 +10041,18 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
           const preview2 = document.createElement("span");
           preview2.className = "panel-text";
           preview2.textContent = tooLong ? Array.from(item.text).slice(0, 400).join("") + t("\u2026\uFF08\u5185\u5BB9\u8FC7\u957F\uFF09") : item.text;
-          const remove = document.createElement("span");
+          const edit = document.createElement("button");
+          edit.type = "button";
+          edit.className = "panel-edit";
+          edit.setAttribute("aria-label", t("\u7F16\u8F91\u526A\u8D34\u677F"));
+          edit.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5 4 4M4 20l4-1 12-12a2.8 2.8 0 0 0-4-4L4 15z"/></svg>';
+          edit.hidden = typeof Native.updateClipboard !== "function";
+          edit.addEventListener("click", (event) => {
+            event.stopPropagation();
+            this.openPanelEditor(item, "clipboard");
+          });
+          const remove = document.createElement("button");
+          remove.type = "button";
           remove.className = "panel-remove";
           remove.textContent = "\xD7";
           remove.setAttribute("aria-label", t("\u5220\u9664"));
@@ -10030,7 +10060,9 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
             event.stopPropagation();
             this.call(() => Native.removeClipboard(item.id, this.token));
           });
-          row.append(preview2, remove);
+          this.bindPressFeedback(edit);
+          this.bindPressFeedback(remove);
+          row.append(preview2, edit, remove);
           row.addEventListener("click", commit);
           list.append(row);
           return;
@@ -10068,6 +10100,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
         });
         list.append(row);
       });
+      list.scrollTop = scrollTop;
     }
     /** Focus tracking for panel inputs, shared with the
      * native redirect - while active, editor writes come back through
@@ -10259,27 +10292,58 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
      * the keyboard - the card stays open for the code/rank steps.
      * Mirrors the retired paste button: 200-char cap with a toast. */
     fillPhraseCardFromPanel(text) {
-      const input = document.getElementById("phraseCardInput");
+      const clipboard = this.editorMode === "clipboard";
+      const input = document.getElementById(clipboard ? "clipboardCardInput" : "phraseCardInput");
       if (!input) return;
       const value = String(text);
       input.__imeDeleteSnapshot = null;
-      input.value = [...value].slice(0, 200).join("");
+      input.value = clipboard ? value : [...value].slice(0, 200).join("");
       this.rememberPanelSelection(input);
       this.reportPanelSelection();
-      if ([...value].length > 200) this.showToast(t("\u5DF2\u622A\u65AD\u81F3 200 \u5B57"));
+      if (!clipboard && [...value].length > 200) this.showToast(t("\u5DF2\u622A\u65AD\u81F3 200 \u5B57"));
       this.closePanel();
       input.focus();
     }
-    openPanelEditor(item) {
+    renderPanelEditorLabels() {
+      const clip = this.editorMode === "clipboard";
+      const title = document.getElementById("phraseCardTitle");
+      title.textContent = t(clip ? "\u7F16\u8F91\u526A\u8D34\u677F" : this.panelEditItem ? "\u7F16\u8F91\u5E38\u7528\u8BED" : "\u6DFB\u52A0\u5E38\u7528\u8BED");
+      const save = document.getElementById("phraseCardSave");
+      const cancel = document.getElementById("phraseCardCancel");
+      cancel.textContent = t(clip ? "\u7C98\u8D34" : "\u53D6\u6D88");
+      cancel.setAttribute("aria-label", t(clip ? "\u7C98\u8D34" : "\u53D6\u6D88"));
+      cancel.setAttribute("data-i18n", clip ? "\u7C98\u8D34" : "\u53D6\u6D88");
+      cancel.setAttribute("data-i18n-aria-label", clip ? "\u7C98\u8D34" : "\u53D6\u6D88");
+      save.disabled = !!this.clipboardEditPending;
+      title.setAttribute("data-i18n", clip ? "\u7F16\u8F91\u526A\u8D34\u677F" : this.panelEditItem ? "\u7F16\u8F91\u5E38\u7528\u8BED" : "\u6DFB\u52A0\u5E38\u7528\u8BED");
+      save.parentElement.insertBefore(clip ? save : cancel, clip ? cancel : save);
+    }
+    onClipboardEdited(payload) {
+      const pending = this.clipboardEditPending;
+      if (!pending || !payload || payload.requestId !== pending.requestId) return;
+      this.clipboardEditPending = null;
+      document.getElementById("phraseCardSave").disabled = false;
+      if (this.editorMode !== "clipboard" || !this.panelEditItem || this.panelEditItem.id !== pending.id) return;
+      if (payload.success) {
+        this.panelEditItem = { ...this.panelEditItem, text: pending.text };
+        this.showToast(t("\u5DF2\u4FDD\u5B58"));
+      } else this.showToast(t("\u526A\u8D34\u677F\u4FDD\u5B58\u5931\u8D25"));
+      document.getElementById("clipboardCardInput").focus();
+    }
+    openPanelEditor(item, kind = "favorites") {
+      this.panelEditorScrollTop = document.getElementById("panelList").scrollTop;
       this.panelEditItem = item || null;
       this.customEditRow = null;
       this.editorReturn = null;
       this.closeItemMenu();
-      this.editorMode = null;
+      this.editorMode = kind === "clipboard" ? "clipboard" : null;
+      this.clipboardEditPending = null;
       const card = document.getElementById("phraseCard");
-      const input = document.getElementById("phraseCardInput");
+      card.dataset.editor = kind;
+      const input = document.getElementById(kind === "clipboard" ? "clipboardCardInput" : "phraseCardInput");
+      document.getElementById("clipboardCardInput").hidden = kind !== "clipboard";
       const code = document.getElementById("phraseCardCode");
-      document.getElementById("phraseCardTitle").textContent = item ? t("\u7F16\u8F91\u5E38\u7528\u8BED") : t("\u6DFB\u52A0\u5E38\u7528\u8BED");
+      this.renderPanelEditorLabels();
       input.value = item ? item.text : "";
       code.value = item && item.code || "";
       input.__imeDeleteSnapshot = null;
@@ -10311,6 +10375,9 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       card.style.top = top + "px";
     }
     closePanelEditor() {
+      const returnTab = this.editorMode === "clipboard" ? "clipboard" : "favorites";
+      this.clipboardEditPending = null;
+      document.getElementById("clipboardCardInput").value = "";
       const editor = document.getElementById("panelEditor");
       const input = document.getElementById("panelEditorInput");
       const area = document.getElementById("panelEditorArea");
@@ -10337,10 +10404,13 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       }
       this.keyLayer = this.panelEditorKeyLayer || this.keyLayer;
       this.panelEditorKeyLayer = null;
-      this.openPanel("favorites");
+      const scrollTop = this.panelEditorScrollTop || 0;
+      this.openPanel(returnTab, false);
+      document.getElementById("panelList").scrollTop = scrollTop;
     }
-    savePanelEditor() {
-      if (this.panelSavePending) return;
+    savePanelEditor(action = "save") {
+      if (this.panelSavePending || this.clipboardEditPending) return;
+      this.clipboardEditorAction = action;
       if (!this.settingsInputFocus) return this.finishSavePanelEditor();
       this.panelSavePending = true;
       this.call(() => Native.panelFlush(this.panelSession || 0, this.token));
@@ -10351,6 +10421,22 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       this.finishSavePanelEditor();
     }
     finishSavePanelEditor() {
+      if (this.editorMode === "clipboard") {
+        const text2 = document.getElementById("clipboardCardInput").value;
+        if (!text2) return this.showToast(t("\u8BF7\u586B\u5199\u526A\u8D34\u677F\u5185\u5BB9"));
+        if (this.clipboardEditorAction === "paste") {
+          if ([...text2].length > this.clipboardPasteLimit) return this.showToast(t("\u5185\u5BB9\u8D85\u8FC7\u5355\u6B21\u7C98\u8D34\u4E0A\u9650"));
+          this.closePanelEditor();
+          this.closePanel();
+          this.call(() => Native.pasteText(text2, this.token));
+        } else {
+          const requestId = this.clipboardEditSeq = (this.clipboardEditSeq || 0) + 1;
+          this.clipboardEditPending = { requestId, id: this.panelEditItem.id, text: text2 };
+          document.getElementById("phraseCardSave").disabled = true;
+          this.call(() => Native.updateClipboard(this.panelEditItem.id, text2, requestId, this.token));
+        }
+        return;
+      }
       if (this.editorMode === "custom-json") {
         this.saveCustomJson(document.getElementById("panelEditorArea").value);
         return;
@@ -10524,6 +10610,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       el.addEventListener("touchcancel", clear, { passive: true });
     }
     onClipboard(payload) {
+      this.clipboardCanUndo = payload.canUndo === true;
       if (Object.prototype.hasOwnProperty.call(payload, "suggestion")) {
         this.clipSuggestion = payload.suggestion;
       }
@@ -11010,7 +11097,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
         if (document.getElementById("settingsPanel").classList.contains("open")) this.renderSettingsPanel();
         if (this.panelOpen) this.renderPanel();
         if (this.expanded) this.renderExpanded();
-        document.getElementById("phraseCardTitle").textContent = t(this.panelEditItem ? "\u7F16\u8F91\u5E38\u7528\u8BED" : "\u6DFB\u52A0\u5E38\u7528\u8BED");
+        this.renderPanelEditorLabels();
         if (document.getElementById("heightCard").classList.contains("open")) this.renderHeightCard();
       }
       Native.keyboardReady(KEYBOARD_VERSION, MIN_NATIVE_API, JSON.stringify(REQUIRED_CAPABILITIES), this.token);
@@ -11460,6 +11547,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
     // 工具位（debugState 同类）：自定义行缩放器，mock/预览直调锁数值。
     fitCustomRow: /* @__PURE__ */ __name((strip) => keyboard.fitCustomRow(strip), "fitCustomRow"),
     onClipboard: /* @__PURE__ */ __name((payload) => keyboard.onClipboard(payload), "onClipboard"),
+    onClipboardEdited: /* @__PURE__ */ __name((payload) => keyboard.onClipboardEdited(payload), "onClipboardEdited"),
     onFavorites: /* @__PURE__ */ __name((payload) => keyboard.onFavorites(payload), "onFavorites"),
     onStoresRestored: /* @__PURE__ */ __name((stores) => keyboard.onStoresRestored(stores), "onStoresRestored"),
     onPanelCommit: /* @__PURE__ */ __name((payload) => keyboard.onPanelCommit(payload), "onPanelCommit"),

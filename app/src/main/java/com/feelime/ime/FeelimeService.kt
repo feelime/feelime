@@ -3050,6 +3050,7 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
                 }
             },
         )
+        payload.put("canUndo", !sensitive && clipboardStore.canUndo())
         if (suggest && pageReady) {
             val item = if (!sensitive && InputExperiencePrefs.enabled(this, "clipboardSuggestion")) clipboardStore.takeSuggestion() else null
             if (item != null) payload.put("suggestion",
@@ -5089,6 +5090,33 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
             // main thread itself (same thread as the capture paths).
             clipboardStore.remove(id)
             main.post { pushClipboard() }
+        }
+
+        @JavascriptInterface
+        fun updateClipboard(id: String, text: String, requestId: Int, token: String) = guarded(token, limited = true) {
+            if (!isPanelId(id) || requestId <= 0) {
+                rejectedCalls += 1
+                return@guarded
+            }
+            onMain {
+                val success = text.length <= 16 * 1024 * 1024 && !isSensitiveEditor() && clipboardStore.updateNow(id, text)
+                pushClipboard()
+                val result = JSONObject().put("requestId", requestId).put("success", success)
+                evaluate("window.Feelime && window.Feelime.onClipboardEdited && window.Feelime.onClipboardEdited($result)")
+            }
+        }
+
+        @JavascriptInterface
+        fun undoClipboardDelete(token: String) = guarded(token, limited = true) {
+            onMain {
+                if (!isSensitiveEditor()) {
+                    if (!clipboardStore.undoRemoveNow() && clipboardStore.canUndo()) {
+                        val msg = com.feelime.ime.t(applicationContext, "剪贴板容量不足，无法恢复", "Clipboard capacity is too small to restore this item")
+                        evaluate("window.Feelime && window.Feelime.showToast && window.Feelime.showToast(${JSONObject.quote(msg)})")
+                    }
+                }
+                pushClipboard()
+            }
         }
 
         @JavascriptInterface

@@ -290,6 +290,7 @@ let panelClip = [
     { id: 'c2', text: '这个需求周五前要上线', time: Date.now() - 3600e3 },
     { id: 'c3', text: 'https://example.com/pr/123', time: Date.now() - 86400e3 },
 ];
+let clipUndo = null;
 let favSeq = 3;
 let panelFav = [
     { id: 'f1', text: '麻烦确认一下，谢谢', code: '', time: Date.now() - 86400e3 },
@@ -513,6 +514,10 @@ function makeBridge() {
             setTimeout(pushHello, 0);
         },
         reloadKeyboard() { log('reloadKeyboard', ''); },
+        pasteText(text) {
+            log('pasteText', esc(text));
+            hostCommit(text);
+        },
         commitText(text) {
             log('commitText', esc(text));
             hostCommit(text);
@@ -522,17 +527,30 @@ function makeBridge() {
         panelInput(active) { log('panelInput', String(active)); },
         getClipboard() {
             log('getClipboard', '<span class="dim">→ 回推演示数据</span>');
-            pushPanelData('onClipboard', { items: panelClip });
+            pushPanelData('onClipboard', { items: panelClip, canUndo: !!clipUndo });
         },
         clearClipboard() {
             log('clearClipboard', '');
-            panelClip = [];
-            pushPanelData('onClipboard', { items: [] });
+            panelClip = []; clipUndo = null;
+            pushPanelData('onClipboard', { items: [], canUndo: false });
         },
         removeClipboard(id) {
             log('removeClipboard', esc(id));
+            const index = panelClip.findIndex(i => i.id === String(id));
+            if (index >= 0) clipUndo = { item: panelClip[index], index };
             panelClip = panelClip.filter(i => i.id !== String(id));
-            pushPanelData('onClipboard', { items: panelClip });
+            pushPanelData('onClipboard', { items: panelClip, canUndo: !!clipUndo });
+        },
+        updateClipboard(id, text, requestId) {
+            const item = panelClip.find(i => i.id === id);
+            if (item) item.text = text;
+            pushPanelData('onClipboard', { items: panelClip, canUndo: !!clipUndo });
+            pushPanelData('onClipboardEdited', { requestId, success: !!item });
+        },
+        undoClipboardDelete() {
+            if (clipUndo) panelClip.splice(clipUndo.index, 0, clipUndo.item);
+            clipUndo = null;
+            pushPanelData('onClipboard', { items: panelClip, canUndo: false });
         },
         getFavorites() {
             log('getFavorites', '<span class="dim">→ 回推演示数据</span>');
@@ -963,6 +981,12 @@ build();
                 touch(win, el, 'touchstart', r.x + r.width / 2, r.y + r.height / 2);
                 touch(win, el, 'touchend', r.x + r.width / 2, r.y + r.height / 2);
             }
+        } else if (['clipboard', 'clipedit', 'clipundo'].includes(act)) {
+            win.document.getElementById('clipboardButton').click();
+            setTimeout(() => {
+                const selector = act === 'clipedit' ? '.panel-edit' : act === 'clipundo' ? '.panel-remove' : null;
+                if (selector) win.document.querySelector(selector)?.click();
+            }, 250);
         } else if (act === 'cliphint') {
             win.Feelime.onClipboard({ items: panelClip, suggestion: panelClip[0] });
         } else if (act === 't9extras') {

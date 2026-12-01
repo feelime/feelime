@@ -208,7 +208,7 @@ def main(skip_crash):
             for point in points[1:]:
                 page.call('Input.dispatchTouchEvent', {'type': 'touchMove', 'touchPoints': [point]})
             page.call('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []})
-        candidate = wait_until(lambda: page.eval("(()=>{const b=document.querySelector('#candidates .candidate');if(!b)return null;b.scrollIntoView({block:'nearest',inline:'nearest'});const r=b.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2,text:b.textContent}})()"), 'visible handwriting candidate', 35)
+        candidate = wait_until(lambda: page.eval("(()=>{const b=document.querySelector('#candidates .candidate');if(!b)return null;b.scrollIntoView({block:'nearest',inline:'nearest'});const r=b.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2,text:[...b.childNodes].filter(n=>n.nodeType===3).map(n=>n.textContent).join('')}})()"), 'visible handwriting candidate', 35)
         req = page.eval('window.Feelime.debugState().inkReqId')
         ui_result = result(page, req)
         check_ok(ui_result)

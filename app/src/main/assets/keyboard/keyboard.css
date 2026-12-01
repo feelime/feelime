@@ -3434,3 +3434,29 @@ body[data-floating="on"] .t9-group.t9-cjk { font-size: 13px; }
 .candidate.ink-with-pinyin { display: flex; flex-direction: column; justify-content: center; line-height: 1.1; }
 .ink-pinyin { display: block; font-size: 10px; line-height: 1.1; color: var(--muted); }
 .clipboard-suggestion { max-width: 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+
+/* Clipboard editing shares the phrase card and the native input redirect. */
+.panel-edit, button.panel-remove { flex: none; width: 28px; height: 28px; padding: 4px;
+    border: 0; border-radius: 50%; background: transparent; color: var(--muted); }
+.panel-edit { display: flex; align-items: center; justify-content: center; }
+.panel-edit:active, button.panel-remove:active { background: var(--pressed); }
+#panelUndoDelete { margin-left: auto; }
+#panelUndoDelete:not([hidden]) + #panelClear { margin-left: 0; }
+#clipboardCardInput[hidden] { display: none; }
+#phraseCard[data-editor="clipboard"] .pc-close { grid-column: 3; grid-row: 1; }
+#phraseCard[data-editor="clipboard"] .pc-title { grid-column: 1 / 3; grid-row: 1; text-align: left; }
+#phraseCard[data-editor="clipboard"] .pc-head-pad,
+#phraseCard[data-editor="clipboard"] #phraseCardInput,
+#phraseCard[data-editor="clipboard"] .pc-code-label,
+#phraseCard[data-editor="clipboard"] .pc-code-row { display: none; }
+#phraseCard[data-editor="clipboard"] .pc-card { display: block; }
+#phraseCard[data-editor="clipboard"] #clipboardCardInput { height: 96px; min-height: 60px; resize: none; }
+#phraseCard[data-editor="clipboard"] #phraseCardSave { background: var(--special); color: var(--text); }
+#phraseCard[data-editor="clipboard"] #phraseCardCancel { background: var(--accent-strong); color: var(--accent-ink); }
+body.landscape #phraseCard[data-editor="clipboard"] #clipboardCardInput { height: 64px; }
+
+body.landscape #phraseCard[data-editor="clipboard"] .pc-card { display: block; }
+body.landscape #phraseCard[data-editor="clipboard"] .pc-actions { flex-direction: row; margin-top: 8px; gap: 8px; }
+.panel-edit[hidden] { display: none; }
+
+.panel-edit.active-touch, button.panel-remove.active-touch, #panelUndoDelete.active-touch { background: var(--pressed); }

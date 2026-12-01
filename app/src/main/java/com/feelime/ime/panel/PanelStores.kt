@@ -196,6 +196,43 @@ class ClipboardStore(private val context: Context) {
         item
     }
 
+    // One bounded undo slot; clearing history must release it as well.
+    private var deletedItem: Pair<PanelItem, Int>? = null
+
+    fun canUndo(): Boolean = synchronized(prefs) { deletedItem != null }
+
+    internal fun updateNow(id: String, text: String): Boolean = synchronized(prefs) {
+        val items = items()
+        val index = items.indexOfFirst { it.id == id }
+        if (index < 0) return@synchronized false
+        val next = keepItem(items, items[index].copy(text = text), index) ?: return@synchronized false
+        val saved = prefs.edit().putString(KEY, PanelCodec.serialize(next)).commit()
+        if (saved) discardSuggestion(items[index])
+        saved
+    }
+
+    private fun discardSuggestion(item: PanelItem) {
+        if (suggestionPrefs.getString("suggestion_pending", "") == "${item.id}:${item.time}") {
+            suggestionPrefs.edit().remove("suggestion_pending").apply()
+        }
+    }
+
+    internal fun undoRemoveNow(): Boolean = synchronized(prefs) {
+        val (item, index) = deletedItem ?: return@synchronized false
+        val current = items()
+        if (current.none { it.text == item.text }) {
+            val next = keepItem(current, item, index) ?: return@synchronized false
+            if (!prefs.edit().putString(KEY, PanelCodec.serialize(next)).commit()) return@synchronized false
+        }
+        deletedItem = null
+        true
+    }
+
+    private fun keepItem(items: List<PanelItem>, item: PanelItem, at: Int): List<PanelItem>? =
+        PanelStoreOps.keepClipboardItem(items, item, at,
+            com.feelime.ime.InputExperiencePrefs.number(context, "clipboardBudgetMiB") * 1024 * 1024,
+            com.feelime.ime.InputExperiencePrefs.number(context, "clipboardMaxItems"))
+
     /** Mutations are serialized onto the main thread WITH the listener/focus
      *  capture paths (the panel bridge posts to main; the service used to
      *  call these from a background executor): clear()/remove() ordering
@@ -206,14 +243,19 @@ class ClipboardStore(private val context: Context) {
         mainHandler.post { removeNow(id) }
     }
 
-    private fun removeNow(id: String) {
+    internal fun removeNow(id: String) {
         val removed = synchronized(prefs) {
             val items = PanelCodec.parse(prefs.getString(KEY, "").orEmpty())
             val next = PanelStoreOps.remove(items, id)
-            prefs.edit().putString(KEY, PanelCodec.serialize(next)).commit()
-            items.firstOrNull { it.id == id }
+            if (!prefs.edit().putString(KEY, PanelCodec.serialize(next)).commit()) return@synchronized null
+            items.firstOrNull { it.id == id }?.also {
+                deletedItem = it to items.indexOf(it)
+            }
         }
-        if (removed != null) suppress.invalidateCapture()
+        if (removed != null) {
+            suppress.invalidateCapture()
+            discardSuggestion(removed)
+        }
         // Removing the entry that IS the current system clip would be undone
         // at the next editor focus (captureCurrent) — suppress it too.
         if (removed != null && currentClipText() == removed.text) {
@@ -226,8 +268,10 @@ class ClipboardStore(private val context: Context) {
         mainHandler.post { clearNow() }
     }
 
-    private fun clearNow() {
+    internal fun clearNow() {
         synchronized(prefs) {
+            deletedItem = null
+            suggestionPrefs.edit().remove("suggestion_pending").apply()
             prefs.edit().putString(KEY, "").apply()
         }
         // Suppress whatever the system clipboard still holds so a focus

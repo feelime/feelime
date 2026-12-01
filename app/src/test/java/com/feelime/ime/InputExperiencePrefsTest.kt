@@ -38,8 +38,73 @@ class InputExperiencePrefsTest {
     }
     private class TestContext : ContextWrapper(null) {
         val stores = mutableMapOf<String, Prefs>()
+        override fun getSystemService(name: String): Any? = null
         override fun getApplicationContext(): Context = this
         override fun getSharedPreferences(name: String, mode: Int): SharedPreferences = stores.getOrPut(name) { Prefs() }
+    }
+    @Test fun handwritingPinyinDefaultsOnButExplicitOffSurvives() {
+        val context = TestContext()
+        assertTrue(InputExperiencePrefs.enabled(context, "inkPinyin"))
+        assertTrue(InputExperiencePrefs.set(context, "inkPinyin", "0"))
+        assertFalse(InputExperiencePrefs.enabled(context, "inkPinyin"))
+        val state = JSONObject(); InputExperiencePrefs.writeState(state, context)
+        assertFalse(state.getBoolean("inkPinyin"))
+    }
+    @Test fun clipboardEditAndUndoPreserveIdentityPositionAndExactText() {
+        val context = TestContext(); val store = ClipboardStore(context)
+        store.record("oldest"); store.record("middle"); store.record("newest")
+        store.takeSuggestion()
+        val middle = store.items()[1]
+        val text = "  汉😀\n\t".repeat(5000)
+        assertTrue(store.updateNow(middle.id, text))
+        assertEquals(middle.copy(text = text), store.items()[1])
+        assertNull(store.takeSuggestion())
+        assertEquals(text, ClipboardStore(context).items()[1].text)
+        store.removeNow(middle.id); assertTrue(store.canUndo())
+        assertEquals(2, store.items().size)
+        assertTrue(store.undoRemoveNow()); assertFalse(store.canUndo())
+        assertEquals(middle.copy(text = text), store.items()[1])
+        assertNull(store.takeSuggestion())
+        assertFalse(store.undoRemoveNow())
+        store.removeNow(middle.id); store.clearNow()
+        assertFalse(store.canUndo()); assertFalse(store.undoRemoveNow())
+    }
+    @Test fun clipboardFailedEditIsAtomicAndUndoDoesNotDuplicateRecapturedText() {
+        val context = TestContext(); val store = ClipboardStore(context)
+        store.record("first"); store.record("second")
+        val first = store.items()[1]; val before = store.items()
+        assertFalse(store.updateNow(first.id, ""))
+        assertFalse(store.updateNow("missing", "x"))
+        assertFalse(store.updateNow(first.id, "x".repeat(5 * 1024 * 1024)))
+        assertEquals(before, store.items())
+        store.removeNow(first.id); store.record(first.text)
+        val recaptured = store.items().first()
+        assertTrue(store.undoRemoveNow())
+        assertEquals(recaptured, store.items().first())
+        assertEquals(1, store.items().count { it.text == first.text })
+        store.removeNow(recaptured.id); store.removeNow(store.items().first().id)
+        assertTrue(store.undoRemoveNow())
+        assertEquals(listOf("second"), store.items().map { it.text })
+    }
+    @Test fun restoringOrEditingAnUnconsumedCopyDoesNotOfferItAgain() {
+        val store = ClipboardStore(TestContext())
+        store.record("copy"); val item = store.items().first()
+        store.removeNow(item.id); assertTrue(store.undoRemoveNow())
+        assertNull(store.takeSuggestion())
+        store.record("copy"); val next = store.items().first()
+        assertTrue(store.updateNow(next.id, "edited"))
+        assertNull(store.takeSuggestion())
+    }
+    @Test fun undoRespectsReducedBudgetWithoutLosingTheDeletedItem() {
+        val context = TestContext(); val store = ClipboardStore(context)
+        store.record("x".repeat(1100 * 1024)); val large = store.items().first()
+        store.record("small"); store.removeNow(large.id)
+        InputExperiencePrefs.set(context, "clipboardBudgetMiB", "1")
+        val before = store.items()
+        assertFalse(store.undoRemoveNow()); assertTrue(store.canUndo())
+        assertEquals(before, store.items())
+        InputExperiencePrefs.set(context, "clipboardBudgetMiB", "4")
+        assertTrue(store.undoRemoveNow()); assertEquals(large, store.items()[1])
     }
     @Test fun numberFirstDisablesSplitInTheSameSaveAndInvalidValuesDoNotMutate() {
         val context = TestContext()

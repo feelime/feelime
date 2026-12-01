@@ -120,6 +120,21 @@ object PanelStoreOps {
         return items.take(end)
     }
 
+    /** Edit/undo keeps this complete item at its original position (design §3.4a).
+     * Reserve its bytes first so trimming never silently discards the target. */
+    fun keepClipboardItem(
+        items: List<PanelItem>, item: PanelItem, at: Int,
+        textBudgetBytes: Int, maxItems: Int,
+    ): List<PanelItem>? {
+        val bytes = item.text.encodeToByteArray().size
+        if (item.text.isEmpty() || bytes > textBudgetBytes || maxItems < 1) return null
+        val others = items.filter { it.id != item.id && it.text != item.text }
+        val kept = trim(others, textBudgetBytes - bytes, maxItems - 1)
+        val before = items.take(at).map { it.id }.toSet()
+        val index = kept.count { it.id in before }
+        return kept.take(index) + item + kept.drop(index)
+    }
+
     fun remove(items: List<PanelItem>, id: String): List<PanelItem> = items.filterNot { it.id == id }
 
     /** Phrase manager: rewrite one item's text in place. Same-text

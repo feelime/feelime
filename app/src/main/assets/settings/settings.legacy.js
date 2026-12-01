@@ -3736,7 +3736,7 @@ const EXPERIENCE_NUMBERS = ["clipboardMaxItems", "clipboardBudgetMiB", "hapticAm
 function renderExperience(state) {
   const defaults = { clipboardMaxItems: 200, clipboardBudgetMiB: 4, hapticAmplitude: 31, hapticDuration: 18 };
   EXPERIENCE_BOOLS.forEach((key) => {
-    $(key).checked = state[key] === void 0 ? ["clipboardSuggestion", "clipboardClearHaptic"].includes(key) : state[key] === true;
+    $(key).checked = state[key] === void 0 ? ["inkPinyin", "clipboardSuggestion", "clipboardClearHaptic"].includes(key) : state[key] === true;
   });
   EXPERIENCE_NUMBERS.forEach((key) => {
     var _a;

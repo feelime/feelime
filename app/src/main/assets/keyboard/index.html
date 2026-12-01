@@ -108,6 +108,8 @@
         <div class="pc-card">
             <textarea id="phraseCardInput" class="phrase-input pc-input" rows="2" maxlength="200"
                       placeholder="输入常用内容" data-i18n-placeholder="输入常用内容" aria-label="常用语内容" data-i18n-aria-label="常用语内容"></textarea>
+            <textarea id="clipboardCardInput" class="phrase-input pc-input" rows="4" hidden
+                      placeholder="剪贴板内容" data-i18n-placeholder="剪贴板内容" aria-label="剪贴板内容" data-i18n-aria-label="剪贴板内容"></textarea>
             <!-- issue #19 的「从剪贴板粘贴」按钮已撤下：工具栏剪贴板面板
                  本就支持选历史条目上屏，编辑卡不再放第二条通道。 -->
             <label class="pc-code-label" for="phraseCardCode"><span data-i18n="输入码">输入码</span> <small data-i18n="留空时自动生成">留空时自动生成</small></label>
@@ -346,6 +348,7 @@
             <!-- #67 定稿：颜文字不走 tab 界面——面板头换成横向滑动的
                  分类条（右侧固定 × 收起），列表区整幅给网格。 -->
             <div id="kaomojiTabs" class="kaomoji-tabs" hidden></div>
+            <button id="panelUndoDelete" class="panel-action" hidden data-i18n="撤销删除">撤销删除</button>
             <button id="panelClear" class="panel-action" aria-label="清空剪贴板" data-i18n-aria-label="清空剪贴板" data-i18n="清空">清空</button>
             <button id="panelManage" class="panel-action" aria-label="添加常用语" data-i18n-aria-label="添加常用语" hidden data-i18n="＋添加">＋添加</button>
             <!-- #39-4 定稿：面板头右侧唯一的关闭钮，× 图标回主键盘
