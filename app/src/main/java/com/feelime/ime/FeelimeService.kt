@@ -4018,6 +4018,10 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
             }
             val keyboardPrefs = getSharedPreferences(KEYBOARD_PREFS_FILE, MODE_PRIVATE)
             val action = when (key) {
+                "calculatorExpression" -> {
+                    if (!InputExperiencePrefs.set(this@FeelimeService, key, value)) return@guarded
+                    ACTION_KEYBOARD_PREFS_CHANGED
+                }
                 "association" -> {
                     val on = boolArg() ?: return@guarded
                     keyboardPrefs.edit().putBoolean(PREF_ASSOCIATION, on).commit()

@@ -464,7 +464,7 @@ class UserdataBackup(
                 PREF_KEY_SOUND,
                 PREF_KEY_HAPTIC,
                 PREF_PAIRED_SYMBOLS,
-                "input_numberFirst", "input_inkPinyin", "input_clipboardSuggestion",
+                "input_calculatorExpression", "input_numberFirst", "input_inkPinyin", "input_clipboardSuggestion",
                 "input_cursorFeedback", "input_clipboardClearHaptic",
             ),
             UPDATE_PREFS to setOf("update_auto_check_enabled"),

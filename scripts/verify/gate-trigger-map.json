@@ -44,6 +44,7 @@
     "9q appearance":      { "triggers": ["app/src/main/assets/keyboard/**", "app/src/main/assets/settings/**"] },
     "9r stroke":          { "triggers": ["app/src/main/assets/keyboard/**"] },
     "9s handwriting":     { "triggers": ["app/src/main/assets/keyboard/**"] },
+    "9u calculator": { "triggers": ["app/src/main/assets/keyboard/**", "app/src/main/java/com/feelime/ime/InputExperiencePrefs.kt", "app/src/main/java/com/feelime/ime/backup/**", "scripts/vendor/decimal-js-light/**"] },
     "9t clipboard-suggestion": { "triggers": ["app/src/main/assets/keyboard/**", "app/src/main/assets/settings/**"] },
     "10/11 resource":     { "triggers": ["app/src/main/assets/keyboard/**", "app/src/main/assets/**"] },
     "11/11 asr":          { "triggers": ["app/src/main/assets/keyboard/**", "app/src/main/assets/settings/**"] },

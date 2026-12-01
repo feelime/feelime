@@ -2580,6 +2580,7 @@ test('second finger flicks entirely while the first still holds', {since: '3.73.
 
 test('long-press popup drags to a different cell with real displacement', {since: '3.73.21'}, () => {
     const world = fresh();
+    world.$('keyPopup').getBoundingClientRect = () => ({left:108, top:94, right:152, bottom:138, width:44, height:44});
     const q = world.key('q');
     const e = world.key('e');
     // 非零位移换格：fake 几何下 'e' 弹层格子心在 x=28/62/96,y=24、卡片
@@ -4119,6 +4120,7 @@ test('mutex gate: registry pairs are mutually exclusive in BOTH directions (#39-
         settings: () => w.context.window.Feelime.toggleSettingsPanel(),
         stats: () => w.context.window.Feelime.toggleStatsPanel(),
         edit: () => w.context.window.Feelime.toggleEditPanel(),
+        calculator: () => w.context.window.Feelime.toggleCalculator(),
         custom: () => w.context.window.Feelime.toggleCustomPanel(),
         panel: () => w.tap(w.$('clipboardButton')),
         modeMenu: () => w.context.window.Feelime.toggleModeMenu(),
@@ -4127,6 +4129,7 @@ test('mutex gate: registry pairs are mutually exclusive in BOTH directions (#39-
         settings: () => w.$('settingsPanel').classList.contains('open'),
         stats: () => !w.$('statsLayer').hidden,
         edit: () => !w.$('editLayer').hidden,
+        calculator: () => !w.$('calculatorLayer').hidden,
         custom: () => !w.$('customLayer').hidden,
         panel: () => !w.$('panelLayer').hidden,
         modeMenu: () => w.$('modeMenu').classList.contains('open'),
@@ -6468,7 +6471,7 @@ test('toolbar edit mode: long-press enters, × removes to pool, tap adds back, d
 
     // 默认 5 个工具全在栏上（left=[ctrl,ime] right=[clipboard,favorites,mic]）；
     // 仓库里是 8 个默认不上栏的开关型/动作型工具（动态创建）。
-    equal(w.$('toolbarEditorGrid').children.length, 13, 'pool starts with the 13 extra tools (#33-1 gear + #39-10 edit + #39-12 custom + #67 kaomoji + #55 floating + #93 share)');
+    equal(w.$('toolbarEditorGrid').children.length, 13 + (verAtLeast(KEYBOARD_VERSION, '3.74.3') ? 1 : 0), 'pool starts with the 13 extra tools (#33-1 gear + #39-10 edit + #39-12 custom + #67 kaomoji + #55 floating + #93 share)');
     ['toolTheme', 'toolVibrate', 'toolSound', 'toolAssoc', 'toolOneHand',
      'toolNumpad', 'toolEmoji', 'editTool', 'toolCustom'].forEach(id => {
         assert(w.$(id), id + ' created');
@@ -6486,7 +6489,7 @@ test('toolbar edit mode: long-press enters, × removes to pool, tap adds back, d
     w.touchDown(x);
     w.touchUp(x);
     equal(kb().toolbarRight.join(','), 'clipboard,mic', '× removes favorites from right group');
-    equal(w.$('toolbarEditorGrid').children.length, 14, 'removed tool joins the 13 extra tools');
+    equal(w.$('toolbarEditorGrid').children.length, 14 + (verAtLeast(KEYBOARD_VERSION, '3.74.3') ? 1 : 0), 'removed tool joins the 13 extra tools');
 
     // 点仓库里的 favorites 加回（right 组未满 → 追加到队尾）。
     // 编辑态点仓库只做「上工具栏」：favorites 的 click 直连
@@ -6499,7 +6502,7 @@ test('toolbar edit mode: long-press enters, × removes to pool, tap adds back, d
     w.touchDown(fav);
     w.touchUp(fav);
     equal(kb().toolbarRight.join(','), 'clipboard,mic,favorites', 'pool tap appends to right group');
-    equal(w.$('toolbarEditorGrid').children.length, 13, 'pool back to the 13 extra tools');
+    equal(w.$('toolbarEditorGrid').children.length, 13 + (verAtLeast(KEYBOARD_VERSION, '3.74.3') ? 1 : 0), 'pool back to the 13 extra tools');
 
     // #39-12：池里的定制按键必须能上栏——TOOL_CATALOG 漏登记时按钮
     // 照样创建，但接线循环遍历目录，池里那颗点不动（真机实录）。
@@ -6536,12 +6539,12 @@ test('toolbar edit mode: long-press enters, × removes to pool, tap adds back, d
     w.touchDown(xOf('mic'));
     w.touchUp(xOf('mic'));
     equal(kb().toolbarRight.join(','), 'clipboard', 'two removals land both in the pool');
-    equal(w.$('toolbarEditorGrid').children.length, 15,
+    equal(w.$('toolbarEditorGrid').children.length, 15 + (verAtLeast(KEYBOARD_VERSION, '3.74.3') ? 1 : 0),
         'pool holds both removed tools + 13 extra tools (no innerHTML wipe)');
     w.tap(w.$('toolbarEditCancel'));
     equal(kb().toolbarLeft.join(','), 'ctrl,ime', 'cancel restores left snapshot');
     equal(kb().toolbarRight.join(','), 'clipboard,mic,favorites', 'cancel restores right snapshot');
-    equal(w.$('toolbarEditorGrid').children.length, 13,
+    equal(w.$('toolbarEditorGrid').children.length, 13 + (verAtLeast(KEYBOARD_VERSION, '3.74.3') ? 1 : 0),
         'pool drains back to the 13 extra tools after cancel');
     equal(w.native.of('setQuickPref').filter(c => c.args[0] === 'toolbarLayout').length, 1,
         'cancel never saves');
@@ -6559,7 +6562,7 @@ test('toolbar edit mode: long-press enters, × removes to pool, tap adds back, d
             w.touchUp(x);
         });
     equal(kb().toolbarLeft.length + kb().toolbarRight.length, 0, 'bar fully stripped');
-    equal(w.$('toolbarEditorGrid').children.length, 18, 'all eighteen tools in the pool (#33-1 gear + #39-10 edit + #39-12 custom + #67 kaomoji + #55 floating + #93 share)');
+    equal(w.$('toolbarEditorGrid').children.length, 18 + (verAtLeast(KEYBOARD_VERSION, '3.74.3') ? 1 : 0), 'all eighteen tools in the pool (#33-1 gear + #39-10 edit + #39-12 custom + #67 kaomoji + #55 floating + #93 share)');
     w.tap(w.$('toolbarEditDone'));
     equal(kb().toolbarEdit, false, 'empty layout saves fine');
     w.touchDown(w.$('candidateBar'));
@@ -6612,7 +6615,7 @@ test('toolbar edit mode: long-press enters, × removes to pool, tap adds back, d
     equal(st.toolbarRight.includes('ime'), true, 'ime lands in the right group');
     equal(st.toolbarLeft.length, 1, 'left group keeps one (the displaced tool)');
     equal(st.toolbarLeft.length + st.toolbarRight.length, 5, 'no tool lost in the swap');
-    equal(poolNow.children.length, 13, 'pool back to the extra tools only');
+    equal(poolNow.children.length, 13 + (verAtLeast(KEYBOARD_VERSION, '3.74.3') ? 1 : 0), 'pool back to the extra tools only');
     w.tap(w.$('toolbarEditCancel'));
 });
 
@@ -12492,6 +12495,43 @@ test('clipboard action uses visible text without waiting for a native flush or s
     kb.onPanelFlushed({session});kb.onPanelCommit({session,text:'late'});
     equal(w.native.of('pasteText').length,1,'late engine callbacks cannot repeat paste');
     equal(w.$('clipboardCardInput').value,'','late commit cannot reopen or alter closed editor');
+});
+
+test('calculator opens from the optional toolbar tool and inserts either output form', {since:'3.74.3'}, () => {
+    const w=touchWorld(), kb=w.context.testKeyboard;
+    assert(w.$('toolCalculator').classList.contains('editor-pool'),'calculator is optional');
+    w.context.Feelime.toolbarAdd('calculator');w.$('toolCalculator').click();
+    assert(!w.$('calculatorLayer').hidden,'toolbar opens calculator');
+    equal(kb.hwPanelHeightState(),'full','calculator gets full keyboard height');
+    for (const key of '(0.1+0.2)×3=') kb.calculatorKey(key);
+    equal(w.$('calculatorResult').textContent,'0.9','parentheses and decimal result');
+    assert(w.$('calculatorApprox').hidden,'finite decimal is exact');
+    w.$('calculatorInsert').click();
+    equal(w.native.of('pasteText').slice(-1)[0].args[0],'0.9','only result goes to host');
+    assert(w.$('calculatorLayer').hidden,'insert closes calculator');
+    assert(!w.$('candidateBar').hidden && !w.$('toolCalculator').hidden,'insert restores the toolbar for reopening');
+    w.$('toolCalculator').click();w.document.querySelector('[data-calc-output="expression"]').click();
+    equal(w.native.of('setQuickPref').slice(-1)[0].args[0],'calculatorExpression','mode saved natively');
+    w.$('calculatorInsert').click();
+    equal(w.native.of('pasteText').slice(-1)[0].args[0],'(0.1+0.2)×3 = 0.9','expression plus result goes to host');
+    kb.toggleCalculator();kb.calculatorKey('C');for (const key of '1÷3=')kb.calculatorKey(key);
+    equal(w.$('calculatorResult').textContent,'0.333333333333333','bounded division digits');
+    assert(!w.$('calculatorApprox').hidden,'rounded result marked approximate');
+    kb.calculatorKey('C');for (const key of '1÷0=')kb.calculatorKey(key);
+    assert(w.$('calculatorInsert').disabled,'division by zero cannot insert');
+    kb.closeCalculator();w.hello({calculatorExpression:false});kb.toggleCalculator();
+    assert(w.document.querySelector('[data-calc-output="result"]').classList.contains('active'),'native hello restores mode');
+});
+
+test('long notices extend by line count but never beyond 50 percent', {since:'3.74.3'}, () => {
+    const w=touchWorld({toastMs:1600}),kb=w.context.testKeyboard,toast=w.$('toast');
+    w.context.getComputedStyle=()=>({lineHeight:'20px',paddingTop:'10px',paddingBottom:'10px'});
+    for (const [lines,duration] of [[1,1600],[2,2000],[3,2400],[20,2400]]) {
+        toast.getBoundingClientRect=()=>({height:lines*20+20});
+        kb.showToast('test');w.clock.advance(duration-1);
+        assert(toast.classList.contains('open'),'notice remains until adjusted deadline');
+        w.clock.advance(2);assert(!toast.classList.contains('open'),'notice expires at capped deadline');
+    }
 });
 
 console.log(`\n== mock-bridge suite: ${passed} passed, ${failed} failed` +

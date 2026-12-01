@@ -1,5 +1,442 @@
 var __defProp = Object.defineProperty;
 var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
+!(function(r) {
+  "use strict";
+  function e(r2, e2) {
+    var t2, n2, i2, o2, s2, u2, f2, c2, l2 = r2.constructor, d2 = l2.precision;
+    if (!r2.s || !e2.s) return e2.s || (e2 = new l2(r2)), E ? h(e2, d2) : e2;
+    if (f2 = r2.d, c2 = e2.d, s2 = r2.e, i2 = e2.e, f2 = f2.slice(), o2 = s2 - i2) {
+      for (0 > o2 ? (n2 = f2, o2 = -o2, u2 = c2.length) : (n2 = c2, i2 = s2, u2 = f2.length), s2 = Math.ceil(d2 / y), u2 = s2 > u2 ? s2 + 1 : u2 + 1, o2 > u2 && (o2 = u2, n2.length = 1), n2.reverse(); o2--; ) n2.push(0);
+      n2.reverse();
+    }
+    for (u2 = f2.length, o2 = c2.length, 0 > u2 - o2 && (o2 = u2, n2 = c2, c2 = f2, f2 = n2), t2 = 0; o2; ) t2 = (f2[--o2] = f2[o2] + c2[o2] + t2) / q | 0, f2[o2] %= q;
+    for (t2 && (f2.unshift(t2), ++i2), u2 = f2.length; 0 == f2[--u2]; ) f2.pop();
+    return e2.d = f2, e2.e = i2, E ? h(e2, d2) : e2;
+  }
+  __name(e, "e");
+  function t(r2, e2, t2) {
+    if (r2 !== ~~r2 || e2 > r2 || r2 > t2) throw Error(x + r2);
+  }
+  __name(t, "t");
+  function n(r2) {
+    var e2, t2, n2, i2 = r2.length - 1, o2 = "", s2 = r2[0];
+    if (i2 > 0) {
+      for (o2 += s2, e2 = 1; i2 > e2; e2++) n2 = r2[e2] + "", t2 = y - n2.length, t2 && (o2 += u(t2)), o2 += n2;
+      s2 = r2[e2], n2 = s2 + "", t2 = y - n2.length, t2 && (o2 += u(t2));
+    } else if (0 === s2) return "0";
+    for (; s2 % 10 === 0; ) s2 /= 10;
+    return o2 + s2;
+  }
+  __name(n, "n");
+  function i(r2, e2) {
+    var t2, i2, s2, u2, f2, c2, l2 = 0, d2 = 0, a2 = r2.constructor, g2 = a2.precision;
+    if (o(r2) > 16) throw Error(O + o(r2));
+    if (!r2.s) return new a2(v);
+    for (null == e2 ? (E = false, c2 = g2) : c2 = e2, f2 = new a2(0.03125); r2.abs().gte(0.1); ) r2 = r2.times(f2), d2 += 5;
+    for (i2 = Math.log(L(2, d2)) / Math.LN10 * 2 + 5 | 0, c2 += i2, t2 = s2 = u2 = new a2(v), a2.precision = c2; ; ) {
+      if (s2 = h(s2.times(r2), c2), t2 = t2.times(++l2), f2 = u2.plus(P(s2, t2, c2)), n(f2.d).slice(0, c2) === n(u2.d).slice(0, c2)) {
+        for (; d2--; ) u2 = h(u2.times(u2), c2);
+        return a2.precision = g2, null == e2 ? (E = true, h(u2, g2)) : u2;
+      }
+      u2 = f2;
+    }
+  }
+  __name(i, "i");
+  function o(r2) {
+    for (var e2 = r2.e * y, t2 = r2.d[0]; t2 >= 10; t2 /= 10) e2++;
+    return e2;
+  }
+  __name(o, "o");
+  function s(r2, e2, t2) {
+    if (e2 > r2.LN10.sd()) throw E = true, t2 && (r2.precision = t2), Error(N + "LN10 precision limit exceeded");
+    return h(new r2(r2.LN10), e2);
+  }
+  __name(s, "s");
+  function u(r2) {
+    for (var e2 = ""; r2--; ) e2 += "0";
+    return e2;
+  }
+  __name(u, "u");
+  function f(r2, e2) {
+    var t2, i2, u2, c2, l2, d2, a2, g2, p2, w2 = 1, m2 = 10, x2 = r2, O2 = x2.d, b2 = x2.constructor, L2 = b2.precision;
+    if (x2.s < 1) throw Error(N + (x2.s ? "NaN" : "-Infinity"));
+    if (x2.eq(v)) return new b2(0);
+    if (null == e2 ? (E = false, g2 = L2) : g2 = e2, x2.eq(10)) return null == e2 && (E = true), s(b2, g2);
+    if (g2 += m2, b2.precision = g2, t2 = n(O2), i2 = t2.charAt(0), c2 = o(x2), !(Math.abs(c2) < 15e14)) return a2 = s(b2, g2 + 2, L2).times(c2 + ""), x2 = f(new b2(i2 + "." + t2.slice(1)), g2 - m2).plus(a2), b2.precision = L2, null == e2 ? (E = true, h(x2, L2)) : x2;
+    for (; 7 > i2 && 1 != i2 || 1 == i2 && t2.charAt(1) > 3; ) x2 = x2.times(r2), t2 = n(x2.d), i2 = t2.charAt(0), w2++;
+    for (c2 = o(x2), i2 > 1 ? (x2 = new b2("0." + t2), c2++) : x2 = new b2(i2 + "." + t2.slice(1)), d2 = l2 = x2 = P(x2.minus(v), x2.plus(v), g2), p2 = h(x2.times(x2), g2), u2 = 3; ; ) {
+      if (l2 = h(l2.times(p2), g2), a2 = d2.plus(P(l2, new b2(u2), g2)), n(a2.d).slice(0, g2) === n(d2.d).slice(0, g2)) return d2 = d2.times(2), 0 !== c2 && (d2 = d2.plus(s(b2, g2 + 2, L2).times(c2 + ""))), d2 = P(d2, new b2(w2), g2), b2.precision = L2, null == e2 ? (E = true, h(d2, L2)) : d2;
+      d2 = a2, u2 += 2;
+    }
+  }
+  __name(f, "f");
+  function c(r2, e2) {
+    var t2, n2, i2;
+    for ((t2 = e2.indexOf(".")) > -1 && (e2 = e2.replace(".", "")), (n2 = e2.search(/e/i)) > 0 ? (0 > t2 && (t2 = n2), t2 += +e2.slice(n2 + 1), e2 = e2.substring(0, n2)) : 0 > t2 && (t2 = e2.length), n2 = 0; 48 === e2.charCodeAt(n2); ) ++n2;
+    for (i2 = e2.length; 48 === e2.charCodeAt(i2 - 1); ) --i2;
+    if (e2 = e2.slice(n2, i2)) {
+      if (i2 -= n2, t2 = t2 - n2 - 1, r2.e = b(t2 / y), r2.d = [], n2 = (t2 + 1) % y, 0 > t2 && (n2 += y), i2 > n2) {
+        for (n2 && r2.d.push(+e2.slice(0, n2)), i2 -= y; i2 > n2; ) r2.d.push(+e2.slice(n2, n2 += y));
+        e2 = e2.slice(n2), n2 = y - e2.length;
+      } else n2 -= i2;
+      for (; n2--; ) e2 += "0";
+      if (r2.d.push(+e2), E && (r2.e > _ || r2.e < -_)) throw Error(O + t2);
+    } else r2.s = 0, r2.e = 0, r2.d = [0];
+    return r2;
+  }
+  __name(c, "c");
+  function h(r2, e2, t2) {
+    var n2, i2, s2, u2, f2, c2, h2, l2, d2 = r2.d;
+    for (u2 = 1, s2 = d2[0]; s2 >= 10; s2 /= 10) u2++;
+    if (n2 = e2 - u2, 0 > n2) n2 += y, i2 = e2, h2 = d2[l2 = 0];
+    else {
+      if (l2 = Math.ceil((n2 + 1) / y), s2 = d2.length, l2 >= s2) return r2;
+      for (h2 = s2 = d2[l2], u2 = 1; s2 >= 10; s2 /= 10) u2++;
+      n2 %= y, i2 = n2 - y + u2;
+    }
+    if (void 0 !== t2 && (s2 = L(10, u2 - i2 - 1), f2 = h2 / s2 % 10 | 0, c2 = 0 > e2 || void 0 !== d2[l2 + 1] || h2 % s2, c2 = 4 > t2 ? (f2 || c2) && (0 == t2 || t2 == (r2.s < 0 ? 3 : 2)) : f2 > 5 || 5 == f2 && (4 == t2 || c2 || 6 == t2 && (n2 > 0 ? i2 > 0 ? h2 / L(10, u2 - i2) : 0 : d2[l2 - 1]) % 10 & 1 || t2 == (r2.s < 0 ? 8 : 7))), 1 > e2 || !d2[0]) return c2 ? (s2 = o(r2), d2.length = 1, e2 = e2 - s2 - 1, d2[0] = L(10, (y - e2 % y) % y), r2.e = b(-e2 / y) || 0) : (d2.length = 1, d2[0] = r2.e = r2.s = 0), r2;
+    if (0 == n2 ? (d2.length = l2, s2 = 1, l2--) : (d2.length = l2 + 1, s2 = L(10, y - n2), d2[l2] = i2 > 0 ? (h2 / L(10, u2 - i2) % L(10, i2) | 0) * s2 : 0), c2) for (; ; ) {
+      if (0 == l2) {
+        (d2[0] += s2) == q && (d2[0] = 1, ++r2.e);
+        break;
+      }
+      if (d2[l2] += s2, d2[l2] != q) break;
+      d2[l2--] = 0, s2 = 1;
+    }
+    for (n2 = d2.length; 0 === d2[--n2]; ) d2.pop();
+    if (E && (r2.e > _ || r2.e < -_)) throw Error(O + o(r2));
+    return r2;
+  }
+  __name(h, "h");
+  function l(r2, e2) {
+    var t2, n2, i2, o2, s2, u2, f2, c2, l2, d2, a2 = r2.constructor, g2 = a2.precision;
+    if (!r2.s || !e2.s) return e2.s ? e2.s = -e2.s : e2 = new a2(r2), E ? h(e2, g2) : e2;
+    if (f2 = r2.d, d2 = e2.d, n2 = e2.e, c2 = r2.e, f2 = f2.slice(), s2 = c2 - n2) {
+      for (l2 = 0 > s2, l2 ? (t2 = f2, s2 = -s2, u2 = d2.length) : (t2 = d2, n2 = c2, u2 = f2.length), i2 = Math.max(Math.ceil(g2 / y), u2) + 2, s2 > i2 && (s2 = i2, t2.length = 1), t2.reverse(), i2 = s2; i2--; ) t2.push(0);
+      t2.reverse();
+    } else {
+      for (i2 = f2.length, u2 = d2.length, l2 = u2 > i2, l2 && (u2 = i2), i2 = 0; u2 > i2; i2++) if (f2[i2] != d2[i2]) {
+        l2 = f2[i2] < d2[i2];
+        break;
+      }
+      s2 = 0;
+    }
+    for (l2 && (t2 = f2, f2 = d2, d2 = t2, e2.s = -e2.s), u2 = f2.length, i2 = d2.length - u2; i2 > 0; --i2) f2[u2++] = 0;
+    for (i2 = d2.length; i2 > s2; ) {
+      if (f2[--i2] < d2[i2]) {
+        for (o2 = i2; o2 && 0 === f2[--o2]; ) f2[o2] = q - 1;
+        --f2[o2], f2[i2] += q;
+      }
+      f2[i2] -= d2[i2];
+    }
+    for (; 0 === f2[--u2]; ) f2.pop();
+    for (; 0 === f2[0]; f2.shift()) --n2;
+    return f2[0] ? (e2.d = f2, e2.e = n2, E ? h(e2, g2) : e2) : new a2(0);
+  }
+  __name(l, "l");
+  function d(r2, e2, t2) {
+    var i2, s2 = o(r2), f2 = n(r2.d), c2 = f2.length;
+    return e2 ? (t2 && (i2 = t2 - c2) > 0 ? f2 = f2.charAt(0) + "." + f2.slice(1) + u(i2) : c2 > 1 && (f2 = f2.charAt(0) + "." + f2.slice(1)), f2 = f2 + (0 > s2 ? "e" : "e+") + s2) : 0 > s2 ? (f2 = "0." + u(-s2 - 1) + f2, t2 && (i2 = t2 - c2) > 0 && (f2 += u(i2))) : s2 >= c2 ? (f2 += u(s2 + 1 - c2), t2 && (i2 = t2 - s2 - 1) > 0 && (f2 = f2 + "." + u(i2))) : ((i2 = s2 + 1) < c2 && (f2 = f2.slice(0, i2) + "." + f2.slice(i2)), t2 && (i2 = t2 - c2) > 0 && (s2 + 1 === c2 && (f2 += "."), f2 += u(i2))), r2.s < 0 ? "-" + f2 : f2;
+  }
+  __name(d, "d");
+  function a(r2, e2) {
+    return r2.length > e2 ? (r2.length = e2, true) : void 0;
+  }
+  __name(a, "a");
+  function g(r2) {
+    function e2(r3) {
+      var t3 = this;
+      if (!(t3 instanceof e2)) return new e2(r3);
+      if (t3.constructor = e2, r3 instanceof e2) return t3.s = r3.s, t3.e = r3.e, void (t3.d = (r3 = r3.d) ? r3.slice() : r3);
+      if ("number" == typeof r3) {
+        if (0 * r3 !== 0) throw Error(x + r3);
+        if (r3 > 0) t3.s = 1;
+        else {
+          if (!(0 > r3)) return t3.s = 0, t3.e = 0, void (t3.d = [0]);
+          r3 = -r3, t3.s = -1;
+        }
+        return r3 === ~~r3 && 1e7 > r3 ? (t3.e = 0, void (t3.d = [r3])) : c(t3, r3.toString());
+      }
+      if ("string" != typeof r3) throw Error(x + r3);
+      if (45 === r3.charCodeAt(0) ? (r3 = r3.slice(1), t3.s = -1) : t3.s = 1, !D.test(r3)) throw Error(x + r3);
+      c(t3, r3);
+    }
+    __name(e2, "e");
+    var t2, n2, i2;
+    if (e2.prototype = A, e2.ROUND_UP = 0, e2.ROUND_DOWN = 1, e2.ROUND_CEIL = 2, e2.ROUND_FLOOR = 3, e2.ROUND_HALF_UP = 4, e2.ROUND_HALF_DOWN = 5, e2.ROUND_HALF_EVEN = 6, e2.ROUND_HALF_CEIL = 7, e2.ROUND_HALF_FLOOR = 8, e2.clone = g, e2.config = e2.set = p, void 0 === r2 && (r2 = {}), r2) for (i2 = ["precision", "rounding", "toExpNeg", "toExpPos", "LN10"], t2 = 0; t2 < i2.length; ) r2.hasOwnProperty(n2 = i2[t2++]) || (r2[n2] = this[n2]);
+    return e2.config(r2), e2;
+  }
+  __name(g, "g");
+  function p(r2) {
+    if (!r2 || "object" != typeof r2) throw Error(N + "Object expected");
+    var e2, t2, n2, i2 = ["precision", 1, w, "rounding", 0, 8, "toExpNeg", -1 / 0, 0, "toExpPos", 0, 1 / 0];
+    for (e2 = 0; e2 < i2.length; e2 += 3) if (void 0 !== (n2 = r2[t2 = i2[e2]])) {
+      if (!(b(n2) === n2 && n2 >= i2[e2 + 1] && n2 <= i2[e2 + 2])) throw Error(x + t2 + ": " + n2);
+      this[t2] = n2;
+    }
+    if (void 0 !== (n2 = r2[t2 = "LN10"])) {
+      if (n2 != Math.LN10) throw Error(x + t2 + ": " + n2);
+      this[t2] = new this(n2);
+    }
+    return this;
+  }
+  __name(p, "p");
+  var v, w = 1e9, m = { precision: 20, rounding: 4, toExpNeg: -7, toExpPos: 21, LN10: "2.302585092994045684017991454684364207601101488628772976033327900967572609677352480235997205089598298341967784042286" }, E = true, N = "[DecimalError] ", x = N + "Invalid argument: ", O = N + "Exponent out of range: ", b = Math.floor, L = Math.pow, D = /^(\d+(\.\d*)?|\.\d+)(e[+-]?\d+)?$/i, q = 1e7, y = 7, M = 9007199254740991, _ = b(M / y), A = {};
+  A.absoluteValue = A.abs = function() {
+    var r2 = new this.constructor(this);
+    return r2.s && (r2.s = 1), r2;
+  }, A.comparedTo = A.cmp = function(r2) {
+    var e2, t2, n2, i2, o2 = this;
+    if (r2 = new o2.constructor(r2), o2.s !== r2.s) return o2.s || -r2.s;
+    if (o2.e !== r2.e) return o2.e > r2.e ^ o2.s < 0 ? 1 : -1;
+    for (n2 = o2.d.length, i2 = r2.d.length, e2 = 0, t2 = i2 > n2 ? n2 : i2; t2 > e2; ++e2) if (o2.d[e2] !== r2.d[e2]) return o2.d[e2] > r2.d[e2] ^ o2.s < 0 ? 1 : -1;
+    return n2 === i2 ? 0 : n2 > i2 ^ o2.s < 0 ? 1 : -1;
+  }, A.decimalPlaces = A.dp = function() {
+    var r2 = this, e2 = r2.d.length - 1, t2 = (e2 - r2.e) * y;
+    if (e2 = r2.d[e2]) for (; e2 % 10 == 0; e2 /= 10) t2--;
+    return 0 > t2 ? 0 : t2;
+  }, A.dividedBy = A.div = function(r2) {
+    return P(this, new this.constructor(r2));
+  }, A.dividedToIntegerBy = A.idiv = function(r2) {
+    var e2 = this, t2 = e2.constructor;
+    return h(P(e2, new t2(r2), 0, 1), t2.precision);
+  }, A.equals = A.eq = function(r2) {
+    return !this.cmp(r2);
+  }, A.exponent = function() {
+    return o(this);
+  }, A.greaterThan = A.gt = function(r2) {
+    return this.cmp(r2) > 0;
+  }, A.greaterThanOrEqualTo = A.gte = function(r2) {
+    return this.cmp(r2) >= 0;
+  }, A.isInteger = A.isint = function() {
+    return this.e > this.d.length - 2;
+  }, A.isNegative = A.isneg = function() {
+    return this.s < 0;
+  }, A.isPositive = A.ispos = function() {
+    return this.s > 0;
+  }, A.isZero = function() {
+    return 0 === this.s;
+  }, A.lessThan = A.lt = function(r2) {
+    return this.cmp(r2) < 0;
+  }, A.lessThanOrEqualTo = A.lte = function(r2) {
+    return this.cmp(r2) < 1;
+  }, A.logarithm = A.log = function(r2) {
+    var e2, t2 = this, n2 = t2.constructor, i2 = n2.precision, o2 = i2 + 5;
+    if (void 0 === r2) r2 = new n2(10);
+    else if (r2 = new n2(r2), r2.s < 1 || r2.eq(v)) throw Error(N + "NaN");
+    if (t2.s < 1) throw Error(N + (t2.s ? "NaN" : "-Infinity"));
+    return t2.eq(v) ? new n2(0) : (E = false, e2 = P(f(t2, o2), f(r2, o2), o2), E = true, h(e2, i2));
+  }, A.minus = A.sub = function(r2) {
+    var t2 = this;
+    return r2 = new t2.constructor(r2), t2.s == r2.s ? l(t2, r2) : e(t2, (r2.s = -r2.s, r2));
+  }, A.modulo = A.mod = function(r2) {
+    var e2, t2 = this, n2 = t2.constructor, i2 = n2.precision;
+    if (r2 = new n2(r2), !r2.s) throw Error(N + "NaN");
+    return t2.s ? (E = false, e2 = P(t2, r2, 0, 1).times(r2), E = true, t2.minus(e2)) : h(new n2(t2), i2);
+  }, A.naturalExponential = A.exp = function() {
+    return i(this);
+  }, A.naturalLogarithm = A.ln = function() {
+    return f(this);
+  }, A.negated = A.neg = function() {
+    var r2 = new this.constructor(this);
+    return r2.s = -r2.s || 0, r2;
+  }, A.plus = A.add = function(r2) {
+    var t2 = this;
+    return r2 = new t2.constructor(r2), t2.s == r2.s ? e(t2, r2) : l(t2, (r2.s = -r2.s, r2));
+  }, A.precision = A.sd = function(r2) {
+    var e2, t2, n2, i2 = this;
+    if (void 0 !== r2 && r2 !== !!r2 && 1 !== r2 && 0 !== r2) throw Error(x + r2);
+    if (e2 = o(i2) + 1, n2 = i2.d.length - 1, t2 = n2 * y + 1, n2 = i2.d[n2]) {
+      for (; n2 % 10 == 0; n2 /= 10) t2--;
+      for (n2 = i2.d[0]; n2 >= 10; n2 /= 10) t2++;
+    }
+    return r2 && e2 > t2 ? e2 : t2;
+  }, A.squareRoot = A.sqrt = function() {
+    var r2, e2, t2, i2, s2, u2, f2, c2 = this, l2 = c2.constructor;
+    if (c2.s < 1) {
+      if (!c2.s) return new l2(0);
+      throw Error(N + "NaN");
+    }
+    for (r2 = o(c2), E = false, s2 = Math.sqrt(+c2), 0 == s2 || s2 == 1 / 0 ? (e2 = n(c2.d), (e2.length + r2) % 2 == 0 && (e2 += "0"), s2 = Math.sqrt(e2), r2 = b((r2 + 1) / 2) - (0 > r2 || r2 % 2), s2 == 1 / 0 ? e2 = "5e" + r2 : (e2 = s2.toExponential(), e2 = e2.slice(0, e2.indexOf("e") + 1) + r2), i2 = new l2(e2)) : i2 = new l2(s2.toString()), t2 = l2.precision, s2 = f2 = t2 + 3; ; ) if (u2 = i2, i2 = u2.plus(P(c2, u2, f2 + 2)).times(0.5), n(u2.d).slice(0, f2) === (e2 = n(i2.d)).slice(0, f2)) {
+      if (e2 = e2.slice(f2 - 3, f2 + 1), s2 == f2 && "4999" == e2) {
+        if (h(u2, t2 + 1, 0), u2.times(u2).eq(c2)) {
+          i2 = u2;
+          break;
+        }
+      } else if ("9999" != e2) break;
+      f2 += 4;
+    }
+    return E = true, h(i2, t2);
+  }, A.times = A.mul = function(r2) {
+    var e2, t2, n2, i2, o2, s2, u2, f2, c2, l2 = this, d2 = l2.constructor, a2 = l2.d, g2 = (r2 = new d2(r2)).d;
+    if (!l2.s || !r2.s) return new d2(0);
+    for (r2.s *= l2.s, t2 = l2.e + r2.e, f2 = a2.length, c2 = g2.length, c2 > f2 && (o2 = a2, a2 = g2, g2 = o2, s2 = f2, f2 = c2, c2 = s2), o2 = [], s2 = f2 + c2, n2 = s2; n2--; ) o2.push(0);
+    for (n2 = c2; --n2 >= 0; ) {
+      for (e2 = 0, i2 = f2 + n2; i2 > n2; ) u2 = o2[i2] + g2[n2] * a2[i2 - n2 - 1] + e2, o2[i2--] = u2 % q | 0, e2 = u2 / q | 0;
+      o2[i2] = (o2[i2] + e2) % q | 0;
+    }
+    for (; !o2[--s2]; ) o2.pop();
+    return e2 ? ++t2 : o2.shift(), r2.d = o2, r2.e = t2, E ? h(r2, d2.precision) : r2;
+  }, A.toDecimalPlaces = A.todp = function(r2, e2) {
+    var n2 = this, i2 = n2.constructor;
+    return n2 = new i2(n2), void 0 === r2 ? n2 : (t(r2, 0, w), void 0 === e2 ? e2 = i2.rounding : t(e2, 0, 8), h(n2, r2 + o(n2) + 1, e2));
+  }, A.toExponential = function(r2, e2) {
+    var n2, i2 = this, o2 = i2.constructor;
+    return void 0 === r2 ? n2 = d(i2, true) : (t(r2, 0, w), void 0 === e2 ? e2 = o2.rounding : t(e2, 0, 8), i2 = h(new o2(i2), r2 + 1, e2), n2 = d(i2, true, r2 + 1)), n2;
+  }, A.toFixed = function(r2, e2) {
+    var n2, i2, s2 = this, u2 = s2.constructor;
+    return void 0 === r2 ? d(s2) : (t(r2, 0, w), void 0 === e2 ? e2 = u2.rounding : t(e2, 0, 8), i2 = h(new u2(s2), r2 + o(s2) + 1, e2), n2 = d(i2.abs(), false, r2 + o(i2) + 1), s2.isneg() && !s2.isZero() ? "-" + n2 : n2);
+  }, A.toInteger = A.toint = function() {
+    var r2 = this, e2 = r2.constructor;
+    return h(new e2(r2), o(r2) + 1, e2.rounding);
+  }, A.toNumber = function() {
+    return +this;
+  }, A.toPower = A.pow = function(r2) {
+    var e2, t2, n2, o2, s2, u2, c2 = this, l2 = c2.constructor, d2 = 12, g2 = +(r2 = new l2(r2));
+    if (!r2.s) return new l2(v);
+    if (c2 = new l2(c2), !c2.s) {
+      if (r2.s < 1) throw Error(N + "Infinity");
+      return c2;
+    }
+    if (c2.eq(v)) return c2;
+    if (n2 = l2.precision, r2.eq(v)) return h(c2, n2);
+    if (e2 = r2.e, t2 = r2.d.length - 1, u2 = e2 >= t2, s2 = c2.s, u2) {
+      if ((t2 = 0 > g2 ? -g2 : g2) <= M) {
+        for (o2 = new l2(v), e2 = Math.ceil(n2 / y + 4), E = false; t2 % 2 && (o2 = o2.times(c2), a(o2.d, e2)), t2 = b(t2 / 2), 0 !== t2; ) c2 = c2.times(c2), a(c2.d, e2);
+        return E = true, r2.s < 0 ? new l2(v).div(o2) : h(o2, n2);
+      }
+    } else if (0 > s2) throw Error(N + "NaN");
+    return s2 = 0 > s2 && 1 & r2.d[Math.max(e2, t2)] ? -1 : 1, c2.s = 1, E = false, o2 = r2.times(f(c2, n2 + d2)), E = true, o2 = i(o2), o2.s = s2, o2;
+  }, A.toPrecision = function(r2, e2) {
+    var n2, i2, s2 = this, u2 = s2.constructor;
+    return void 0 === r2 ? (n2 = o(s2), i2 = d(s2, n2 <= u2.toExpNeg || n2 >= u2.toExpPos)) : (t(r2, 1, w), void 0 === e2 ? e2 = u2.rounding : t(e2, 0, 8), s2 = h(new u2(s2), r2, e2), n2 = o(s2), i2 = d(s2, n2 >= r2 || n2 <= u2.toExpNeg, r2)), i2;
+  }, A.toSignificantDigits = A.tosd = function(r2, e2) {
+    var n2 = this, i2 = n2.constructor;
+    return void 0 === r2 ? (r2 = i2.precision, e2 = i2.rounding) : (t(r2, 1, w), void 0 === e2 ? e2 = i2.rounding : t(e2, 0, 8)), h(new i2(n2), r2, e2);
+  }, A.toString = A.valueOf = A.val = A.toJSON = function() {
+    var r2 = this, e2 = o(r2), t2 = r2.constructor;
+    return d(r2, e2 <= t2.toExpNeg || e2 >= t2.toExpPos);
+  };
+  var P = /* @__PURE__ */ (function() {
+    function r2(r3, e3) {
+      var t3, n2 = 0, i2 = r3.length;
+      for (r3 = r3.slice(); i2--; ) t3 = r3[i2] * e3 + n2, r3[i2] = t3 % q | 0, n2 = t3 / q | 0;
+      return n2 && r3.unshift(n2), r3;
+    }
+    __name(r2, "r");
+    function e2(r3, e3, t3, n2) {
+      var i2, o2;
+      if (t3 != n2) o2 = t3 > n2 ? 1 : -1;
+      else for (i2 = o2 = 0; t3 > i2; i2++) if (r3[i2] != e3[i2]) {
+        o2 = r3[i2] > e3[i2] ? 1 : -1;
+        break;
+      }
+      return o2;
+    }
+    __name(e2, "e");
+    function t2(r3, e3, t3) {
+      for (var n2 = 0; t3--; ) r3[t3] -= n2, n2 = r3[t3] < e3[t3] ? 1 : 0, r3[t3] = n2 * q + r3[t3] - e3[t3];
+      for (; !r3[0] && r3.length > 1; ) r3.shift();
+    }
+    __name(t2, "t");
+    return function(n2, i2, s2, u2) {
+      var f2, c2, l2, d2, a2, g2, p2, v2, w2, m2, E2, x2, O2, b2, L2, D2, M2, _2, A2 = n2.constructor, P2 = n2.s == i2.s ? 1 : -1, R = n2.d, U = i2.d;
+      if (!n2.s) return new A2(n2);
+      if (!i2.s) throw Error(N + "Division by zero");
+      for (c2 = n2.e - i2.e, M2 = U.length, L2 = R.length, p2 = new A2(P2), v2 = p2.d = [], l2 = 0; U[l2] == (R[l2] || 0); ) ++l2;
+      if (U[l2] > (R[l2] || 0) && --c2, x2 = null == s2 ? s2 = A2.precision : u2 ? s2 + (o(n2) - o(i2)) + 1 : s2, 0 > x2) return new A2(0);
+      if (x2 = x2 / y + 2 | 0, l2 = 0, 1 == M2) for (d2 = 0, U = U[0], x2++; (L2 > l2 || d2) && x2--; l2++) O2 = d2 * q + (R[l2] || 0), v2[l2] = O2 / U | 0, d2 = O2 % U | 0;
+      else {
+        for (d2 = q / (U[0] + 1) | 0, d2 > 1 && (U = r2(U, d2), R = r2(R, d2), M2 = U.length, L2 = R.length), b2 = M2, w2 = R.slice(0, M2), m2 = w2.length; M2 > m2; ) w2[m2++] = 0;
+        _2 = U.slice(), _2.unshift(0), D2 = U[0], U[1] >= q / 2 && ++D2;
+        do
+          d2 = 0, f2 = e2(U, w2, M2, m2), 0 > f2 ? (E2 = w2[0], M2 != m2 && (E2 = E2 * q + (w2[1] || 0)), d2 = E2 / D2 | 0, d2 > 1 ? (d2 >= q && (d2 = q - 1), a2 = r2(U, d2), g2 = a2.length, m2 = w2.length, f2 = e2(a2, w2, g2, m2), 1 == f2 && (d2--, t2(a2, g2 > M2 ? _2 : U, g2))) : (0 == d2 && (f2 = d2 = 1), a2 = U.slice()), g2 = a2.length, m2 > g2 && a2.unshift(0), t2(w2, a2, m2), -1 == f2 && (m2 = w2.length, f2 = e2(U, w2, M2, m2), 1 > f2 && (d2++, t2(w2, m2 > M2 ? _2 : U, m2))), m2 = w2.length) : 0 === f2 && (d2++, w2 = [0]), v2[l2++] = d2, f2 && w2[0] ? w2[m2++] = R[b2] || 0 : (w2 = [R[b2]], m2 = 1);
+        while ((b2++ < L2 || void 0 !== w2[0]) && x2--);
+      }
+      return v2[0] || v2.shift(), p2.e = c2, h(p2, u2 ? s2 + o(p2) + 1 : s2);
+    };
+  })();
+  m = g(m), m["default"] = m.Decimal = m, v = new m(1), "function" == typeof define && define.amd ? define(function() {
+    return m;
+  }) : "undefined" != typeof module && module.exports ? module.exports = m : (r || (r = "undefined" != typeof self && self && self.self == self ? self : Function("return this")()), r.Decimal = m);
+})(this);
+(function(root, factory) {
+  if (typeof module === "object" && module.exports) module.exports = factory(require("./decimal.min.js"));
+  else root.FeelimeCalculator = factory(root.Decimal);
+})(this, function(Decimal) {
+  "use strict";
+  var D = Decimal.clone({ precision: 80, rounding: Decimal.ROUND_HALF_UP });
+  function calculate(source) {
+    var text = String(source || "").replace(/\s/g, "").replace(/×/g, "*").replace(/÷/g, "/").replace(/−/g, "-");
+    var at = 0, depth = 0;
+    function fail(message2) {
+      throw new Error(message2);
+    }
+    __name(fail, "fail");
+    function atom() {
+      if (++depth > 40) fail("\u62EC\u53F7\u5C42\u6570\u8FC7\u591A");
+      var value2, sign = text.charAt(at);
+      if (sign === "+" || sign === "-") {
+        at++;
+        value2 = atom();
+        if (sign === "-") value2.n = value2.n.negated();
+      } else if (sign === "(") {
+        at++;
+        value2 = sum();
+        if (text.charAt(at) !== ")") fail("\u62EC\u53F7\u672A\u914D\u5BF9");
+        at++;
+      } else {
+        var match = /^(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?/.exec(text.slice(at));
+        if (!match) fail("\u7B97\u5F0F\u4E0D\u5B8C\u6574");
+        var exp = /[eE]([+-]?\d+)/.exec(match[0]);
+        if (exp && Math.abs(Number(exp[1])) > 999) fail("\u8BA1\u7B97\u7ED3\u679C\u8D85\u51FA\u8303\u56F4");
+        value2 = { n: new D(match[0]), d: new D(1) };
+        at += match[0].length;
+      }
+      depth--;
+      return value2;
+    }
+    __name(atom, "atom");
+    function product() {
+      var value2 = atom(), op;
+      while (at < text.length) {
+        op = text.charAt(at);
+        if (op !== "*" && op !== "/" && op !== "(") break;
+        if (op !== "(") at++;
+        var other = atom();
+        if (op === "/") {
+          if (other.n.isZero()) fail("\u4E0D\u80FD\u9664\u4EE5 0");
+          value2 = { n: value2.n.times(other.d), d: value2.d.times(other.n) };
+        } else value2 = { n: value2.n.times(other.n), d: value2.d.times(other.d) };
+      }
+      return value2;
+    }
+    __name(product, "product");
+    function sum() {
+      var value2 = product();
+      while (text.charAt(at) === "+" || text.charAt(at) === "-") {
+        var op = text.charAt(at++), other = product();
+        var left = value2.n.times(other.d), right = other.n.times(value2.d);
+        value2 = { n: op === "+" ? left.plus(right) : left.minus(right), d: value2.d.times(other.d) };
+      }
+      return value2;
+    }
+    __name(sum, "sum");
+    try {
+      if (!text) fail("\u8BF7\u8F93\u5165\u7B97\u5F0F");
+      if (text.length > 200) fail("\u7B97\u5F0F\u8FC7\u957F");
+      var value = sum();
+      if (at !== text.length) fail(text.charAt(at) === ")" ? "\u62EC\u53F7\u672A\u914D\u5BF9" : "\u7B97\u5F0F\u6709\u8BEF");
+      var rounded = value.n.dividedBy(value.d).toSignificantDigits(15, D.ROUND_HALF_UP);
+      return { result: rounded.isZero() ? "0" : rounded.toString(), approximate: !rounded.times(value.d).equals(value.n) };
+    } catch (error) {
+      var message = error.message;
+      return { error: message.indexOf("[DecimalError]") === 0 ? "\u8BA1\u7B97\u7ED3\u679C\u8D85\u51FA\u8303\u56F4" : message };
+    }
+  }
+  __name(calculate, "calculate");
+  return { calculate };
+});
 (() => {
   "use strict";
   window.__feelimeES = 1;
@@ -93,6 +530,22 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
     "\u901A\u914D\u7B26\u53EA\u80FD\u7528\u4E00\u4E2A": "Only one wildcard at a time",
     "\u65E5\u672C\u8A9E Romaji": "Japanese",
     "\u5E38\u7528": "Common",
+    "\u6B63\u8D1F": "Sign",
+    "\u4E0A\u5C4F\u7ED3\u679C": "Insert result",
+    "\u4E0A\u5C4F\u7B97\u5F0F\uFF0B\u7ED3\u679C": "Insert expression + result",
+    "\u8BA1\u7B97\u5668": "Calculator",
+    "\u4E0A\u5C4F\u5185\u5BB9": "Insert content",
+    "\u4EC5\u7ED3\u679C": "Result only",
+    "\u8868\u8FBE\u5F0F\uFF0B\u7ED3\u679C": "Expression + result",
+    "\u4E0A\u5C4F": "Insert",
+    "\u8BF7\u8F93\u5165\u7B97\u5F0F": "Enter an expression",
+    "\u7B97\u5F0F\u8FC7\u957F": "Expression is too long",
+    "\u7B97\u5F0F\u4E0D\u5B8C\u6574": "Incomplete expression",
+    "\u62EC\u53F7\u672A\u914D\u5BF9": "Unmatched parentheses",
+    "\u62EC\u53F7\u5C42\u6570\u8FC7\u591A": "Too many nested parentheses",
+    "\u4E0D\u80FD\u9664\u4EE5 0": "Cannot divide by zero",
+    "\u7B97\u5F0F\u6709\u8BEF": "Invalid expression",
+    "\u8BA1\u7B97\u7ED3\u679C\u8D85\u51FA\u8303\u56F4": "Result is out of range",
     "\u7F16\u8F91\u526A\u8D34\u677F": "Edit clipboard entry",
     "\u526A\u8D34\u677F\u5185\u5BB9": "Clipboard text",
     "\u64A4\u9500\u5220\u9664": "Undo delete",
@@ -361,11 +814,12 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
     });
   }
   __name(translateStaticUi, "translateStaticUi");
-  const KEYBOARD_VERSION = "3.74.2";
+  const KEYBOARD_VERSION = "3.74.3";
   const PAIR_OPEN_SYMBOLS = /* @__PURE__ */ new Set(["(", "\uFF08", "[", "\u3010", "{", "\u300A", "\u300C", "\u300E"]);
   const EXCLUSIVE_VIEWS = {
     settings: { el: "settingsPanel", openClass: "open", close: "closeSettingsPanel", returnField: "settingsReturnLayer" },
     stats: { el: "statsLayer", openClass: null, close: "closeStatsPanel", returnField: "statsReturnLayer" },
+    calculator: { el: "calculatorLayer", openClass: null, close: "closeCalculator", returnField: "calculatorReturnLayer" },
     edit: { el: "editLayer", openClass: null, close: "closeEditPanel", returnField: "editReturnLayer" },
     panel: { el: "panelLayer", openClass: null, close: "closePanel", returnField: "panelReturnLayer" },
     modeMenu: { el: "modeMenu", openClass: "open", close: "closeModeMenu" }
@@ -706,7 +1160,8 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
     // 遍历的是本目录——池里那颗点不动也拖不了（真机实录）。
     custom: "toolCustom",
     // #67 颜文字面板：默认不上栏，用户从工具编辑仓库自选。
-    kaomoji: "toolKaomoji"
+    kaomoji: "toolKaomoji",
+    calculator: "toolCalculator"
   };
   const HW_TEXT_MODES = /* @__PURE__ */ new Set(["pinyin", "double-pinyin", "flypy", "french", "russian", "japanese"]);
   const PREEDIT_SCRUB_MODES = /* @__PURE__ */ new Set(["pinyin", "double-pinyin"]);
@@ -978,6 +1433,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
     gear: "M19.14 12.94c.04-.31.06-.62.06-.94s-.02-.63-.07-.94l2.03-1.58a.49.49 0 00.12-.61l-1.92-3.32a.49.49 0 00-.59-.22l-2.39.96a7.03 7.03 0 00-1.62-.94l-.36-2.54a.484.484 0 00-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.49.49 0 00-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 00-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.49.49 0 00-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1112 8.4a3.6 3.6 0 010 7.2z"
   };
   const SVG_NS = "http://www.w3.org/2000/svg";
+  ICON_PATHS.calculator = "M6 2h12a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm0 2v4h12V4zm1 7v2h2v-2zm4 0v2h2v-2zm4 0v2h2v-2zm-8 4v2h2v-2zm4 0v2h2v-2zm4 0v4h2v-4zm-8 4v1h6v-1z";
   const ICON_TEXTS = { numpad: "123", kaomoji: "^_^" };
   const ICONS = {};
   for (const name of [...Object.keys(ICON_PATHS), ...Object.keys(ICON_TEXTS)]) {
@@ -2197,6 +2653,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       if (imeSwitch) imeSwitch.addEventListener("click", () => this.call(() => Native.switchInputMethod(this.token)));
       const ctrlToolBtn = document.getElementById("ctrlTool");
       if (ctrlToolBtn) ctrlToolBtn.addEventListener("click", () => this.setControlView(!this.ctrlView));
+      this.bindCalculator();
       this.bindCtrlLayer();
       document.getElementById("comboClose").addEventListener("click", () => {
         this.closeComboGrid();
@@ -6746,7 +7203,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
     }
     hwPanelHeightState() {
       if (["listening", "loading", "stopping"].includes(this.voiceState)) return "full";
-      if (this.panelOpen || this.expanded || this.keyLayer === "numpad" || this.keyLayer === "symbols" || document.body.classList.contains("editing") || this.toolbarEdit || this.keyLayer === "settings" || this.keyLayer === "stats" || this.keyLayer === "edit") return "full";
+      if (this.panelOpen || this.expanded || this.keyLayer === "numpad" || this.keyLayer === "symbols" || document.body.classList.contains("editing") || this.toolbarEdit || this.keyLayer === "settings" || this.keyLayer === "stats" || this.keyLayer === "edit" || this.keyLayer === "calculator") return "full";
       if (this.ctrlView) return "ctrl";
       return "candidates";
     }
@@ -7489,7 +7946,8 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
         { key: "emoji", id: "toolEmoji", icon: "smiley", label: "Emoji" },
         { key: "edit", id: "editTool", icon: "edit", label: "\u7F16\u8F91\u5DE5\u5177" },
         { key: "custom", id: "toolCustom", icon: "custom", label: "\u5B9A\u5236\u6309\u952E" },
-        { key: "kaomoji", id: "toolKaomoji", icon: "kaomoji", label: "\u989C\u6587\u5B57" }
+        { key: "kaomoji", id: "toolKaomoji", icon: "kaomoji", label: "\u989C\u6587\u5B57" },
+        { key: "calculator", id: "toolCalculator", icon: "calculator", label: "\u8BA1\u7B97\u5668" }
       ];
       const pool = document.getElementById("toolbarEditorGrid");
       defs.forEach(({ key, id, icon, label }) => {
@@ -7517,6 +7975,10 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
               this.emojiView = true;
               this.showNumpad();
             }
+            return;
+          }
+          if (key === "calculator") {
+            this.toggleCalculator();
             return;
           }
           if (key === "edit") {
@@ -8396,6 +8858,119 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
         else if (unitNode) node.append(unitNode);
       }, "step");
       raf(step);
+    }
+    bindCalculator() {
+      const keys = ["C", "(", ")", "\xF7", "7", "8", "9", "\xD7", "4", "5", "6", "\u2212", "1", "2", "3", "+", "\xB1", "0", ".", "="];
+      const grid = document.getElementById("calculatorGrid");
+      keys.forEach((key) => {
+        const button = document.createElement("button");
+        button.className = "calc-key" + ("C()\xF7\xD7\u2212+\xB1=".includes(key) ? " calc-special" : "") + (key === "=" ? " calc-equals" : "");
+        button.textContent = key === "\xB1" ? t("\u6B63\u8D1F") : key;
+        button.dataset.calc = key;
+        if (key === "\xB1") {
+          button.classList.add("calc-sign");
+          button.setAttribute("data-i18n", "\u6B63\u8D1F");
+        }
+        button.addEventListener("click", () => this.calculatorKey(key));
+        this.bindPressFeedback(button);
+        grid.append(button);
+      });
+      const erase = document.createElement("button");
+      erase.id = "calculatorDelete";
+      erase.className = "tool calc-delete";
+      erase.setAttribute("aria-label", t("\u9000\u683C"));
+      erase.append(ICONS.backspace.cloneNode(true));
+      erase.addEventListener("click", () => this.calculatorKey("backspace"));
+      this.bindPressFeedback(erase);
+      document.querySelector(".calc-display").append(erase);
+      document.getElementById("calculatorClose").addEventListener("click", () => this.closeCalculator());
+      document.getElementById("calculatorInsert").addEventListener("click", () => this.insertCalculator());
+      document.querySelectorAll("[data-calc-output]").forEach((button) => {
+        this.bindPressFeedback(button);
+        button.addEventListener("click", () => {
+          this.calculatorExpression = button.dataset.calcOutput === "expression";
+          this.call(() => Native.setQuickPref("calculatorExpression", this.calculatorExpression ? "1" : "0", this.token));
+          this.renderCalculator();
+        });
+      });
+      this.bindPressFeedback(document.getElementById("calculatorClose"));
+      this.bindPressFeedback(document.getElementById("calculatorInsert"));
+      this.renderCalculator();
+    }
+    toggleCalculator() {
+      const layer = document.getElementById("calculatorLayer");
+      if (!layer.hidden) {
+        this.closeCalculator();
+        return;
+      }
+      this.closeOtherViews("calculator");
+      this.clearEditorStrip();
+      this.closeItemMenu();
+      if (this.ctrlView) this.suspendCtrlView();
+      this.calculatorReturnLayer = "letters";
+      this.keyLayer = "calculator";
+      this.hideKeyLayers();
+      document.getElementById("candidateBar").hidden = true;
+      layer.hidden = false;
+      this.renderCalculator();
+      this.hwNotifyPanelHeight();
+    }
+    closeCalculator() {
+      const layer = document.getElementById("calculatorLayer");
+      if (layer.hidden) return;
+      layer.hidden = true;
+      this.showKeyLayer(this.calculatorReturnLayer || "letters");
+      document.getElementById("candidateBar").hidden = false;
+      this.auditToolbarTools();
+      this.maybeResumeCtrlView();
+      this.hwNotifyPanelHeight();
+    }
+    calculatorKey(key) {
+      let expression = this.calculatorExpr || "";
+      if (key === "C") expression = "";
+      else if (key === "backspace") expression = expression.slice(0, -1);
+      else if (key === "=") {
+        this.calculatorValue = window.FeelimeCalculator.calculate(expression);
+        this.calculatorDone = !this.calculatorValue.error;
+        this.renderCalculator();
+        return;
+      } else if (key === "\xB1") {
+        expression = expression.startsWith("-(") && expression.endsWith(")") ? expression.slice(2, -1) : "-(" + (expression || "0") + ")";
+      } else {
+        if (this.calculatorDone) expression = /[0-9.(]/.test(key) ? "" : "(" + expression + ")";
+        if (expression.length < 200) expression += key;
+      }
+      this.calculatorDone = false;
+      this.calculatorExpr = expression;
+      this.calculatorValue = null;
+      this.renderCalculator();
+    }
+    renderCalculator() {
+      const expression = document.getElementById("calculatorExpr");
+      if (!expression) return;
+      expression.textContent = this.calculatorExpr || "0";
+      const value = this.calculatorValue;
+      const result = document.getElementById("calculatorResult");
+      result.textContent = value ? value.error ? t(value.error) : value.result : "\u2014";
+      result.classList.toggle("calc-error", !!(value == null ? void 0 : value.error));
+      document.getElementById("calculatorApprox").hidden = !(value == null ? void 0 : value.approximate);
+      const insert = document.getElementById("calculatorInsert");
+      insert.disabled = !value || !!value.error;
+      const label = this.calculatorExpression ? "\u4E0A\u5C4F\u7B97\u5F0F\uFF0B\u7ED3\u679C" : "\u4E0A\u5C4F\u7ED3\u679C";
+      insert.textContent = t(label);
+      insert.setAttribute("data-i18n", label);
+      document.querySelectorAll("[data-calc-output]").forEach((button) => {
+        const selected = button.dataset.calcOutput === "expression" === !!this.calculatorExpression;
+        button.classList.toggle("active", selected);
+        button.setAttribute("aria-pressed", String(selected));
+      });
+    }
+    insertCalculator() {
+      const value = this.calculatorValue;
+      if (!value || value.error) return;
+      const text = this.calculatorExpression ? this.calculatorExpr + (value.approximate ? " \u2248 " : " = ") + value.result : value.result;
+      this.closeCalculator();
+      this.call(() => Native.pasteText(text, this.token));
     }
     toggleEditPanel() {
       this.closeOtherViews("edit");
@@ -10795,6 +11370,8 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
         this.numberFirst = payload.numberFirst;
         this.rerenderLangKeys();
       }
+      if (typeof payload.calculatorExpression === "boolean") this.calculatorExpression = payload.calculatorExpression;
+      this.renderCalculator();
       if (typeof payload.inkPinyin === "boolean") this.inkPinyin = payload.inkPinyin;
       if (typeof payload.clipboardSuggestion === "boolean") this.clipboardSuggestion = payload.clipboardSuggestion;
       if (Number.isInteger(payload.clipboardPasteLimit)) this.clipboardPasteLimit = payload.clipboardPasteLimit;
@@ -11372,6 +11949,14 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       const mic = document.getElementById("mic");
       if (mic) mic.disabled = this.editorSensitive || this.voiceState === "stopping";
     }
+    noticeDuration(element, base) {
+      const style = typeof getComputedStyle === "function" ? getComputedStyle(element) : null;
+      const lineHeight = parseFloat(style == null ? void 0 : style.lineHeight);
+      if (!lineHeight) return base;
+      const padding = (parseFloat(style.paddingTop) || 0) + (parseFloat(style.paddingBottom) || 0);
+      const lines = Math.max(1, Math.round((element.getBoundingClientRect().height - padding) / lineHeight));
+      return Math.round(base * (1 + Math.min(0.5, (lines - 1) * 0.25)));
+    }
     /** 定制键备注：锚在键上方的气泡（1.6s 自隐）。 */
     showKeyNote(anchor, text) {
       const old = document.getElementById("keyNote");
@@ -11388,14 +11973,14 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       )) + "px";
       tip.style.top = Math.max(6, r.top - tip.offsetHeight - 10) + "px";
       clearTimeout(this._keyNoteTimer);
-      this._keyNoteTimer = setTimeout(() => tip.remove(), 1600);
+      this._keyNoteTimer = setTimeout(() => tip.remove(), this.noticeDuration(tip, 1600));
     }
     showToast(message) {
       const toast = document.getElementById("toast");
       toast.textContent = message;
       toast.classList.add("open");
       clearTimeout(this.toastTimer);
-      this.toastTimer = setTimeout(() => toast.classList.remove("open"), this.toastMs);
+      this.toastTimer = setTimeout(() => toast.classList.remove("open"), this.noticeDuration(toast, this.toastMs));
     }
   };
   __name(_FeelimeKeyboard, "FeelimeKeyboard");
@@ -11575,6 +12160,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
     closeSettingsPanel: /* @__PURE__ */ __name(() => keyboard.closeSettingsPanel(), "closeSettingsPanel"),
     // #39-10 编辑面板（preview/诊断与 mock 套件共用入口）。
     toggleEditPanel: /* @__PURE__ */ __name(() => keyboard.toggleEditPanel(), "toggleEditPanel"),
+    toggleCalculator: /* @__PURE__ */ __name(() => keyboard.toggleCalculator(), "toggleCalculator"),
     toggleStatsPanel: /* @__PURE__ */ __name(() => keyboard.toggleStatsPanel(), "toggleStatsPanel"),
     toggleControlView: /* @__PURE__ */ __name(() => keyboard.setControlView(!keyboard.ctrlView), "toggleControlView"),
     showNumpad: /* @__PURE__ */ __name(() => keyboard.showNumpad(), "showNumpad"),
@@ -11620,6 +12206,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
     // a closure, so gates cannot reach runtime fields without this.
     debugState: /* @__PURE__ */ __name(() => ({
       mode: keyboard.mode,
+      calculatorExpression: !!keyboard.calculatorExpression,
       // #39-12 守门：互斥注册表名单（mock 枚举 DOM 层比对，
       // 新视图漏登记直接红）。
       exclusiveViews: Object.keys(EXCLUSIVE_VIEWS),

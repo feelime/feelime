@@ -73,6 +73,7 @@ SEGMENTS=(
     "9r stroke|device"
     "9s handwriting|device"
     "9t clipboard-suggestion|device"
+    "9u calculator|device"
     # 注：10/11 的 PSS 内存门在 AVD 上冷启才有效——连跑多段后系统碎片化
     # 会抬 ~10MiB（2026-09-30 实测：冷启绿、35 分钟套件链后红，代码零改
     # 动）。红时先冷启复测再定罪，不要直接放宽 budget（会吃掉真回归）。
@@ -90,8 +91,8 @@ SEGMENTS=(
 PROFILES=(
     "daily|1/11 css-lint 2/11 mock-suites 3/11 jvm 5/11 base 6/11 gesture 8/11 editor 9/11 panel 9e control-layer"
     "quick|1/11 css-lint 2/11 mock-suites 3/11 jvm 5/11 base 7/11 extended 9n feel-degrade 9o input-prefs 9/11 panel 9j height-card"
-    "input|1/11 css-lint 2/11 mock-suites 3/11 jvm 5/11 base 9n feel-degrade 9o input-prefs 9p t9 9q appearance 9r stroke 9s handwriting 9t clipboard-suggestion"
-    "keyboard-js|1/11 css-lint 2/11 mock-suites 3/11 jvm 5/11 base 7/11 extended 9a caps-flick 9c keymap 9d pool"
+    "input|1/11 css-lint 2/11 mock-suites 3/11 jvm 5/11 base 9n feel-degrade 9o input-prefs 9p t9 9q appearance 9r stroke 9s handwriting 9t clipboard-suggestion 9u calculator"
+    "keyboard-js|1/11 css-lint 2/11 mock-suites 3/11 jvm 5/11 base 7/11 extended 9a caps-flick 9c keymap 9d pool 9u calculator"
     "native-engine|1/11 css-lint 2/11 mock-suites 3/11 jvm 5/11 base 7/11 extended 9g backspace 9h delete"
     "kotlin-service|1/11 css-lint 2/11 mock-suites 3/11 jvm 5/11 base 8/11 editor 9n feel-degrade 9s handwriting 10/11 resource"
     "voice|1/11 css-lint 2/11 mock-suites 3/11 jvm 6/11 gesture 6b/11 voice-hold 9i fn-voice 11/11 asr"
@@ -612,6 +613,7 @@ run_local_mock() {
     python3 "$HERE/test_device_no_reset.py"
     node "$HERE/mock_bridge_tests.js"
     node "$HERE/mock_settings_tests.js"
+    node "$HERE/calculator_tests.js"
     bash "$HERE/mock_baseline_tests.sh"
     # 桥面契约（#115 教训）：JS 点名的每个桥方法，原生必须有
     # @JavascriptInterface。WebView 漏注解是静默失败，mock 夹具还会
@@ -750,6 +752,7 @@ for entry in "${SEGMENTS[@]}"; do
                 "9t clipboard-suggestion")
                     run_suite "$label" python3 "$HERE/device_clipboard_suggestion_verify.py"
                     run_suite "$label" python3 "$HERE/device_clipboard_edit_verify.py" ;;
+                "9u calculator") run_suite "$label" python3 "$HERE/device_calculator_verify.py" ;;
                 "10/11 resource") run_suite "$label" python3 "$HERE/device_resource_verify.py" --apk "$FEELIME_VERIFY_APK" ;;
                 *) echo "unknown device segment: $label" >&2; exit 2 ;;
             esac

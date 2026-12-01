@@ -1,0 +1,11 @@
+{
+  "name": "decimal.js-light",
+  "version": "2.5.1",
+  "source": "https://github.com/MikeMcl/decimal.js-light/tree/v2.5.1",
+  "license": "MIT",
+  "files": {
+    "scripts/vendor/decimal-js-light/decimal.min.js": "ab74764a472f9c790b36cbfd623818c1da7e9ef4d89c6f3ea5176650515ec19e",
+    "scripts/vendor/decimal-js-light/LICENSE": "3a07d95c7d936c6e5b90f537e925be09a36f53f1da9c9036315c468dcde92cc7"
+  },
+  "runtime": "Bundled with license into app/src/main/assets/keyboard/keyboard.js and its legacy build"
+}
