@@ -168,6 +168,96 @@ class KeyboardAgentLoopTest {
     }
 
     @Test
+    fun unfinishedWriteCannotCommitEvenAfterAnUnrelatedWriteSucceeds() {
+        val base = draft()
+        val initialSource = base.layout.toString()
+        val invalid = toolCall("bad", "apply_ops", """{"ops":[{"op":"setBinding","keyId":"thanks","gesture":"up","value":{"type":"text","text":12}}]}""")
+        val unrelated = toolCall("other", "apply_ops", """{"ops":[{"op":"setBinding","keyId":"thanks","gesture":"down","value":{"type":"text","text":"谢啦"}}]}""")
+        for (writes in listOf(listOf(invalid), listOf(invalid, unrelated))) {
+            val replies = ArrayDeque(writes + listOf(textMessage("已完成"), textMessage("再次确认已完成")))
+            val error = org.junit.Assert.assertThrows(AgentException::class.java) {
+                KeyboardAgent.runTurn(provider(), "test-key", base, "改上下滑", AgentSession.empty(base.draftId), null,
+                    postOverride = { replies.removeFirst() })
+            }
+            assertEquals("LAYOUT_UNFINISHED", error.code)
+            assertEquals(initialSource, base.layout.toString())
+            assertTrue(replies.isEmpty())
+        }
+    }
+
+    @Test
+    fun correctingFailedWriteAfterPromptCommitsExactlyOneRevision() {
+        val base = draft()
+        val args = """{"ops":[{"op":"setBinding","keyId":"thanks","gesture":"up","value":{"type":"text","text":"谢啦"}}]}"""
+        val replies = ArrayDeque(listOf(
+            toolCall("bad", "apply_ops", args.replace("\"谢啦\"", "12")),
+            textMessage("已完成"),
+            toolCall("fixed", "apply_ops", args),
+            textMessage("已把上滑改成谢啦"),
+        ))
+        val turn = KeyboardAgent.runTurn(provider(), "test-key", base, "改上滑", AgentSession.empty(base.draftId), null,
+            postOverride = { replies.removeFirst() })
+        assertEquals(base.rev + 1, turn.draft.rev)
+        assertEquals(base.layout.toString(), turn.draft.undo.toString())
+        assertEquals(1, turn.applied)
+        assertTrue(turn.draft.layout.toString().contains("谢啦"))
+    }
+
+    @Test
+    fun exhaustedToolBudgetFinishesValidatedChangesButDoesNotClaimAnEmptyEdit() {
+        val base = draft()
+        val args = """{"ops":[{"op":"setBinding","keyId":"thanks","gesture":"up","value":{"type":"text","text":"谢啦"}}]}"""
+        for (madeChange in listOf(true, false)) {
+            var responses = 0
+            val waitingWithTools = mutableListOf<Boolean>()
+            val result = runCatching {
+                KeyboardAgent.runTurn(provider(), "test-key", base, "改上滑", AgentSession.empty(base.draftId), null,
+                    onProgress = { if (it.optString("phase") == "waiting") waitingWithTools.add(it.getBoolean("tools")) },
+                    postOverride = { messages ->
+                        when (val index = responses++) {
+                            9 -> if (madeChange) toolCall("write", "apply_ops", args) else toolCall("read9", "get_layout", "{}")
+                            10 -> {
+                                assertTrue(messages.getJSONObject(messages.length() - 1).getString("content").contains("工具次数已用完"))
+                                textMessage("已把上滑改成谢啦")
+                            }
+                            else -> toolCall("read$index", "get_layout", "{}")
+                        }
+                    })
+            }
+            if (madeChange) {
+                val turn = result.getOrThrow()
+                assertEquals(base.rev + 1, turn.draft.rev)
+                assertEquals(11, responses)
+                assertEquals(false, waitingWithTools.last())
+            } else {
+                assertEquals("TOOL_LOOP", (result.exceptionOrNull() as AgentException).code)
+                assertEquals(10, responses)
+                assertTrue(waitingWithTools.all { it })
+            }
+        }
+    }
+
+    @Test
+    fun providerTruncationCannotCommitEarlierWritesInEitherProtocol() {
+        val base = draft()
+        val original = base.layout.toString()
+        val write = toolCall("write", "apply_ops", """{"ops":[{"op":"setBinding","keyId":"thanks","gesture":"up","value":{"type":"text","text":"谢啦"}}]}""")
+        val truncatedReplies = listOf(
+            { KeyboardAgent.parseOpenAiMessage(JSONObject("""{"choices":[{"finish_reason":"length","message":{"content":"已修改"}}]}""")) },
+            { KeyboardAgent.parseAnthropicMessage(JSONObject("""{"stop_reason":"max_tokens","content":[{"type":"text","text":"已修改"}]}""")) },
+        )
+        for (truncated in truncatedReplies) {
+            var calls = 0
+            val error = org.junit.Assert.assertThrows(AgentException::class.java) {
+                KeyboardAgent.runTurn(provider(), "test-key", base, "修改上下滑", AgentSession.empty(base.draftId), null,
+                    postOverride = { if (calls++ == 0) write else truncated() })
+            }
+            assertEquals("OUTPUT_TRUNCATED", error.code)
+            assertEquals(original, base.layout.toString())
+        }
+    }
+
+    @Test
     fun toolsUnsupportedErrorRetriesOnceWithoutToolFields() {
         val calls = ArrayList<JSONArray>()
         val turn = KeyboardAgent.runTurn(

@@ -39,13 +39,8 @@ object KeyAppearance {
         val obj = raw as? JSONObject ?: throw AddonException("BAD_LAYOUT", "$where must be an object")
         val out = JSONObject()
         val keys = obj.keys().asSequence().toList().sorted()
-        val invalid = keys.filter { it.length != 1 || it[0] !in representatives }
-        if (invalid.isNotEmpty()) throw AddonException(
-            "BAD_LAYOUT",
-            "$where has non-representative keys: ${invalid.joinToString(", ")}. " +
-                "Allowed group representatives: ${representatives.sorted().joinToString(", ")}. " +
-                "Use each group's first letter only; put action-key options on the key object in rows.",
-        )
+        checkGroupKeys(keys, representatives, where,
+            "Use each group's first letter only; put action-key options on the key object in rows.")
         for (key in keys) {
             val fields = obj.optJSONObject(key) ?: throw AddonException("BAD_LAYOUT", "$where.$key must be an object")
             val synthetic = JSONObject(fields.toString()).put("id", "group_$key")
@@ -59,6 +54,15 @@ object KeyAppearance {
             out.put(key, normalized)
         }
         return out
+    }
+
+    internal fun checkGroupKeys(keys: List<String>, representatives: Set<Char>, where: String, hint: String) {
+        val invalid = keys.filter { it.length != 1 || it[0] !in representatives }
+        if (invalid.isNotEmpty()) throw AddonException(
+            "BAD_LAYOUT",
+            "$where has non-representative keys: ${invalid.joinToString(", ")}. " +
+                "Allowed group representatives: ${representatives.sorted().joinToString(", ")}. $hint",
+        )
     }
 
     private fun color(raw: Any?, where: String): Any {

@@ -207,8 +207,10 @@ tab 贴在页头标题右侧（不单占一行）。对话页先选一块自定�
 - 工具：`get_layout`、`replace_layout`、`apply_ops`（每轮最多 32 条）。
   直出支持 `replaceRows` / `replaceKey` / `setBinding` / `setKeyOptions`；全拼/双拼支持
   `replaceRows` / `setAlts` / `setKeyOptions`。工具只改候选草稿，一律跑安装器同款布局
-  校验；工具参数错误作为 tool 结果回给模型自行修正。一轮最多 6 个
-  工具往返 / 16 次调用。全部修改在轮末折叠为一次 `rev+1` 和一级撤销，
+  校验；工具参数错误作为 tool 结果回给模型自行修正。写入失败后若直接结束，
+  先提示模型修正；仍未修复则保留原草稿。一轮最多 10 个工具往返 / 24 次调用。
+  次数用完时，若已有通过检查的改动且写入错误已解决，最后一轮只总结改动。
+  全部修改在轮末折叠为一次 `rev+1` 和一级撤销，
   用户一次要求只占一个撤销点。
 - 协议回退：不支持 tools 的 Provider 仍接受旧 JSON
   `{"protocol":1,"baseRev":N,"reply":"...","ops":[...]}`；格式/语义错误

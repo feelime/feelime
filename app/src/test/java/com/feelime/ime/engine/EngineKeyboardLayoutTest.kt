@@ -103,6 +103,15 @@ class EngineKeyboardLayoutTest {
     }
 
     @Test
+    fun malformedAltTableCannotSilentlyClearTheLayout() {
+        for (malformed in listOf(JSONArray(), "q", JSONObject.NULL)) {
+            rejected(valid().put("alts", malformed), "alts must be an object")
+        }
+        val layout = valid().put("alts", JSONObject())
+        assertEquals(0, EngineKeyboardLayout.validate(layout).alts.length())
+    }
+
+    @Test
     fun groupOptionsSurviveNormalizationWithoutChangingEncoding() {
         val options = JSONObject("""{"q":{"label":"自定义","altText":"角标","style":{"fontSize":20,"color":{"dark":"#ABC"}},"down":{"type":"text","text":"Q"},"horizontalGesture":"none","inheritGestures":false}}""")
         val source = valid().put("keyOptions", options)

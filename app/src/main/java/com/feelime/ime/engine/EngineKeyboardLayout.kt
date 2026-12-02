@@ -124,24 +124,22 @@ object EngineKeyboardLayout {
             )
         }
         val altsOut = JSONObject()
-        layout.optJSONObject("alts")?.let { alts ->
-            val entries = ArrayList<Pair<String, String>>()
-            val keys = alts.keys()
-            while (keys.hasNext()) {
-                val key = keys.next()
+        if (layout.has("alts")) {
+            val alts = layout.optJSONObject("alts")
+                ?: throw AddonException("BAD_LAYOUT", "alts must be an object; use {} to clear the table")
+            // 固定顺序，导出字节可复现。
+            val keys = alts.keys().asSequence().toList().sorted()
+            KeyAppearance.checkGroupKeys(keys, reps, "alts", "Use each group's first letter only.")
+            for (key in keys) {
                 val value = alts.opt(key)
-                if (value !is String || value.isEmpty() || value.length > MAX_ALT ||
-                    key.length != 1 || key[0] !in reps
-                ) {
+                if (value !is String || value.isEmpty() || value.length > MAX_ALT) {
                     throw AddonException("BAD_LAYOUT", "invalid key alt $key")
                 }
                 if (value.any { Character.isISOControl(it.code) }) {
                     throw AddonException("BAD_LAYOUT", "key alt $key has a control character")
                 }
-                entries.add(key to value)
+                altsOut.put(key, value)
             }
-            // 固定顺序，导出字节可复现。
-            entries.sortedBy { it.first }.forEach { (key, value) -> altsOut.put(key, value) }
         }
         val options = if (layout.has("keyOptions")) KeyAppearance.options(layout.get("keyOptions"), reps, "keyOptions") else JSONObject()
         return Normalized(rowsOut, altsOut, options)
