@@ -206,10 +206,10 @@ do_stage() {
     # ---- 暂存后核验（不依赖人记得）：资产 state + 远端 digest 与本地
     # sha256 逐一比对 + 下载 thin 包复核包名（.dev 泄漏的最后防线）。
     echo "== post-stage verify =="
-    RID="$(gh api "repos/{owner}/{repo}/releases/tags/$TAG" -q .id)"
+    # Release 的 REST tag 查询在草稿阶段会返回 404，CLI 能按 tag 找到草稿。
     for i in $(seq 1 40); do
-        STATES="$(gh api "repos/{owner}/{repo}/releases/$RID/assets" \
-            -q '[.[] | select(.name | startswith("feelime-v"))] | map(.state) | join(",")')"
+        STATES="$(gh release view "$TAG" --json assets \
+            -q '[.assets[] | select(.name | startswith("feelime-v"))] | map(.state) | join(",")')"
         [[ "$STATES" == "uploaded,uploaded" ]] && break
         sleep 15
     done
@@ -217,8 +217,8 @@ do_stage() {
     [[ "$STATES" == "uploaded,uploaded" ]] || { echo "REJECT: assets not uploaded" >&2; exit 1; }
     for f in thin full; do
         LOCAL_SHA="$(sha256sum "$DIST/feelime-v${VER}-${f}.apk" | cut -d' ' -f1)"
-        REMOTE="$(gh api "repos/{owner}/{repo}/releases/$RID/assets" \
-            -q ".[] | select(.name == \"feelime-v${VER}-${f}.apk\") | .digest")"
+        REMOTE="$(gh release view "$TAG" --json assets \
+            -q ".assets[] | select(.name == \"feelime-v${VER}-${f}.apk\") | .digest")"
         echo "  ${f}: local=$LOCAL_SHA remote=$REMOTE"
         [[ "$REMOTE" == "sha256:$LOCAL_SHA" ]] || { echo "REJECT: ${f} digest mismatch" >&2; exit 1; }
     done
