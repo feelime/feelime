@@ -456,6 +456,8 @@ update/），完整设置页在 `app/src/main/assets/settings/`。
 
 ### 3.7 Native 侧（存储与外部提交）
 
+- 唤起键盘时的复制提示只传条目 ID 与短预览；点击时由原生按 ID 读取全文并粘贴。
+  剪贴板列表在面板打开时按需读取。复制监听通知只在面板处于打开状态时触发刷新。
 - `panel/PanelStores.kt` + `PanelCodec.kt`：SharedPreferences
   `feelime_clipboard` / `feelime_favorites`，编解码为纯函数（JVM 直测）。
   常用语记录 5 字段 `id \t time \t code \t text \t rank`（旧 3/4 字段行

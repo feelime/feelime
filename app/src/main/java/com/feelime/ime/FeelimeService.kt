@@ -291,6 +291,7 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
     private var shareQueryActive = false
     /** #85：键盘页带 onImeGesture* 直连处理器（版本 ≥3.73.79）。 */
     private var panelGestureSupported = false
+    private var clipboardPreviewSupported = false
     private var panelInputRequested = false
     private var panelRouteGeneration = 0L
     private var panelSession = 0
@@ -820,7 +821,7 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
         // A capture that actually persisted (listener copy or focus
         // re-capture) pushes immediately: an open clipboard panel
         // hot-refreshes instead of waiting for the next getClipboard.
-        clipboardStore.onChanged = { main.post { pushClipboard(isInputViewShown) } }
+        clipboardStore.onChanged = { main.post { pushClipboardNotice(isInputViewShown, refreshPanel = true) } }
         // Panel-side freshness: mutations made in SetupActivity must reach an
         // open favorites tab on the keyboard . Removals through the
         // panel push themselves; this listener covers the Setup->panel
@@ -1686,7 +1687,7 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
             installBottomInsetWatcher()
             evaluate("window.Feelime && window.Feelime.resetToHome && window.Feelime.resetToHome()")
         }
-        pushClipboard(suggest = true)
+        pushClipboardNotice(suggest = true)
     }
 
     override fun onDestroy() {
@@ -3037,6 +3038,34 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
         evaluate("window.Feelime && window.Feelime.onEditorInfo($payload)")
     }
 
+    private fun pushClipboardNotice(suggest: Boolean, refreshPanel: Boolean = false) {
+        if (!pageReady) return
+        if (!clipboardPreviewSupported) {
+            pushClipboard(suggest)
+            return
+        }
+        val sensitive = isSensitiveEditor()
+        val item = if (suggest && !sensitive && InputExperiencePrefs.enabled(this, "clipboardSuggestion"))
+            clipboardStore.takeSuggestion() else null
+        val payload = JSONObject()
+        if (sensitive) {
+            payload.put("items", JSONArray()).put("canUndo", false).put("suggestion", JSONObject.NULL)
+        } else {
+            if (refreshPanel) payload.put("refreshPanel", true)
+            if (item != null) {
+                val count = item.text.codePointCount(0, item.text.length)
+                if (count <= InputExperiencePrefs.PASTE_CODE_POINTS) {
+                    val end = item.text.offsetByCodePoints(0, minOf(60, count))
+                    payload.put("suggestion", JSONObject().put("id", item.id).put("preview", item.text.substring(0, end)))
+                } else {
+                    payload.put("suggestion", JSONObject.NULL)
+                }
+            }
+        }
+        if (payload.length() > 0)
+            evaluate("window.Feelime && window.Feelime.onClipboard && window.Feelime.onClipboard($payload)")
+    }
+
     private fun pushClipboard(suggest: Boolean = false) {
         // Password fields get an empty list: password managers' copied content
         // must not be renderable on screen while a sensitive editor is focused.
@@ -3430,6 +3459,7 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
                     // 会让新键盘在旧 APK 上整桥拒握手（height-ack 前车
                     // 之鉴）；旧键盘混搭新 APK 走版本门闸回落宿主路径。
                     panelGestureSupported = keyboardVersionAtLeast(keyboardVersion, 3, 73, 79)
+                    clipboardPreviewSupported = keyboardVersionAtLeast(keyboardVersion, 3, 74, 5)
                     // Review P2-1: a fresh page never has a band popup open,
                     // but a hot-update reload can arrive while the OLD page
                     // left overlayOpen=true - the new page would then never
@@ -3446,7 +3476,7 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
                         runCatching { KeyboardUpdateCenter.store(this@FeelimeService).onHandshakeComplete() }
                     }
                     pushEditorInfo()
-                    if (firstReady && isInputViewShown) pushClipboard(suggest = true)
+                    if (firstReady && isInputViewShown) pushClipboardNotice(suggest = true)
                     // #H（design §5.4，codex 评审 P1-8）：重推缓存的最后
                     // 一次引擎状态——无副作用的快照，不重放 commit；JS
                     // 收到后驱动 reportHwKeys（首个有效 state 后才接管）。
@@ -5077,6 +5107,18 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
         @JavascriptInterface
         fun getClipboard(token: String) = guarded(token, limited = false) {
             onMain { pushClipboard() }
+        }
+
+        @JavascriptInterface
+        fun pasteClipboardItem(id: String, token: String) = guarded(token, limited = true) {
+            if (!isPanelId(id)) {
+                rejectedCalls += 1
+                return@guarded
+            }
+            if (!isInputViewShown || isSensitiveEditor()) return@guarded
+            val text = clipboardStore.itemById(id)?.text ?: return@guarded
+            if (isValidCommitPayload(text, InputExperiencePrefs.PASTE_CODE_POINTS))
+                coordinator.pasteExternal(text, countStats = false)
         }
 
         @JavascriptInterface

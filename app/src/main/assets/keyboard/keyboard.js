@@ -508,7 +508,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
         });
     }
 
-    const KEYBOARD_VERSION = '3.74.4';
+    const KEYBOARD_VERSION = '3.74.5';
     const PAIR_OPEN_SYMBOLS = new Set(['(', '（', '[', '【', '{', '《', '「', '『']);
     // #39-12 收口：整屏级互斥视图注册表（单一事实源）。统计浮层、
     // 定制面板两轮同款叠层事故的根因是互关调用散装在各个 toggle 里，
@@ -11894,16 +11894,17 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
         appendClipboardSuggestion(bar, state) {
             if (state.composing || this.voiceState !== 'idle' || !this.clipboardSuggestion ||
                 !this.clipSuggestion || this.panelOpen ||
-                (this.mode === 'handwriting' && this.inkStrokes.length) ||
-                [...this.clipSuggestion.text].length > this.clipboardPasteLimit) return false;
+                (this.mode === 'handwriting' && this.inkStrokes.length)) return false;
             const item = this.clipSuggestion;
+            const byId = typeof item.preview === 'string' && typeof Native.pasteClipboardItem === 'function';
+            if (!byId && (typeof item.text !== 'string' || [...item.text].length > this.clipboardPasteLimit)) return false;
             const button = document.createElement('button');
             button.id = 'clipboardSuggestion'; button.className = 'candidate clipboard-suggestion';
-            button.textContent = [...item.text].slice(0, 60).join('');
+            button.textContent = byId ? item.preview : [...item.text].slice(0, 60).join('');
             button.setAttribute('aria-label', t('粘贴新复制内容'));
             button.addEventListener('mousedown', event => event.preventDefault());
             button.addEventListener('click', () => {
-                this.call(() => Native.pasteText(item.text, this.token));
+                this.call(() => byId ? Native.pasteClipboardItem(item.id, this.token) : Native.pasteText(item.text, this.token));
                 this.clipSuggestion = null; this.renderCandidates(this.lastEngineState || {});
             });
             bar.append(button);
@@ -13109,15 +13110,20 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
         }
 
         onClipboard(payload) {
-            this.clipboardCanUndo = payload.canUndo === true;
             if (Object.prototype.hasOwnProperty.call(payload, 'suggestion')) {
                 this.clipSuggestion = payload.suggestion;
             }
-            this.clipboardItems = (payload.items || []).map(item => ({
-                id: String(item.id), text: String(item.text), time: Number(item.time) || 0,
-            }));
-            if (this.clipSuggestion && !this.clipboardItems.some(item => item.id === this.clipSuggestion.id)) this.clipSuggestion = null;
-            if (this.panelOpen && this.panelTab === 'clipboard') this.renderPanel();
+            if (Array.isArray(payload.items)) {
+                this.clipboardCanUndo = payload.canUndo === true;
+                this.clipboardItems = payload.items.map(item => ({
+                    id: String(item.id), text: String(item.text), time: Number(item.time) || 0,
+                }));
+                if (this.clipSuggestion && !this.clipboardItems.some(item => item.id === this.clipSuggestion.id)) this.clipSuggestion = null;
+            }
+            if (this.panelOpen && this.panelTab === 'clipboard') {
+                if (payload.refreshPanel) this.call(() => Native.getClipboard(this.token));
+                if (Array.isArray(payload.items)) this.renderPanel();
+            }
             else this.renderCandidates(this.lastEngineState || {});
         }
 

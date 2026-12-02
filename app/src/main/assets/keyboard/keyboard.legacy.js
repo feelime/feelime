@@ -853,7 +853,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
     });
   }
   __name(translateStaticUi, "translateStaticUi");
-  const KEYBOARD_VERSION = "3.74.4";
+  const KEYBOARD_VERSION = "3.74.5";
   const PAIR_OPEN_SYMBOLS = /* @__PURE__ */ new Set(["(", "\uFF08", "[", "\u3010", "{", "\u300A", "\u300C", "\u300E"]);
   const EXCLUSIVE_VIEWS = {
     settings: { el: "settingsPanel", openClass: "open", close: "closeSettingsPanel", returnField: "settingsReturnLayer" },
@@ -10538,16 +10538,18 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       return out;
     }
     appendClipboardSuggestion(bar, state) {
-      if (state.composing || this.voiceState !== "idle" || !this.clipboardSuggestion || !this.clipSuggestion || this.panelOpen || this.mode === "handwriting" && this.inkStrokes.length || [...this.clipSuggestion.text].length > this.clipboardPasteLimit) return false;
+      if (state.composing || this.voiceState !== "idle" || !this.clipboardSuggestion || !this.clipSuggestion || this.panelOpen || this.mode === "handwriting" && this.inkStrokes.length) return false;
       const item = this.clipSuggestion;
+      const byId = typeof item.preview === "string" && typeof Native.pasteClipboardItem === "function";
+      if (!byId && (typeof item.text !== "string" || [...item.text].length > this.clipboardPasteLimit)) return false;
       const button = document.createElement("button");
       button.id = "clipboardSuggestion";
       button.className = "candidate clipboard-suggestion";
-      button.textContent = [...item.text].slice(0, 60).join("");
+      button.textContent = byId ? item.preview : [...item.text].slice(0, 60).join("");
       button.setAttribute("aria-label", t("\u7C98\u8D34\u65B0\u590D\u5236\u5185\u5BB9"));
       button.addEventListener("mousedown", (event) => event.preventDefault());
       button.addEventListener("click", () => {
-        this.call(() => Native.pasteText(item.text, this.token));
+        this.call(() => byId ? Native.pasteClipboardItem(item.id, this.token) : Native.pasteText(item.text, this.token));
         this.clipSuggestion = null;
         this.renderCandidates(this.lastEngineState || {});
       });
@@ -11476,18 +11478,22 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       el.addEventListener("touchcancel", clear, { passive: true });
     }
     onClipboard(payload) {
-      this.clipboardCanUndo = payload.canUndo === true;
       if (Object.prototype.hasOwnProperty.call(payload, "suggestion")) {
         this.clipSuggestion = payload.suggestion;
       }
-      this.clipboardItems = (payload.items || []).map((item) => ({
-        id: String(item.id),
-        text: String(item.text),
-        time: Number(item.time) || 0
-      }));
-      if (this.clipSuggestion && !this.clipboardItems.some((item) => item.id === this.clipSuggestion.id)) this.clipSuggestion = null;
-      if (this.panelOpen && this.panelTab === "clipboard") this.renderPanel();
-      else this.renderCandidates(this.lastEngineState || {});
+      if (Array.isArray(payload.items)) {
+        this.clipboardCanUndo = payload.canUndo === true;
+        this.clipboardItems = payload.items.map((item) => ({
+          id: String(item.id),
+          text: String(item.text),
+          time: Number(item.time) || 0
+        }));
+        if (this.clipSuggestion && !this.clipboardItems.some((item) => item.id === this.clipSuggestion.id)) this.clipSuggestion = null;
+      }
+      if (this.panelOpen && this.panelTab === "clipboard") {
+        if (payload.refreshPanel) this.call(() => Native.getClipboard(this.token));
+        if (Array.isArray(payload.items)) this.renderPanel();
+      } else this.renderCandidates(this.lastEngineState || {});
     }
     /** 导入备份后原生把 localStorage 级设置推回来（userdata.md §1.4）。
      * 白名单外的键一律忽略；主题当场生效，语言变化重走一次渲染。 */

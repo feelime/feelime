@@ -12421,6 +12421,24 @@ test('1.5 clipboard hint pastes full long Unicode text and does not reappear on 
     assert(!w.$('clipboardSuggestion'),'reopen without new capture stays clear');
 });
 
+test('clipboard notice previews a copy without pulling history until the panel opens', {since:'3.74.5'}, () => {
+    const w=touchWorld({clipboardSuggestion:true}),kb=w.context.testKeyboard;
+    let requestedId;
+    w.context.window.FeelimeNative.pasteClipboardItem=id=>{requestedId=id;};
+    const clipboard=payload=>w.context.window.Feelime.onClipboard(payload);
+    clipboard({suggestion:{id:'abc',preview:'Copied preview'}});
+    clipboard({refreshPanel:true});
+    equal(w.$('clipboardSuggestion').textContent,'Copied preview','short notice survives follow-up capture notification');
+    assert(w.native.of('getClipboard').length===0,'closed panel never fetches the full list');
+    w.tap(w.$('clipboardSuggestion'));
+    equal(requestedId,'abc','native reads the full text by ID at tap time');
+    assert(w.native.of('pasteText').length===0,'preview text is not pasted');
+    kb.openPanel('clipboard');
+    const requested=w.native.of('getClipboard').length;
+    clipboard({refreshPanel:true});
+    equal(w.native.of('getClipboard').length,requested+1,'open clipboard panel requests a fresh list');
+});
+
 test('1.5 handwriting pinyin is a label and never part of committed text', {since:'3.74.0'}, () => {
     const w=handwritingWorld({inkPinyin:true}); inkStroke(w,[[20,20],[40,30],[60,40]]);
     w.context.window.Feelime.onInkCandidates({reqId:1,candidates:[{text:'中',pinyin:'zhong',score:1}],error:null});

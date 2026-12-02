@@ -179,6 +179,11 @@ class ClipboardStore(private val context: Context) {
         PanelCodec.parse(prefs.getString(KEY, "").orEmpty())
     }
 
+    fun itemById(id: String): PanelItem? = synchronized(prefs) {
+        val row = prefs.getString(KEY, "").orEmpty().lineSequence().firstOrNull { it.startsWith("$id\t") }
+        row?.let { PanelCodec.parse(it).firstOrNull() }
+    }
+
     fun enforceLimits() = synchronized(prefs) {
         val items = items()
         val next = PanelStoreOps.trim(items,
@@ -189,9 +194,11 @@ class ClipboardStore(private val context: Context) {
 
     /** Consume the newest capture once, only when the keyboard is actually shown. */
     fun takeSuggestion(): PanelItem? = synchronized(prefs) {
-        val item = items().firstOrNull() ?: return@synchronized null
+        val pending = suggestionPrefs.getString("suggestion_pending", null) ?: return@synchronized null
+        val item = PanelCodec.parse(prefs.getString(KEY, "").orEmpty().substringBefore('\n'))
+            .firstOrNull() ?: return@synchronized null
         val stamp = "${item.id}:${item.time}"
-        if (suggestionPrefs.getString("suggestion_pending", "") != stamp) return@synchronized null
+        if (pending != stamp) return@synchronized null
         suggestionPrefs.edit().remove("suggestion_pending").apply()
         item
     }

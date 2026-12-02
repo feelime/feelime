@@ -158,11 +158,13 @@ class InputExperiencePrefsTest {
         assertNotNull(store.takeSuggestion())
         store.record("newer")
         val latest = store.takeSuggestion()!!
+        assertEquals("newer", store.itemById(latest.id)?.text)
         // Panel mutations replace the stored list; suggestion state must not infer
         // new copies from the next visible history item.
         context.getSharedPreferences("feelime_clipboard", Context.MODE_PRIVATE).edit()
             .putString("items", PanelCodec.serialize(store.items().filter { it.id != latest.id })).commit()
         assertEquals("older", store.items().first().text)
+        assertNull(store.itemById(latest.id))
         assertNull(store.takeSuggestion())
         store.record("pending")
         context.getSharedPreferences("feelime_clipboard", Context.MODE_PRIVATE).edit()
