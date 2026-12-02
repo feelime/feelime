@@ -1864,6 +1864,7 @@ body.landscape .panel-head { margin: var(--preedit-band, 18px) 0 4px; }
 .kaomoji-cell:active { background: rgba(128,128,128,.25); }
 
 .panel-item {
+    position: relative;
     display: flex;
     align-items: center;
     gap: 8px;
@@ -1876,6 +1877,16 @@ body.landscape .panel-head { margin: var(--preedit-band, 18px) 0 4px; }
     color: var(--text);
     font-size: 14px;
     text-align: left;
+}
+.panel-item + .panel-item::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 10px;
+    right: 10px;
+    height: 1px;
+    background: var(--line);
+    pointer-events: none;
 }
 .panel-item:active { background: var(--pressed); }
 .panel-item.disabled { color: var(--muted); }

@@ -1034,6 +1034,8 @@ build();
                 touch(win, el, 'touchstart', r.x + r.width / 2, r.y + r.height / 2);
                 touch(win, el, 'touchend', r.x + r.width / 2, r.y + r.height / 2);
             }
+        } else if (act === 'favorites') {
+            win.document.getElementById('favoritesButton').click();
         } else if (['clipboard', 'clipedit', 'clipundo'].includes(act)) {
             win.document.getElementById('clipboardButton').click();
             setTimeout(() => {
