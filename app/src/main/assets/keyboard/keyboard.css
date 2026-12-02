@@ -3479,9 +3479,10 @@ body.landscape #phraseCard[data-editor="clipboard"] .pc-actions { flex-direction
 .calc-expression { flex: 1; min-width: 0; min-height: 24px; padding: 3px 8px; border-radius: var(--radius-key);
     background: var(--panel); color: var(--text); font-size: 16px; line-height: 24px; white-space: pre; overflow-x: auto; cursor: text; }
 .calc-caret { display: inline-block; width: 0; height: 1.1em; border-left: 2px solid var(--accent-strong); vertical-align: -.15em; }
-.calc-result-row { display: flex; gap: 6px; align-items: center; min-height: 44px; padding: 0 8px;
-    background: var(--panel); border-radius: var(--radius-key); }
-#calculatorResult { font-size: 23px; min-width: 0; overflow-x: auto; white-space: nowrap; }
+.calc-result-row { display: flex; gap: 6px; align-items: center; min-height: 44px; }
+.calc-result-box { display: flex; align-items: center; gap: 6px; align-self: stretch; flex: 1; min-width: 0;
+    padding: 0 8px; background: var(--panel); border-radius: var(--radius-key); overflow: hidden; }
+#calculatorResult { font-size: 23px; min-width: 0; overflow: hidden; white-space: nowrap; }
 #calculatorApprox { color: var(--muted); }
 #calculatorResult.calc-error { font-size: 13px; color: var(--danger); }
 .calc-actions { display: flex; align-items: center; gap: 5px; margin-left: auto; flex: none; }

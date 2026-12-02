@@ -463,7 +463,12 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
     return output.trim();
   }
   __name(formatExpression, "formatExpression");
-  return { calculate, formatExpression };
+  function formatScientific(source, significantDigits) {
+    var value = new D(source), shown = value.toSignificantDigits(significantDigits, D.ROUND_HALF_UP);
+    return { result: shown.toExponential(), approximate: !shown.equals(value) };
+  }
+  __name(formatScientific, "formatScientific");
+  return { calculate, formatExpression, formatScientific };
 });
 (() => {
   "use strict";
@@ -8941,6 +8946,10 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       const history = document.getElementById("calculatorHistoryToggle");
       history.addEventListener("click", () => this.setCalculatorHistoryOpen(document.getElementById("calculatorHistory").hidden));
       this.bindPressFeedback(history);
+      if (typeof ResizeObserver === "function") {
+        this.calculatorResultObserver = new ResizeObserver(() => this.renderCalculatorResult());
+        this.calculatorResultObserver.observe(document.querySelector(".calc-result-box"));
+      }
       for (const [id, expression] of [["calculatorInsert", false], ["calculatorInsertExpression", true]]) {
         const button = document.getElementById(id);
         button.addEventListener("click", () => this.insertCalculator(expression));
@@ -9179,12 +9188,28 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       const bounds = expression.getBoundingClientRect(), position = caret.getBoundingClientRect();
       if (position.left < bounds.left + 8) expression.scrollLeft -= bounds.left + 8 - position.left;
       else if (position.right > bounds.right - 8) expression.scrollLeft += position.right - bounds.right + 8;
+      this.renderCalculatorResult();
+    }
+    renderCalculatorResult() {
       const value = this.calculatorValue;
       const result = document.getElementById("calculatorResult");
+      result.style.fontSize = "";
       const incomplete = ["\u7B97\u5F0F\u4E0D\u5B8C\u6574", "\u62EC\u53F7\u672A\u914D\u5BF9"].includes(value == null ? void 0 : value.error);
       result.textContent = value && !incomplete ? value.error ? t(value.error) : value.result : "\u2014";
       result.classList.toggle("calc-error", !!(value == null ? void 0 : value.error) && !incomplete);
       document.getElementById("calculatorApprox").hidden = !(value == null ? void 0 : value.approximate);
+      if (value && !value.error && result.clientWidth > 0 && result.scrollWidth > result.clientWidth) {
+        for (let digits = 15; digits >= 1; digits--) {
+          const shown = window.FeelimeCalculator.formatScientific(value.result, digits);
+          result.textContent = shown.result;
+          document.getElementById("calculatorApprox").hidden = !(value.approximate || shown.approximate);
+          if (result.scrollWidth <= result.clientWidth) break;
+        }
+        if (result.scrollWidth > result.clientWidth) {
+          const size = parseFloat(getComputedStyle(result).fontSize);
+          result.style.fontSize = Math.floor(size * result.clientWidth / result.scrollWidth * 10) / 10 + "px";
+        }
+      }
       for (const id of ["calculatorInsert", "calculatorInsertExpression"]) {
         document.getElementById(id).disabled = !value || !!value.error;
       }
