@@ -976,10 +976,19 @@ build();
             }
         } else if (act === 'tooltip') {
             win.Feelime.showToast('这是一段较长的提示文字，现在可以在屏幕内自动换行。文字较多时会适当延长停留时间，最多增加百分之五十。');
-        } else if (act === 'calculator') {
+        } else if (act === 'calculator' || act === 'calculatorhistory') {
             win.Feelime.toolbarAdd('calculator', 'right');
             win.document.getElementById('toolCalculator').click();
+            if (act === 'calculatorhistory') {
+                const examples = ['200×80%', '(128+72)÷4', '0.1+0.2', ...Array.from({length:17}, (_, i) => (i + 1) + '×12.5')];
+                for (const example of examples) {
+                    win.document.querySelector('[data-calc="C"]').click();
+                    for (const key of example) win.document.querySelector('[data-calc="' + key + '"]').click();
+                }
+                win.document.querySelector('[data-calc="C"]').click();
+            }
             for (const key of '(0.1+0.2)×3') win.document.querySelector('[data-calc="' + key + '"]').click();
+            if (act === 'calculatorhistory') win.document.getElementById('calculatorHistoryToggle').click();
         } else if (act === 'candidates' || act === 'expanded') {
             document.getElementById('actCompose').click();
             if (act === 'expanded') setTimeout(() => win.document.getElementById('composeExpand').click(), 200);

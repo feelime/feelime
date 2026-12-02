@@ -339,6 +339,9 @@
         <div class="calc-display" aria-live="polite">
             <div class="calc-input-row">
                 <div id="calculatorExpr" class="calc-expression">0</div>
+                <button id="calculatorHistoryToggle" class="calc-history-toggle" aria-label="历史记录" data-i18n-aria-label="历史记录" title="历史记录" data-i18n-title="历史记录" aria-expanded="false" aria-controls="calculatorHistory">
+                    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 2.6-6.4L3 8m0-5v5h5M12 7v5l3 2"/></svg>
+                </button>
             </div>
             <div class="calc-result-row"><span id="calculatorApprox" hidden>≈</span><strong id="calculatorResult">—</strong>
                 <div class="calc-actions" role="group" aria-label="上屏" data-i18n-aria-label="上屏">
@@ -349,6 +352,10 @@
             </div>
         </div>
         <div id="calculatorGrid" class="calc-grid"></div>
+        <div id="calculatorHistory" class="calc-history" hidden>
+            <div class="calc-history-caption" data-i18n="最近20条">最近20条</div>
+            <div id="calculatorHistoryList" class="calc-history-list"></div>
+        </div>
     </section>
 
     <section id="panelLayer" hidden>

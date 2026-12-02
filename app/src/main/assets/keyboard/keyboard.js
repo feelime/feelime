@@ -55,6 +55,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                 if (exp && Math.abs(Number(exp[1])) > 999) fail('计算结果超出范围');
                 value = { n: new D(match[0]), d: new D(1) }; at += match[0].length;
             }
+            while (text.charAt(at) === '%') { at++; value.d = value.d.times(100); }
             depth--; return value;
         }
         function product() {
@@ -97,7 +98,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
         var output = '', operand = true;
         tokens.forEach(function (token) {
             if (token === '(') { output += token; operand = true; }
-            else if (token === ')') { output = output.replace(/\s+$/, '') + token; operand = false; }
+            else if (token === ')' || token === '%') { output = output.replace(/\s+$/, '') + token; operand = false; }
             else if (/^[+−×÷*\/-]$/.test(token)) {
                 if (operand && /^[+−-]$/.test(token)) output += token;
                 else { output = output.replace(/\s+$/, '') + ' ' + token + ' '; operand = true; }
@@ -466,6 +467,9 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
         "Meta 键": "Meta key",
         "输入": "Input",
         "返回": "Back",
+        "历史记录": "History",
+        "最近20条": "Recent 20",
+        "暂无历史记录": "No history yet",
         "删除组合": "Clear composition",
         "上屏原文": "Commit typed text",
         "展开候选词": "Expand candidates",
@@ -10039,9 +10043,18 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
         }
 
         bindCalculator() {
+            this.calculatorHistory = [];
+            try {
+                const records = JSON.parse(localStorage.getItem('feelime_calculator_history') || '[]');
+                if (Array.isArray(records)) this.calculatorHistory = records.filter(row =>
+                    row && typeof row.expression === 'string' && row.expression.length <= 200 &&
+                    Number.isFinite(row.at) && row.at > 0 && Number.isFinite(new Date(row.at).getTime()) &&
+                    !window.FeelimeCalculator.calculate(row.expression).error
+                ).sort((a, b) => b.at - a.at).slice(0, 20);
+            } catch (_) {}
             const grid = document.getElementById('calculatorGrid');
             for (const [className, keys] of [
-                ['calc-functions', ['C', '(', ')', 'return']],
+                ['calc-functions', ['C', '%', '(', ')', 'return']],
                 ['calc-numbers', ['1', '2', '3', '4', '5', '6', '7', '8', '9', '00', '0', '.']],
                 ['calc-operators', ['backspace', '÷', '×', '−', '+']]
             ]) {
@@ -10072,6 +10085,9 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                 this.calculatorCursor = cursor;
                 this.renderCalculator();
             });
+            const history = document.getElementById('calculatorHistoryToggle');
+            history.addEventListener('click', () => this.setCalculatorHistoryOpen(document.getElementById('calculatorHistory').hidden));
+            this.bindPressFeedback(history);
             for (const [id, expression] of [['calculatorInsert', false], ['calculatorInsertExpression', true]]) {
                 const button = document.getElementById(id);
                 button.addEventListener('click', () => this.insertCalculator(expression));
@@ -10154,6 +10170,45 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             return Math.max(0, Math.min(length, Number.isInteger(this.calculatorCursor) ? this.calculatorCursor : length));
         }
 
+        rememberCalculator() {
+            if (!this.calculatorExpr || !this.calculatorValue || this.calculatorValue.error) return;
+            const row = { expression: this.calculatorExpr, at: Date.now() };
+            this.calculatorHistory = [row, ...this.calculatorHistory.filter(previous => previous.expression !== row.expression)]
+                .sort((a, b) => b.at - a.at).slice(0, 20);
+            try { localStorage.setItem('feelime_calculator_history', JSON.stringify(this.calculatorHistory)); } catch (_) {}
+        }
+
+        setCalculatorHistoryOpen(open) {
+            this.calculatorGesture?.button._cancelPress();
+            document.getElementById('calculatorGrid').hidden = open;
+            document.getElementById('calculatorHistory').hidden = !open;
+            document.getElementById('calculatorHistoryToggle').setAttribute('aria-expanded', String(open));
+            if (!open) return;
+            const list = document.getElementById('calculatorHistoryList');
+            list.textContent = ''; list.scrollTop = 0;
+            if (!this.calculatorHistory.length) {
+                const empty = document.createElement('p');
+                empty.className = 'calc-history-empty'; empty.textContent = t('暂无历史记录'); list.append(empty);
+            }
+            for (const row of this.calculatorHistory) {
+                const button = document.createElement('button'); button.className = 'calc-history-row';
+                const expression = document.createElement('span'); expression.className = 'calc-history-expression';
+                expression.textContent = window.FeelimeCalculator.formatExpression(row.expression);
+                const detail = document.createElement('span'); detail.className = 'calc-history-detail';
+                const result = document.createElement('strong'), value = window.FeelimeCalculator.calculate(row.expression);
+                result.textContent = (value.approximate ? '≈ ' : '= ') + value.result;
+                const time = document.createElement('time'); time.dateTime = new Date(row.at).toISOString();
+                time.textContent = new Date(row.at).toLocaleString(uiLocale, { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+                detail.append(result, time); button.append(expression, detail);
+                button.addEventListener('click', () => {
+                    this.rememberCalculator();
+                    this.setCalculatorExpression(row.expression, row.expression.length);
+                    this.setCalculatorHistoryOpen(false);
+                });
+                this.bindPressFeedback(button); list.append(button);
+            }
+        }
+
         toggleCalculator() {
             const layer = document.getElementById('calculatorLayer');
             if (!layer.hidden) { this.closeCalculator(); return; }
@@ -10161,6 +10216,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             this.clearEditorStrip(); this.closeItemMenu();
             if (this.ctrlView) this.suspendCtrlView();
             this.calculatorReturnLayer = 'letters';
+            this.setCalculatorHistoryOpen(false);
             this.keyLayer = 'calculator'; this.hideKeyLayers();
             document.getElementById('candidateBar').hidden = true;
             layer.hidden = false; this.renderCalculator(); this.hwNotifyPanelHeight();
@@ -10170,6 +10226,8 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             const layer = document.getElementById('calculatorLayer');
             if (layer.hidden) return;
             this.calculatorGesture?.button._cancelPress();
+            this.rememberCalculator();
+            this.setCalculatorHistoryOpen(false);
             layer.hidden = true;
             this.showKeyLayer(this.calculatorReturnLayer || 'letters');
             document.getElementById('candidateBar').hidden = false;
@@ -10180,7 +10238,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
         calculatorKey(key) {
             let expression = this.calculatorExpr || '';
             let cursor = this.calculatorCursorPosition();
-            if (key === 'C') { expression = ''; cursor = 0; }
+            if (key === 'C') { this.rememberCalculator(); expression = ''; cursor = 0; }
             else if (key === 'backspace' && cursor > 0) {
                 expression = expression.slice(0, cursor - 1) + expression.slice(cursor); cursor--;
             }

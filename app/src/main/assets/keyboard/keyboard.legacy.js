@@ -393,6 +393,10 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
         value2 = { n: new D(match[0]), d: new D(1) };
         at += match[0].length;
       }
+      while (text.charAt(at) === "%") {
+        at++;
+        value2.d = value2.d.times(100);
+      }
       depth--;
       return value2;
     }
@@ -442,7 +446,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       if (token === "(") {
         output += token;
         operand = true;
-      } else if (token === ")") {
+      } else if (token === ")" || token === "%") {
         output = output.replace(/\s+$/, "") + token;
         operand = false;
       } else if (/^[+−×÷*\/-]$/.test(token)) {
@@ -807,6 +811,9 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
     "Meta \u952E": "Meta key",
     "\u8F93\u5165": "Input",
     "\u8FD4\u56DE": "Back",
+    "\u5386\u53F2\u8BB0\u5F55": "History",
+    "\u6700\u8FD120\u6761": "Recent 20",
+    "\u6682\u65E0\u5386\u53F2\u8BB0\u5F55": "No history yet",
     "\u5220\u9664\u7EC4\u5408": "Clear composition",
     "\u4E0A\u5C4F\u539F\u6587": "Commit typed text",
     "\u5C55\u5F00\u5019\u9009\u8BCD": "Expand candidates",
@@ -8887,9 +8894,17 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       raf(step);
     }
     bindCalculator() {
+      this.calculatorHistory = [];
+      try {
+        const records = JSON.parse(localStorage.getItem("feelime_calculator_history") || "[]");
+        if (Array.isArray(records)) this.calculatorHistory = records.filter(
+          (row) => row && typeof row.expression === "string" && row.expression.length <= 200 && Number.isFinite(row.at) && row.at > 0 && Number.isFinite(new Date(row.at).getTime()) && !window.FeelimeCalculator.calculate(row.expression).error
+        ).sort((a, b) => b.at - a.at).slice(0, 20);
+      } catch (_) {
+      }
       const grid = document.getElementById("calculatorGrid");
       for (const [className, keys] of [
-        ["calc-functions", ["C", "(", ")", "return"]],
+        ["calc-functions", ["C", "%", "(", ")", "return"]],
         ["calc-numbers", ["1", "2", "3", "4", "5", "6", "7", "8", "9", "00", "0", "."]],
         ["calc-operators", ["backspace", "\xF7", "\xD7", "\u2212", "+"]]
       ]) {
@@ -8923,6 +8938,9 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
         this.calculatorCursor = cursor;
         this.renderCalculator();
       });
+      const history = document.getElementById("calculatorHistoryToggle");
+      history.addEventListener("click", () => this.setCalculatorHistoryOpen(document.getElementById("calculatorHistory").hidden));
+      this.bindPressFeedback(history);
       for (const [id, expression] of [["calculatorInsert", false], ["calculatorInsertExpression", true]]) {
         const button = document.getElementById(id);
         button.addEventListener("click", () => this.insertCalculator(expression));
@@ -9021,6 +9039,55 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       const length = (this.calculatorExpr || "").length;
       return Math.max(0, Math.min(length, Number.isInteger(this.calculatorCursor) ? this.calculatorCursor : length));
     }
+    rememberCalculator() {
+      if (!this.calculatorExpr || !this.calculatorValue || this.calculatorValue.error) return;
+      const row = { expression: this.calculatorExpr, at: Date.now() };
+      this.calculatorHistory = [row, ...this.calculatorHistory.filter((previous) => previous.expression !== row.expression)].sort((a, b) => b.at - a.at).slice(0, 20);
+      try {
+        localStorage.setItem("feelime_calculator_history", JSON.stringify(this.calculatorHistory));
+      } catch (_) {
+      }
+    }
+    setCalculatorHistoryOpen(open) {
+      var _a;
+      (_a = this.calculatorGesture) == null ? void 0 : _a.button._cancelPress();
+      document.getElementById("calculatorGrid").hidden = open;
+      document.getElementById("calculatorHistory").hidden = !open;
+      document.getElementById("calculatorHistoryToggle").setAttribute("aria-expanded", String(open));
+      if (!open) return;
+      const list = document.getElementById("calculatorHistoryList");
+      list.textContent = "";
+      list.scrollTop = 0;
+      if (!this.calculatorHistory.length) {
+        const empty = document.createElement("p");
+        empty.className = "calc-history-empty";
+        empty.textContent = t("\u6682\u65E0\u5386\u53F2\u8BB0\u5F55");
+        list.append(empty);
+      }
+      for (const row of this.calculatorHistory) {
+        const button = document.createElement("button");
+        button.className = "calc-history-row";
+        const expression = document.createElement("span");
+        expression.className = "calc-history-expression";
+        expression.textContent = window.FeelimeCalculator.formatExpression(row.expression);
+        const detail = document.createElement("span");
+        detail.className = "calc-history-detail";
+        const result = document.createElement("strong"), value = window.FeelimeCalculator.calculate(row.expression);
+        result.textContent = (value.approximate ? "\u2248 " : "= ") + value.result;
+        const time = document.createElement("time");
+        time.dateTime = new Date(row.at).toISOString();
+        time.textContent = new Date(row.at).toLocaleString(uiLocale, { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" });
+        detail.append(result, time);
+        button.append(expression, detail);
+        button.addEventListener("click", () => {
+          this.rememberCalculator();
+          this.setCalculatorExpression(row.expression, row.expression.length);
+          this.setCalculatorHistoryOpen(false);
+        });
+        this.bindPressFeedback(button);
+        list.append(button);
+      }
+    }
     toggleCalculator() {
       const layer = document.getElementById("calculatorLayer");
       if (!layer.hidden) {
@@ -9032,6 +9099,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       this.closeItemMenu();
       if (this.ctrlView) this.suspendCtrlView();
       this.calculatorReturnLayer = "letters";
+      this.setCalculatorHistoryOpen(false);
       this.keyLayer = "calculator";
       this.hideKeyLayers();
       document.getElementById("candidateBar").hidden = true;
@@ -9044,6 +9112,8 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       const layer = document.getElementById("calculatorLayer");
       if (layer.hidden) return;
       (_a = this.calculatorGesture) == null ? void 0 : _a.button._cancelPress();
+      this.rememberCalculator();
+      this.setCalculatorHistoryOpen(false);
       layer.hidden = true;
       this.showKeyLayer(this.calculatorReturnLayer || "letters");
       document.getElementById("candidateBar").hidden = false;
@@ -9055,6 +9125,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       let expression = this.calculatorExpr || "";
       let cursor = this.calculatorCursorPosition();
       if (key === "C") {
+        this.rememberCalculator();
         expression = "";
         cursor = 0;
       } else if (key === "backspace" && cursor > 0) {

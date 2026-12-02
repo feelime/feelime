@@ -12537,8 +12537,8 @@ test('long notices extend by line count but never beyond 50 percent', {since:'3.
 test('calculator live grid evaluates without equals and formats operators for display and insertion', {since:'3.74.4'}, () => {
     const w=touchWorld(),kb=w.context.testKeyboard;kb.toggleCalculator();
     const keys=[...w.document.querySelectorAll('.calc-key')];
-    equal(keys.length,21,'four function keys, twelve numeric keys and five operator keys');
-    equal([...w.document.querySelectorAll('.calc-functions .calc-key')].map(k=>k.dataset.calc).join(','),'C,(,),return','left column functions and return');
+    equal(keys.length,22,'five function keys, twelve numeric keys and five operator keys');
+    equal([...w.document.querySelectorAll('.calc-functions .calc-key')].map(k=>k.dataset.calc).join(','),'C,%,(,),return','left column functions and return');
     equal([...w.document.querySelectorAll('.calc-operators .calc-key')].map(k=>k.dataset.calc).join(','),'backspace,÷,×,−,+','right column backspace and arithmetic');
     equal([...w.document.querySelectorAll('.calc-numbers .calc-key')].slice(-3).map(k=>k.dataset.calc).join(','),'00,0,.','bottom numeric row');
     assert(!keys.some(k=>k.dataset.calc==='=' || k.dataset.calc==='±'),'no equals or sign key');
@@ -12608,6 +12608,40 @@ test('calculator sliding delete restores on reversal and cancels without losing 
     assert(!kb.calculatorGesture && !button.classList.contains('active-touch'),'cancellation clears gesture and pressed state');
     send('touchstart',100);send('touchend',100);
     equal(kb.calculatorExpr,'456','next ordinary tap still deletes once');
+});
+
+test('calculator history keeps twenty recent expressions, restores one locally and survives reload', {since:'3.74.4'}, () => {
+    const w=touchWorld(),kb=w.context.testKeyboard;kb.toggleCalculator();
+    w.$('calculatorHistoryToggle').click();
+    equal(w.document.querySelector('.calc-history-empty').textContent,'暂无历史记录','empty history explains itself');
+    w.$('calculatorHistoryToggle').click();
+    for(let n=1;n<=25;n++) {
+        w.clock.advance(1);kb.setCalculatorExpression(n+'×80%',String(n).length+4);kb.calculatorKey('C');
+    }
+    equal(kb.calculatorHistory.length,20,'only the most recent twenty are retained');
+    equal(kb.calculatorHistory[0].expression,'25×80%','newest first');
+    equal(kb.calculatorHistory[19].expression,'6×80%','old records evicted');
+    kb.setCalculatorExpression('1÷0',3);kb.calculatorKey('C');
+    equal(kb.calculatorHistory[0].expression,'25×80%','invalid input is never recorded');
+    kb.setCalculatorExpression('99+1',4);w.$('calculatorHistoryToggle').click();
+    const list=w.$('calculatorHistoryList');list.scrollTop=200;
+    equal(w.document.querySelectorAll('.calc-history-row').length,20,'twenty choices are available');
+    w.document.querySelectorAll('.calc-history-row')[1].click();
+    equal(kb.calculatorExpr,'24×80%','history replaces the entire expression');
+    equal(kb.calculatorCursor,6,'restored expression leaves caret at the end');
+    equal(w.$('calculatorResult').textContent,'19.2','percentage result is recomputed');
+    assert(w.$('calculatorHistory').hidden && !w.$('calculatorGrid').hidden,'selection returns to the keypad');
+    equal(w.native.of('pasteText').length,0,'selecting history does not insert into the host');
+    w.$('calculatorHistoryToggle').click();equal(list.scrollTop,0,'reopening starts at the most recent entry');
+    w.$('calculatorHistoryToggle').click();
+    w.$('calculatorInsert').click();
+    equal(w.native.of('pasteText').slice(-1)[0].args[0],'19.2','restored calculation can be inserted normally');
+    equal(kb.calculatorHistory.filter(row=>row.expression==='24×80%').length,1,'same expression appears only once');
+    const fresh=new KeyboardWorld();fresh.storage.set('feelime_calculator_history',w.storage.get('feelime_calculator_history'));
+    fresh.js=fresh.js.replace('const keyboard = new FeelimeKeyboard();','const keyboard = window.testKeyboard = new FeelimeKeyboard();');
+    fresh.build();fresh.hello();
+    equal(fresh.context.testKeyboard.calculatorHistory.length,20,'history survives keyboard recreation');
+    equal(fresh.context.testKeyboard.calculatorHistory[0].expression,'24×80%','inserting refreshes history recency');
 });
 
 console.log(`\n== mock-bridge suite: ${passed} passed, ${failed} failed` +
