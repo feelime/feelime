@@ -489,15 +489,18 @@ def case_touch_lifecycle(keyboard):
     backspace_point = shared.keyboard_point('[data-role="backspace"]')
     if backspace_point:
         d.synth_touch("start", *backspace_point)
-        d.ensure_keyboard_down()
+        # Ask Android to hide immediately. Polling dumpsys first can cross
+        # the repeat delay on a remote ADB link while the keyboard is visible.
+        d.shell("input keyevent KEYCODE_BACK")
         time.sleep(0.75)  # beyond the 390ms repeat arm delay
+        hidden = not d.input_shown()
         try:
             keyboard = focus_fixture(d.TEST_INPUT_DESCRIPTION) or keyboard
             after = html.unescape(d.field_text_retry() or "")
             clean_again = active_touch_state()
             record("hiding a held backspace cancels repeat and preserves text",
-                   after == "abc" and clean_again.get("pressed") == 0,
-                   f"field={after!r} state={clean_again}")
+                   hidden and after == "abc" and clean_again.get("pressed") == 0,
+                   f"hidden={hidden} field={after!r} state={clean_again}")
         except RuntimeError as error:
             record("hiding a held backspace cancels repeat and preserves text",
                    False, str(error))
