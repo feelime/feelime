@@ -12579,7 +12579,7 @@ test('calculator caret follows swipes and edits the expression locally', {since:
     send('touchstart',100);send('touchmove',76);
     equal(kb.calculatorCursor,2,'caret moves during the drag');
     send('touchmove',88);equal(kb.calculatorCursor,3,'direction changes follow immediately');
-    send('touchend',88);button.click();
+    send('touchend',88);w.dispatch(button,'click',88,20,{detail:1});
     equal(kb.calculatorExpr,'123456','drag and its synthetic click do not type the starting key');
     kb.calculatorKey('9');equal(kb.calculatorExpr,'1239456','input inserts at the caret');
     kb.calculatorKey('backspace');equal(kb.calculatorExpr,'123456','backspace preserves the suffix');
@@ -12599,7 +12599,7 @@ test('calculator sliding delete restores on reversal and cancels without losing 
     equal(kb.calculatorExpr,'1456','left drag deletes at the caret while keeping the suffix');
     send('touchmove',88);equal(kb.calculatorExpr,'12456','right reversal restores one character');
     send('touchmove',100);equal(kb.calculatorExpr,'123456','return to origin restores the full snapshot');
-    send('touchmove',76);send('touchend',76);button.click();
+    send('touchmove',88);send('touchend',76);w.dispatch(button,'click',76,20,{detail:1});
     equal(kb.calculatorExpr,'1456','release keeps deletion without an extra backspace');
     send('touchstart',100);send('touchmove',76);equal(kb.calculatorExpr,'456','deletion stops at start');
     send('touchcancel',76);equal(kb.calculatorExpr,'1456','touch cancellation restores this gesture');
@@ -12608,6 +12608,49 @@ test('calculator sliding delete restores on reversal and cancels without losing 
     assert(!kb.calculatorGesture && !button.classList.contains('active-touch'),'cancellation clears gesture and pressed state');
     send('touchstart',100);send('touchend',100);
     equal(kb.calculatorExpr,'456','next ordinary tap still deletes once');
+});
+
+test('calculator distinguishes overlapping taps, end-only swipes and keyboard activations', {since:'3.74.4'}, () => {
+    const w=touchWorld(),kb=w.context.testKeyboard;kb.toggleCalculator();kb.scrubSpeed=3;
+    const three=w.document.querySelector('[data-calc="3"]');
+    const four=w.document.querySelector('[data-calc="4"]');
+    const clear=w.document.querySelector('[data-calc="C"]');
+    const send=(button,type,id,x,y,remaining=[])=> {
+        const touch=touchPoint(id,x,y);
+        w.dispatch(button,type,x,y,{changedTouches:[touch],touches:type==='touchstart'?[...remaining,touch]:remaining});
+    };
+    send(three,'touchstart',1,100,20);
+    send(four,'touchstart',2,150,20,[touchPoint(1,100,20)]);
+    send(three,'touchend',1,100,20,[touchPoint(2,150,20)]);
+    send(four,'touchend',2,150,20);
+    equal(kb.calculatorExpr,'34','overlapping touches both type');
+    send(clear,'touchstart',3,20,20);
+    send(clear,'touchend',3,20,80);
+    equal(kb.calculatorExpr,'34','end-only vertical swipe does not clear');
+    send(clear,'touchstart',4,50,20);
+    send(clear,'touchend',4,26,20);
+    equal(kb.calculatorExpr,'34','end-only horizontal swipe does not clear');
+    equal(kb.calculatorCursor,0,'end position is applied without a move event');
+    three.click();
+    equal(kb.calculatorExpr,'334','keyboard activation still works after touch');
+});
+
+test('calculator keeps sensitive drafts out of history and emits a valid numeric result', {since:'3.74.4'}, () => {
+    const w=touchWorld(),kb=w.context.testKeyboard;
+    w.context.Feelime.onEditorInfo({sensitive:true});kb.toggleCalculator();
+    kb.setCalculatorExpression('123456',6);kb.calculatorKey('C');
+    kb.setCalculatorExpression('654321',6);kb.closeCalculator();
+    equal(kb.calculatorExpr,'','closing clears sensitive draft');
+    kb.toggleCalculator();kb.setCalculatorExpression('888888',6);
+    w.context.Feelime.onEditorInfo({sensitive:false});kb.closeCalculator();
+    equal(kb.calculatorHistory.length,0,'no sensitive expression survives an editor change');
+    assert(!w.storage.has('feelime_calculator_history'),'sensitive expressions are never persisted');
+    kb.toggleCalculator();kb.setCalculatorExpression('1000000000000×1000000000000',27);
+    equal(w.$('calculatorResult').textContent,'1 e+24','result display includes visual spacing');
+    w.$('calculatorInsert').click();
+    equal(w.native.of('pasteText').slice(-1)[0].args[0],'1e+24','result-only output is numeric');
+    kb.toggleCalculator();w.$('calculatorInsertExpression').click();
+    equal(w.native.of('pasteText').slice(-1)[0].args[0],'1000000000000 × 1000000000000 = 1 e+24','expression output keeps visual spacing');
 });
 
 test('calculator history keeps twenty recent expressions, restores one locally and survives reload', {since:'3.74.4'}, () => {

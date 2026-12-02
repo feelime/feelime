@@ -7757,6 +7757,10 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       }
       this.pruneOverflowTools();
       document.querySelectorAll(".sym-custom-row").forEach((strip) => this.fitCustomRow(strip));
+      if (!this.calculatorResultObserver && !document.getElementById("calculatorLayer").hidden) {
+        this.renderCalculatorResult();
+        this.renderCalculatorHistoryNumbers();
+      }
     }
     /** 背景图片（亮/暗两组，issue #15）：铺满整个键盘区域（工具条
      *  到底部留白；float band 扩展透明区在 WebView 之外，天然不覆
@@ -8899,6 +8903,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       raf(step);
     }
     bindCalculator() {
+      this.calculatorPresses = /* @__PURE__ */ new Map();
       this.calculatorHistory = [];
       try {
         const records = JSON.parse(localStorage.getItem("feelime_calculator_history") || "[]");
@@ -8934,6 +8939,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
         grid.append(column);
       }
       document.getElementById("calculatorExpr").addEventListener("click", (event) => {
+        this.commitCalculatorGesture();
         const character = event.target.closest("[data-calc-offset]");
         let cursor = (this.calculatorExpr || "").length;
         if (character) {
@@ -8946,12 +8952,15 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       const history = document.getElementById("calculatorHistoryToggle");
       history.addEventListener("click", () => this.setCalculatorHistoryOpen(document.getElementById("calculatorHistory").hidden));
       this.bindPressFeedback(history);
+      const fitResults = /* @__PURE__ */ __name(() => {
+        this.renderCalculatorResult();
+        this.renderCalculatorHistoryNumbers();
+      }, "fitResults");
       if (typeof ResizeObserver === "function") {
-        this.calculatorResultObserver = new ResizeObserver(() => {
-          this.renderCalculatorResult();
-          this.renderCalculatorHistoryNumbers();
-        });
+        this.calculatorResultObserver = new ResizeObserver(fitResults);
         this.calculatorResultObserver.observe(document.querySelector(".calc-result-box"));
+      } else {
+        window.addEventListener("resize", fitResults);
       }
       for (const [id, expression] of [["calculatorInsert", false], ["calculatorInsertExpression", true]]) {
         const button = document.getElementById(id);
@@ -8961,61 +8970,67 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       this.renderCalculator();
     }
     bindCalculatorGesture(button, key) {
-      const activate = /* @__PURE__ */ __name(() => key === "return" ? this.closeCalculator() : this.calculatorKey(key), "activate");
+      const activate = /* @__PURE__ */ __name(() => {
+        this.commitCalculatorGesture();
+        if (key === "return") this.closeCalculator();
+        else this.calculatorKey(key);
+      }, "activate");
       const start = /* @__PURE__ */ __name((id, x, y) => {
-        if (this.calculatorGesture) return;
-        button._calculatorSuppressClick = false;
-        this.calculatorGesture = {
-          id,
-          button,
-          key,
-          x,
-          y,
-          steps: 0,
-          active: false,
-          expression: this.calculatorExpr || "",
-          cursor: this.calculatorCursorPosition()
-        };
+        this.calculatorPresses.set(id, { button, x, y, steps: 0, kind: "tap" });
         this.pressedKeys.add(button);
         button.classList.add("active-touch");
       }, "start");
       const move = /* @__PURE__ */ __name((id, x, y) => {
-        const gesture = this.calculatorGesture;
-        if (!gesture || gesture.id !== id) return;
+        const gesture = this.calculatorPresses.get(id);
+        if (!gesture || gesture.button !== button || gesture.kind === "ignored") return;
         const dx = x - gesture.x;
-        if (!gesture.active && (Math.abs(dx) < 12 || Math.abs(dx) < Math.abs(y - gesture.y))) return;
-        gesture.active = true;
+        if (gesture.kind === "tap") {
+          const dy = y - gesture.y;
+          if (Math.max(Math.abs(dx), Math.abs(dy)) < 12) return;
+          if (Math.abs(dx) < Math.abs(dy) || this.calculatorGesture) {
+            gesture.kind = "ignored";
+            return;
+          }
+          gesture.kind = "scrub";
+          gesture.expression = this.calculatorExpr || "";
+          gesture.cursor = this.calculatorCursorPosition();
+          this.calculatorGesture = gesture;
+        }
         const steps = Math.trunc(dx / (SCRUB_UNIT_BASE_PX / this.scrubSpeed));
         if (steps === gesture.steps) return;
-        const delta = steps - gesture.steps;
         gesture.steps = steps;
         if (key === "backspace") {
           const count = Math.min(gesture.cursor, Math.max(0, -steps));
           this.setCalculatorExpression(gesture.expression.slice(0, gesture.cursor - count) + gesture.expression.slice(gesture.cursor), gesture.cursor - count);
         } else {
-          this.calculatorCursor = Math.max(0, Math.min((this.calculatorExpr || "").length, this.calculatorCursorPosition() + delta));
+          this.calculatorCursor = Math.max(0, Math.min(gesture.expression.length, gesture.cursor + steps));
           this.renderCalculator();
         }
       }, "move");
-      const finish = /* @__PURE__ */ __name((id, cancelled) => {
-        const gesture = this.calculatorGesture;
-        if (!gesture || gesture.id !== id) return;
-        this.calculatorGesture = null;
-        this.pressedKeys.delete(button);
-        button.classList.remove("active-touch");
-        button._calculatorSuppressClick = true;
-        if (cancelled) this.setCalculatorExpression(gesture.expression, gesture.cursor);
-        else if (!gesture.active) activate();
+      const finish = /* @__PURE__ */ __name((id, cancelled, x, y) => {
+        const gesture = this.calculatorPresses.get(id);
+        if (!gesture || gesture.button !== button) return;
+        if (!cancelled) move(id, x, y);
+        this.calculatorPresses.delete(id);
+        if (![...this.calculatorPresses.values()].some((press) => press.button === button)) {
+          this.pressedKeys.delete(button);
+          button.classList.remove("active-touch");
+        }
+        if (this.calculatorGesture === gesture) {
+          this.calculatorGesture = null;
+          if (cancelled) this.setCalculatorExpression(gesture.expression, gesture.cursor);
+        }
+        if (!cancelled && gesture.kind === "tap") activate();
       }, "finish");
       button._cancelPress = () => {
-        const gesture = this.calculatorGesture;
-        if ((gesture == null ? void 0 : gesture.button) === button) finish(gesture.id, true);
+        for (const [id, press] of this.calculatorPresses) {
+          if (press.button === button) finish(id, true);
+        }
       };
       button.addEventListener("touchstart", (event) => {
         event.preventDefault();
         event.stopPropagation();
-        const touch = event.changedTouches[0];
-        if (touch) start(touch.identifier, touch.clientX, touch.clientY);
+        for (const touch of event.changedTouches) start(touch.identifier, touch.clientX, touch.clientY);
       }, { passive: false });
       button.addEventListener("touchmove", (event) => {
         event.preventDefault();
@@ -9025,34 +9040,38 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       for (const type of ["touchend", "touchcancel"]) button.addEventListener(type, (event) => {
         event.preventDefault();
         event.stopPropagation();
-        for (const touch of event.changedTouches) finish(touch.identifier, type === "touchcancel");
+        for (const touch of event.changedTouches) finish(touch.identifier, type === "touchcancel", touch.clientX, touch.clientY);
       }, { passive: false });
       button.addEventListener("pointerdown", (event) => {
         var _a;
-        if (event.pointerType !== "mouse" || event.button !== 0) return;
-        start(event.pointerId, event.clientX, event.clientY);
+        if (event.pointerType === "touch" || event.button !== 0) return;
+        start("pointer:" + event.pointerId, event.clientX, event.clientY);
         (_a = button.setPointerCapture) == null ? void 0 : _a.call(button, event.pointerId);
       });
       button.addEventListener("pointermove", (event) => {
-        if (event.pointerType === "mouse") move(event.pointerId, event.clientX, event.clientY);
+        if (event.pointerType !== "touch") move("pointer:" + event.pointerId, event.clientX, event.clientY);
       });
       for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) button.addEventListener(type, (event) => {
-        if (event.pointerType === "mouse") finish(event.pointerId, type !== "pointerup");
+        if (event.pointerType !== "touch") finish("pointer:" + event.pointerId, type !== "pointerup", event.clientX, event.clientY);
       });
-      button.addEventListener("click", () => {
-        if (button._calculatorSuppressClick) {
-          button._calculatorSuppressClick = false;
-          return;
-        }
-        activate();
+      button.addEventListener("click", (event) => {
+        if (!event.detail) activate();
       });
+    }
+    commitCalculatorGesture() {
+      if (!this.calculatorGesture) return;
+      this.calculatorGesture.kind = "ignored";
+      this.calculatorGesture = null;
+    }
+    cancelCalculatorPresses() {
+      for (const { button } of this.calculatorPresses.values()) button._cancelPress();
     }
     calculatorCursorPosition() {
       const length = (this.calculatorExpr || "").length;
       return Math.max(0, Math.min(length, Number.isInteger(this.calculatorCursor) ? this.calculatorCursor : length));
     }
     rememberCalculator() {
-      if (!this.calculatorExpr || !this.calculatorValue || this.calculatorValue.error) return;
+      if (this.editorSensitive || !this.calculatorExpr || !this.calculatorValue || this.calculatorValue.error) return;
       const row = { expression: this.calculatorExpr, at: Date.now() };
       this.calculatorHistory = [row, ...this.calculatorHistory.filter((previous) => previous.expression !== row.expression)].sort((a, b) => b.at - a.at).slice(0, 20);
       try {
@@ -9061,8 +9080,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       }
     }
     setCalculatorHistoryOpen(open) {
-      var _a;
-      (_a = this.calculatorGesture) == null ? void 0 : _a.button._cancelPress();
+      this.cancelCalculatorPresses();
       document.getElementById("calculatorGrid").hidden = open;
       document.getElementById("calculatorHistory").hidden = !open;
       document.getElementById("calculatorHistoryToggle").setAttribute("aria-expanded", String(open));
@@ -9124,12 +9142,11 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       this.hwNotifyPanelHeight();
     }
     closeCalculator() {
-      var _a;
       const layer = document.getElementById("calculatorLayer");
       if (layer.hidden) return;
-      (_a = this.calculatorGesture) == null ? void 0 : _a.button._cancelPress();
-      this.rememberCalculator();
       this.setCalculatorHistoryOpen(false);
+      this.rememberCalculator();
+      if (this.editorSensitive) this.setCalculatorExpression("", 0);
       layer.hidden = true;
       this.showKeyLayer(this.calculatorReturnLayer || "letters");
       document.getElementById("candidateBar").hidden = false;
@@ -9234,8 +9251,8 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
     insertCalculator(withExpression = false) {
       const value = this.calculatorValue;
       if (!value || value.error) return;
-      const result = value.result.replace("e", " e");
-      const text = withExpression ? window.FeelimeCalculator.formatExpression(this.calculatorExpr) + (value.approximate ? " \u2248 " : " = ") + result : result;
+      this.commitCalculatorGesture();
+      const text = withExpression ? window.FeelimeCalculator.formatExpression(this.calculatorExpr) + (value.approximate ? " \u2248 " : " = ") + value.result.replace("e", " e") : value.result;
       this.closeCalculator();
       this.call(() => Native.pasteText(text, this.token));
     }
@@ -12207,7 +12224,12 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       if (payload.message) this.showToast(payload.message);
     }
     onEditorInfo(payload) {
+      const sensitivityChanged = this.editorSensitive !== !!payload.sensitive;
       this.editorSensitive = !!payload.sensitive;
+      if (sensitivityChanged) {
+        this.setCalculatorHistoryOpen(false);
+        this.setCalculatorExpression("", 0);
+      }
       this.updateMicDisabled();
     }
     /** H4: mic disabled is the OR of editor sensitivity and stop-in-progress. */

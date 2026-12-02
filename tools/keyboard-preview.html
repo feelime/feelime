@@ -662,7 +662,28 @@ async function build() {
         fetchFirst('keyboard.css'),
         fetchFirst('keyboard.js'),
     ]);
-    const inject = `<script>window.FeelimeNative = window.parent.__FeelimePreviewBridge;<\/script>`;
+    let demoStorage = '';
+    if (new URLSearchParams(location.search).get('act') === 'calculatorhistory') {
+        const examples = ['999999999999999×9999', ...Array.from({length:16}, (_, i) => (16 - i) + '×12.5'), '0.1+0.2', '(128+72)÷4', '200×80%'];
+        const rows = examples.map((expression, i) => ({expression, at: Date.now() - i * 60000}));
+        demoStorage = `
+            const storage = window.localStorage;
+            const historyKey = 'feelime_calculator_history';
+            let history = ${JSON.stringify(JSON.stringify(rows))};
+            Object.defineProperty(window, 'localStorage', {value: new Proxy(storage, {
+                get(target, name) {
+                    if (name === 'getItem') return key => key === historyKey ? history : target.getItem(key);
+                    if (name === 'setItem') return (key, value) => {
+                        if (key === historyKey) history = String(value);
+                        else target.setItem(key, value);
+                    };
+                    const value = target[name];
+                    return typeof value === 'function' ? value.bind(target) : value;
+                }
+            })});
+        `;
+    }
+    const inject = `<script>window.FeelimeNative = window.parent.__FeelimePreviewBridge; ${demoStorage}<\/script>`;
     // Replacement MUST be a function: keyboard.js contains "$'" (currency
     // glyphs), and String.replace would expand $-sequences in a string
     // replacement, corrupting the inlined script.
@@ -979,14 +1000,6 @@ build();
         } else if (['calculator', 'calculatorhistory', 'calculatorlarge'].includes(act)) {
             win.Feelime.toolbarAdd('calculator', 'right');
             win.document.getElementById('toolCalculator').click();
-            if (act === 'calculatorhistory') {
-                const examples = ['200×80%', '(128+72)÷4', '0.1+0.2', ...Array.from({length:16}, (_, i) => (i + 1) + '×12.5'), '999999999999999×9999'];
-                for (const example of examples) {
-                    win.document.querySelector('[data-calc="C"]').click();
-                    for (const key of example) win.document.querySelector('[data-calc="' + key + '"]').click();
-                }
-                win.document.querySelector('[data-calc="C"]').click();
-            }
             const example = act === 'calculatorlarge' ? '999999999999999×9999' : '(0.1+0.2)×3';
             for (const key of example) win.document.querySelector('[data-calc="' + key + '"]').click();
             if (act === 'calculatorhistory') win.document.getElementById('calculatorHistoryToggle').click();

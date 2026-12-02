@@ -3485,10 +3485,10 @@ body.landscape #phraseCard[data-editor="clipboard"] .pc-actions { flex-direction
 #calculatorResult { font-size: 23px; min-width: 0; overflow: hidden; white-space: nowrap; }
 #calculatorApprox { color: var(--muted); }
 #calculatorResult.calc-error { font-size: 13px; color: var(--danger); }
-.calc-actions { display: flex; align-items: center; gap: 5px; margin-left: auto; flex: none; }
-.calc-action-label { color: var(--muted); font-size: 12px; }
-.calc-insert { flex: none; height: 40px; padding: 0 11px; border: 0; border-radius: var(--radius-key);
-    background: var(--accent-strong); color: var(--accent-ink); font-size: 13px; }
+.calc-actions { display: flex; align-items: center; gap: 5px; max-width: 65%; margin-left: auto; }
+.calc-action-label { color: var(--muted); flex: none; font-size: 12px; }
+.calc-insert { min-width: 0; min-height: 40px; padding: 0 8px; border: 0; border-radius: var(--radius-key);
+    background: var(--accent-strong); color: var(--accent-ink); font-size: 13px; overflow-wrap: break-word; }
 .calc-insert:disabled { background: var(--special); color: var(--muted); }
 .calc-grid { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 3fr) minmax(0, .8fr);
     gap: 4px; flex: 1; min-height: 0; }
