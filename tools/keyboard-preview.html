@@ -980,7 +980,7 @@ build();
             win.Feelime.toolbarAdd('calculator', 'right');
             win.document.getElementById('toolCalculator').click();
             if (act === 'calculatorhistory') {
-                const examples = ['200×80%', '(128+72)÷4', '0.1+0.2', ...Array.from({length:17}, (_, i) => (i + 1) + '×12.5')];
+                const examples = ['200×80%', '(128+72)÷4', '0.1+0.2', ...Array.from({length:16}, (_, i) => (i + 1) + '×12.5'), '999999999999999×9999'];
                 for (const example of examples) {
                     win.document.querySelector('[data-calc="C"]').click();
                     for (const key of example) win.document.querySelector('[data-calc="' + key + '"]').click();

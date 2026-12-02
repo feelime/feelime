@@ -108,7 +108,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
     }
     function formatScientific(source, significantDigits) {
         var value = new D(source), shown = value.toSignificantDigits(significantDigits, D.ROUND_HALF_UP);
-        return { result: shown.toExponential(), approximate: !shown.equals(value) };
+        return { result: shown.toExponential().replace('e', ' e'), approximate: !shown.equals(value) };
     }
     return { calculate: calculate, formatExpression: formatExpression, formatScientific: formatScientific };
 }));
@@ -10093,7 +10093,9 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             history.addEventListener('click', () => this.setCalculatorHistoryOpen(document.getElementById('calculatorHistory').hidden));
             this.bindPressFeedback(history);
             if (typeof ResizeObserver === 'function') {
-                this.calculatorResultObserver = new ResizeObserver(() => this.renderCalculatorResult());
+                this.calculatorResultObserver = new ResizeObserver(() => {
+                    this.renderCalculatorResult(); this.renderCalculatorHistoryNumbers();
+                });
                 this.calculatorResultObserver.observe(document.querySelector('.calc-result-box'));
             }
             for (const [id, expression] of [['calculatorInsert', false], ['calculatorInsertExpression', true]]) {
@@ -10204,7 +10206,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                 expression.textContent = window.FeelimeCalculator.formatExpression(row.expression);
                 const detail = document.createElement('span'); detail.className = 'calc-history-detail';
                 const result = document.createElement('strong'), value = window.FeelimeCalculator.calculate(row.expression);
-                result.textContent = (value.approximate ? '≈ ' : '= ') + value.result;
+                result._calculatorNumber = value;
                 const time = document.createElement('time'); time.dateTime = new Date(row.at).toISOString();
                 time.textContent = new Date(row.at).toLocaleString(uiLocale, { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
                 detail.append(result, time); button.append(expression, detail);
@@ -10215,6 +10217,12 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                 });
                 this.bindPressFeedback(button); list.append(button);
             }
+            this.renderCalculatorHistoryNumbers();
+        }
+
+        renderCalculatorHistoryNumbers() {
+            document.querySelectorAll('.calc-history-detail strong').forEach(result =>
+                this.renderCalculatorNumber(result, result._calculatorNumber));
         }
 
         toggleCalculator() {
@@ -10297,14 +10305,29 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             const result = document.getElementById('calculatorResult');
             result.style.fontSize = '';
             const incomplete = ['算式不完整', '括号未配对'].includes(value?.error);
-            result.textContent = value && !incomplete ? value.error ? t(value.error) : value.result : '—';
+            result.textContent = value && !incomplete ? value.error ? t(value.error) : value.result.replace('e', ' e') : '—';
             result.classList.toggle('calc-error', !!value?.error && !incomplete);
             document.getElementById('calculatorApprox').hidden = !value?.approximate;
-            if (value && !value.error && result.clientWidth > 0 && result.scrollWidth > result.clientWidth) {
+            if (value && !value.error) this.renderCalculatorNumber(result, value, document.getElementById('calculatorApprox'));
+            for (const id of ['calculatorInsert', 'calculatorInsertExpression']) {
+                document.getElementById(id).disabled = !value || !!value.error;
+            }
+        }
+
+        renderCalculatorNumber(result, value, indicator = null) {
+            result.style.fontSize = '';
+            const show = (text, approximate) => {
+                result.textContent = (indicator ? '' : approximate ? '≈ ' : '= ') + text;
+                if (indicator) indicator.hidden = !approximate;
+            };
+            const scientific = Math.abs(Number(value.result)) >= 1e12;
+            const initial = scientific ? window.FeelimeCalculator.formatScientific(value.result, 15) :
+                { result: value.result.replace('e', ' e'), approximate: false };
+            show(initial.result, value.approximate || initial.approximate);
+            if (result.clientWidth > 0 && result.scrollWidth > result.clientWidth) {
                 for (let digits = 15; digits >= 1; digits--) {
                     const shown = window.FeelimeCalculator.formatScientific(value.result, digits);
-                    result.textContent = shown.result;
-                    document.getElementById('calculatorApprox').hidden = !(value.approximate || shown.approximate);
+                    show(shown.result, value.approximate || shown.approximate);
                     if (result.scrollWidth <= result.clientWidth) break;
                 }
                 if (result.scrollWidth > result.clientWidth) {
@@ -10312,15 +10335,13 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                     result.style.fontSize = (Math.floor(size * result.clientWidth / result.scrollWidth * 10) / 10) + 'px';
                 }
             }
-            for (const id of ['calculatorInsert', 'calculatorInsertExpression']) {
-                document.getElementById(id).disabled = !value || !!value.error;
-            }
         }
 
         insertCalculator(withExpression = false) {
             const value = this.calculatorValue;
             if (!value || value.error) return;
-            const text = withExpression ? window.FeelimeCalculator.formatExpression(this.calculatorExpr) + (value.approximate ? ' ≈ ' : ' = ') + value.result : value.result;
+            const result = value.result.replace('e', ' e');
+            const text = withExpression ? window.FeelimeCalculator.formatExpression(this.calculatorExpr) + (value.approximate ? ' ≈ ' : ' = ') + result : result;
             this.closeCalculator();
             this.call(() => Native.pasteText(text, this.token));
         }
