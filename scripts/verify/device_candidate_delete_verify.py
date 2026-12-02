@@ -465,18 +465,20 @@ def main():
     # fixed 2.5s to come up (cold WebView, engine-data deploy on a fresh
     # install) - poll like the first-launch smoke instead of probing once.
     opened = False
+    before = None
     for _ in range(8):
         # The ASR card lives on the voice sub-page now - switch
         # to it first (display:none elements still probe fine, but ta.focus()
         # below needs the page visible).
         sev("window.FeelimeSettings && window.FeelimeSettings.showPage('voice')")
-        opened = sev("!!document.getElementById('stripPeriod')")
+        before = prefs_switch_state()
+        checked = sev("document.getElementById('stripPeriod')?.checked")
+        opened = isinstance(checked, bool) and checked == before
         if opened:
             break
         time.sleep(1.0)
-    record("语音识别设置 card reachable on the settings page", opened, "stripPeriod probe")
+    record("语音识别设置 card reachable on the settings page", opened, "stripPeriod reflects native prefs")
     if opened:
-        before = prefs_switch_state()
         # The toggle: a real checkbox click. The prefs write happens on
         # 保存 (below), so the immediate oracle is the checkbox state.
         before_checked = sev("document.getElementById('stripPeriod').checked")
