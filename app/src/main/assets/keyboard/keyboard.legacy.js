@@ -368,7 +368,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
   var D = Decimal.clone({ precision: 80, rounding: Decimal.ROUND_HALF_UP });
   function calculate(source) {
     var text = String(source || "").replace(/\s/g, "").replace(/×/g, "*").replace(/÷/g, "/").replace(/−/g, "-");
-    var at = 0, depth = 0;
+    var at = 0, depth = 0, WorkingDecimal;
     function fail(message2) {
       throw new Error(message2);
     }
@@ -390,7 +390,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
         if (!match) fail("\u7B97\u5F0F\u4E0D\u5B8C\u6574");
         var exp = /[eE]([+-]?\d+)/.exec(match[0]);
         if (exp && Math.abs(Number(exp[1])) > 999) fail("\u8BA1\u7B97\u7ED3\u679C\u8D85\u51FA\u8303\u56F4");
-        value2 = { n: new D(match[0]), d: new D(1) };
+        value2 = { n: new WorkingDecimal(match[0]), d: new WorkingDecimal(1) };
         at += match[0].length;
       }
       while (text.charAt(at) === "%") {
@@ -429,6 +429,13 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
     try {
       if (!text) fail("\u8BF7\u8F93\u5165\u7B97\u5F0F");
       if (text.length > 200) fail("\u7B97\u5F0F\u8FC7\u957F");
+      var precision = 32 + 2 * text.length;
+      var exponents = /[eE]([+-]?\d+)/g, exponent;
+      while (exponent = exponents.exec(text)) {
+        precision += Math.abs(Number(exponent[1]));
+      }
+      if (precision > 4096) fail("\u8BA1\u7B97\u7ED3\u679C\u8D85\u51FA\u8303\u56F4");
+      WorkingDecimal = precision <= D.precision ? D : D.clone({ precision });
       var value = sum();
       if (at !== text.length) fail(text.charAt(at) === ")" ? "\u62EC\u53F7\u672A\u914D\u5BF9" : "\u7B97\u5F0F\u6709\u8BEF");
       var rounded = value.n.dividedBy(value.d).toSignificantDigits(15, D.ROUND_HALF_UP);
@@ -853,7 +860,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
     });
   }
   __name(translateStaticUi, "translateStaticUi");
-  const KEYBOARD_VERSION = "3.74.5";
+  const KEYBOARD_VERSION = "3.74.6";
   const PAIR_OPEN_SYMBOLS = /* @__PURE__ */ new Set(["(", "\uFF08", "[", "\u3010", "{", "\u300A", "\u300C", "\u300E"]);
   const EXCLUSIVE_VIEWS = {
     settings: { el: "settingsPanel", openClass: "open", close: "closeSettingsPanel", returnField: "settingsReturnLayer" },

@@ -37,7 +37,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
     var D = Decimal.clone({ precision: 80, rounding: Decimal.ROUND_HALF_UP });
     function calculate(source) {
         var text = String(source || '').replace(/\s/g, '').replace(/×/g, '*').replace(/÷/g, '/').replace(/−/g, '-');
-        var at = 0, depth = 0;
+        var at = 0, depth = 0, WorkingDecimal;
         function fail(message) { throw new Error(message); }
         function atom() {
             if (++depth > 40) fail('括号层数过多');
@@ -53,7 +53,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                 if (!match) fail('算式不完整');
                 var exp = /[eE]([+-]?\d+)/.exec(match[0]);
                 if (exp && Math.abs(Number(exp[1])) > 999) fail('计算结果超出范围');
-                value = { n: new D(match[0]), d: new D(1) }; at += match[0].length;
+                value = { n: new WorkingDecimal(match[0]), d: new WorkingDecimal(1) }; at += match[0].length;
             }
             while (text.charAt(at) === '%') { at++; value.d = value.d.times(100); }
             depth--; return value;
@@ -84,6 +84,16 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
         try {
             if (!text) fail('请输入算式');
             if (text.length > 200) fail('算式过长');
+            // A term in either half of the fraction uses each literal at
+            // most once. The bound covers their digits, scales, carries
+            // and two extra decimal places per percent sign.
+            var precision = 32 + 2 * text.length;
+            var exponents = /[eE]([+-]?\d+)/g, exponent;
+            while ((exponent = exponents.exec(text))) {
+                precision += Math.abs(Number(exponent[1]));
+            }
+            if (precision > 4096) fail('计算结果超出范围');
+            WorkingDecimal = precision <= D.precision ? D : D.clone({ precision: precision });
             var value = sum();
             if (at !== text.length) fail(text.charAt(at) === ')' ? '括号未配对' : '算式有误');
             var rounded = value.n.dividedBy(value.d).toSignificantDigits(15, D.ROUND_HALF_UP);
@@ -508,7 +518,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
         });
     }
 
-    const KEYBOARD_VERSION = '3.74.5';
+    const KEYBOARD_VERSION = '3.74.6';
     const PAIR_OPEN_SYMBOLS = new Set(['(', '（', '[', '【', '{', '《', '「', '『']);
     // #39-12 收口：整屏级互斥视图注册表（单一事实源）。统计浮层、
     // 定制面板两轮同款叠层事故的根因是互关调用散装在各个 toggle 里，

@@ -31,6 +31,11 @@ for (const expression of ['', '1+', '.', '1..2', '1/0', '0/0', '(2+3', '2+3)', '
 }
 assert.strictEqual(calculate('0.1+0.2').approximate, false);
 assert.strictEqual(calculate('1/3').approximate, true);
+const giant='1'+'0'.repeat(80);
+for (const expression of [giant+'+1-'+giant, '1e80+1-1e80', '1e999+1-1e999', '(1e80+0.01-1e80)×100']) {
+    assert.strictEqual(calculate(expression).result,'1',expression);
+    assert.strictEqual(calculate(expression).approximate,false,expression);
+}
 for (let n=1;n<=100;n++) {
     const a = n*37, b = n*19;
     assert.strictEqual(calculate(`(${a}/10+${b}/10)-${a+b}/10`).result,'0','finite decimals cancel exactly');

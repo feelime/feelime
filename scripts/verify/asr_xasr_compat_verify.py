@@ -56,7 +56,7 @@ def main():
                 raise SystemExit(f"Model hash mismatch: {path.name}")
     import numpy as np
     hotwords = args.hotwords.read_text()
-    vocab = str(ROOT / "app/src/main/assets/asr-hotwords/xasr-bpe.vocab")
+    vocab = str(ROOT / "app/src/debug/assets/asr-hotwords/xasr-bpe.vocab")
     common = dict(num_threads=2, decoding_method="modified_beam_search_context", max_active_paths=16,
                   hotwords_score=1.5, modeling_unit="bpe", bpe_vocab=vocab)
     d = args.streaming_dir

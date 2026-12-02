@@ -49,9 +49,7 @@ Gilgamesh-J/X-ASR（sherpa-onnx-x-asr-960ms-streaming-zipformer-transducer-zh-en
 记录在 models/manifest.json。
 当前下载使用原生标点版本（-punct-int8），模型字节未修改，来源与哈希见
 third_party/xasr-models.json。随包的 asr-hotwords/xasr-punct-bpe.vocab
-由原 bpe.model 导出全部 piece 与 score；旧的 xasr-bpe.vocab 保留供基线对比。
-随包的语音端点检测模型 silero_vad.onnx（Silero VAD，MIT）来自
-snakers4/silero-vad，经 k2-fsa/sherpa-onnx 模型发布页分发，未修改。
+由原 bpe.model 导出全部 piece 与 score；旧的 xasr-bpe.vocab 仅随调试包分发，供基线对比。
 「X-ASR 引擎」的文字清理流程移植自
 Cyletix/CyIME（GPL-3.0，https://github.com/Cyletix/CyIME），与本应用
 同许可证；许可证全文见仓库 LICENSE。
