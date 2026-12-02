@@ -857,7 +857,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
     });
   }
   __name(translateStaticUi, "translateStaticUi");
-  const KEYBOARD_VERSION = "3.76.4";
+  const KEYBOARD_VERSION = "3.76.5";
   const PAIR_OPEN_SYMBOLS = /* @__PURE__ */ new Set(["(", "\uFF08", "[", "\u3010", "{", "\u300A", "\u300C", "\u300E"]);
   const EXCLUSIVE_VIEWS = {
     settings: { el: "settingsPanel", openClass: "open", close: "closeSettingsPanel", returnField: "settingsReturnLayer" },
@@ -12415,6 +12415,9 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
         if (kf >= 50 && kf <= 150) this.keycapFont = kf;
       }
       this.applyKeycapFont();
+      if (typeof payload.keyShadow === "boolean") {
+        document.body.dataset.keyShadow = payload.keyShadow ? "on" : "off";
+      }
       if (typeof payload.userFontDigest === "string") {
         this.applyUserFont(payload.userFontDigest);
       }

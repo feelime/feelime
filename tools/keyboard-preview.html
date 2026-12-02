@@ -640,6 +640,7 @@ function pushHello() {
         associationOn: previewPrefs.associationOn,
         keySound: previewPrefs.keySound,
         keyHaptic: previewPrefs.keyHaptic,
+        keyShadow: new URLSearchParams(window.location.search).get('keyShadow') !== 'off',
         candidateFont: previewPrefs.candidateFont,
         oneHand: previewPrefs.oneHand,
         sideContent: previewPrefs.sideContent,

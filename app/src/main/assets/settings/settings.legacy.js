@@ -1237,6 +1237,7 @@ const I18N = {
     "input.pairs.en": "\u82F1\u6587\u7B26\u53F7\uFF08\u534A\u89D2\uFF09",
     "input.pairs.hint": "\u52FE\u9009\u7684\u7B26\u53F7\u8F93\u5165\u65F6\u4F1A\u81EA\u52A8\u8865\u4E0A\u53F3\u534A\uFF0C\u5149\u6807\u505C\u5728\u4E2D\u95F4\uFF1B\u7D27\u63A5\u7740\u6309\u9000\u683C\u53EF\u5220\u6389\u6574\u5BF9\u3002\u603B\u5F00\u5173\u5728\u4E0A\u4E00\u5C42\u300C\u7B26\u53F7\u8F93\u5165\u300D\u3002",
     "input.feel.keyBubble": "\u6309\u952E\u6C14\u6CE1",
+    "input.appearance.keyShadow": "\u6309\u952E\u9634\u5F71",
     "input.feel.cnEnComposingGuard": "\u62FC\u97F3\u7EC4\u8BCD\u4E2D\u7981\u6B62\u5207\u6362\u8BED\u8A00",
     "input.feel.cnEnComposingGuardHint": "\u9632\u6B62\u5FEB\u901F\u6253\u5B57\u8BEF\u89E6\u4E2D\u82F1\u5207\u6362\u952E\u628A\u7EC4\u8BCD\u6253\u65AD\uFF08\u9ED8\u8BA4\u5173\u95ED\uFF0C\u5F00\u542F\u540E\u7EC4\u8BCD\u4E2D\u5355\u51FB\u5207\u6362\u952E\u4E0D\u751F\u6548\uFF09\u3002",
     "input.feel.preeditScrub": "\u7A7A\u683C\u6A2A\u6ED1\u79FB\u52A8\u62FC\u97F3\u5149\u6807",
@@ -2350,6 +2351,7 @@ const I18N = {
     "input.pairs.en": "English (half-width)",
     "input.pairs.hint": "Checked symbols get their closing half automatically, with the cursor between. Backspace right away removes the pair. The master switch is on the previous page.",
     "input.feel.keyBubble": "Key bubble",
+    "input.appearance.keyShadow": "Key shadows",
     "input.feel.cnEnComposingGuard": "Block language switch while composing",
     "input.feel.cnEnComposingGuardHint": "Prevents fast typing from grazing the C/EN key and wrecking the composition (off by default).",
     "input.feel.preeditScrub": "Space swipe moves pinyin caret",
@@ -3700,6 +3702,11 @@ function renderFeel(state) {
   updateThemePreview();
   const bubble = $("keyBubble");
   if (bubble) bubble.checked = state.keyBubble === true;
+  const shadow = $("keyShadow");
+  if (shadow) {
+    shadow.disabled = typeof state.keyShadow !== "boolean";
+    shadow.checked = state.keyShadow !== false;
+  }
   $("pairedSymbols").checked = state.pairedSymbols === true;
   const guard = $("cnEnComposingGuard");
   if (guard) guard.checked = state.cnEnComposingGuard === true;
@@ -7920,6 +7927,7 @@ $("keyOpacity").addEventListener("change", (event) => {
   call("setKeyOpacity", parseInt(event.target.value, 10));
 });
 $("keyBubble").addEventListener("change", (event) => call("setKeyBubble", event.target.checked));
+$("keyShadow").addEventListener("change", (event) => call("setKeyShadow", event.target.checked));
 $("pairedSymbols").addEventListener("change", (event) => call("setPairedSymbols", event.target.checked));
 $("btnOpenPairs").addEventListener("click", () => showPage("pairs"));
 $("cnEnComposingGuard").addEventListener("change", (event) => call("setCnEnComposingGuard", event.target.checked));

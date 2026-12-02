@@ -1134,6 +1134,7 @@ const I18N = {
         "input.pairs.en": "英文符号（半角）",
         "input.pairs.hint": "勾选的符号输入时会自动补上右半，光标停在中间；紧接着按退格可删掉整对。总开关在上一层「符号输入」。",
         "input.feel.keyBubble": "按键气泡",
+        "input.appearance.keyShadow": "按键阴影",
         "input.feel.cnEnComposingGuard": "拼音组词中禁止切换语言",
         "input.feel.cnEnComposingGuardHint": "防止快速打字误触中英切换键把组词打断（默认关闭，开启后组词中单击切换键不生效）。",
         "input.feel.preeditScrub": "空格横滑移动拼音光标",
@@ -2245,6 +2246,7 @@ const I18N = {
         "input.pairs.en": "English (half-width)",
         "input.pairs.hint": "Checked symbols get their closing half automatically, with the cursor between. Backspace right away removes the pair. The master switch is on the previous page.",
         "input.feel.keyBubble": "Key bubble",
+        "input.appearance.keyShadow": "Key shadows",
         "input.feel.cnEnComposingGuard": "Block language switch while composing",
         "input.feel.cnEnComposingGuardHint": "Prevents fast typing from grazing the C/EN key and wrecking the composition (off by default).",
         "input.feel.preeditScrub": "Space swipe moves pinyin caret",
@@ -3763,6 +3765,11 @@ function renderFeel(state) {
     updateThemePreview();
     const bubble = $("keyBubble");
     if (bubble) bubble.checked = state.keyBubble === true;
+    const shadow = $("keyShadow");
+    if (shadow) {
+        shadow.disabled = typeof state.keyShadow !== "boolean";
+        shadow.checked = state.keyShadow !== false;
+    }
     $("pairedSymbols").checked = state.pairedSymbols === true;
     const guard = $("cnEnComposingGuard");
     if (guard) guard.checked = state.cnEnComposingGuard === true;
@@ -8060,6 +8067,7 @@ $("keyOpacity").addEventListener("change", event => {
 // 按键气泡（issue #30-1）：外观页开关，默认关；广播→hello 实时作用到
 // 底下弹出的预览键盘。
 $("keyBubble").addEventListener("change", event => call("setKeyBubble", event.target.checked));
+$("keyShadow").addEventListener("change", event => call("setKeyShadow", event.target.checked));
 $("pairedSymbols").addEventListener("change", event => call("setPairedSymbols", event.target.checked));
 $("btnOpenPairs").addEventListener("click", () => showPage("pairs"));
 $("cnEnComposingGuard").addEventListener("change", event => call("setCnEnComposingGuard", event.target.checked));

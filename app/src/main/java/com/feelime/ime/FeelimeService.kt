@@ -3268,6 +3268,7 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
             .put("bgImageDarkSource", readBgImageSource(this, "dark"))
             .put("keyOpacity", readKeyOpacity(this))
             .put("keyBubble", readKeyBubble(this))
+            .put("keyShadow", readKeyShadow(this))
             .put("pairedSymbols", readPairedSymbols(this))
             .put("pairedCn", readPairedSymbolsCn(this))
             .put("pairedEn", readPairedSymbolsEn(this))

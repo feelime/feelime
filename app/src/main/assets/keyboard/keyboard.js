@@ -515,7 +515,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
         });
     }
 
-    const KEYBOARD_VERSION = '3.76.4';
+    const KEYBOARD_VERSION = '3.76.5';
     const PAIR_OPEN_SYMBOLS = new Set(['(', '（', '[', '【', '{', '《', '「', '『']);
     // #39-12 收口：整屏级互斥视图注册表（单一事实源）。统计浮层、
     // 定制面板两轮同款叠层事故的根因是互关调用散装在各个 toggle 里，
@@ -14219,6 +14219,9 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                 if (kf >= 50 && kf <= 150) this.keycapFont = kf;
             }
             this.applyKeycapFont();
+            if (typeof payload.keyShadow === 'boolean') {
+                document.body.dataset.keyShadow = payload.keyShadow ? 'on' : 'off';
+            }
             // 用户字体（issue #70）：digest 非空 = 导入过；路由 404/损坏时
             // @font-face 无效，CSS 字体栈逐字回落，功能不受影响。旧 APK 不带
             // 字段不覆盖。

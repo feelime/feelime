@@ -87,6 +87,7 @@ const state = {
   uiLocale: locale,
   ime: { enabled: true, isDefault: true },
   mic: { granted: true },
+  keyShadow: true,
   models: [
     { id: 'streaming-zipformer-bilingual-zh-en', title: '流式语音识别（中英）', sizeBytes: 122437672, downloadBytes: 364126525, state: 'missing' },
     { id: 'paraformer-zh-small', title: '整句纠错识别', sizeBytes: 81904027, state: 'downloading' },
@@ -142,6 +143,7 @@ function fitStage() {
 window.PreviewBridge = {
   ready(...args) { log('ready', args); pushState(); },
   reportPage(...args) { log('reportPage', args); },
+  setKeyShadow(enabled, ...args) { log('setKeyShadow', [enabled, ...args]); state.keyShadow = enabled; pushState(); },
   setUiLanguage(choice, ...args) {
     log('setUiLanguage', [choice, ...args]);
     state.uiLanguage = choice;

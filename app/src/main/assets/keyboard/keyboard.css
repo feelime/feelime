@@ -826,6 +826,10 @@ body.landscape { --kb-gap: 4px; }
     touch-action: none;
 }
 .kb-key:active, .kb-key.active-touch, .sym-tab:active, .sym-tab.active-touch { background: var(--pressed); }
+/* 键帽内侧的底边保留原来的键距和触区。旧宿主未下发开关时保持平面。 */
+body[data-key-shadow="on"] { --kb-key-depth: inset 0 -2px 0 rgba(0, 0, 0, .30); }
+html.theme-light body[data-key-shadow="on"] { --kb-key-depth: inset 0 -2px 0 rgba(20, 42, 35, .18); }
+.kb-key { box-shadow: var(--kb-key-depth, none); }
 .kb-key.kb-letter { position: relative; }
 /* 键帽水位线（#55 反馈 5）：上边/角标/主字/下边四段空白由 JS
  * applyKeycapMetrics 按行高等比分配（3:6:4）——高度变化时三段留白
