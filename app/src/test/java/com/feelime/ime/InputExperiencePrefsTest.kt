@@ -171,6 +171,14 @@ class InputExperiencePrefsTest {
             .putString("items", PanelCodec.serialize(store.items().drop(1))).commit()
         assertNull(store.takeSuggestion())
     }
+    @Test fun clipboardLookupPreservesWindowsAndStandaloneCarriageReturns() {
+        val store = ClipboardStore(TestContext())
+        val text = "第一行\r\n第二行\r另一个片段"
+        store.record(text)
+        val id = store.takeSuggestion()!!.id
+        store.record("newer")
+        assertEquals(text, store.itemById(id)?.text)
+    }
     @Test fun loweringClipboardBudgetDropsOldEntriesWithoutTruncatingUnicode() {
         val context = TestContext()
         val store = ClipboardStore(context)

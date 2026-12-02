@@ -180,7 +180,8 @@ class ClipboardStore(private val context: Context) {
     }
 
     fun itemById(id: String): PanelItem? = synchronized(prefs) {
-        val row = prefs.getString(KEY, "").orEmpty().lineSequence().firstOrNull { it.startsWith("$id\t") }
+        // PanelCodec escapes LF. Literal CR in copied text is part of the row.
+        val row = prefs.getString(KEY, "").orEmpty().splitToSequence('\n').firstOrNull { it.startsWith("$id\t") }
         row?.let { PanelCodec.parse(it).firstOrNull() }
     }
 
