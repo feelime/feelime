@@ -533,6 +533,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
     "\u6B63\u8D1F": "Sign",
     "\u4E0A\u5C4F\u7ED3\u679C": "Insert result",
     "\u4E0A\u5C4F\u7B97\u5F0F\uFF0B\u7ED3\u679C": "Insert expression + result",
+    "\u542B\u7B97\u5F0F": "With expression",
     "\u7ED3\u679C": "Result",
     "\u7B97\u5F0F\uFF0B\u7ED3\u679C": "Expr + result",
     "\u8BA1\u7B97\u5668": "Calculator",

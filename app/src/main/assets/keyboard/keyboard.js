@@ -203,6 +203,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
         "正负": "Sign",
         "上屏结果": "Insert result",
         "上屏算式＋结果": "Insert expression + result",
+        "含算式": "With expression",
         "结果": "Result",
         "算式＋结果": "Expr + result",
         "计算器": "Calculator",
