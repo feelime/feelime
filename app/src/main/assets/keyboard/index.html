@@ -338,16 +338,16 @@
     <section id="calculatorLayer" class="kb-layer" hidden aria-label="计算器" data-i18n-aria-label="计算器">
         <div class="calc-head">
             <strong data-i18n="计算器">计算器</strong>
-            <div class="calc-output-modes" role="group" aria-label="上屏内容" data-i18n-aria-label="上屏内容">
-                <button data-calc-output="result" data-i18n="仅结果">仅结果</button>
-                <button data-calc-output="expression" data-i18n="表达式＋结果">表达式＋结果</button>
-            </div>
             <button id="calculatorClose" class="tool" aria-label="关闭" data-i18n-aria-label="关闭">×</button>
         </div>
         <div class="calc-display" aria-live="polite">
             <div id="calculatorExpr" class="calc-expression">0</div>
             <div class="calc-result-row"><span id="calculatorApprox" hidden>≈</span><strong id="calculatorResult">—</strong>
-                <button id="calculatorInsert" class="calc-insert" data-i18n="上屏结果" disabled>上屏结果</button>
+                <div class="calc-actions" role="group" aria-label="上屏" data-i18n-aria-label="上屏">
+                    <span class="calc-action-label" data-i18n="上屏">上屏</span>
+                    <button id="calculatorInsert" class="calc-insert" data-i18n="结果" aria-label="上屏结果" data-i18n-aria-label="上屏结果" disabled>结果</button>
+                    <button id="calculatorInsertExpression" class="calc-insert" data-i18n="算式＋结果" aria-label="上屏算式＋结果" data-i18n-aria-label="上屏算式＋结果" disabled>算式＋结果</button>
+                </div>
             </div>
         </div>
         <div id="calculatorGrid" class="calc-grid"></div>

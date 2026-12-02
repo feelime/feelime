@@ -12510,17 +12510,17 @@ test('calculator opens from the optional toolbar tool and inserts either output 
     equal(w.native.of('pasteText').slice(-1)[0].args[0],'0.9','only result goes to host');
     assert(w.$('calculatorLayer').hidden,'insert closes calculator');
     assert(!w.$('candidateBar').hidden && !w.$('toolCalculator').hidden,'insert restores the toolbar for reopening');
-    w.$('toolCalculator').click();w.document.querySelector('[data-calc-output="expression"]').click();
-    equal(w.native.of('setQuickPref').slice(-1)[0].args[0],'calculatorExpression','mode saved natively');
-    w.$('calculatorInsert').click();
+    w.$('toolCalculator').click();
+    assert(!w.$('calculatorInsert').hidden && !w.$('calculatorInsertExpression').hidden,'both insertion choices are always present');
+    w.$('calculatorInsertExpression').click();
     equal(w.native.of('pasteText').slice(-1)[0].args[0],'(0.1+0.2)×3 = 0.9','expression plus result goes to host');
     kb.toggleCalculator();kb.calculatorKey('C');for (const key of '1÷3=')kb.calculatorKey(key);
     equal(w.$('calculatorResult').textContent,'0.333333333333333','bounded division digits');
     assert(!w.$('calculatorApprox').hidden,'rounded result marked approximate');
     kb.calculatorKey('C');for (const key of '1÷0=')kb.calculatorKey(key);
-    assert(w.$('calculatorInsert').disabled,'division by zero cannot insert');
-    kb.closeCalculator();w.hello({calculatorExpression:false});kb.toggleCalculator();
-    assert(w.document.querySelector('[data-calc-output="result"]').classList.contains('active'),'native hello restores mode');
+    assert(w.$('calculatorInsert').disabled && w.$('calculatorInsertExpression').disabled,'division by zero disables both actions');
+    kb.closeCalculator();kb.toggleCalculator();
+    assert(!w.$('calculatorInsert').hidden && !w.$('calculatorInsertExpression').hidden,'both choices remain present after reopening');
 });
 
 test('long notices extend by line count but never beyond 50 percent', {since:'3.74.3'}, () => {

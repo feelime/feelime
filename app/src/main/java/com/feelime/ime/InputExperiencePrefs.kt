@@ -7,7 +7,7 @@ import org.json.JSONObject
 object InputExperiencePrefs {
     const val PASTE_CODE_POINTS = 100_000
     private val booleans = mapOf(
-        "calculatorExpression" to false, "numberFirst" to false, "inkPinyin" to true,
+        "numberFirst" to false, "inkPinyin" to true,
         "clipboardSuggestion" to true, "cursorFeedback" to false,
         "clipboardClearHaptic" to true,
     )

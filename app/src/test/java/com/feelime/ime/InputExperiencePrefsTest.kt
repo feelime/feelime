@@ -42,15 +42,6 @@ class InputExperiencePrefsTest {
         override fun getApplicationContext(): Context = this
         override fun getSharedPreferences(name: String, mode: Int): SharedPreferences = stores.getOrPut(name) { Prefs() }
     }
-    @Test fun calculatorOutputModeDefaultsToResultAndPersistsInNativeState() {
-        val context = TestContext()
-        assertFalse(InputExperiencePrefs.enabled(context, "calculatorExpression"))
-        assertTrue(InputExperiencePrefs.set(context, "calculatorExpression", "1"))
-        val state = JSONObject(); InputExperiencePrefs.writeState(state, context)
-        assertTrue(state.getBoolean("calculatorExpression"))
-        assertFalse(InputExperiencePrefs.set(context, "calculatorExpression", "true"))
-        assertTrue(InputExperiencePrefs.enabled(context, "calculatorExpression"))
-    }
     @Test fun handwritingPinyinDefaultsOnButExplicitOffSurvives() {
         val context = TestContext()
         assertTrue(InputExperiencePrefs.enabled(context, "inkPinyin"))

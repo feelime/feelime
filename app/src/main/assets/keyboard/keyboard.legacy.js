@@ -533,6 +533,8 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
     "\u6B63\u8D1F": "Sign",
     "\u4E0A\u5C4F\u7ED3\u679C": "Insert result",
     "\u4E0A\u5C4F\u7B97\u5F0F\uFF0B\u7ED3\u679C": "Insert expression + result",
+    "\u7ED3\u679C": "Result",
+    "\u7B97\u5F0F\uFF0B\u7ED3\u679C": "Expr + result",
     "\u8BA1\u7B97\u5668": "Calculator",
     "\u4E0A\u5C4F\u5185\u5BB9": "Insert content",
     "\u4EC5\u7ED3\u679C": "Result only",
@@ -8884,17 +8886,12 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       this.bindPressFeedback(erase);
       document.querySelector(".calc-display").append(erase);
       document.getElementById("calculatorClose").addEventListener("click", () => this.closeCalculator());
-      document.getElementById("calculatorInsert").addEventListener("click", () => this.insertCalculator());
-      document.querySelectorAll("[data-calc-output]").forEach((button) => {
+      for (const [id, expression] of [["calculatorInsert", false], ["calculatorInsertExpression", true]]) {
+        const button = document.getElementById(id);
+        button.addEventListener("click", () => this.insertCalculator(expression));
         this.bindPressFeedback(button);
-        button.addEventListener("click", () => {
-          this.calculatorExpression = button.dataset.calcOutput === "expression";
-          this.call(() => Native.setQuickPref("calculatorExpression", this.calculatorExpression ? "1" : "0", this.token));
-          this.renderCalculator();
-        });
-      });
+      }
       this.bindPressFeedback(document.getElementById("calculatorClose"));
-      this.bindPressFeedback(document.getElementById("calculatorInsert"));
       this.renderCalculator();
     }
     toggleCalculator() {
@@ -8954,21 +8951,14 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       result.textContent = value ? value.error ? t(value.error) : value.result : "\u2014";
       result.classList.toggle("calc-error", !!(value == null ? void 0 : value.error));
       document.getElementById("calculatorApprox").hidden = !(value == null ? void 0 : value.approximate);
-      const insert = document.getElementById("calculatorInsert");
-      insert.disabled = !value || !!value.error;
-      const label = this.calculatorExpression ? "\u4E0A\u5C4F\u7B97\u5F0F\uFF0B\u7ED3\u679C" : "\u4E0A\u5C4F\u7ED3\u679C";
-      insert.textContent = t(label);
-      insert.setAttribute("data-i18n", label);
-      document.querySelectorAll("[data-calc-output]").forEach((button) => {
-        const selected = button.dataset.calcOutput === "expression" === !!this.calculatorExpression;
-        button.classList.toggle("active", selected);
-        button.setAttribute("aria-pressed", String(selected));
-      });
+      for (const id of ["calculatorInsert", "calculatorInsertExpression"]) {
+        document.getElementById(id).disabled = !value || !!value.error;
+      }
     }
-    insertCalculator() {
+    insertCalculator(withExpression = false) {
       const value = this.calculatorValue;
       if (!value || value.error) return;
-      const text = this.calculatorExpression ? this.calculatorExpr + (value.approximate ? " \u2248 " : " = ") + value.result : value.result;
+      const text = withExpression ? this.calculatorExpr + (value.approximate ? " \u2248 " : " = ") + value.result : value.result;
       this.closeCalculator();
       this.call(() => Native.pasteText(text, this.token));
     }
@@ -11370,7 +11360,6 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
         this.numberFirst = payload.numberFirst;
         this.rerenderLangKeys();
       }
-      if (typeof payload.calculatorExpression === "boolean") this.calculatorExpression = payload.calculatorExpression;
       this.renderCalculator();
       if (typeof payload.inkPinyin === "boolean") this.inkPinyin = payload.inkPinyin;
       if (typeof payload.clipboardSuggestion === "boolean") this.clipboardSuggestion = payload.clipboardSuggestion;
@@ -12206,7 +12195,6 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
     // a closure, so gates cannot reach runtime fields without this.
     debugState: /* @__PURE__ */ __name(() => ({
       mode: keyboard.mode,
-      calculatorExpression: !!keyboard.calculatorExpression,
       // #39-12 守门：互斥注册表名单（mock 枚举 DOM 层比对，
       // 新视图漏登记直接红）。
       exclusiveViews: Object.keys(EXCLUSIVE_VIEWS),

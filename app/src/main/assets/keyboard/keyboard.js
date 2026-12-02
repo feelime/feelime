@@ -203,6 +203,8 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
         "正负": "Sign",
         "上屏结果": "Insert result",
         "上屏算式＋结果": "Insert expression + result",
+        "结果": "Result",
+        "算式＋结果": "Expr + result",
         "计算器": "Calculator",
         "上屏内容": "Insert content",
         "仅结果": "Result only",
@@ -10039,17 +10041,12 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             erase.addEventListener('click', () => this.calculatorKey('backspace')); this.bindPressFeedback(erase);
             document.querySelector('.calc-display').append(erase);
             document.getElementById('calculatorClose').addEventListener('click', () => this.closeCalculator());
-            document.getElementById('calculatorInsert').addEventListener('click', () => this.insertCalculator());
-            document.querySelectorAll('[data-calc-output]').forEach(button => {
+            for (const [id, expression] of [['calculatorInsert', false], ['calculatorInsertExpression', true]]) {
+                const button = document.getElementById(id);
+                button.addEventListener('click', () => this.insertCalculator(expression));
                 this.bindPressFeedback(button);
-                button.addEventListener('click', () => {
-                    this.calculatorExpression = button.dataset.calcOutput === 'expression';
-                    this.call(() => Native.setQuickPref('calculatorExpression', this.calculatorExpression ? '1' : '0', this.token));
-                    this.renderCalculator();
-                });
-            });
+            }
             this.bindPressFeedback(document.getElementById('calculatorClose'));
-            this.bindPressFeedback(document.getElementById('calculatorInsert'));
             this.renderCalculator();
         }
 
@@ -10101,20 +10098,15 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             result.textContent = value ? value.error ? t(value.error) : value.result : '—';
             result.classList.toggle('calc-error', !!value?.error);
             document.getElementById('calculatorApprox').hidden = !value?.approximate;
-            const insert = document.getElementById('calculatorInsert');
-            insert.disabled = !value || !!value.error;
-            const label = this.calculatorExpression ? '上屏算式＋结果' : '上屏结果';
-            insert.textContent = t(label); insert.setAttribute('data-i18n', label);
-            document.querySelectorAll('[data-calc-output]').forEach(button => {
-                const selected = (button.dataset.calcOutput === 'expression') === !!this.calculatorExpression;
-                button.classList.toggle('active', selected); button.setAttribute('aria-pressed', String(selected));
-            });
+            for (const id of ['calculatorInsert', 'calculatorInsertExpression']) {
+                document.getElementById(id).disabled = !value || !!value.error;
+            }
         }
 
-        insertCalculator() {
+        insertCalculator(withExpression = false) {
             const value = this.calculatorValue;
             if (!value || value.error) return;
-            const text = this.calculatorExpression ? this.calculatorExpr + (value.approximate ? ' ≈ ' : ' = ') + value.result : value.result;
+            const text = withExpression ? this.calculatorExpr + (value.approximate ? ' ≈ ' : ' = ') + value.result : value.result;
             this.closeCalculator();
             this.call(() => Native.pasteText(text, this.token));
         }
@@ -13070,7 +13062,6 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             if (typeof payload.numberFirst === 'boolean' && payload.numberFirst !== this.numberFirst) {
                 this.numberFirst = payload.numberFirst; this.rerenderLangKeys();
             }
-            if (typeof payload.calculatorExpression === 'boolean') this.calculatorExpression = payload.calculatorExpression;
             this.renderCalculator();
             if (typeof payload.inkPinyin === 'boolean') this.inkPinyin = payload.inkPinyin;
             if (typeof payload.clipboardSuggestion === 'boolean') this.clipboardSuggestion = payload.clipboardSuggestion;
@@ -14212,7 +14203,6 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
         // a closure, so gates cannot reach runtime fields without this.
         debugState: () => ({
             mode: keyboard.mode,
-            calculatorExpression: !!keyboard.calculatorExpression,
             // #39-12 守门：互斥注册表名单（mock 枚举 DOM 层比对，
             // 新视图漏登记直接红）。
             exclusiveViews: Object.keys(EXCLUSIVE_VIEWS),
