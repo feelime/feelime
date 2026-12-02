@@ -18,3 +18,5 @@
 setKeyOptions 只修改 value 中提供的键选项，不影响 tap/up/down/hold。value 中属性为 null 表示删除该选项并恢复继承；style 本身整份替换，保留原颜色时先读取当前 style 并合并后提交。replaceKey 则是整颗键替换，会删除未提供的绑定。
 
 字母组按键也可在引擎布局 keyOptions 中按组首字母配置 style、label、altText、up/down/hold 和继承选项，编码分组本身仍由 rows 定义。例：`{"keyOptions":{"q":{"style":{"fontSize":18,"color":"#2468cc"}}}}`。
+
+普通功能键沿用当前主题的功能键背景，空格沿用普通键背景。功能键和空格的主字默认 14 号并垂直居中。显式字体、字号和颜色优先，无需为了居中另调字号。

@@ -43,7 +43,7 @@ console.log(JSON.stringify({qwerty:value('LAYOUTS').qwerty,cnAlts:value('CN_ALTS
         'source': 'app/src/main/assets/keyboard/keyboard.js: LAYOUTS.qwerty / CN_ALTS',
         'rows': rows, 'englishAltsByLetter': qwerty['alts'], 'chineseAltsByLetter': source['cnAlts'],
         'englishAltsByPosition': positional,
-        'usage': '按字母保留用 ByLetter；首行数字、后两行符号用 ByPosition。直出键 altText 只显示，需另配 up 等实际动作。',
+        'usage': '按字母保留用 ByLetter；首行数字、后两行符号用 ByPosition。直出键启用默认手势时，未指定 up 就上滑输入 altText。',
     }
     def text(value): return {'type': 'text', 'text': value}
     letters = ['abcdefghij', 'klmnopqrs', 'tuvwxyz']

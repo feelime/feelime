@@ -39,6 +39,7 @@
     function inherited(key) { return key.inheritGestures !== false; }
     function isBackspace(key) { return key.tap && key.tap.type === 'edit' && key.tap.name === 'backspace'; }
     function isSwitch(key) { return key.tap && key.tap.type === 'system' && key.tap.name === 'imeSwitch'; }
+    function isSpace(key) { return key.tap && key.tap.type === 'text' && key.tap.text === ' '; }
     function letter(key) {
         var text = key.tap && key.tap.type === 'text' ? key.tap.text : '';
         return /^[a-z]$/i.test(text || '') ? text : '';
@@ -46,13 +47,14 @@
     function binding(key, gesture) {
         if (Object.prototype.hasOwnProperty.call(key, gesture)) return key[gesture];
         if (!inherited(key)) return null;
+        if (gesture === 'up' && key.altText) return {type:'text',text:key.altText};
         if (gesture === 'down' && letter(key)) return {type:'text',text:letter(key).toUpperCase()};
         if (isBackspace(key) && gesture === 'up') return {type:'edit',name:'deleteBeforeCursor'};
         if (isBackspace(key) && gesture === 'down') return {type:'edit',name:'undoDeleteBeforeCursor'};
         if (isSwitch(key) && gesture === 'hold') return {type:'system',name:'keyboardMenu'};
         if (key.tap && key.tap.type === 'edit' && key.tap.name === 'shift' && gesture === 'hold') return {type:'edit',name:'capsLock'};
         if (gesture === 'hold' && letter(key)) {
-            var values = [], up = key.up;
+            var values = [], up = binding(key, 'up');
             if (up && up.type === 'text') values.push(up.text);
             values.push(letter(key).toUpperCase(), letter(key).toLowerCase());
             return {type:'choices',items:values.filter(function (value,index) { return values.indexOf(value) === index; })
@@ -164,6 +166,7 @@
             if (s.repeatTimer) clearInterval(s.repeatTimer);
             s.holdTimer = s.repeatTimer = null;
             finishMotion(s);
+            if (s.spaceHold) s.spaceHold.end(true);
             if (opts.onRelease) opts.onRelease(s.key, s.keyEl);
             if (s.keyEl) s.keyEl.classList.remove('active-touch');
             delete sessions[s.id];
@@ -272,6 +275,16 @@
             keyEl.classList.add('active-touch');
             if (opts.onPress) opts.onPress(key, keyEl);
             var hold = binding(key, 'hold');
+            if (!hold && inherited(key) && isSpace(key) && opts.spaceHold) {
+                s.holdTimer = setTimeout(function () {
+                    if (destroyed || sessions[s.id] !== s) return;
+                    s.spaceHold = opts.spaceHold();
+                    if (s.spaceHold) {
+                        s.consumed = true;
+                        record(key, 'hold', null, {status:'applied'});
+                    }
+                }, 350);
+            }
             if (!hold && inherited(key) && isBackspace(key)) {
                 s.holdTimer = setTimeout(function () {
                     s.consumed = true;
@@ -328,6 +341,7 @@
                     return;
                 }
                 var dx = p.x - s.startX, dy = p.y - s.startY;
+                if (s.spaceHold) { s.spaceHold.move(dy); return; }
                 if (s.motion) { s.motion.move(p.x); return; }
                 if (s.consumed && !s.repeatTimer) return;
                 if (Math.sqrt(dx*dx+dy*dy) < SWIPE_PX) return;
@@ -398,6 +412,7 @@
                 if (s.repeatTimer) clearInterval(s.repeatTimer);
                 if (s.motion) s.motion.move(p.x);
                 finishMotion(s);
+                if (s.spaceHold) s.spaceHold.end(false);
                 if (opts.onRelease) opts.onRelease(s.key, s.keyEl);
                 s.keyEl.classList.remove('active-touch');
                 delete sessions[s.id];
@@ -465,6 +480,8 @@
             keyNodes[key.id] = keyEl;
             var dynamic = key.face === 'imeSwitch' || (!key.face && isSwitch(key));
             if (dynamic) keyEl.classList.add('d2-ime');
+            if (key.tap && (key.tap.type === 'system' || key.tap.type === 'edit')) keyEl.classList.add('d2-special');
+            if (isSpace(key)) keyEl.classList.add('d2-space');
             var alt = el('span', dynamic ? 'cn-sub d2-ime-alt' : 'kb-alt d2-alt');
             alt.textContent = key.altText || '';
             keyEl.appendChild(alt);
@@ -474,6 +491,7 @@
             if (!icon && key.tap && key.tap.type==='edit' && key.tap.name==='enter') icon='enter';
             if (!icon && key.tap && key.tap.type==='edit' && key.tap.name==='shift') icon='shift';
             if (icon && ICONS[icon]) {
+                label.classList.add('d2-icon');
                 label.innerHTML='<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+ICONS[icon]+'</svg>';
             } else label.textContent=key.label;
             keyEl.setAttribute('aria-label',key.label);

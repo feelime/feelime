@@ -6030,9 +6030,10 @@ function agentMountEngineFace(host, layout, opts) {
                 return;
             }
             const group=String(entry), options=layout && layout.keyOptions && layout.keyOptions[group[0]] || {};
-            const alternatives=[alts[group[0]],...Array.from(group).flatMap(ch=>[ch.toUpperCase(),ch])].filter((v,i,all)=>v && all.indexOf(v)===i);
-            const key=actionFace.createKey({id:group[0],label:group.toUpperCase(),altText:alts[group[0]] || '',tap:{type:'text',text:group[0]},
-                ...(options.inheritGestures!==false && alts[group[0]]?{up:{type:'text',text:alts[group[0]]}}:{}),
+            const altText = options.altText ?? alts[group[0]] ?? '';
+            const upText = options.up ? (options.up.type === 'text' ? options.up.text : '') : altText;
+            const alternatives=[upText,...Array.from(group).flatMap(ch=>[ch.toUpperCase(),ch])].filter((v,i,all)=>v && all.indexOf(v)===i);
+            const key=actionFace.createKey({id:group[0],label:group.toUpperCase(),altText,tap:{type:'text',text:group[0]},
                 ...(options.inheritGestures!==false?{hold:{type:'choices',items:alternatives.map((text,i)=>({id:'choice_'+i,label:text,text:text}))}}:{}),...options});
             key.classList.add('agent-engine-key');
             key.querySelector('.d2-label').classList.add('agent-engine-group');
@@ -7154,7 +7155,12 @@ function renderKeyboards(state) {
         const avatar = document.createElement("span");
         avatar.className = "keyboard-avatar";
         avatar.setAttribute("aria-hidden", "true");
-        avatar.textContent = ({direct:"En",pinyin:"拼","double-pinyin":"双",t9:"九",stroke:"笔",flypy:"形",handwriting:"手",french:"Fr",russian:"Ру",japanese:"あ"})[id] || keyboardName(kb).slice(0, 1);
+        const short = kb.short || {};
+        avatar.textContent = ({direct:"En",pinyin:"拼","double-pinyin":"双",t9:"九",stroke:"笔",flypy:"形",handwriting:"手",french:"Fr",russian:"Ру",japanese:"あ"})[id]
+            || (kb.addon && (short[uiLocale === "en" ? "en" : "zh"] || short.zh || short.en))
+            || Array.from(keyboardName(kb))[0] || "";
+        const units = Array.from(avatar.textContent).reduce((width, char) => width + (/^[\x20-\x7e]$/.test(char) ? 0.9 : 1.15), 0);
+        if (units > 2) avatar.style.fontSize = Math.min(14, 29 / units) + "px";
         lab.append(avatar, text);
         if (remove) lab.append(remove);
         lab.append(box);

@@ -857,7 +857,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
     });
   }
   __name(translateStaticUi, "translateStaticUi");
-  const KEYBOARD_VERSION = "3.76.3";
+  const KEYBOARD_VERSION = "3.76.4";
   const PAIR_OPEN_SYMBOLS = /* @__PURE__ */ new Set(["(", "\uFF08", "[", "\u3010", "{", "\u300A", "\u300C", "\u300E"]);
   const EXCLUSIVE_VIEWS = {
     settings: { el: "settingsPanel", openClass: "open", close: "closeSettingsPanel", returnField: "settingsReturnLayer" },
@@ -4395,6 +4395,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       return {
         holdMs: this.holdMs,
         scrubSpeed: this.scrubSpeed,
+        spaceHold: /* @__PURE__ */ __name(() => this.beginSpaceHold(), "spaceHold"),
         onPress: /* @__PURE__ */ __name(() => this.nativeKeyFeedback(), "onPress"),
         imeSwitchLabels: /* @__PURE__ */ __name(() => ({ main: this.keyboardShort(this.currentKeyboardId()), alt: this.keyboardShort(this.quickSwitchTarget()) }), "imeSwitchLabels"),
         cursorGesture: /* @__PURE__ */ __name((key) => {
@@ -4671,55 +4672,34 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       return button;
     }
     bindSpaceHold(button) {
-      const SLIDE_CANCEL_PX = 110;
       let startY = 0;
-      let slideProgress = 0;
-      let holdConsumed = false;
+      let hold = null;
       button._cancelSpaceHold = () => {
         clearTimeout(this.spaceHoldTimer);
-        if (this.voiceHold) {
-          this.voiceHold = false;
-          this.resetSlideCancel();
-          this.requestVoiceStop(true);
-        }
+        if (hold) hold.end(true);
+        hold = null;
       };
       const start = /* @__PURE__ */ __name((event) => {
         event.preventDefault();
         button.classList.add("active-touch");
         startY = event.touches[0].clientY;
-        slideProgress = 0;
-        holdConsumed = false;
+        hold = null;
         if (!this.ready || !this.token || this.spaceHoldTap === "none") return;
         this.spaceHoldTimer = setTimeout(() => {
-          const act = this.spaceHoldTap;
-          if (act === "voice") {
-            this.voiceHold = true;
-            this.voiceSession = "space-hold";
-            Native.startVoice(this.token);
-          } else {
-            holdConsumed = true;
-            this.runCustomCell({ tap: act });
-          }
+          hold = this.beginSpaceHold();
         }, 350);
       }, "start");
       const move = /* @__PURE__ */ __name((event) => {
-        if (!this.voiceHold) return;
-        const dy = startY - event.touches[0].clientY;
-        slideProgress = Math.max(0, Math.min(1, dy / SLIDE_CANCEL_PX));
-        this.updateSlideCancel(slideProgress);
+        if (hold) hold.move(event.touches[0].clientY - startY);
       }, "move");
       const finish = /* @__PURE__ */ __name((cancelled) => {
         if (!this.pressedKeys.has(button)) return;
         button.classList.remove("active-touch");
         clearTimeout(this.spaceHoldTimer);
-        const armed = slideProgress >= 1;
-        slideProgress = 0;
-        this.resetSlideCancel();
-        if (this.voiceHold) {
-          this.voiceHold = false;
-          this.requestVoiceStop(armed ? true : cancelled);
-          if (armed) this.showToast(t("\u5DF2\u64A4\u9500\u672C\u6B21\u542C\u5199"));
-        } else if (!cancelled && !holdConsumed) {
+        if (hold) {
+          hold.end(cancelled);
+          hold = null;
+        } else if (!cancelled) {
           if (!this.swiping) button.click();
         }
       }, "finish");
@@ -4727,6 +4707,35 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       button.addEventListener("touchmove", move, { passive: true });
       button.addEventListener("touchend", () => finish(false));
       button.addEventListener("touchcancel", () => finish(true));
+    }
+    /** 普通空格和声明式空格共用长按偏好与语音生命周期。 */
+    beginSpaceHold() {
+      const action = this.spaceHoldTap;
+      if (!this.ready || !this.token || action === "none") return null;
+      if (action !== "voice") {
+        this.runCustomCell({ tap: action });
+        return { move() {
+        }, end() {
+        } };
+      }
+      if (this.voiceHold || this.voiceSession) return null;
+      this.voiceHold = true;
+      this.voiceSession = "space-hold";
+      Native.startVoice(this.token);
+      let progress = 0;
+      return {
+        move: /* @__PURE__ */ __name((dy) => {
+          progress = Math.max(0, Math.min(1, -dy / 110));
+          this.updateSlideCancel(progress);
+        }, "move"),
+        end: /* @__PURE__ */ __name((cancelled) => {
+          this.resetSlideCancel();
+          if (!this.voiceHold) return;
+          this.voiceHold = false;
+          this.requestVoiceStop(cancelled || progress >= 1);
+          if (!cancelled && progress >= 1) this.showToast(t("\u5DF2\u64A4\u9500\u672C\u6B21\u542C\u5199"));
+        }, "end")
+      };
     }
     /** 上滑撤销的进度动画：浮层变小变透明；下方 toast 胶囊
      * 「上滑撤销」字体和背景同步放大（transform scale），过阈值 arm。 */
@@ -5171,6 +5180,10 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
               return;
             }
             if (button._directOptions.inheritGestures === false) return;
+            if (this.mode === "t9" && gesture === "up" && button._directOptions.altText) {
+              this.runDirectAction({ type: "text", text: button._directOptions.altText }, { element: button });
+              return;
+            }
           }
           const bsKey = originButton.closest('.kb-key[data-role="backspace"]');
           if (bsKey) {
@@ -5528,6 +5541,9 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       return true;
     }
     altCandidates(key) {
+      var _a, _b, _c;
+      const customAlt = (_c = (_b = (_a = this.keyboard) == null ? void 0 : _a.keyOptions) == null ? void 0 : _b[key]) == null ? void 0 : _c.altText;
+      if (typeof customAlt === "string") return customAlt ? [customAlt] : [];
       const addonAlt = this.addonAlt(key);
       if (addonAlt) return [addonAlt];
       if (this.chineseSymMode() && CN_ALTS[key]) return [CN_ALTS[key]];

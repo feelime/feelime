@@ -515,7 +515,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
         });
     }
 
-    const KEYBOARD_VERSION = '3.76.3';
+    const KEYBOARD_VERSION = '3.76.4';
     const PAIR_OPEN_SYMBOLS = new Set(['(', '（', '[', '【', '{', '《', '「', '『']);
     // #39-12 收口：整屏级互斥视图注册表（单一事实源）。统计浮层、
     // 定制面板两轮同款叠层事故的根因是互关调用散装在各个 toggle 里，
@@ -4565,6 +4565,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             return {
                 holdMs: this.holdMs,
                 scrubSpeed: this.scrubSpeed,
+                spaceHold: () => this.beginSpaceHold(),
                 onPress: () => this.nativeKeyFeedback(),
                 imeSwitchLabels: () => ({main:this.keyboardShort(this.currentKeyboardId()), alt:this.keyboardShort(this.quickSwitchTarget())}),
                 cursorGesture: key => {
@@ -4894,64 +4895,32 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
         }
 
         bindSpaceHold(button) {
-            // 上滑撤销（长按空格的浮层没有按钮）：上滑途中浮层随进度
-            // 变小变透明、「上滑撤销」变明显；过阈值松手=撤销，否则
-            // 松手就上屏。
-            const SLIDE_CANCEL_PX = 110;
             let startY = 0;
-            let slideProgress = 0;
-            // #50：面板类长按已消费手势——松手不再补发空格点击。
-            let holdConsumed = false;
+            let hold = null;
             button._cancelSpaceHold = () => {
                 clearTimeout(this.spaceHoldTimer);
-                if (this.voiceHold) {
-                    this.voiceHold = false;
-                    this.resetSlideCancel();
-                    this.requestVoiceStop(true);
-                }
+                if (hold) hold.end(true);
+                hold = null;
             };
             const start = event => {
                 event.preventDefault();
                 button.classList.add('active-touch');
                 startY = event.touches[0].clientY;
-                slideProgress = 0;
-                holdConsumed = false;
+                hold = null;
                 if (!this.ready || !this.token || this.spaceHoldTap === 'none') return;
-                this.spaceHoldTimer = setTimeout(() => {
-                    // #50 长按空格=虚拟定制键（用户裁定）：语音走原浮层流
-                    // （松手收尾），其余动作与定制按键完全同通道——
-                    // runCustomCell 的 parse+队列串行+错误 toast 全复用；
-                    // 松手不补发空格（手势已消费）。
-                    const act = this.spaceHoldTap;
-                    if (act === 'voice') {
-                        this.voiceHold = true;
-                        this.voiceSession = 'space-hold';
-                        Native.startVoice(this.token);
-                    } else {
-                        holdConsumed = true;
-                        this.runCustomCell({ tap: act });
-                    }
-                }, 350);
+                this.spaceHoldTimer = setTimeout(() => { hold = this.beginSpaceHold(); }, 350);
             };
             const move = event => {
-                if (!this.voiceHold) return;
-                const dy = startY - event.touches[0].clientY;
-                slideProgress = Math.max(0, Math.min(1, dy / SLIDE_CANCEL_PX));
-                this.updateSlideCancel(slideProgress);
+                if (hold) hold.move(event.touches[0].clientY - startY);
             };
             const finish = cancelled => {
                 if (!this.pressedKeys.has(button)) return;
                 button.classList.remove('active-touch');
                 clearTimeout(this.spaceHoldTimer);
-                const armed = slideProgress >= 1;
-                slideProgress = 0;
-                this.resetSlideCancel();
-                if (this.voiceHold) {
-                    this.voiceHold = false;
-                    // 松手就上屏；只有上滑过阈值才撤销。
-                    this.requestVoiceStop(armed ? true : cancelled);
-                    if (armed) this.showToast(t("已撤销本次听写"));
-                } else if (!cancelled && !holdConsumed) {
+                if (hold) {
+                    hold.end(cancelled);
+                    hold = null;
+                } else if (!cancelled) {
                     // touchstart preventDefault suppresses synthetic clicks,
                     // so the tap must be delivered manually. T9 的 mic 有
                     // data-key：横滑 scrub 已被手势层消费，松手不再补发
@@ -4964,6 +4933,34 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             button.addEventListener('touchmove', move, { passive: true });
             button.addEventListener('touchend', () => finish(false));
             button.addEventListener('touchcancel', () => finish(true));
+        }
+
+        /** 普通空格和声明式空格共用长按偏好与语音生命周期。 */
+        beginSpaceHold() {
+            const action = this.spaceHoldTap;
+            if (!this.ready || !this.token || action === 'none') return null;
+            if (action !== 'voice') {
+                this.runCustomCell({ tap: action });
+                return { move() {}, end() {} };
+            }
+            if (this.voiceHold || this.voiceSession) return null;
+            this.voiceHold = true;
+            this.voiceSession = 'space-hold';
+            Native.startVoice(this.token);
+            let progress = 0;
+            return {
+                move: dy => {
+                    progress = Math.max(0, Math.min(1, -dy / 110));
+                    this.updateSlideCancel(progress);
+                },
+                end: cancelled => {
+                    this.resetSlideCancel();
+                    if (!this.voiceHold) return;
+                    this.voiceHold = false;
+                    this.requestVoiceStop(cancelled || progress >= 1);
+                    if (!cancelled && progress >= 1) this.showToast(t("已撤销本次听写"));
+                },
+            };
         }
 
         /** 上滑撤销的进度动画：浮层变小变透明；下方 toast 胶囊
@@ -5487,6 +5484,10 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                             return;
                         }
                         if (button._directOptions.inheritGestures === false) return;
+                        if (this.mode === 't9' && gesture === 'up' && button._directOptions.altText) {
+                            this.runDirectAction({type:'text',text:button._directOptions.altText}, {element:button});
+                            return;
+                        }
                     }
                     // #34 删除键手势四件套的仲裁入口。任何被识别的手势
                     // 先杀 repeat——手指可能仍在键上（elementFromPoint 没
@@ -5990,6 +5991,8 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
         altCandidates(key) {
             // 外挂分组键：包声明的上滑字面优先（数字/符号），中文模式下
             // 也按字面走 sendSymbol，不受 CN_ALTS 影响。
+            const customAlt = this.keyboard?.keyOptions?.[key]?.altText;
+            if (typeof customAlt === 'string') return customAlt ? [customAlt] : [];
             const addonAlt = this.addonAlt(key);
             if (addonAlt) return [addonAlt];
             // Chinese modes print their own symbol set.

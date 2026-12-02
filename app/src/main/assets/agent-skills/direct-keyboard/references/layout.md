@@ -9,7 +9,7 @@
 - 顶层只有 formatVersion、rows；行只有 id、keys。rows 1–4；每行 1–12 键，全键盘最多 48 键。
 - 行和键 id 均符合 `^[a-z][a-z0-9_]{0,31}$`。行 id 互不重复，键 id 在整个布局唯一。
 - 键允许 id、label、altText、width、tap、up、down、hold，以及 style、icon、face、inheritGestures、horizontalGesture。label 1–12 字符；altText 0–8；width 1–4 的整数，缺省为 1。
-- tap 必填，up/down/hold 可选。altText 只显示，与手势完全分开。文字动作最长 128 字符，可以是中文、英文、标点或 emoji。
+- tap 必填，up/down/hold 可选。altText 是角标；启用默认手势且未指定 up 时，上滑输入其文字。文字动作最长 128 字符，可以是中文、英文、标点或 emoji。
 - 1–3 行布局由宿主补默认底行；四行包含自己的底行。若重排字母要保留原底行，读取当前布局或 get_template 后再修改。
 
 # 动作

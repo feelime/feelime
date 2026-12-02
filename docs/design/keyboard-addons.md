@@ -134,7 +134,7 @@ layout.json      {"formatVersion":2,"rows":[{"id","keys":[Key...]}]}
 ```
 
 - `Key`：`id`（`^[a-z][a-z0-9_]{0,31}$`，全局唯一）、`label`（1-12 码点）、
-  可选 `altText`（0-8，只显示，不自动绑定手势）、`width`（1-4，按权重分
+  可选 `altText`（0-8，继承手势且未设 up 时也作为上滑文字）、`width`（1-4，按权重分
   行宽）、`tap`（必填）、`up`/`down`/`hold`，以及 `style`、`face`、`icon`、`inheritGestures`、`horizontalGesture`。
 - `Action`：`{"type":"text","text":"..."}`（1-128 码点，可含 emoji）、
   `{"type":"edit","name":"backspace"|"enter"|"shift"|...}`（完整枚举见随包 skills）、
@@ -142,7 +142,7 @@ layout.json      {"formatVersion":2,"rows":[{"id","keys":[Key...]}]}
   `shift` 只在直出键面有意义（组件本地结算，让下一次点按字母大写）；`system` 是宿主能力键（符号面板、数字键盘、中英快捷切换）。
 - `hold` 还可以是 `{"type":"choices","items":[{id,label,text}...]}`（1-8
   项，长按弹层滑选）。长按直接动作与长按候选互斥。
-- 默认继承标准手势：字母下滑大写、字母/空格横滑按字符移动光标；退格横滑连续删除和反向恢复、上滑删除光标前内容、下滑恢复、长按重复。`inheritGestures:false` 关闭继承；显式 up/down/hold（含 none）与 horizontalGesture（cursor/delete/none）可逐项覆盖。拖动效果在手指移动时生效，松手不追加点按；取消时结束原生删除缓冲。
+- 默认继承标准手势：字母下滑大写、字母/空格横滑按字符移动光标，空格长按沿用宿主设置（默认语音）；退格横滑连续删除和反向恢复、上滑删除光标前内容、下滑恢复、长按重复。`inheritGestures:false` 关闭继承；显式 up/down/hold（含 none）与 horizontalGesture（cursor/delete/none）可逐项覆盖。拖动效果在手指移动时生效，松手不追加点按；取消时结束原生删除缓冲。
 - `style` 可设字体、主字/角标字号、字重、文字/背景/按下颜色，颜色支持 light/dark；`face:imeSwitch` 显示当前输入法主字和目标角标，`icon` 从内置矢量图标选择。禁止任意 CSS/HTML。引擎字母组由顶层 keyOptions 按代表码设置，保留原编码；混排动作键沿用同一声明。
 - `sequence` 声明有限的文字、组合键、编辑、面板、设置或链接步骤，接入已有定制键队列；校验完整结构后执行，不接收脚本。详细格式随 APK 的 direct-keyboard/references/{gestures,appearance,commands}.md 分开维护。
 - 封闭对象：未知字段直接拒绝；标签/文字拒绝控制字符、孤立代理项和

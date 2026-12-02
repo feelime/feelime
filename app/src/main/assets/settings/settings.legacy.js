@@ -6011,6 +6011,7 @@ function agentMountEngineFace(host, layout, opts) {
       rowEl.append(key);
     }
     keys.forEach((entry) => {
+      var _a, _b;
       if (entry && typeof entry === "object") {
         if (actionFace) {
           const key2 = actionFace.createKey(entry);
@@ -6020,13 +6021,14 @@ function agentMountEngineFace(host, layout, opts) {
         return;
       }
       const group = String(entry), options = layout && layout.keyOptions && layout.keyOptions[group[0]] || {};
-      const alternatives = [alts[group[0]], ...Array.from(group).flatMap((ch) => [ch.toUpperCase(), ch])].filter((v, i, all) => v && all.indexOf(v) === i);
+      const altText = (_b = (_a = options.altText) != null ? _a : alts[group[0]]) != null ? _b : "";
+      const upText = options.up ? options.up.type === "text" ? options.up.text : "" : altText;
+      const alternatives = [upText, ...Array.from(group).flatMap((ch) => [ch.toUpperCase(), ch])].filter((v, i, all) => v && all.indexOf(v) === i);
       const key = actionFace.createKey({
         id: group[0],
         label: group.toUpperCase(),
-        altText: alts[group[0]] || "",
+        altText,
         tap: { type: "text", text: group[0] },
-        ...options.inheritGestures !== false && alts[group[0]] ? { up: { type: "text", text: alts[group[0]] } } : {},
         ...options.inheritGestures !== false ? { hold: { type: "choices", items: alternatives.map((text, i) => ({ id: "choice_" + i, label: text, text })) } } : {},
         ...options
       });
@@ -7111,7 +7113,10 @@ function renderKeyboards(state) {
     const avatar = document.createElement("span");
     avatar.className = "keyboard-avatar";
     avatar.setAttribute("aria-hidden", "true");
-    avatar.textContent = { direct: "En", pinyin: "\u62FC", "double-pinyin": "\u53CC", t9: "\u4E5D", stroke: "\u7B14", flypy: "\u5F62", handwriting: "\u624B", french: "Fr", russian: "\u0420\u0443", japanese: "\u3042" }[id] || keyboardName(kb).slice(0, 1);
+    const short = kb.short || {};
+    avatar.textContent = { direct: "En", pinyin: "\u62FC", "double-pinyin": "\u53CC", t9: "\u4E5D", stroke: "\u7B14", flypy: "\u5F62", handwriting: "\u624B", french: "Fr", russian: "\u0420\u0443", japanese: "\u3042" }[id] || kb.addon && (short[uiLocale === "en" ? "en" : "zh"] || short.zh || short.en) || Array.from(keyboardName(kb))[0] || "";
+    const units = Array.from(avatar.textContent).reduce((width, char) => width + (/^[\x20-\x7e]$/.test(char) ? 0.9 : 1.15), 0);
+    if (units > 2) avatar.style.fontSize = Math.min(14, 29 / units) + "px";
     lab.append(avatar, text);
     if (remove) lab.append(remove);
     lab.append(box);

@@ -5739,6 +5739,33 @@ function parityAddon(overrides) {
     return w;
 }
 
+test('custom bottom row inherits alt flick and the standard space hold lifecycle', {since:'3.76.4'}, () => {
+    const w = parityAddon(keys => {
+        const dot = keys.find(k => k.id === 'b_dot');
+        dot.altText = '，';
+        delete dot.up;
+        const letter = keys.find(k => k.id === 'k_a');
+        letter.up = {type:'none'};
+    });
+    const key = id => w.document.querySelector('[data-key-id="' + id + '"]');
+    for (const id of ['b_dot','k_a']) {
+        const button = key(id);
+        w.touchDown(button,100,150); w.move(button,100,110); w.touchUp(button,100,110);
+    }
+    equal(w.native.of('commitText').map(c => c.args[0]).join(''), '，', 'alt text is literal and explicit none suppresses it');
+    const space = key('k_space');
+    w.touchDown(space,100,170); w.clock.advance(360); w.touchUp(space,100,170);
+    equal(w.native.of('startVoice').length, 1, 'custom space uses the standard voice start');
+    equal(w.native.of('stopVoice').length, 1, 'release finishes dictation');
+    equal(w.native.of('space').length, 0, 'voice release does not insert a space');
+    w.nativeState({state:'idle'});
+    w.touchDown(space,100,170); w.clock.advance(360); w.move(space,100,45); w.touchUp(space,100,45);
+    equal(w.native.of('cancelVoice').length, 1, 'slide-up cancels dictation');
+    w.nativeState({state:'idle'});
+    w.touchDown(space,100,170); w.clock.advance(80); w.touchUp(space,100,170);
+    equal(w.native.of('space').length, 1, 'short tap still inserts space');
+});
+
 test('custom keys inherit continuous cursor drag and uppercase without tapping on release', {since:'3.76.0'}, () => {
     const w=parityAddon(keys=>{delete keys[0].down;});
     const a=w.document.querySelector('[data-key-id="k_a"]');
@@ -5802,6 +5829,10 @@ test('engine key options keep labels and override T9 horizontal selection', {sin
         equal(w.native.of('key').length+w.native.of('commitText').length,0,'horizontal override does not select a T9 letter or tap');
         w.touchDown(key,200,100);w.move(key,200,150);w.touchUp(key,200,150);
         equal(w.native.of('commitText').slice(-1)[0].args[0],'测试','vertical declaration overrides host default');
+        if (verAtLeast(KEYBOARD_VERSION, '3.76.4')) {
+            w.touchDown(key,200,100);w.move(key,200,50);w.touchUp(key,200,50);
+            equal(w.native.of('commitText').slice(-1)[0].args[0],'角标','default up swipe uses the displayed alt override');
+        }
     }
 });
 

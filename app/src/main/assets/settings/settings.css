@@ -1707,7 +1707,7 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1; }
 .setting-group[open] > summary { margin-bottom: 8px; }
 .kb-order-label { min-height: 44px; }
 .keyboard-choice-row { padding: 4px 0; }
-.keyboard-avatar { width: 32px; height: 32px; border-radius: 9px; font-size: 14px; }
+.keyboard-avatar { width: 32px; height: 32px; border-radius: 9px; font-size: 14px; white-space: nowrap; }
 .quick-switch-card .quick-pair-row { min-height: 42px; }
 .row-with-description { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 10px; }
 .row-description { grid-column: 1 / -1; margin: 0; color: var(--muted); font-size: 12px; line-height: 1.55; font-weight: 400; }

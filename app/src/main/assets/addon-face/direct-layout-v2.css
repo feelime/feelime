@@ -22,14 +22,20 @@
     padding: 0;
     border: 0;
     border-radius: var(--radius-key, 8px);
-    background: var(--key, #fff);
+    --d2-default-bg: var(--key, #fff);
+    background: var(--d2-default-bg);
     color: var(--key-ink, var(--text, #222));
     font-family: inherit;
     font-size: calc(13px * var(--keycap-font-scale, 1));
     font-weight: 550;
     touch-action: none;
     overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
 }
+
+.d2-root .d2-key.d2-special { --d2-default-bg: var(--special, var(--key, #fff)); }
 
 .d2-root .d2-key:active,
 .d2-root .d2-key.active-touch {
@@ -65,6 +71,17 @@
     overflow: hidden;
     text-overflow: ellipsis;
 }
+
+/* 功能键文字用独立于角标槽的居中行，缩小字号也不会往底部移动。 */
+.d2-root .d2-key.d2-special .d2-label,
+.d2-root .d2-key.d2-space .d2-label {
+    position: static;
+    max-width: 100%;
+    font-size: calc(14px * var(--keycap-font-scale, 1));
+    font-weight: 500;
+}
+
+.d2-root .d2-key.d2-special .d2-label.d2-icon { font-size: calc(20px * var(--keycap-font-scale, 1)); }
 
 .d2-popup {
     position: fixed;
@@ -111,14 +128,14 @@
 .kb-key.d2-styled, .agent-engine-key.d2-styled {
     --d2-ink: var(--d2-ink-dark, var(--key-ink, var(--text, #222)));
     --d2-alt-ink: var(--d2-alt-ink-dark, var(--muted, #888));
-    --d2-background: var(--d2-bg-dark, var(--key, #fff));
+    --d2-background: var(--d2-bg-dark, var(--d2-default-bg, var(--key, #fff)));
     --d2-pressed: var(--d2-pressed-dark, var(--pressed, #bbb));
     background: var(--d2-background); color: var(--d2-ink);
 }
 html.theme-light .kb-key.d2-styled, html.theme-light .agent-engine-key.d2-styled {
     --d2-ink: var(--d2-ink-light, var(--key-ink, var(--text, #222)));
     --d2-alt-ink: var(--d2-alt-ink-light, var(--muted, #888));
-    --d2-background: var(--d2-bg-light, var(--key, #fff));
+    --d2-background: var(--d2-bg-light, var(--d2-default-bg, var(--key, #fff)));
     --d2-pressed: var(--d2-pressed-light, var(--pressed, #bbb));
 }
 .d2-styled .d2-alt, .d2-styled .d2-ime-alt, .d2-styled .kb-alt, .d2-styled .t9-sup { color: var(--d2-alt-ink); }

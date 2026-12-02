@@ -86,5 +86,5 @@
       "…"
     ]
   ],
-  "usage": "按字母保留用 ByLetter；首行数字、后两行符号用 ByPosition。直出键 altText 只显示，需另配 up 等实际动作。"
+  "usage": "按字母保留用 ByLetter；首行数字、后两行符号用 ByPosition。直出键启用默认手势时，未指定 up 就上滑输入 altText。"
 }
