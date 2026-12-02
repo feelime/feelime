@@ -225,6 +225,7 @@ const val PREF_KEY_OPACITY = "key_opacity"
 /** 按键气泡（issue #30-1，默认关）：按下时放大预览所按字符。 */
 const val PREF_KEY_BUBBLE = "key_bubble"
 const val PREF_KEY_SHADOW = "key_shadow"
+const val PREF_PINYIN_LOWERCASE = "pinyin_lowercase"
 
 const val PREF_PAIRED_SYMBOLS = "paired_symbols"
 /** 成对符号勾选集（用户定稿 2026-11-20）：按中/英两组分开存 CSV
@@ -382,6 +383,10 @@ fun readKeyBubble(context: Context): Boolean =
 fun readKeyShadow(context: Context): Boolean =
     context.getSharedPreferences(KEYBOARD_PREFS_FILE, Context.MODE_PRIVATE)
         .getBoolean(PREF_KEY_SHADOW, true)
+
+fun readPinyinLowercase(context: Context): Boolean =
+    context.getSharedPreferences(KEYBOARD_PREFS_FILE, Context.MODE_PRIVATE)
+        .getBoolean(PREF_PINYIN_LOWERCASE, false)
 
 /** #89：默认 false——组词中切换保持 1.4.5 及之前行为，开启才拦误触。 */
 fun readCnEnComposingGuard(context: Context): Boolean =
@@ -1079,6 +1084,7 @@ class SettingsBridge(
             .put("landscapeOpacity", readLandscapeOpacity(context))
             .put("keyBubble", readKeyBubble(context))
             .put("keyShadow", readKeyShadow(context))
+            .put("pinyinLowercase", readPinyinLowercase(context))
             .put("pairedSymbols", readPairedSymbols(context))
             .put("pairedCn", readPairedSymbolsCn(context))
             .put("pairedEn", readPairedSymbolsEn(context))
@@ -2345,6 +2351,14 @@ class SettingsBridge(
     }
 
     @JavascriptInterface
+    fun setPinyinLowercase(on: Boolean, token: String) = guarded(token) {
+        context.getSharedPreferences(KEYBOARD_PREFS_FILE, Context.MODE_PRIVATE)
+            .edit().putBoolean(PREF_PINYIN_LOWERCASE, on).commit()
+        context.sendBroadcast(Intent(ACTION_KEYBOARD_PREFS_CHANGED).setPackage(context.packageName))
+        pushState()
+    }
+
+    @JavascriptInterface
     fun setPairedSymbols(on: Boolean, token: String) = guarded(token) {
         context.getSharedPreferences(KEYBOARD_PREFS_FILE, Context.MODE_PRIVATE)
             .edit().putBoolean(PREF_PAIRED_SYMBOLS, on).commit()
@@ -2567,7 +2581,7 @@ class SettingsBridge(
         } catch (_: Exception) {
             true
         }
-        if (parseError || items.size > 200) {
+        if (parseError || items.size > com.feelime.ime.engine.CustomPhraseStore.MAX_SYMBOL_ITEMS) {
             pushEvent(
                 JSONObject()
                     .put("type", "customPhrasesError")

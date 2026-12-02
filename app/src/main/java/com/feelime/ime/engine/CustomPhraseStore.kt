@@ -31,6 +31,7 @@ import java.io.File
 object CustomPhraseStore {
     private const val JSON_FILE = "custom-phrases.json"
     const val TXT_FILE = "custom_phrase.txt"
+    const val MAX_SYMBOL_ITEMS = 200
 
     /** 派生规则版本戳：deriveTxt 的产出规则变了就 bump（v2=#29-3 加
      *  english 段）。老 json 无此字段按 v1；load 见版本不匹配按当前规则
@@ -41,7 +42,17 @@ object CustomPhraseStore {
     // APK 重装刷新——升 DERIVE_VERSION 让 load 触发重派生 + 引擎重载。
     // 6（2026-11-27）：v3 分组键盘按布局投影的词表副本
     // custom_phrase_<schemaId>.txt（字面码不投影时 14 键永远打不出自造词）。
-    private const val DERIVE_VERSION = 6
+    // 7：追加内置 Emoji 输入码并派生它们的全拼/双拼词条。
+    private const val EMOJI_SHORTCUTS_VERSION = 7
+    private const val DERIVE_VERSION = 7
+
+    private val EMOJI_SHORTCUTS = listOf(
+        "🈚" to "wu", "🈶" to "you", "🉑" to "ke",
+        "㊙️" to "mi", "㊗️" to "zhu", "🈹" to "ge",
+        "🈲️" to "jin", "🈷️" to "yue", "🈶" to "de",
+        "🈵" to "man", "🈳" to "kong",
+        "⏰️" to "naozhong", "⭕️" to "dui", "❌️" to "cuo",
+    )
 
     /** 预设符号词（issue #17 原始需求：箭头/对错/心星手势/动物/天象/
      * 性别符号；用户可在设置的三级页增删改）。 */
@@ -54,7 +65,7 @@ object CustomPhraseStore {
         "🐮" to "niu", "🐑" to "yang", "🐯" to "hu", "🐲" to "long",
         "🌸" to "hua", "🌙" to "yue", "☀" to "ri", "☁" to "yun",
         "♂" to "nan", "♀" to "nv",
-    )
+    ) + EMOJI_SHORTCUTS
 
     fun jsonFile(context: Context): File =
         File(File(context.filesDir, "rime-user"), JSON_FILE)
@@ -297,6 +308,7 @@ object CustomPhraseStore {
         }
     }
 
+    @Synchronized
     fun load(context: Context): State {
         val file = jsonFile(context)
         if (!file.isFile) {
@@ -349,6 +361,12 @@ object CustomPhraseStore {
             val text = item.optString("text")
             val code = item.optString("code")
             if (text.isNotEmpty() && code.isNotEmpty()) user.add(text to code)
+        }
+        // 升级只追加新词条，保留原有编辑、排序和清空状态。
+        if (root.optInt("derive", 1) < EMOJI_SHORTCUTS_VERSION && items.isNotEmpty()) {
+            val existing = (items + imported + user).toHashSet()
+            val remaining = (MAX_SYMBOL_ITEMS - items.size).coerceAtLeast(0)
+            items.addAll(EMOJI_SHORTCUTS.filterNot(existing::contains).take(remaining))
         }
         return State(
             root.optBoolean("enabled", true), items, imported, user,

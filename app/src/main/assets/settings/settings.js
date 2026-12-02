@@ -309,7 +309,7 @@ const I18N = {
         "phrases.form.cancel": "取消",
         "phrases.note.saved": "已保存",
         "phrases.note.deleted": "已删除",
-        "phrases.err.duplicate": "该输入码已有词条",
+        "phrases.err.duplicate": "已有相同内容和输入码的词条",
         "phrases.err.notReady": "词表还在加载，稍等再试",
         "phrases.err.limit": "最多 200 条，先删掉一些再添加",
         "input.double.title": "双拼方案",
@@ -1135,6 +1135,8 @@ const I18N = {
         "input.pairs.hint": "勾选的符号输入时会自动补上右半，光标停在中间；紧接着按退格可删掉整对。总开关在上一层「符号输入」。",
         "input.feel.keyBubble": "按键气泡",
         "input.appearance.keyShadow": "按键阴影",
+        "input.appearance.pinyinLowercase": "拼音键帽显示小写",
+        "input.appearance.pinyinLowercaseHint": "适用于全拼和双拼。",
         "input.feel.cnEnComposingGuard": "拼音组词中禁止切换语言",
         "input.feel.cnEnComposingGuardHint": "防止快速打字误触中英切换键把组词打断（默认关闭，开启后组词中单击切换键不生效）。",
         "input.feel.preeditScrub": "空格横滑移动拼音光标",
@@ -1435,7 +1437,7 @@ const I18N = {
         "phrases.form.cancel": "Cancel",
         "phrases.note.saved": "Saved",
         "phrases.note.deleted": "Deleted",
-        "phrases.err.duplicate": "An entry with this code already exists",
+        "phrases.err.duplicate": "An entry with this text and code already exists",
         "phrases.err.notReady": "Entries are still loading — try again shortly",
         "phrases.err.limit": "Limit is 200 entries — remove some first",
         "input.double.title": "Double-pinyin scheme",
@@ -2247,6 +2249,8 @@ const I18N = {
         "input.pairs.hint": "Checked symbols get their closing half automatically, with the cursor between. Backspace right away removes the pair. The master switch is on the previous page.",
         "input.feel.keyBubble": "Key bubble",
         "input.appearance.keyShadow": "Key shadows",
+        "input.appearance.pinyinLowercase": "Lowercase Pinyin key labels",
+        "input.appearance.pinyinLowercaseHint": "Applies to full Pinyin and double Pinyin.",
         "input.feel.cnEnComposingGuard": "Block language switch while composing",
         "input.feel.cnEnComposingGuardHint": "Prevents fast typing from grazing the C/EN key and wrecking the composition (off by default).",
         "input.feel.preeditScrub": "Space swipe moves pinyin caret",
@@ -3770,6 +3774,9 @@ function renderFeel(state) {
         shadow.disabled = typeof state.keyShadow !== "boolean";
         shadow.checked = state.keyShadow !== false;
     }
+    const pinyinLowercase = $("pinyinLowercase");
+    pinyinLowercase.disabled = typeof state.pinyinLowercase !== "boolean";
+    pinyinLowercase.checked = state.pinyinLowercase === true;
     $("pairedSymbols").checked = state.pairedSymbols === true;
     const guard = $("cnEnComposingGuard");
     if (guard) guard.checked = state.cnEnComposingGuard === true;
@@ -7719,16 +7726,16 @@ $("btnSavePhrase").addEventListener("click", () => {
         setNote("phrasesNote", t("phrases.form.code"));
         return;
     }
+    if (phraseItems.some((item, index) => index !== phraseEditing && item.text === text && item.code === code)) {
+        setNote("phrasesNote", t("phrases.err.duplicate"));
+        return;
+    }
     // #81 位置：1-9 指定候选位次；空/越界按未指定（渲染层默认第 3 位）。
     const rankInput = Number($("phraseRank").value);
     const rank = Number.isInteger(rankInput) && rankInput >= 1 && rankInput <= 9 ? rankInput : 0;
     if (phraseEditing >= 0) {
         phraseItems[phraseEditing] = { text, code, rank };
     } else {
-        if (phraseItems.some(item => item.code === code)) {
-            setNote("phrasesNote", t("phrases.err.duplicate"));
-            return;
-        }
         // 与壳侧 saveCustomPhrases 同一条上限：先在本地拒绝，避免 push
         // 后被 native 打回、页面副本却已带着第 201 条继续全量重发。
         if (phraseItems.length >= 200) {
@@ -8068,6 +8075,7 @@ $("keyOpacity").addEventListener("change", event => {
 // 底下弹出的预览键盘。
 $("keyBubble").addEventListener("change", event => call("setKeyBubble", event.target.checked));
 $("keyShadow").addEventListener("change", event => call("setKeyShadow", event.target.checked));
+$("pinyinLowercase").addEventListener("change", event => call("setPinyinLowercase", event.target.checked));
 $("pairedSymbols").addEventListener("change", event => call("setPairedSymbols", event.target.checked));
 $("btnOpenPairs").addEventListener("click", () => showPage("pairs"));
 $("cnEnComposingGuard").addEventListener("change", event => call("setCnEnComposingGuard", event.target.checked));

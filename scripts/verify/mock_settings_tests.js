@@ -2240,24 +2240,24 @@ test('custom phrases: state renders the list; CRUD resends the full payload with
     equal(rows[0].querySelector('.phrase-text').textContent, '↑', 'row text');
     equal(rows[0].querySelector('code').textContent, 'shang', 'row code');
 
-    // 添加：新词条追加重发全量（text+code+enabled）。
-    world.$('phraseText').value = '🐱';
-    world.$('phraseCode').value = 'Mao';
+    // 同一个输入码可以有多个候选，添加时重发全量。
+    world.$('phraseText').value = '⭕️';
+    world.$('phraseCode').value = 'Dui';
     world.$('btnSavePhrase').click();
     const args = world.lastCall('saveCustomPhrases').args;
     equal(args.length, 3, 'items + enabled + token');
     equal(args[2], world.token, 'token');
     equal(JSON.parse(args[0]).length, 3, 'full list resent');
     // #81 起契约带 rank（0=未指定，渲染层默认第 3 位）。
-    equal(JSON.parse(args[0])[2], { text: '🐱', code: 'mao', rank: 0 }, 'code normalized to lowercase');
+    equal(JSON.parse(args[0])[2], { text: '⭕️', code: 'dui', rank: 0 }, 'same code accepted and normalized to lowercase');
     equal(args[1], true, 'enabled carried through');
 
-    // 重复码拒绝、且不发桥调用。
+    // 内容和输入码都一致时，拒绝重复词条。
     const calls = world.native.of('saveCustomPhrases').length;
-    world.$('phraseText').value = 'dup';
+    world.$('phraseText').value = '↑';
     world.$('phraseCode').value = 'shang';
     world.$('btnSavePhrase').click();
-    equal(world.native.of('saveCustomPhrases').length, calls, 'duplicate code not saved');
+    equal(world.native.of('saveCustomPhrases').length, calls, 'identical entry not saved');
 
     // 编辑：点行进入编辑态，保存改写该行。
     world.push({ ...BASE_STATE, customPhrases: {

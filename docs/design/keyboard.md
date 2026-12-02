@@ -366,9 +366,8 @@ update/），完整设置页在 `app/src/main/assets/settings/`。
 
 ## 3a. 候选符号词（issue #17）
 
-打 shang 出 ↑、dui 出 ✓ 这类符号/emoji 词，排在候选第 3 格附近；带开关，
-词条在设置「键盘与输入 → 候选符号词」三级页增删改查（种子 27 条：箭头/
-对错/心星手势/动物/天象/性别符号）。
+打 `shang` 出 ↑、`wu` 出 🈚、`ke` 出 🉑、`naozhong` 出 ⏰️，这类附加词
+排在候选第 3 格附近。词条和开关可在设置的词库管理页修改。
 
 - **词条通道**：rime 原生 `table_translator@custom_phrase`（stabledb，
   `user_dict: custom_phrase`），luna 与四个双拼 schema 全挂。码列匹配的是

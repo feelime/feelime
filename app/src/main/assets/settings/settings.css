@@ -1218,7 +1218,8 @@ body.ck-editing #ckRowList, body.ck-editing #ckRowList * { touch-action: none; }
     /* #60：键盘弹起时 sheet 抬到键盘上方（fixed 布局不吃 body 的
      *  --app-ime-bottom padding，要自己挪）。 */
     bottom: var(--app-ime-bottom, 0px);
-    max-height: calc(84dvh - var(--app-ime-bottom, 0px));
+    /* The fixed overlay already fills the viewport, including on WebViews without dvh. */
+    max-height: calc(84% - var(--app-ime-bottom, 0px));
     /* 头固定、内容可滚（滚出渐隐让用户感知下方还有内容）、按钮吸底。 */
     display: flex; flex-direction: column;
     box-shadow: 0 -6px 24px rgba(0, 0, 0, .18);

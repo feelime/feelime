@@ -413,7 +413,7 @@ const I18N = {
     "phrases.form.cancel": "\u53D6\u6D88",
     "phrases.note.saved": "\u5DF2\u4FDD\u5B58",
     "phrases.note.deleted": "\u5DF2\u5220\u9664",
-    "phrases.err.duplicate": "\u8BE5\u8F93\u5165\u7801\u5DF2\u6709\u8BCD\u6761",
+    "phrases.err.duplicate": "\u5DF2\u6709\u76F8\u540C\u5185\u5BB9\u548C\u8F93\u5165\u7801\u7684\u8BCD\u6761",
     "phrases.err.notReady": "\u8BCD\u8868\u8FD8\u5728\u52A0\u8F7D\uFF0C\u7A0D\u7B49\u518D\u8BD5",
     "phrases.err.limit": "\u6700\u591A 200 \u6761\uFF0C\u5148\u5220\u6389\u4E00\u4E9B\u518D\u6DFB\u52A0",
     "input.double.title": "\u53CC\u62FC\u65B9\u6848",
@@ -1238,6 +1238,8 @@ const I18N = {
     "input.pairs.hint": "\u52FE\u9009\u7684\u7B26\u53F7\u8F93\u5165\u65F6\u4F1A\u81EA\u52A8\u8865\u4E0A\u53F3\u534A\uFF0C\u5149\u6807\u505C\u5728\u4E2D\u95F4\uFF1B\u7D27\u63A5\u7740\u6309\u9000\u683C\u53EF\u5220\u6389\u6574\u5BF9\u3002\u603B\u5F00\u5173\u5728\u4E0A\u4E00\u5C42\u300C\u7B26\u53F7\u8F93\u5165\u300D\u3002",
     "input.feel.keyBubble": "\u6309\u952E\u6C14\u6CE1",
     "input.appearance.keyShadow": "\u6309\u952E\u9634\u5F71",
+    "input.appearance.pinyinLowercase": "\u62FC\u97F3\u952E\u5E3D\u663E\u793A\u5C0F\u5199",
+    "input.appearance.pinyinLowercaseHint": "\u9002\u7528\u4E8E\u5168\u62FC\u548C\u53CC\u62FC\u3002",
     "input.feel.cnEnComposingGuard": "\u62FC\u97F3\u7EC4\u8BCD\u4E2D\u7981\u6B62\u5207\u6362\u8BED\u8A00",
     "input.feel.cnEnComposingGuardHint": "\u9632\u6B62\u5FEB\u901F\u6253\u5B57\u8BEF\u89E6\u4E2D\u82F1\u5207\u6362\u952E\u628A\u7EC4\u8BCD\u6253\u65AD\uFF08\u9ED8\u8BA4\u5173\u95ED\uFF0C\u5F00\u542F\u540E\u7EC4\u8BCD\u4E2D\u5355\u51FB\u5207\u6362\u952E\u4E0D\u751F\u6548\uFF09\u3002",
     "input.feel.preeditScrub": "\u7A7A\u683C\u6A2A\u6ED1\u79FB\u52A8\u62FC\u97F3\u5149\u6807",
@@ -1540,7 +1542,7 @@ const I18N = {
     "phrases.form.cancel": "Cancel",
     "phrases.note.saved": "Saved",
     "phrases.note.deleted": "Deleted",
-    "phrases.err.duplicate": "An entry with this code already exists",
+    "phrases.err.duplicate": "An entry with this text and code already exists",
     "phrases.err.notReady": "Entries are still loading \u2014 try again shortly",
     "phrases.err.limit": "Limit is 200 entries \u2014 remove some first",
     "input.double.title": "Double-pinyin scheme",
@@ -2352,6 +2354,8 @@ const I18N = {
     "input.pairs.hint": "Checked symbols get their closing half automatically, with the cursor between. Backspace right away removes the pair. The master switch is on the previous page.",
     "input.feel.keyBubble": "Key bubble",
     "input.appearance.keyShadow": "Key shadows",
+    "input.appearance.pinyinLowercase": "Lowercase Pinyin key labels",
+    "input.appearance.pinyinLowercaseHint": "Applies to full Pinyin and double Pinyin.",
     "input.feel.cnEnComposingGuard": "Block language switch while composing",
     "input.feel.cnEnComposingGuardHint": "Prevents fast typing from grazing the C/EN key and wrecking the composition (off by default).",
     "input.feel.preeditScrub": "Space swipe moves pinyin caret",
@@ -3707,6 +3711,9 @@ function renderFeel(state) {
     shadow.disabled = typeof state.keyShadow !== "boolean";
     shadow.checked = state.keyShadow !== false;
   }
+  const pinyinLowercase = $("pinyinLowercase");
+  pinyinLowercase.disabled = typeof state.pinyinLowercase !== "boolean";
+  pinyinLowercase.checked = state.pinyinLowercase === true;
   $("pairedSymbols").checked = state.pairedSymbols === true;
   const guard = $("cnEnComposingGuard");
   if (guard) guard.checked = state.cnEnComposingGuard === true;
@@ -7619,15 +7626,15 @@ $("btnSavePhrase").addEventListener("click", () => {
     setNote("phrasesNote", t("phrases.form.code"));
     return;
   }
+  if (phraseItems.some((item, index) => index !== phraseEditing && item.text === text && item.code === code)) {
+    setNote("phrasesNote", t("phrases.err.duplicate"));
+    return;
+  }
   const rankInput = Number($("phraseRank").value);
   const rank = Number.isInteger(rankInput) && rankInput >= 1 && rankInput <= 9 ? rankInput : 0;
   if (phraseEditing >= 0) {
     phraseItems[phraseEditing] = { text, code, rank };
   } else {
-    if (phraseItems.some((item) => item.code === code)) {
-      setNote("phrasesNote", t("phrases.err.duplicate"));
-      return;
-    }
     if (phraseItems.length >= 200) {
       setNote("phrasesNote", t("phrases.err.limit"));
       return;
@@ -7928,6 +7935,7 @@ $("keyOpacity").addEventListener("change", (event) => {
 });
 $("keyBubble").addEventListener("change", (event) => call("setKeyBubble", event.target.checked));
 $("keyShadow").addEventListener("change", (event) => call("setKeyShadow", event.target.checked));
+$("pinyinLowercase").addEventListener("change", (event) => call("setPinyinLowercase", event.target.checked));
 $("pairedSymbols").addEventListener("change", (event) => call("setPairedSymbols", event.target.checked));
 $("btnOpenPairs").addEventListener("click", () => showPage("pairs"));
 $("cnEnComposingGuard").addEventListener("change", (event) => call("setCnEnComposingGuard", event.target.checked));

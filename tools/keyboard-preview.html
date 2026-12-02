@@ -641,6 +641,7 @@ function pushHello() {
         keySound: previewPrefs.keySound,
         keyHaptic: previewPrefs.keyHaptic,
         keyShadow: new URLSearchParams(window.location.search).get('keyShadow') !== 'off',
+        pinyinLowercase: new URLSearchParams(window.location.search).get('pinyinLowercase') === 'on',
         candidateFont: previewPrefs.candidateFont,
         oneHand: previewPrefs.oneHand,
         sideContent: previewPrefs.sideContent,
@@ -1036,6 +1037,9 @@ build();
             }
         } else if (act === 'favorites') {
             win.document.getElementById('favoritesButton').click();
+        } else if (act === 'emoji') {
+            win.Feelime.toolbarAdd('emoji', 'right');
+            win.document.getElementById('toolEmoji').click();
         } else if (['clipboard', 'clipedit', 'clipundo'].includes(act)) {
             win.document.getElementById('clipboardButton').click();
             setTimeout(() => {

@@ -515,7 +515,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
         });
     }
 
-    const KEYBOARD_VERSION = '3.76.6';
+    const KEYBOARD_VERSION = '3.76.7';
     const PAIR_OPEN_SYMBOLS = new Set(['(', '（', '[', '【', '{', '《', '「', '『']);
     // #39-12 收口：整屏级互斥视图注册表（单一事实源）。统计浮层、
     // 定制面板两轮同款叠层事故的根因是互关调用散装在各个 toggle 里，
@@ -1097,7 +1097,8 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             '😀 😃 😄 😁 😆 😅 🤣 😂 🙂 🙃 😉 😊 😇 🥰 😍 🤩 ' +
             '😘 😗 😚 😙 🥲 😋 😛 😜 🤪 😝 🤑 🤗 🤭 🤫 🤔 🫡 ' +
             '🤐 🤨 😐 😑 😶 😏 😒 🙄 😬 😮‍💨 🤥 😌 😔 😪 🤤 😴 ' +
-            '😷 🤒 🤕 🤢 🤮 🥵 🥶 😵 🤯 🤠 🥳 🥸 😎 🤓 🧐 😕 😟').split(' ') },
+            '😷 🤒 🤕 🤢 🤮 🥵 🥶 😵 🤯 🤠 🥳 🥸 😎 🤓 🧐 😕 😟 ' +
+            '😡 😠 🤬 😤 😢 😭 🥺 🥹 😱 😳 😮 🫠 🫢 🫣 😩 😫 🥱 😵‍💫').split(' ') },
         { id: 'hand', label: '手势', emojis: (
             '👋 🤚 🖐️ ✋ 🖖 👌 🤌 🤏 ✌️ 🤞 🫰 🤟 🤘 🤙 👈 👉 ' +
             '👆 👇 ☝️ 👍 👎 ✊ 👊 🤛 🤜 👏 🙌 👐 🤲 🤝 🙏 ✍️ ' +
@@ -1120,14 +1121,15 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             '⛸️ 🥌 🏋️ 🤼 🤸 ⛹️ 🤺 🤾 🏌️ 🏇 🧗 🏄 🚴 🚵 🏓 🤽').split(' ') },
         { id: 'object', label: '物品', emojis: (
             '⌚ 📱 💻 ⌨️ 🖥️ 🖨️ 🖱️ 💾 💿 📀 📷 📸 📹 🎥 📞 ☎️ ' +
-            '📟 📠 📺 📻 🎙️ ⏰ 🕰️ ⌛ 💡 🔦 🕯️ 🧯 💸 💵 💰 💳 ' +
+            '📟 📠 📺 📻 🎙️ ⏰️ 🕰️ ⌛ 💡 🔦 🕯️ 🧯 💸 💵 💰 💳 ' +
             '💎 ⚖️ 🧰 🔧 🔨 ⚙️ 🧲 🔫 💣 🔪 🛡️ 🔮 💉 💊 🩹 🩺 ' +
             '🚪 🪑 🛏️ 🚽 🚿 🛁 🧴 🧹 🧺 🔑 🗝️ 📦 📫 📝 ✏️ 📌 📎').split(' ') },
         { id: 'symbol', label: '表情', emojis: (
             '❤️ 🧡 💛 💚 💙 💜 🖤 🤍 🤎 💔 ❣️ 💕 💞 💓 💗 💖 ' +
             '💘 💝 💟 ☮️ ✝️ ☪️ 🕉️ ☸️ ✡️ 🔯 🕎 ☯️ ☦️ 🛐 ⛎ ♈ ' +
-            '♉ ♊ ♋ ♌ ♍ ♎ ♏ ♐ ♑ ♒ ♓ 🆔 ⚛️ ✅ ❌ ❓ ❗ ' +
-            '💯 🔞 🚭 ♻️ ⚜️ 🔱 📛 🔰 ⭕ 🉑 🈶 🈚 🈸 🈺 🈷️ 🔥').split(' ') },
+            '♉ ♊ ♋ ♌ ♍ ♎ ♏ ♐ ♑ ♒ ♓ 🆔 ⚛️ ✅ ❌️ ❓ ❗ ' +
+            '💯 🔞 🚭 ♻️ ⚜️ 🔱 📛 🔰 ⭕️ 🉑 🈶 🈚 🈸 🈺 🈷️ 🔥 ' +
+            '㊙️ ㊗️ 🈹 🈲️ 🈵 🈳').split(' ') },
     ];
     const SYMBOL_CATEGORIES = [
         { id: 'common', label: '常用', rows: null }, // filled per keyboard mode
@@ -1881,6 +1883,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             this.candidateFont = 100;
             // 键帽字号（issue #70）：50-150 连续百分比，缩小侧比候选字号更宽。
             this.keycapFont = 100;
+            this.pinyinLowercase = false;
             // 用户字体（issue #70）：当前生效的 digest；空 = 系统字体栈。
             this.userFontDigest = "";
             // 拼音字号（issue #8）：0/1/2 三档，hello 回读（旧 APK 的 hello
@@ -6568,14 +6571,16 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             this.updateLabels();
         }
 
+        keyLabel(glyph) {
+            const pinyin = this.mode === 'pinyin' || this.mode === 'double-pinyin';
+            const upper = this.shift || this.caps || this.mode === 'flypy' ||
+                (pinyin && !this.pinyinLowercase);
+            return upper ? glyph.toUpperCase() : glyph;
+        }
+
         updateLabels() {
-            // Pinyin keyboards show uppercase key glyphs
-            // (candidates are what actually commit), direct shows lowercase.
-            // #39-7：形码同此——键面大写与拼音统一（码即字母，四码顶字，
-            // 键面大写不会误导输入）。
             const chinese = this.mode === 'pinyin' || this.mode === 'double-pinyin' ||
                 this.mode === 'flypy';
-            const upper = this.shift || this.caps;
             document.querySelectorAll('[data-key]').forEach(button => {
                 const key = button.dataset.key;
                 const main = button.querySelector('.kb-main');
@@ -6585,7 +6590,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                 // 分组键显示整组字母（QW）；单键仍是代表码的大小写形态。
                 const glyph = button.dataset.group || key;
                 main.textContent = button._directOptions && Object.prototype.hasOwnProperty.call(button._directOptions,'label')
-                    ? button._directOptions.label : ((chinese || upper) ? glyph.toUpperCase() : glyph);
+                    ? button._directOptions.label : this.keyLabel(glyph);
             });
             // The slot's main glyph is ，(what a tap commits
             // via the punctuator) and the alt previews the flick-up 。.
@@ -8243,9 +8248,6 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
          * slot must go back to the mode's alt hint, not the bare letter. */
         renderFnLabels() {
             const on = this.ctrlView && this.sticky.Fn;
-            const chinese = this.mode === 'pinyin' || this.mode === 'double-pinyin' ||
-                this.mode === 'flypy';
-            const upper = this.shift || this.caps;
             document.querySelectorAll('#qwertyLayer [data-key]').forEach(button => {
                 const key = button.dataset.key;
                 // 分组键的键面是整组字母（QW），不参与 F 键标签切换。
@@ -8257,9 +8259,9 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                 button.classList.toggle('fn-label', on);
                 if (on) {
                     main.textContent = FN_KEYS[key];
-                    alt.textContent = (chinese || upper) ? key.toUpperCase() : key;
+                    alt.textContent = this.keyLabel(key);
                 } else {
-                    main.textContent = (chinese || upper) ? key.toUpperCase() : key;
+                    main.textContent = this.keyLabel(key);
                     alt.textContent = this.keyAltHint(key);
                 }
             });
@@ -13407,7 +13409,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                     edit.addEventListener('click', event => { event.stopPropagation(); this.openPanelEditor(item, 'clipboard'); });
                     const remove = document.createElement('button'); remove.type = 'button';
                     remove.className = 'panel-remove';
-                    remove.textContent = '×';
+                    remove.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M4 4l16 16M20 4L4 20"/></svg>';
                     remove.setAttribute('aria-label', t("删除"));
                     remove.addEventListener('click', event => {
                         event.stopPropagation();
@@ -14221,6 +14223,10 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             this.applyKeycapFont();
             if (typeof payload.keyShadow === 'boolean') {
                 document.body.dataset.keyShadow = payload.keyShadow ? 'on' : 'off';
+            }
+            if (typeof payload.pinyinLowercase === 'boolean' && this.pinyinLowercase !== payload.pinyinLowercase) {
+                this.pinyinLowercase = payload.pinyinLowercase;
+                this.updateLabels();
             }
             // 用户字体（issue #70）：digest 非空 = 导入过；路由 404/损坏时
             // @font-face 无效，CSS 字体栈逐字回落，功能不受影响。旧 APK 不带

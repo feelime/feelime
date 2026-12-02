@@ -4,6 +4,7 @@ import com.feelime.ime.BOTTOM_PAD_STEPS
 import com.feelime.ime.FEEL_HOLD_STEPS
 import com.feelime.ime.KEYCAP_FONT_RANGE
 import com.feelime.ime.PREF_KEYCAP_FONT
+import com.feelime.ime.PREF_PINYIN_LOWERCASE
 import com.feelime.ime.PREF_ASSOCIATION
 import com.feelime.ime.PREF_BOTTOM_PAD_DP
 import com.feelime.ime.PREF_BOTTOM_PAD_DP_LANDSCAPE
@@ -472,6 +473,7 @@ class UserdataBackup(
                 PREF_KEY_SOUND,
                 PREF_KEY_HAPTIC,
                 PREF_PAIRED_SYMBOLS,
+                PREF_PINYIN_LOWERCASE,
                 "input_numberFirst", "input_inkPinyin", "input_clipboardSuggestion",
                 "input_cursorFeedback", "input_clipboardClearHaptic",
             ),

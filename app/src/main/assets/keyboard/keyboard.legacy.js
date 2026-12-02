@@ -857,7 +857,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
     });
   }
   __name(translateStaticUi, "translateStaticUi");
-  const KEYBOARD_VERSION = "3.76.6";
+  const KEYBOARD_VERSION = "3.76.7";
   const PAIR_OPEN_SYMBOLS = /* @__PURE__ */ new Set(["(", "\uFF08", "[", "\u3010", "{", "\u300A", "\u300C", "\u300E"]);
   const EXCLUSIVE_VIEWS = {
     settings: { el: "settingsPanel", openClass: "open", close: "closeSettingsPanel", returnField: "settingsReturnLayer" },
@@ -1624,13 +1624,13 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
   };
   const t9ToDigits = /* @__PURE__ */ __name((text) => [...text].map((ch) => T9_XLIT[ch] || ch).join(""), "t9ToDigits");
   const EMOJI_CATEGORIES = [
-    { id: "smiley", label: "\u7B11\u8138", emojis: "\u{1F600} \u{1F603} \u{1F604} \u{1F601} \u{1F606} \u{1F605} \u{1F923} \u{1F602} \u{1F642} \u{1F643} \u{1F609} \u{1F60A} \u{1F607} \u{1F970} \u{1F60D} \u{1F929} \u{1F618} \u{1F617} \u{1F61A} \u{1F619} \u{1F972} \u{1F60B} \u{1F61B} \u{1F61C} \u{1F92A} \u{1F61D} \u{1F911} \u{1F917} \u{1F92D} \u{1F92B} \u{1F914} \u{1FAE1} \u{1F910} \u{1F928} \u{1F610} \u{1F611} \u{1F636} \u{1F60F} \u{1F612} \u{1F644} \u{1F62C} \u{1F62E}\u200D\u{1F4A8} \u{1F925} \u{1F60C} \u{1F614} \u{1F62A} \u{1F924} \u{1F634} \u{1F637} \u{1F912} \u{1F915} \u{1F922} \u{1F92E} \u{1F975} \u{1F976} \u{1F635} \u{1F92F} \u{1F920} \u{1F973} \u{1F978} \u{1F60E} \u{1F913} \u{1F9D0} \u{1F615} \u{1F61F}".split(" ") },
+    { id: "smiley", label: "\u7B11\u8138", emojis: "\u{1F600} \u{1F603} \u{1F604} \u{1F601} \u{1F606} \u{1F605} \u{1F923} \u{1F602} \u{1F642} \u{1F643} \u{1F609} \u{1F60A} \u{1F607} \u{1F970} \u{1F60D} \u{1F929} \u{1F618} \u{1F617} \u{1F61A} \u{1F619} \u{1F972} \u{1F60B} \u{1F61B} \u{1F61C} \u{1F92A} \u{1F61D} \u{1F911} \u{1F917} \u{1F92D} \u{1F92B} \u{1F914} \u{1FAE1} \u{1F910} \u{1F928} \u{1F610} \u{1F611} \u{1F636} \u{1F60F} \u{1F612} \u{1F644} \u{1F62C} \u{1F62E}\u200D\u{1F4A8} \u{1F925} \u{1F60C} \u{1F614} \u{1F62A} \u{1F924} \u{1F634} \u{1F637} \u{1F912} \u{1F915} \u{1F922} \u{1F92E} \u{1F975} \u{1F976} \u{1F635} \u{1F92F} \u{1F920} \u{1F973} \u{1F978} \u{1F60E} \u{1F913} \u{1F9D0} \u{1F615} \u{1F61F} \u{1F621} \u{1F620} \u{1F92C} \u{1F624} \u{1F622} \u{1F62D} \u{1F97A} \u{1F979} \u{1F631} \u{1F633} \u{1F62E} \u{1FAE0} \u{1FAE2} \u{1FAE3} \u{1F629} \u{1F62B} \u{1F971} \u{1F635}\u200D\u{1F4AB}".split(" ") },
     { id: "hand", label: "\u624B\u52BF", emojis: "\u{1F44B} \u{1F91A} \u{1F590}\uFE0F \u270B \u{1F596} \u{1F44C} \u{1F90C} \u{1F90F} \u270C\uFE0F \u{1F91E} \u{1FAF0} \u{1F91F} \u{1F918} \u{1F919} \u{1F448} \u{1F449} \u{1F446} \u{1F447} \u261D\uFE0F \u{1F44D} \u{1F44E} \u270A \u{1F44A} \u{1F91B} \u{1F91C} \u{1F44F} \u{1F64C} \u{1F450} \u{1F932} \u{1F91D} \u{1F64F} \u270D\uFE0F \u{1F485} \u{1F933} \u{1F4AA} \u{1F9BE} \u{1F9B5} \u{1F9B6} \u{1F442} \u{1F443} \u{1F9E0} \u{1FAC0} \u{1F476} \u{1F9D2} \u{1F466} \u{1F467} \u{1F471} \u{1F468} \u{1F469} \u{1F9D3} \u{1F474} \u{1F475} \u{1F64D} \u{1F64E} \u{1F645} \u{1F646} \u{1F481} \u{1F64B} \u{1F926} \u{1F937} \u{1F647} \u{1F9D8} \u{1F6C0} \u{1F6CC}".split(" ") },
     { id: "animal", label: "\u52A8\u7269", emojis: "\u{1F436} \u{1F431} \u{1F42D} \u{1F439} \u{1F430} \u{1F98A} \u{1F43B} \u{1F43C} \u{1F428} \u{1F42F} \u{1F981} \u{1F42E} \u{1F437} \u{1F438} \u{1F435} \u{1F648} \u{1F649} \u{1F64A} \u{1F414} \u{1F427} \u{1F426} \u{1F424} \u{1F986} \u{1F985} \u{1F989} \u{1F987} \u{1F43A} \u{1F417} \u{1F434} \u{1F984} \u{1F41D} \u{1F41B} \u{1F98B} \u{1F40C} \u{1F41E} \u{1F41C} \u{1FAB0} \u{1F982} \u{1F422} \u{1F40D} \u{1F98E} \u{1F419} \u{1F991} \u{1F990} \u{1F980} \u{1F421} \u{1F420} \u{1F41F} \u{1F42C} \u{1F433} \u{1F40B} \u{1F988} \u{1F40A} \u{1F405} \u{1F406} \u{1F993} \u{1F98D} \u{1F418} \u{1F98F} \u{1F42A} \u{1F992} \u{1F403} \u{1F404} \u{1F40E} \u{1F416}".split(" ") },
     { id: "food", label: "\u98DF\u7269", emojis: "\u{1F34F} \u{1F34E} \u{1F350} \u{1F34A} \u{1F34B} \u{1F34C} \u{1F349} \u{1F347} \u{1F353} \u{1FAD0} \u{1F352} \u{1F351} \u{1F96D} \u{1F34D} \u{1F965} \u{1F95D} \u{1F345} \u{1F951} \u{1F966} \u{1F96C} \u{1F952} \u{1F33D} \u{1F955} \u{1F9C4} \u{1F9C5} \u{1F954} \u{1F360} \u{1F950} \u{1F35E} \u{1F956} \u{1F968} \u{1F9C0} \u{1F95A} \u{1F373} \u{1F95E} \u{1F9C7} \u{1F953} \u{1F354} \u{1F35F} \u{1F355} \u{1F32D} \u{1F96A} \u{1F32E} \u{1F32F} \u{1F957} \u{1F35D} \u{1F35C} \u{1F372} \u{1F363} \u{1F371} \u{1F364} \u{1F359} \u{1F35A} \u{1F358} \u{1F365} \u{1F366} \u{1F369} \u{1F36A} \u{1F382} \u{1F370} \u{1F9C1} \u{1F36B} \u{1F36C} \u{1F36D} \u{1F375}".split(" ") },
     { id: "activity", label: "\u6D3B\u52A8", emojis: "\u26BD \u{1F3C0} \u{1F3C8} \u26BE \u{1F94E} \u{1F3BE} \u{1F3D0} \u{1F3C9} \u{1F94F} \u{1F3B1} \u{1F3F8} \u{1F3D2} \u{1F94D} \u{1F3D1} \u{1F945} \u26F3 \u{1F3F9} \u{1F3A3} \u{1F94A} \u{1F94B} \u{1F3BD} \u{1F6F9} \u{1F6FC} \u{1F3C6} \u{1F947} \u{1F948} \u{1F949} \u{1F3C5} \u{1F396}\uFE0F \u{1F3AF} \u{1F3AA} \u{1F3AD} \u{1F3A8} \u{1F3AC} \u{1F3A4} \u{1F3A7} \u{1F3B8} \u{1F3B9} \u{1F941} \u{1F3BA} \u{1F3B2} \u265F\uFE0F \u{1F9E9} \u{1F3AE} \u{1F579}\uFE0F \u{1F3B3} \u{1F3BF} \u26F8\uFE0F \u{1F94C} \u{1F3CB}\uFE0F \u{1F93C} \u{1F938} \u26F9\uFE0F \u{1F93A} \u{1F93E} \u{1F3CC}\uFE0F \u{1F3C7} \u{1F9D7} \u{1F3C4} \u{1F6B4} \u{1F6B5} \u{1F3D3} \u{1F93D}".split(" ") },
-    { id: "object", label: "\u7269\u54C1", emojis: "\u231A \u{1F4F1} \u{1F4BB} \u2328\uFE0F \u{1F5A5}\uFE0F \u{1F5A8}\uFE0F \u{1F5B1}\uFE0F \u{1F4BE} \u{1F4BF} \u{1F4C0} \u{1F4F7} \u{1F4F8} \u{1F4F9} \u{1F3A5} \u{1F4DE} \u260E\uFE0F \u{1F4DF} \u{1F4E0} \u{1F4FA} \u{1F4FB} \u{1F399}\uFE0F \u23F0 \u{1F570}\uFE0F \u231B \u{1F4A1} \u{1F526} \u{1F56F}\uFE0F \u{1F9EF} \u{1F4B8} \u{1F4B5} \u{1F4B0} \u{1F4B3} \u{1F48E} \u2696\uFE0F \u{1F9F0} \u{1F527} \u{1F528} \u2699\uFE0F \u{1F9F2} \u{1F52B} \u{1F4A3} \u{1F52A} \u{1F6E1}\uFE0F \u{1F52E} \u{1F489} \u{1F48A} \u{1FA79} \u{1FA7A} \u{1F6AA} \u{1FA91} \u{1F6CF}\uFE0F \u{1F6BD} \u{1F6BF} \u{1F6C1} \u{1F9F4} \u{1F9F9} \u{1F9FA} \u{1F511} \u{1F5DD}\uFE0F \u{1F4E6} \u{1F4EB} \u{1F4DD} \u270F\uFE0F \u{1F4CC} \u{1F4CE}".split(" ") },
-    { id: "symbol", label: "\u8868\u60C5", emojis: "\u2764\uFE0F \u{1F9E1} \u{1F49B} \u{1F49A} \u{1F499} \u{1F49C} \u{1F5A4} \u{1F90D} \u{1F90E} \u{1F494} \u2763\uFE0F \u{1F495} \u{1F49E} \u{1F493} \u{1F497} \u{1F496} \u{1F498} \u{1F49D} \u{1F49F} \u262E\uFE0F \u271D\uFE0F \u262A\uFE0F \u{1F549}\uFE0F \u2638\uFE0F \u2721\uFE0F \u{1F52F} \u{1F54E} \u262F\uFE0F \u2626\uFE0F \u{1F6D0} \u26CE \u2648 \u2649 \u264A \u264B \u264C \u264D \u264E \u264F \u2650 \u2651 \u2652 \u2653 \u{1F194} \u269B\uFE0F \u2705 \u274C \u2753 \u2757 \u{1F4AF} \u{1F51E} \u{1F6AD} \u267B\uFE0F \u269C\uFE0F \u{1F531} \u{1F4DB} \u{1F530} \u2B55 \u{1F251} \u{1F236} \u{1F21A} \u{1F238} \u{1F23A} \u{1F237}\uFE0F \u{1F525}".split(" ") }
+    { id: "object", label: "\u7269\u54C1", emojis: "\u231A \u{1F4F1} \u{1F4BB} \u2328\uFE0F \u{1F5A5}\uFE0F \u{1F5A8}\uFE0F \u{1F5B1}\uFE0F \u{1F4BE} \u{1F4BF} \u{1F4C0} \u{1F4F7} \u{1F4F8} \u{1F4F9} \u{1F3A5} \u{1F4DE} \u260E\uFE0F \u{1F4DF} \u{1F4E0} \u{1F4FA} \u{1F4FB} \u{1F399}\uFE0F \u23F0\uFE0F \u{1F570}\uFE0F \u231B \u{1F4A1} \u{1F526} \u{1F56F}\uFE0F \u{1F9EF} \u{1F4B8} \u{1F4B5} \u{1F4B0} \u{1F4B3} \u{1F48E} \u2696\uFE0F \u{1F9F0} \u{1F527} \u{1F528} \u2699\uFE0F \u{1F9F2} \u{1F52B} \u{1F4A3} \u{1F52A} \u{1F6E1}\uFE0F \u{1F52E} \u{1F489} \u{1F48A} \u{1FA79} \u{1FA7A} \u{1F6AA} \u{1FA91} \u{1F6CF}\uFE0F \u{1F6BD} \u{1F6BF} \u{1F6C1} \u{1F9F4} \u{1F9F9} \u{1F9FA} \u{1F511} \u{1F5DD}\uFE0F \u{1F4E6} \u{1F4EB} \u{1F4DD} \u270F\uFE0F \u{1F4CC} \u{1F4CE}".split(" ") },
+    { id: "symbol", label: "\u8868\u60C5", emojis: "\u2764\uFE0F \u{1F9E1} \u{1F49B} \u{1F49A} \u{1F499} \u{1F49C} \u{1F5A4} \u{1F90D} \u{1F90E} \u{1F494} \u2763\uFE0F \u{1F495} \u{1F49E} \u{1F493} \u{1F497} \u{1F496} \u{1F498} \u{1F49D} \u{1F49F} \u262E\uFE0F \u271D\uFE0F \u262A\uFE0F \u{1F549}\uFE0F \u2638\uFE0F \u2721\uFE0F \u{1F52F} \u{1F54E} \u262F\uFE0F \u2626\uFE0F \u{1F6D0} \u26CE \u2648 \u2649 \u264A \u264B \u264C \u264D \u264E \u264F \u2650 \u2651 \u2652 \u2653 \u{1F194} \u269B\uFE0F \u2705 \u274C\uFE0F \u2753 \u2757 \u{1F4AF} \u{1F51E} \u{1F6AD} \u267B\uFE0F \u269C\uFE0F \u{1F531} \u{1F4DB} \u{1F530} \u2B55\uFE0F \u{1F251} \u{1F236} \u{1F21A} \u{1F238} \u{1F23A} \u{1F237}\uFE0F \u{1F525} \u3299\uFE0F \u3297\uFE0F \u{1F239} \u{1F232}\uFE0F \u{1F235} \u{1F233}".split(" ") }
   ];
   const SYMBOL_CATEGORIES = [
     { id: "common", label: "\u5E38\u7528", rows: null },
@@ -2279,6 +2279,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       this.bottomPad = 0;
       this.candidateFont = 100;
       this.keycapFont = 100;
+      this.pinyinLowercase = false;
       this.userFontDigest = "";
       this.preeditFont = 0;
       this.preeditBold = false;
@@ -6026,16 +6027,20 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       this.shift = false;
       this.updateLabels();
     }
+    keyLabel(glyph) {
+      const pinyin = this.mode === "pinyin" || this.mode === "double-pinyin";
+      const upper = this.shift || this.caps || this.mode === "flypy" || pinyin && !this.pinyinLowercase;
+      return upper ? glyph.toUpperCase() : glyph;
+    }
     updateLabels() {
       var _a;
       const chinese = this.mode === "pinyin" || this.mode === "double-pinyin" || this.mode === "flypy";
-      const upper = this.shift || this.caps;
       document.querySelectorAll("[data-key]").forEach((button) => {
         const key = button.dataset.key;
         const main = button.querySelector(".kb-main");
         if (!main) return;
         const glyph = button.dataset.group || key;
-        main.textContent = button._directOptions && Object.prototype.hasOwnProperty.call(button._directOptions, "label") ? button._directOptions.label : chinese || upper ? glyph.toUpperCase() : glyph;
+        main.textContent = button._directOptions && Object.prototype.hasOwnProperty.call(button._directOptions, "label") ? button._directOptions.label : this.keyLabel(glyph);
       });
       const punct = document.querySelector('[data-key="."] .kb-alt');
       if (punct) punct.textContent = chinese ? "\u3002" : this.altCandidates(".")[0] || "";
@@ -7483,8 +7488,6 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
      * slot must go back to the mode's alt hint, not the bare letter. */
     renderFnLabels() {
       const on = this.ctrlView && this.sticky.Fn;
-      const chinese = this.mode === "pinyin" || this.mode === "double-pinyin" || this.mode === "flypy";
-      const upper = this.shift || this.caps;
       document.querySelectorAll("#qwertyLayer [data-key]").forEach((button) => {
         const key = button.dataset.key;
         if (button.classList.contains("kb-group")) return;
@@ -7495,9 +7498,9 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
         button.classList.toggle("fn-label", on);
         if (on) {
           main.textContent = FN_KEYS[key];
-          alt.textContent = chinese || upper ? key.toUpperCase() : key;
+          alt.textContent = this.keyLabel(key);
         } else {
-          main.textContent = chinese || upper ? key.toUpperCase() : key;
+          main.textContent = this.keyLabel(key);
           alt.textContent = this.keyAltHint(key);
         }
       });
@@ -11723,7 +11726,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
           const remove = document.createElement("button");
           remove.type = "button";
           remove.className = "panel-remove";
-          remove.textContent = "\xD7";
+          remove.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M4 4l16 16M20 4L4 20"/></svg>';
           remove.setAttribute("aria-label", t("\u5220\u9664"));
           remove.addEventListener("click", (event) => {
             event.stopPropagation();
@@ -12417,6 +12420,10 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       this.applyKeycapFont();
       if (typeof payload.keyShadow === "boolean") {
         document.body.dataset.keyShadow = payload.keyShadow ? "on" : "off";
+      }
+      if (typeof payload.pinyinLowercase === "boolean" && this.pinyinLowercase !== payload.pinyinLowercase) {
+        this.pinyinLowercase = payload.pinyinLowercase;
+        this.updateLabels();
       }
       if (typeof payload.userFontDigest === "string") {
         this.applyUserFont(payload.userFontDigest);
