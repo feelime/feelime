@@ -3473,10 +3473,9 @@ body.landscape #phraseCard[data-editor="clipboard"] .pc-actions { flex-direction
 #calculatorLayer[hidden] { display: none; }
 .calc-display { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .calc-input-row { display: flex; align-items: center; min-height: 32px; gap: 6px; }
-.calc-back { display: flex; align-items: center; justify-content: center; flex: none; width: 32px; height: 32px;
-    padding: 4px; border: 0; border-radius: var(--radius-key); background: var(--special); color: var(--text); }
 .calc-expression { flex: 1; min-width: 0; min-height: 24px; padding: 3px 8px; border-radius: var(--radius-key);
-    background: var(--panel); color: var(--text); font-size: 16px; line-height: 24px; white-space: nowrap; overflow-x: auto; }
+    background: var(--panel); color: var(--text); font-size: 16px; line-height: 24px; white-space: pre; overflow-x: auto; cursor: text; }
+.calc-caret { display: inline-block; width: 0; height: 1.1em; border-left: 2px solid var(--accent-strong); vertical-align: -.15em; }
 .calc-result-row { display: flex; gap: 6px; align-items: center; min-height: 44px; padding: 0 8px;
     background: var(--panel); border-radius: var(--radius-key); }
 #calculatorResult { font-size: 23px; min-width: 0; overflow-x: auto; white-space: nowrap; }
@@ -3487,13 +3486,16 @@ body.landscape #phraseCard[data-editor="clipboard"] .pc-actions { flex-direction
 .calc-insert { flex: none; height: 40px; padding: 0 11px; border: 0; border-radius: var(--radius-key);
     background: var(--accent-strong); color: var(--accent-ink); font-size: 13px; }
 .calc-insert:disabled { background: var(--special); color: var(--muted); }
-.calc-grid { display: grid; grid-template-columns: minmax(0, .8fr) repeat(3, minmax(0, 1fr)) minmax(0, .8fr);
-    grid-template-rows: repeat(4, minmax(0, 1fr)); gap: 4px; flex: 1; min-height: 0; }
+.calc-grid { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 3fr) minmax(0, .8fr);
+    gap: 4px; flex: 1; min-height: 0; }
+.calc-functions, .calc-numbers, .calc-operators { display: grid; grid-template-rows: repeat(4, minmax(0, 1fr)); gap: 4px; min-height: 0; min-width: 0; }
+.calc-numbers { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.calc-operators { grid-template-rows: repeat(5, minmax(0, 1fr)); }
 .calc-key { display: flex; align-items: center; justify-content: center; border: 0; border-radius: var(--radius-key);
-    background: var(--key); color: var(--text); font-size: 25px; padding: 0; min-height: 0; }
+    background: var(--key); color: var(--text); font-size: 25px; padding: 0; min-height: 0; touch-action: none; }
 .calc-special { background: var(--special); font-size: 22px; }
-#calculatorDelete svg { width: 23px; height: 23px; }
-.calc-key.active-touch, .calc-insert.active-touch, .calc-back.active-touch { background: var(--pressed); color: var(--text); }
+#calculatorDelete svg, #calculatorClose svg { width: 23px; height: 23px; }
+.calc-key.active-touch, .calc-insert.active-touch { background: var(--pressed); color: var(--text); }
 body.landscape #calculatorLayer { margin-top: -4px; }
 body.landscape .calc-display { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
 body.landscape .calc-input-row { min-height: 42px; }

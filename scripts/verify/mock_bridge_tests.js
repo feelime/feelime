@@ -12537,7 +12537,10 @@ test('long notices extend by line count but never beyond 50 percent', {since:'3.
 test('calculator live grid evaluates without equals and formats operators for display and insertion', {since:'3.74.4'}, () => {
     const w=touchWorld(),kb=w.context.testKeyboard;kb.toggleCalculator();
     const keys=[...w.document.querySelectorAll('.calc-key')];
-    equal(keys.length,20,'five by four keys');equal(keys[4].dataset.calc,'backspace','top-right is backspace');
+    equal(keys.length,21,'four function keys, twelve numeric keys and five operator keys');
+    equal([...w.document.querySelectorAll('.calc-functions .calc-key')].map(k=>k.dataset.calc).join(','),'C,(,),return','left column functions and return');
+    equal([...w.document.querySelectorAll('.calc-operators .calc-key')].map(k=>k.dataset.calc).join(','),'backspace,÷,×,−,+','right column backspace and arithmetic');
+    equal([...w.document.querySelectorAll('.calc-numbers .calc-key')].slice(-3).map(k=>k.dataset.calc).join(','),'00,0,.','bottom numeric row');
     assert(!keys.some(k=>k.dataset.calc==='=' || k.dataset.calc==='±'),'no equals or sign key');
     for(const key of '(1+2)×3')kb.calculatorKey(key);
     equal(w.$('calculatorResult').textContent,'9','result appears before equals');
@@ -12546,6 +12549,65 @@ test('calculator live grid evaluates without equals and formats operators for di
     kb.calculatorKey('4');equal(w.$('calculatorResult').textContent,'12','backspace and retyping update live');
     w.$('calculatorInsertExpression').click();
     equal(w.native.of('pasteText').slice(-1)[0].args[0],'(1 + 2) × 4 = 12','formatted expression reaches host');
+    kb.toggleCalculator();w.$('calculatorClose').click();
+    assert(w.$('calculatorLayer').hidden,'bottom-left return closes calculator');
+});
+
+test('calculator supplies a missing opening parenthesis when a closing parenthesis is entered', {since:'3.74.4'}, () => {
+    const w=touchWorld(),kb=w.context.testKeyboard;kb.toggleCalculator();
+    for(const key of '1+2)')kb.calculatorKey(key);
+    equal(kb.calculatorExpr,'(1+2)','missing opener wraps the whole expression');
+    equal(w.$('calculatorResult').textContent,'3','auto-wrapped expression evaluates live');
+    kb.calculatorKey(')');equal(kb.calculatorExpr,'((1+2))','each extra closer adds one opener');
+    kb.calculatorKey('C');
+    for(const key of '(1+(2×3))')kb.calculatorKey(key);
+    equal(kb.calculatorExpr,'(1+(2×3))','existing nested openers are matched without extra wrapping');
+    kb.calculatorKey('backspace');kb.calculatorKey(')');
+    equal(kb.calculatorExpr,'(1+(2×3))','retyping a removed closer matches its existing opener');
+    w.$('calculatorInsertExpression').click();
+    equal(w.native.of('pasteText').slice(-1)[0].args[0],'(1 + (2 × 3)) = 7','completed brackets reach host');
+    kb.setCalculatorExpression('1'.repeat(199),199);kb.calculatorKey(')');
+    equal(kb.calculatorExpr,'1'.repeat(199),'character limit includes both automatic and typed brackets');
+});
+
+test('calculator caret follows swipes and edits the expression locally', {since:'3.74.4'}, () => {
+    const w=touchWorld(),kb=w.context.testKeyboard;kb.toggleCalculator();kb.scrubSpeed=3;
+    kb.setCalculatorExpression('123456',4);
+    const button=w.document.querySelector('[data-calc="5"]');
+    const send=(type,x)=>w.dispatch(button,type,x,20,{
+        changedTouches:[touchPoint(71,x,20)],touches:type==='touchend'?[]:[touchPoint(71,x,20)]});
+    send('touchstart',100);send('touchmove',76);
+    equal(kb.calculatorCursor,2,'caret moves during the drag');
+    send('touchmove',88);equal(kb.calculatorCursor,3,'direction changes follow immediately');
+    send('touchend',88);button.click();
+    equal(kb.calculatorExpr,'123456','drag and its synthetic click do not type the starting key');
+    kb.calculatorKey('9');equal(kb.calculatorExpr,'1239456','input inserts at the caret');
+    kb.calculatorKey('backspace');equal(kb.calculatorExpr,'123456','backspace preserves the suffix');
+    kb.setCalculatorExpression('12+34',2);kb.calculatorKey(')');
+    equal(kb.calculatorExpr,'(12)+34','automatic opener keeps text after the caret');
+    equal(kb.calculatorCursor,4,'caret accounts for both inserted brackets');
+    equal(w.native.of('pasteText').length,0,'local edits never reach the host');
+});
+
+test('calculator sliding delete restores on reversal and cancels without losing text', {since:'3.74.4'}, () => {
+    const w=touchWorld(),kb=w.context.testKeyboard;kb.toggleCalculator();kb.scrubSpeed=3;
+    const button=w.$('calculatorDelete');
+    const send=(type,x)=>w.dispatch(button,type,x,20,{
+        changedTouches:[touchPoint(72,x,20)],touches:type==='touchend'||type==='touchcancel'?[]:[touchPoint(72,x,20)]});
+    kb.setCalculatorExpression('123456',3);
+    send('touchstart',100);send('touchmove',76);
+    equal(kb.calculatorExpr,'1456','left drag deletes at the caret while keeping the suffix');
+    send('touchmove',88);equal(kb.calculatorExpr,'12456','right reversal restores one character');
+    send('touchmove',100);equal(kb.calculatorExpr,'123456','return to origin restores the full snapshot');
+    send('touchmove',76);send('touchend',76);button.click();
+    equal(kb.calculatorExpr,'1456','release keeps deletion without an extra backspace');
+    send('touchstart',100);send('touchmove',76);equal(kb.calculatorExpr,'456','deletion stops at start');
+    send('touchcancel',76);equal(kb.calculatorExpr,'1456','touch cancellation restores this gesture');
+    send('touchstart',100);send('touchmove',76);kb.cancelTouches();
+    equal(kb.calculatorExpr,'1456','global cancellation also restores this gesture');
+    assert(!kb.calculatorGesture && !button.classList.contains('active-touch'),'cancellation clears gesture and pressed state');
+    send('touchstart',100);send('touchend',100);
+    equal(kb.calculatorExpr,'456','next ordinary tap still deletes once');
 });
 
 console.log(`\n== mock-bridge suite: ${passed} passed, ${failed} failed` +
