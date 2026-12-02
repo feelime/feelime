@@ -22,7 +22,6 @@ def expression(value):
     tap('[data-calc="C"]')
     for key in value:
         tap('[data-calc=' + json.dumps(key, ensure_ascii=False) + ']', .06)
-    tap('[data-calc="="]')
 
 
 def host():
@@ -55,7 +54,7 @@ def main():
         check('calculator: only result reaches host', host()=='0.9')
         check('calculator: toolbar is restored after insertion', E('!document.getElementById("candidateBar").hidden'))
         d.clear_field();tap('#toolCalculator');tap('#calculatorInsertExpression',.5)
-        check('calculator: expression and result reach host', host()=='(0.1+0.2)×3 = 0.9')
+        check('calculator: expression and result reach host', host()=='(0.1 + 0.2) × 3 = 0.9')
         d.clear_field();tap('#toolCalculator');expression('1÷3×3−1')
         check('calculator: fractional chain cancels exactly', E('document.getElementById("calculatorResult").textContent')=='0' and E('document.getElementById("calculatorApprox").hidden'))
         expression('1÷0')

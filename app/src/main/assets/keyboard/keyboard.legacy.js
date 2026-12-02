@@ -435,7 +435,31 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
     }
   }
   __name(calculate, "calculate");
-  return { calculate };
+  function formatExpression(source) {
+    var tokens = String(source || "").replace(/\s/g, "").match(/(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?|[()+−×÷*\/-]|\S/g) || [];
+    var output = "", operand = true;
+    tokens.forEach(function(token) {
+      if (token === "(") {
+        output += token;
+        operand = true;
+      } else if (token === ")") {
+        output = output.replace(/\s+$/, "") + token;
+        operand = false;
+      } else if (/^[+−×÷*\/-]$/.test(token)) {
+        if (operand && /^[+−-]$/.test(token)) output += token;
+        else {
+          output = output.replace(/\s+$/, "") + " " + token + " ";
+          operand = true;
+        }
+      } else {
+        output += token;
+        operand = false;
+      }
+    });
+    return output.trim();
+  }
+  __name(formatExpression, "formatExpression");
+  return { calculate, formatExpression };
 });
 (() => {
   "use strict";
@@ -817,7 +841,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
     });
   }
   __name(translateStaticUi, "translateStaticUi");
-  const KEYBOARD_VERSION = "3.74.3";
+  const KEYBOARD_VERSION = "3.74.4";
   const PAIR_OPEN_SYMBOLS = /* @__PURE__ */ new Set(["(", "\uFF08", "[", "\u3010", "{", "\u300A", "\u300C", "\u300E"]);
   const EXCLUSIVE_VIEWS = {
     settings: { el: "settingsPanel", openClass: "open", close: "closeSettingsPanel", returnField: "settingsReturnLayer" },
@@ -8863,29 +8887,21 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       raf(step);
     }
     bindCalculator() {
-      const keys = ["C", "(", ")", "\xF7", "7", "8", "9", "\xD7", "4", "5", "6", "\u2212", "1", "2", "3", "+", "\xB1", "0", ".", "="];
+      const keys = ["\xF7", "1", "2", "3", "backspace", "\xD7", "4", "5", "6", "C", "\u2212", "7", "8", "9", "(", "+", ".", "0", "00", ")"];
       const grid = document.getElementById("calculatorGrid");
       keys.forEach((key) => {
         const button = document.createElement("button");
-        button.className = "calc-key" + ("C()\xF7\xD7\u2212+\xB1=".includes(key) ? " calc-special" : "") + (key === "=" ? " calc-equals" : "");
-        button.textContent = key === "\xB1" ? t("\u6B63\u8D1F") : key;
+        button.className = "calc-key" + ("C()\xF7\xD7\u2212+".includes(key) || key === "backspace" ? " calc-special" : "");
         button.dataset.calc = key;
-        if (key === "\xB1") {
-          button.classList.add("calc-sign");
-          button.setAttribute("data-i18n", "\u6B63\u8D1F");
-        }
+        if (key === "backspace") {
+          button.id = "calculatorDelete";
+          button.setAttribute("aria-label", t("\u9000\u683C"));
+          button.append(ICONS.backspace.cloneNode(true));
+        } else button.textContent = key;
         button.addEventListener("click", () => this.calculatorKey(key));
         this.bindPressFeedback(button);
         grid.append(button);
       });
-      const erase = document.createElement("button");
-      erase.id = "calculatorDelete";
-      erase.className = "tool calc-delete";
-      erase.setAttribute("aria-label", t("\u9000\u683C"));
-      erase.append(ICONS.backspace.cloneNode(true));
-      erase.addEventListener("click", () => this.calculatorKey("backspace"));
-      this.bindPressFeedback(erase);
-      document.querySelector(".calc-display").append(erase);
       document.getElementById("calculatorClose").addEventListener("click", () => this.closeCalculator());
       for (const [id, expression] of [["calculatorInsert", false], ["calculatorInsertExpression", true]]) {
         const button = document.getElementById(id);
@@ -8927,30 +8943,21 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       let expression = this.calculatorExpr || "";
       if (key === "C") expression = "";
       else if (key === "backspace") expression = expression.slice(0, -1);
-      else if (key === "=") {
-        this.calculatorValue = window.FeelimeCalculator.calculate(expression);
-        this.calculatorDone = !this.calculatorValue.error;
-        this.renderCalculator();
-        return;
-      } else if (key === "\xB1") {
-        expression = expression.startsWith("-(") && expression.endsWith(")") ? expression.slice(2, -1) : "-(" + (expression || "0") + ")";
-      } else {
-        if (this.calculatorDone) expression = /[0-9.(]/.test(key) ? "" : "(" + expression + ")";
-        if (expression.length < 200) expression += key;
-      }
-      this.calculatorDone = false;
+      else if (key !== "=" && expression.length + key.length <= 200) expression += key;
       this.calculatorExpr = expression;
-      this.calculatorValue = null;
+      this.calculatorValue = expression ? window.FeelimeCalculator.calculate(expression) : null;
       this.renderCalculator();
     }
     renderCalculator() {
       const expression = document.getElementById("calculatorExpr");
       if (!expression) return;
-      expression.textContent = this.calculatorExpr || "0";
+      expression.textContent = window.FeelimeCalculator.formatExpression(this.calculatorExpr) || "0";
+      expression.scrollLeft = expression.scrollWidth;
       const value = this.calculatorValue;
       const result = document.getElementById("calculatorResult");
-      result.textContent = value ? value.error ? t(value.error) : value.result : "\u2014";
-      result.classList.toggle("calc-error", !!(value == null ? void 0 : value.error));
+      const incomplete = ["\u7B97\u5F0F\u4E0D\u5B8C\u6574", "\u62EC\u53F7\u672A\u914D\u5BF9"].includes(value == null ? void 0 : value.error);
+      result.textContent = value && !incomplete ? value.error ? t(value.error) : value.result : "\u2014";
+      result.classList.toggle("calc-error", !!(value == null ? void 0 : value.error) && !incomplete);
       document.getElementById("calculatorApprox").hidden = !(value == null ? void 0 : value.approximate);
       for (const id of ["calculatorInsert", "calculatorInsertExpression"]) {
         document.getElementById(id).disabled = !value || !!value.error;
@@ -8959,7 +8966,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
     insertCalculator(withExpression = false) {
       const value = this.calculatorValue;
       if (!value || value.error) return;
-      const text = withExpression ? this.calculatorExpr + (value.approximate ? " \u2248 " : " = ") + value.result : value.result;
+      const text = withExpression ? window.FeelimeCalculator.formatExpression(this.calculatorExpr) + (value.approximate ? " \u2248 " : " = ") + value.result : value.result;
       this.closeCalculator();
       this.call(() => Native.pasteText(text, this.token));
     }

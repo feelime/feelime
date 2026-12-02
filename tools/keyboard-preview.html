@@ -979,7 +979,7 @@ build();
         } else if (act === 'calculator') {
             win.Feelime.toolbarAdd('calculator', 'right');
             win.document.getElementById('toolCalculator').click();
-            for (const key of '(0.1+0.2)×3=') win.document.querySelector('[data-calc="' + key + '"]').click();
+            for (const key of '(0.1+0.2)×3') win.document.querySelector('[data-calc="' + key + '"]').click();
         } else if (act === 'candidates' || act === 'expanded') {
             document.getElementById('actCompose').click();
             if (act === 'expanded') setTimeout(() => win.document.getElementById('composeExpand').click(), 200);

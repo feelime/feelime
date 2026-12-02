@@ -12513,7 +12513,7 @@ test('calculator opens from the optional toolbar tool and inserts either output 
     w.$('toolCalculator').click();
     assert(!w.$('calculatorInsert').hidden && !w.$('calculatorInsertExpression').hidden,'both insertion choices are always present');
     w.$('calculatorInsertExpression').click();
-    equal(w.native.of('pasteText').slice(-1)[0].args[0],'(0.1+0.2)×3 = 0.9','expression plus result goes to host');
+    equal(w.native.of('pasteText').slice(-1)[0].args[0],verAtLeast(KEYBOARD_VERSION,'3.74.4') ? '(0.1 + 0.2) × 3 = 0.9' : '(0.1+0.2)×3 = 0.9','expression plus result goes to host');
     kb.toggleCalculator();kb.calculatorKey('C');for (const key of '1÷3=')kb.calculatorKey(key);
     equal(w.$('calculatorResult').textContent,'0.333333333333333','bounded division digits');
     assert(!w.$('calculatorApprox').hidden,'rounded result marked approximate');
@@ -12532,6 +12532,20 @@ test('long notices extend by line count but never beyond 50 percent', {since:'3.
         assert(toast.classList.contains('open'),'notice remains until adjusted deadline');
         w.clock.advance(2);assert(!toast.classList.contains('open'),'notice expires at capped deadline');
     }
+});
+
+test('calculator live grid evaluates without equals and formats operators for display and insertion', {since:'3.74.4'}, () => {
+    const w=touchWorld(),kb=w.context.testKeyboard;kb.toggleCalculator();
+    const keys=[...w.document.querySelectorAll('.calc-key')];
+    equal(keys.length,20,'five by four keys');equal(keys[4].dataset.calc,'backspace','top-right is backspace');
+    assert(!keys.some(k=>k.dataset.calc==='=' || k.dataset.calc==='±'),'no equals or sign key');
+    for(const key of '(1+2)×3')kb.calculatorKey(key);
+    equal(w.$('calculatorResult').textContent,'9','result appears before equals');
+    equal(w.$('calculatorExpr').textContent,'(1 + 2) × 3','binary operators spaced; parentheses tight');
+    kb.calculatorKey('backspace');assert(w.$('calculatorInsert').disabled,'unfinished expression cannot insert');
+    kb.calculatorKey('4');equal(w.$('calculatorResult').textContent,'12','backspace and retyping update live');
+    w.$('calculatorInsertExpression').click();
+    equal(w.native.of('pasteText').slice(-1)[0].args[0],'(1 + 2) × 4 = 12','formatted expression reaches host');
 });
 
 console.log(`\n== mock-bridge suite: ${passed} passed, ${failed} failed` +

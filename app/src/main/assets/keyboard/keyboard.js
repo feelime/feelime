@@ -92,7 +92,20 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
             return { error: message.indexOf('[DecimalError]') === 0 ? '计算结果超出范围' : message };
         }
     }
-    return { calculate: calculate };
+    function formatExpression(source) {
+        var tokens = String(source || '').replace(/\s/g, '').match(/(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?|[()+−×÷*\/-]|\S/g) || [];
+        var output = '', operand = true;
+        tokens.forEach(function (token) {
+            if (token === '(') { output += token; operand = true; }
+            else if (token === ')') { output = output.replace(/\s+$/, '') + token; operand = false; }
+            else if (/^[+−×÷*\/-]$/.test(token)) {
+                if (operand && /^[+−-]$/.test(token)) output += token;
+                else { output = output.replace(/\s+$/, '') + ' ' + token + ' '; operand = true; }
+            } else { output += token; operand = false; }
+        });
+        return output.trim();
+    }
+    return { calculate: calculate, formatExpression: formatExpression };
 }));
 
 /* END CALCULATOR RUNTIME */
@@ -487,7 +500,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
         });
     }
 
-    const KEYBOARD_VERSION = '3.74.3';
+    const KEYBOARD_VERSION = '3.74.4';
     const PAIR_OPEN_SYMBOLS = new Set(['(', '（', '[', '【', '{', '《', '「', '『']);
     // #39-12 收口：整屏级互斥视图注册表（单一事实源）。统计浮层、
     // 定制面板两轮同款叠层事故的根因是互关调用散装在各个 toggle 里，
@@ -10026,21 +10039,19 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
         }
 
         bindCalculator() {
-            const keys = ['C', '(', ')', '÷', '7', '8', '9', '×', '4', '5', '6', '−', '1', '2', '3', '+', '±', '0', '.', '='];
+            const keys = ['÷', '1', '2', '3', 'backspace', '×', '4', '5', '6', 'C', '−', '7', '8', '9', '(', '+', '.', '0', '00', ')'];
             const grid = document.getElementById('calculatorGrid');
             keys.forEach(key => {
                 const button = document.createElement('button');
-                button.className = 'calc-key' + ('C()÷×−+±='.includes(key) ? ' calc-special' : '') + (key === '=' ? ' calc-equals' : '');
-                button.textContent = key === '±' ? t('正负') : key; button.dataset.calc = key;
-                if (key === '±') { button.classList.add('calc-sign'); button.setAttribute('data-i18n', '正负'); }
+                button.className = 'calc-key' + ('C()÷×−+'.includes(key) || key === 'backspace' ? ' calc-special' : '');
+                button.dataset.calc = key;
+                if (key === 'backspace') {
+                    button.id = 'calculatorDelete'; button.setAttribute('aria-label', t('退格'));
+                    button.append(ICONS.backspace.cloneNode(true));
+                } else button.textContent = key;
                 button.addEventListener('click', () => this.calculatorKey(key));
                 this.bindPressFeedback(button); grid.append(button);
             });
-            // Delete stays in the display, beside the expression.
-            const erase = document.createElement('button'); erase.id = 'calculatorDelete'; erase.className = 'tool calc-delete';
-            erase.setAttribute('aria-label', t('退格')); erase.append(ICONS.backspace.cloneNode(true));
-            erase.addEventListener('click', () => this.calculatorKey('backspace')); this.bindPressFeedback(erase);
-            document.querySelector('.calc-display').append(erase);
             document.getElementById('calculatorClose').addEventListener('click', () => this.closeCalculator());
             for (const [id, expression] of [['calculatorInsert', false], ['calculatorInsertExpression', true]]) {
                 const button = document.getElementById(id);
@@ -10077,27 +10088,22 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             let expression = this.calculatorExpr || '';
             if (key === 'C') expression = '';
             else if (key === 'backspace') expression = expression.slice(0, -1);
-            else if (key === '=') {
-                this.calculatorValue = window.FeelimeCalculator.calculate(expression);
-                this.calculatorDone = !this.calculatorValue.error; this.renderCalculator(); return;
-            } else if (key === '±') {
-                expression = expression.startsWith('-(') && expression.endsWith(')') ? expression.slice(2, -1) : '-(' + (expression || '0') + ')';
-            } else {
-                if (this.calculatorDone) expression = /[0-9.(]/.test(key) ? '' : '(' + expression + ')';
-                if (expression.length < 200) expression += key;
-            }
-            this.calculatorDone = false; this.calculatorExpr = expression; this.calculatorValue = null;
+            else if (key !== '=' && expression.length + key.length <= 200) expression += key;
+            this.calculatorExpr = expression;
+            this.calculatorValue = expression ? window.FeelimeCalculator.calculate(expression) : null;
             this.renderCalculator();
         }
 
         renderCalculator() {
             const expression = document.getElementById('calculatorExpr');
             if (!expression) return;
-            expression.textContent = this.calculatorExpr || '0';
+            expression.textContent = window.FeelimeCalculator.formatExpression(this.calculatorExpr) || '0';
+            expression.scrollLeft = expression.scrollWidth;
             const value = this.calculatorValue;
             const result = document.getElementById('calculatorResult');
-            result.textContent = value ? value.error ? t(value.error) : value.result : '—';
-            result.classList.toggle('calc-error', !!value?.error);
+            const incomplete = ['算式不完整', '括号未配对'].includes(value?.error);
+            result.textContent = value && !incomplete ? value.error ? t(value.error) : value.result : '—';
+            result.classList.toggle('calc-error', !!value?.error && !incomplete);
             document.getElementById('calculatorApprox').hidden = !value?.approximate;
             for (const id of ['calculatorInsert', 'calculatorInsertExpression']) {
                 document.getElementById(id).disabled = !value || !!value.error;
@@ -10107,7 +10113,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
         insertCalculator(withExpression = false) {
             const value = this.calculatorValue;
             if (!value || value.error) return;
-            const text = withExpression ? this.calculatorExpr + (value.approximate ? ' ≈ ' : ' = ') + value.result : value.result;
+            const text = withExpression ? window.FeelimeCalculator.formatExpression(this.calculatorExpr) + (value.approximate ? ' ≈ ' : ' = ') + value.result : value.result;
             this.closeCalculator();
             this.call(() => Native.pasteText(text, this.token));
         }

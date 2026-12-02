@@ -3467,48 +3467,37 @@ body.landscape #phraseCard[data-editor="clipboard"] .pc-actions { flex-direction
 
 .panel-edit.active-touch, button.panel-remove.active-touch, #panelUndoDelete.active-touch { background: var(--pressed); }
 
-/* Calculator uses the existing keyboard surfaces and the complete key area. */
+/* Calculator shares the keyboard content box and its bottom/side safe padding. */
 #calculatorLayer { position: relative; flex: 1; min-height: 0; z-index: 15; display: flex; flex-direction: column;
-    padding: 5px; gap: 4px; background: var(--bg); }
-.calc-head { display: flex; align-items: center; gap: 8px; min-height: 30px; font-size: 14px; }
-.calc-display { position: relative; background: var(--panel); border-radius: var(--radius-card); padding: 4px 10px; }
-.calc-expression { font-size: 15px; line-height: 22px; min-height: 22px; white-space: nowrap; overflow-x: auto; margin-right: 32px; }
-.calc-delete { position: absolute; top: 0; right: 4px; }
-.calc-delete svg { width: 17px; height: 17px; }
-.calc-result-row { display: flex; gap: 6px; align-items: center; min-height: 30px; }
-#calculatorResult { font-size: 21px; overflow-x: auto; white-space: nowrap; min-width: 0; }
+    margin-top: calc(-1 * var(--preedit-band, 18px)); padding: 4px 0 0; gap: 4px; background: var(--bg); }
+#calculatorLayer[hidden] { display: none; }
+.calc-display { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.calc-input-row { display: flex; align-items: center; min-height: 32px; gap: 6px; }
+.calc-back { display: flex; align-items: center; justify-content: center; flex: none; width: 32px; height: 32px;
+    padding: 4px; border: 0; border-radius: var(--radius-key); background: var(--special); color: var(--text); }
+.calc-expression { flex: 1; min-width: 0; min-height: 24px; padding: 3px 8px; border-radius: var(--radius-key);
+    background: var(--panel); color: var(--text); font-size: 16px; line-height: 24px; white-space: nowrap; overflow-x: auto; }
+.calc-result-row { display: flex; gap: 6px; align-items: center; min-height: 44px; padding: 0 8px;
+    background: var(--panel); border-radius: var(--radius-key); }
+#calculatorResult { font-size: 23px; min-width: 0; overflow-x: auto; white-space: nowrap; }
 #calculatorApprox { color: var(--muted); }
 #calculatorResult.calc-error { font-size: 13px; color: var(--danger); }
-.calc-insert { margin-left: 0; border: 0; border-radius: var(--radius-key); padding: 5px 14px; background: var(--accent-strong); color: var(--accent-ink); flex: none; }
-.calc-insert:disabled { background: var(--special); color: var(--muted); }
-.calc-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: repeat(5, minmax(0, 1fr)); gap: 4px; flex: 1; min-height: 0; }
-.calc-key { border: 0; border-radius: var(--radius-key); background: var(--key); color: var(--text); font-size: 20px; padding: 0; min-height: 0; }
-.calc-special { background: var(--special); }
-.calc-equals { background: var(--accent-strong); color: var(--accent-ink); }
-.calc-key.active-touch, .calc-insert.active-touch { background: var(--pressed); color: var(--text); }
-body.landscape .calc-head { min-height: 24px; }
-body.landscape .calc-expression { line-height: 18px; min-height: 18px; font-size: 13px; }
-body.landscape .calc-result-row { min-height: 24px; }
-body.landscape #calculatorResult { font-size: 17px; }
-body.landscape .calc-key { font-size: 17px; }
-
-#calculatorLayer[hidden] { display: none; }
-body.landscape #calculatorLayer { display: grid; grid-template-columns: 1fr 2fr; grid-template-rows: 28px minmax(0, 1fr); gap: 4px 8px; }
-body.landscape #calculatorLayer[hidden] { display: none; }
-body.landscape .calc-head { grid-column: 1 / 3; }
-body.landscape .calc-display { display: flex; flex-direction: column; grid-column: 1; grid-row: 2; min-width: 0; }
-body.landscape .calc-grid { grid-column: 2; grid-row: 2; }
-body.landscape .calc-result-row { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto 1fr; align-items: start; flex: 1; }
-body.landscape #calculatorResult { grid-column: 2; font-size: 21px; }
-body.landscape .calc-actions { grid-column: 1 / 3; align-self: end; justify-content: flex-end; flex-wrap: wrap; width: 100%; margin: 0; }
-
-.calc-head .tool, .calc-delete { border: 0; background: var(--pill); color: var(--text); border-radius: 50%; width: 28px; height: 28px; padding: 5px; display: flex; align-items: center; justify-content: center; flex: none; font-size: 18px; }
-.calc-head .tool.active-touch, .calc-delete.active-touch { background: var(--pressed); }
-
-.calc-key.calc-sign { font-size: 14px; }
-.calc-insert { font-size: 12px; }
-
-#calculatorClose { margin-left: auto; }
 .calc-actions { display: flex; align-items: center; gap: 5px; margin-left: auto; flex: none; }
 .calc-action-label { color: var(--muted); font-size: 12px; }
-.calc-insert { padding: 5px 9px; }
+.calc-insert { flex: none; height: 40px; padding: 0 11px; border: 0; border-radius: var(--radius-key);
+    background: var(--accent-strong); color: var(--accent-ink); font-size: 13px; }
+.calc-insert:disabled { background: var(--special); color: var(--muted); }
+.calc-grid { display: grid; grid-template-columns: minmax(0, .8fr) repeat(3, minmax(0, 1fr)) minmax(0, .8fr);
+    grid-template-rows: repeat(4, minmax(0, 1fr)); gap: 4px; flex: 1; min-height: 0; }
+.calc-key { display: flex; align-items: center; justify-content: center; border: 0; border-radius: var(--radius-key);
+    background: var(--key); color: var(--text); font-size: 25px; padding: 0; min-height: 0; }
+.calc-special { background: var(--special); font-size: 22px; }
+#calculatorDelete svg { width: 23px; height: 23px; }
+.calc-key.active-touch, .calc-insert.active-touch, .calc-back.active-touch { background: var(--pressed); color: var(--text); }
+body.landscape #calculatorLayer { margin-top: -4px; }
+body.landscape .calc-display { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+body.landscape .calc-input-row { min-height: 42px; }
+body.landscape .calc-result-row { min-height: 42px; }
+body.landscape .calc-expression { font-size: 15px; }
+body.landscape #calculatorResult { font-size: 21px; }
+body.landscape .calc-key { font-size: 22px; }

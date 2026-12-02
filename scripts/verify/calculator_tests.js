@@ -8,7 +8,8 @@ const source=fs.readFileSync(path.join(root,'keyboard.js'),'utf8');
 const runtime=source.slice(0,source.indexOf('/* END CALCULATOR RUNTIME */'));
 const context=vm.createContext({eval:()=>{throw Error('eval forbidden');},Function:()=>{throw Error('Function forbidden');}});
 vm.runInContext(runtime,context);
-const {calculate}=context.FeelimeCalculator;
+const {calculate,formatExpression}=context.FeelimeCalculator;
+for (const [input,formatted] of [['(1+2)×3','(1 + 2) × 3'],['-2+3','-2 + 3'],['2*-3','2 * -3'],['-(1+2)','-(1 + 2)'],['1e-20+2e-20','1e-20 + 2e-20']]) assert.strictEqual(formatExpression(input),formatted);
 const cases = [
     ['0.1+0.2','0.3'], ['0.1+0.2-0.3','0'], ['0.1*0.2','0.02'],
     ['1.2/0.1','12'], ['(0.1+0.2)*3','0.9'], ['2(3+4)','14'],
