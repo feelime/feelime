@@ -31,13 +31,13 @@ MODE_LABELS = {
     "Français": ("FR",),
 }
 MODE_TITLES = {
-    "英文 Direct": ("英文 Direct", "English"),
+    "英文 Direct": ("英文 Direct", "English Direct", "English"),
     "全拼 Pinyin": ("全拼 Pinyin", "Pinyin"),
     "双拼": ("双拼", "Double Pinyin"),
-    "九宫格 T9": ("九宫格 T9", "T9"),
+    "九宫格 T9": ("九宫格 T9", "Nine-key T9", "T9"),
     "Français": ("Français",),
     "Русский": ("Русский", "Russian"),
-    "日本語 Romaji": ("日本語 Romaji", "Japanese"),
+    "日本語 Romaji": ("日本語 Romaji", "Japanese Romaji", "Japanese"),
 }
 QUICK_PAIR_KEY = "feelime_quick_pair"
 DEFAULT_QUICK_PAIR = ("pinyin", "direct")

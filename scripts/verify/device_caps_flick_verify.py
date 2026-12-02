@@ -12,6 +12,7 @@ import sys
 import time
 
 import device_verify as d
+from fv_common import MODE_TITLES
 from PIL import Image
 
 OUT = os.environ.get('FEELIME_B10_OUT', '/tmp/feelime-b10')
@@ -271,9 +272,10 @@ def main():
     # 手写分支后：opt_in_menu_modes 勾了 8 个非手写键盘，注入 6 个拖拽序
     # 后补 t9+stroke 共 8 项（旧口径 7 = 手写进 MODES 之前）。
     record("menu follows the saved drag order",
-           menu_titles[:2] in (['日本語 Romaji', '全拼 Pinyin'], ['Japanese', 'Pinyin'])
-           and len(menu_titles) == 8
-           and menu_titles[-1] in ('九宫格 T9', 'T9', 'Stroke', '笔画 Stroke'),
+           len(menu_titles) == 8
+           and menu_titles[0] in MODE_TITLES["日本語 Romaji"]
+           and menu_titles[1] in MODE_TITLES["全拼 Pinyin"]
+           and menu_titles[-1] in (*MODE_TITLES["九宫格 T9"], "Stroke", "笔画 Stroke"),
            f"menu={menu_titles}")
 
     # ---- #13 symbol layer redesign ----
