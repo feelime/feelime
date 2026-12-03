@@ -236,6 +236,7 @@ window.PreviewBridge = {
   },
   setCustomEnabled(on, ...args) { log('setCustomEnabled', [on, ...args]); state.custom.enabled = on; pushState(); },
   saveCustom(json, enabled, ...args) { log('saveCustom', [json, enabled, ...args]); state.custom = { ...state.custom, json, enabled }; },
+  getSymbolCategories() { return JSON.stringify(state.custom.symbolCategories || []); },
   saveSymbolCategories(json) {
     log('saveSymbolCategories', [json]);
     state.custom.symbolCategories = JSON.parse(json);

@@ -10517,8 +10517,7 @@ const BUILT_IN_SYMBOL_TABS = [
   "greek"
 ];
 function configuredSymbolTabs() {
-  var _a;
-  const rows = ((_a = lastState == null ? void 0 : lastState.custom) == null ? void 0 : _a.symbolCategories) || [];
+  const rows = agentParseJson(call("getSymbolCategories")) || [];
   const builtIn = new Set(BUILT_IN_SYMBOL_TABS);
   const ordered = rows.filter((row) => builtIn.delete(row.id) || row.name);
   return [...ordered, ...[...builtIn].map((id) => ({ id }))];
@@ -10529,7 +10528,6 @@ function saveSymbolTabs(rows) {
     setNote("ckCategoryNote", t("ck.category.failed"));
     return false;
   }
-  lastState.custom.symbolCategories = rows;
   renderSymbolCategorySettings();
   setNote("ckCategoryNote", t("ck.category.saved"));
   return true;

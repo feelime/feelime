@@ -1154,8 +1154,7 @@ class SettingsBridge(
             .put("custom", JSONObject()
                 .put("enabled", customKeysStore.enabled())
                 .put("summary", customKeysStore.summary(context))
-                .put("json", customKeysStore.json())
-                .put("symbolCategories", customKeysStore.symbolCategories()))
+                .put("json", customKeysStore.json()))
             // 键盘选择/快捷切换对（快捷设置 tile 直达设置页管理）：值是
             // 键盘 localStorage 的 JSON 字符串（["pinyin",...]），空串=未设
             // 置（键盘用默认菜单）。
@@ -4238,12 +4237,15 @@ class SettingsBridge(
     }
 
     @JavascriptInterface
+    fun getSymbolCategories(token: String): String =
+        if (tokenOk(token)) customKeysStore.symbolCategories().toString() else "[]"
+
+    @JavascriptInterface
     fun saveSymbolCategories(json: String, token: String): Boolean {
         var saved = false
         guarded(token) {
             saved = customKeysStore.saveSymbolCategories(json)
             if (saved) {
-                pushState()
                 context.sendBroadcast(Intent(ACTION_KEYBOARD_PREFS_CHANGED).setPackage(context.packageName))
             }
         }
