@@ -516,7 +516,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
         });
     }
 
-    const KEYBOARD_VERSION = '3.76.10';
+    const KEYBOARD_VERSION = '3.76.11';
     const PAIR_OPEN_SYMBOLS = new Set(['(', '（', '[', '【', '{', '《', '「', '『']);
     // #39-12 收口：整屏级互斥视图注册表（单一事实源）。统计浮层、
     // 定制面板两轮同款叠层事故的根因是互关调用散装在各个 toggle 里，
@@ -1706,6 +1706,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             // 手势结束（AVD 实测定罪），不乐观渲染就完全没有跟手感。
             this.localCaret = null;
             this.symbolCat = 'common';
+            this.symbolCategoryPreferences = [];
             // 中/En table pins per category (常用/引号): a second tap on
             // the active tab pins 'zh'/'en'; a mode switch clears the
             // map (design §2.4).
@@ -6603,7 +6604,10 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             // The slot's main glyph is ，(what a tap commits
             // via the punctuator) and the alt previews the flick-up 。.
             const punct = document.querySelector('[data-key="."] .kb-alt');
-            if (punct) punct.textContent = chinese ? '。' : (this.altCandidates('.')[0] || '');
+            if (punct) {
+                const custom = this.langKeysTable()?.['.'];
+                punct.textContent = custom?.alt ?? (chinese ? '。' : (this.altCandidates('.')[0] || ''));
+            }
             const punctMain = document.querySelector('[data-key="."] .kb-main');
             if (punctMain) punctMain.textContent = chinese ? '，' : '.';
             // Chinese punctuation uses centered shapes (design §1.1).
@@ -6728,7 +6732,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
         }
 
         showSymbols() {
-            this.symbolCat = 'common';
+            this.symbolCat = '';
             this.renderSymbolCats();
             this.renderSymbols();
             this.showKeyLayer('symbols');
@@ -6967,17 +6971,33 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             localStorage.setItem('feelime_emoji_recent', JSON.stringify(values));
         }
 
+        visibleSymbolCategories() {
+            const available = new Map(SYMBOL_CATEGORIES
+                .filter(category => category.id !== 'custom' || this.hasCustomRows())
+                .map(category => [category.id, category]));
+            const visible = [];
+            for (const preference of this.symbolCategoryPreferences) {
+                const builtIn = available.get(preference.id);
+                available.delete(preference.id);
+                if (preference.hidden) continue;
+                if (builtIn) visible.push(builtIn);
+                else if (preference.name && Array.isArray(preference.values)) {
+                    visible.push({ id: preference.id, label: preference.name, user: true });
+                }
+            }
+            visible.push(...available.values());
+            return visible.length ? visible : [SYMBOL_CATEGORIES[0]];
+        }
+
         renderSymbolCats() {
             const strip = document.getElementById('symCats');
             strip.replaceChildren();
-            SYMBOL_CATEGORIES.forEach(category => {
-                // The custom tab only exists once the user saved a table
-                // with at least one key (#65: `[]`/`[[],[],[]]` are legal
-                // but empty — see hasCustomRows).
-                if (category.id === 'custom' && !this.hasCustomRows()) return;
+            const visible = this.visibleSymbolCategories();
+            if (!visible.some(category => category.id === this.symbolCat)) this.symbolCat = visible[0].id;
+            visible.forEach(category => {
                 const button = document.createElement('button');
                 button.className = 'sym-cat' + (category.id === this.symbolCat ? ' active' : '');
-                button.textContent = t(category.label);
+                button.textContent = category.user ? category.label : t(category.label);
                 button.dataset.symCat = category.id;
                 // Paired-table tabs (常用/引号) borrow the mode toggle's
                 // dual-label grammar: a small 中/En badge names the table.
@@ -7154,11 +7174,12 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
         }
 
         /** 输入法 mode → 语言键盘定制 layout id（与设置页四级页一致；
-         *  不在集合内（T9/笔画/手写/音形等）返回 null=不开放）。 */
+         *  笔画、手写等不适用此定制表，返回 null）。 */
         langKeyLayoutId() {
             switch (this.mode) {
                 case 'pinyin': return 'pinyin';
                 case 'double-pinyin': return 'dp';
+                case 'flypy': return 'flypy';
                 case 'direct': return 'english';
                 case 'french': return 'french';
                 case 'russian': return 'russian';
@@ -7441,7 +7462,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             if (typeof data !== 'object' || Array.isArray(data)) {
                 return { ok: false, error: t("langKeys 必须是对象") };
             }
-            const LAYOUTS_OK = ['pinyin', 'dp', 'english', 'french', 'russian', 't9'];
+            const LAYOUTS_OK = ['pinyin', 'dp', 'flypy', 'english', 'french', 'russian', 't9'];
             const out = {};
             let any = false;
             for (const lay of Object.keys(data)) {
@@ -7897,8 +7918,9 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                     }
                 }
             } else {
-                const category = SYMBOL_CATEGORIES.find(c => c.id === this.symbolCat) || SYMBOL_CATEGORIES[0];
-                values = category.rows.flat();
+                const user = this.symbolCategoryPreferences.find(c => c.id === this.symbolCat);
+                const builtIn = SYMBOL_CATEGORIES.find(c => c.id === this.symbolCat);
+                values = user?.values || builtIn?.rows?.flat() || [];
             }
             const rows = [];
             for (let i = 0; i < values.length; i += 10) rows.push(values.slice(i, i + 10));
@@ -14345,6 +14367,14 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             }
             this.renderCalculator();
             if (typeof payload.inkPinyin === 'boolean') this.inkPinyin = payload.inkPinyin;
+            if (Array.isArray(payload.symbolCategories)
+                && JSON.stringify(payload.symbolCategories) !== JSON.stringify(this.symbolCategoryPreferences)) {
+                this.symbolCategoryPreferences = payload.symbolCategories;
+                if (!document.getElementById('symbolLayer').hidden) {
+                    this.renderSymbolCats();
+                    this.renderSymbols();
+                }
+            }
             if (typeof payload.clipboardSuggestion === 'boolean') {
                 this.clipboardSuggestion = payload.clipboardSuggestion;
                 if (!this.clipboardSuggestion) this.dismissClipboardSuggestion();

@@ -609,6 +609,12 @@ function pushHello() {
         'key-event-v1', 'keyboard-height-reset-v1', 'keyboard-update-status-v1', 'text-input-v1', 'voice-session-v1', 'voice-cancel-v1'];
     win.Feelime.onBridgeHello({
         ...previewPrefs,
+        symbolCategories: new URLSearchParams(location.search).get('act') === 'symbol-categories'
+            ? [
+                { id: 'user-letters', name: '字母', values: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('') },
+                { id: 'user-scripts', name: '序号', values: ['¹', '²', '³', '₁', '₂', '₃'] },
+                { id: 'money', hidden: true },
+            ] : [],
         clipboardPasteLimit: 100000,
         panelSmallIcons: new URLSearchParams(window.location.search).get('panelSmallIcons') === 'on',
         panelSeparators: new URLSearchParams(window.location.search).get('panelSeparators') !== 'off',
@@ -1030,7 +1036,7 @@ build();
         } else if (act === 'candidates' || act === 'expanded') {
             document.getElementById('actCompose').click();
             if (act === 'expanded') setTimeout(() => win.document.getElementById('composeExpand').click(), 200);
-        } else if (act === 'common') {
+        } else if (act === 'common' || act === 'symbol-categories') {
             const el = win.document.querySelector('[data-role="symbols"]');
             if (el) {
                 const r = el.getBoundingClientRect();

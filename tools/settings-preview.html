@@ -73,11 +73,12 @@ const logBody = document.getElementById('logBody');
 const calls = [];
 const token = 'preview-settings-token';
 const THEMES = ['dark', 'light'];
-let theme = 'dark';
-let locale = 'zh';
 const previewParams = new URLSearchParams(location.search);
+let theme = previewParams.get('theme') === 'light' ? 'light' : 'dark';
+let locale = previewParams.get('locale') === 'en' ? 'en' : 'zh';
 let currentPage = previewParams.get('page') || 'home';
-const demoDisclosure = previewParams.get('act') === 'agent-disclosure';
+const previewAction = previewParams.get('act');
+const demoDisclosure = previewAction === 'agent-disclosure';
 const modelBase = previewParams.get('transport') === 'http'
   ? 'http://model.example.com/v1' : 'https://model.example.com/v1';
 const demoDraft = {
@@ -180,7 +181,7 @@ window.PreviewBridge = {
       id: 'example', name: 'Example Models', protocol: 'openai',
       baseUrl: modelBase, endpoint: modelBase + '/chat/completions',
       model: 'demo', hasKey: true, credentialState: 'usable',
-    }) : '';
+    }) : JSON.stringify({ providers: [] });
   },
   listKeyboardDrafts() { return JSON.stringify(demoDisclosure ? [demoDraft] : []); },
   openKeyboardDraftById() { return demoDisclosure ? JSON.stringify({ draft: demoDraft }) : ''; },
@@ -235,6 +236,11 @@ window.PreviewBridge = {
   },
   setCustomEnabled(on, ...args) { log('setCustomEnabled', [on, ...args]); state.custom.enabled = on; pushState(); },
   saveCustom(json, enabled, ...args) { log('saveCustom', [json, enabled, ...args]); state.custom = { ...state.custom, json, enabled }; },
+  saveSymbolCategories(json) {
+    log('saveSymbolCategories', [json]);
+    state.custom.symbolCategories = JSON.parse(json);
+    return true;
+  },
   checkUpdate(...args) { log('checkUpdate', args); notify({ type: 'updateError', code: 'TIMEOUT' }); },
   installZip(...args) { log('installZip', args); },
   restoreBuiltInKeyboard(...args) { log('restoreBuiltInKeyboard', args); },
@@ -314,6 +320,20 @@ async function load() {
           win.document.querySelector('#kbAgentDraftList .agent-draft-main').click();
           win.document.getElementById('kbAgentInput').value = '把三个键放在一行';
           win.document.getElementById('kbAgentSend').click();
+        }
+        if (previewAction === 'agent-guide') {
+          win.document.getElementById('kbAgentOpen').click();
+          win.document.getElementById('kbAgentGuide').open = true;
+        }
+        if (previewAction === 'shape-customization') {
+          showPage('customkeys');
+          win.document.querySelector('[data-cklang="flypy"]').click();
+        }
+        if (previewAction === 'symbol-category-edit') {
+          showPage('ckcategories');
+          win.document.getElementById('ckCategoryAdd').click();
+          win.document.getElementById('ckCategoryName').value = '字母';
+          win.document.getElementById('ckCategoryValues').value = 'A B C D E F G H I J K L M N O P Q R S T U V W X Y Z';
         }
         const focus = previewParams.get('focus');
         if (focus) frame.contentWindow.FeelimeSettings.focusSetting(focus);

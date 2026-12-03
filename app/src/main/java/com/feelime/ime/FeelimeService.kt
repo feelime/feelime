@@ -3277,6 +3277,7 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
             .put("preeditScrub", com.feelime.ime.readPreeditScrub(this))
             .put("bottomSymSplit", com.feelime.ime.readBottomSymSplit(this))
             .apply { InputExperiencePrefs.writeState(this, this@FeelimeService) }
+            .put("symbolCategories", CustomKeysStore(this).symbolCategories())
             .put("bubbleLinger", readBubbleLinger(this))
             .put("toastMs", readToastMs(this))
             // #39 横屏三级页三项 + 挖孔安全区实测值（css px，竖屏恒 0）。

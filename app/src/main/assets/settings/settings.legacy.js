@@ -121,6 +121,39 @@ const LANG_KB = {
     }
   },
   dp: { title: "ck.lang.dp", rows: ["qwertyuiop", "asdfghjkl", "zxcvbnm"], leftKey: "sep", share: "pinyin" },
+  flypy: {
+    title: "ck.lang.flypy",
+    rows: ["qwertyuiop", "asdfghjkl", "zxcvbnm"],
+    leftKey: "shift",
+    alts: {
+      q: "1",
+      w: "2",
+      e: "3",
+      r: "4",
+      t: "5",
+      y: "6",
+      u: "7",
+      i: "8",
+      o: "9",
+      p: "0",
+      a: "-",
+      s: "/",
+      d: "\uFF1A",
+      f: "\uFF1B",
+      g: "\uFF08",
+      h: "\uFF09",
+      j: "\uFF5E",
+      k: "\u201C",
+      l: "\u201D",
+      z: "@",
+      x: ".",
+      c: "#",
+      v: "\u3001",
+      b: "\uFF1F",
+      n: "\uFF01",
+      m: "\u2026"
+    }
+  },
   english: { title: "ck.lang.english", rows: ["qwertyuiop", "asdfghjkl", "zxcvbnm"], leftKey: "shift", share: "pinyin" },
   french: {
     title: "ck.lang.french",
@@ -428,6 +461,22 @@ const I18N = {
     "input.keyboards.restoredCount": "\u5DF2\u6062\u590D {count} \u4E2A\u968F\u5305\u952E\u76D8",
     "input.keyboards.restoredNone": "\u6CA1\u6709\u9700\u8981\u6062\u590D\u7684\u968F\u5305\u952E\u76D8",
     "input.agent.title": "AI \u5B9A\u5236\u952E\u76D8",
+    "input.agent.guideTitle": "\u65B0\u624B\u6559\u7A0B",
+    "input.agent.guideAccount": "\u51C6\u5907 DeepSeek API Key",
+    "input.agent.guidePlatform": "\u6253\u5F00 DeepSeek \u5F00\u653E\u5E73\u53F0",
+    "input.agent.guideTopUp": "\u6CE8\u518C\u5E76\u767B\u5F55\u3002\u4F59\u989D\u4E0D\u8DB3\u65F6\uFF0C\u53EF\u4EE5\u5148\u5145\u503C 10 \u5143\u8BD5\u7528\uFF0C\u4EE5\u5E73\u53F0\u663E\u793A\u7684\u91D1\u989D\u4E3A\u51C6\u3002\u5728\u300CAPI Keys\u300D\u521B\u5EFA\u5E76\u590D\u5236\u5BC6\u94A5\u3002",
+    "input.agent.guideProvider": "\u914D\u7F6E\u6A21\u578B\u670D\u52A1",
+    "input.agent.guideProviderText": "\u5728\u6A21\u578B\u670D\u52A1\u4E2D\u9009\u300C\u65B0\u5EFA\u670D\u52A1\u5546\u300D\uFF0C\u4ECE\u9884\u8BBE\u4E2D\u9009 DeepSeek\uFF0C\u7C98\u8D34 API Key\uFF0C\u9009 deepseek-flash\u3002\u70B9\u300C\u6D4B\u8BD5\u8FDE\u63A5\u300D\uFF0C\u6210\u529F\u540E\u4FDD\u5B58\u3002",
+    "input.agent.guideOpenProvider": "\u53BB\u914D\u7F6E\u6A21\u578B\u670D\u52A1",
+    "input.agent.guideCreate": "\u521B\u5EFA 18 \u952E\u53CC\u62FC",
+    "input.agent.guideDraftName": "18 \u952E\u53CC\u62FC",
+    "input.agent.guideCreateText": "\u7528\u300C\u53CC\u62FC \u2192 14 \u952E\u300D\u4F5C\u4E3A\u8D77\u70B9\u3002\u5728\u5BF9\u8BDD\u91CC\u9009 DeepSeek \u7684 deepseek-flash\uFF0C\u518D\u6309\u4E0B\u9762\u7684\u793A\u4F8B\u5206\u4E24\u8F6E\u804A\u300218 \u952E\u53EA\u6570\u4E09\u6392\u5B57\u6BCD\u952E\u3002",
+    "input.agent.guideOpenTemplate": "\u6253\u5F00\u53CC\u62FC\u6A21\u677F",
+    "input.agent.guidePromptOne": "\u8BF7\u628A\u5F53\u524D\u8349\u7A3F\u6539\u6210\u81EA\u7136\u7801\u53CC\u62FC\uFF0C\u4E09\u6392\u5B57\u6BCD\u952E\u4E00\u5171 18 \u4E2A\u3002\u4ECE\u5DE6\u5230\u53F3\uFF1AQW E R TY U I OP / AS D F GH J KL / ZX C V BN M\u3002\u540C\u4E00\u7EC4\u7684\u5B57\u6BCD\u653E\u5728\u4E00\u952E\uFF0C\u70B9\u6309\u7EC4\u952E\u8D70\u53CC\u62FC\u51FA\u5019\u9009\u3002\u4FDD\u7559\u5E95\u884C\u548C\u9000\u683C\u952E\u7684\u539F\u52A8\u4F5C\u3002",
+    "input.agent.guideReply": "\u793A\u4F8B\u56DE\u590D\uFF1A\u5DF2\u628A U \u548C I \u62C6\u5F00\uFF0C\u4E09\u6392\u5206\u522B\u662F 7\u30016\u30015 \u4E2A\u5B57\u6BCD\u952E\u3002\u53EF\u4EE5\u6253\u5F00\u9884\u89C8\u8BD5\u6309\u3002",
+    "input.agent.guidePromptTwo": "\u5E03\u5C40\u4FDD\u7559\u3002\u8BF7\u628A\u7B2C\u4E00\u6392\u7684\u4E0A\u6ED1\u52A8\u4F5C\u4F9D\u6B21\u8BBE\u4E3A 1 \u5230 7\uFF0C\u89D2\u6807\u663E\u793A\u5BF9\u5E94\u6570\u5B57\u3002\u7A7A\u683C\u952E\u957F\u6309\u4FDD\u7559\u8BED\u97F3\u8F93\u5165\u3002",
+    "input.agent.guideCopy": "\u590D\u5236\u8FD9\u8F6E\u793A\u4F8B",
+    "input.agent.guideFinish": "\u8BD5\u6253\u65F6\u6570\u4E00\u4E0B\u4E09\u6392\u952E\uFF0C\u68C0\u67E5 U \u548C I \u662F\u5426\u5206\u5F00\u3001\u4E0A\u6ED1\u662F\u5426\u8F93\u5165\u6570\u5B57\u3002\u5B89\u88C5\u540E\u5207\u6362\u5230\u65B0\u952E\u76D8\uFF0C\u8BD5\u6253\u81EA\u7136\u7801 ni\u3001hk\uFF0C\u786E\u8BA4\u80FD\u9009\u5230\u300C\u4F60\u300D\u300C\u597D\u300D\u3002",
     "input.agent.open": "\u7528 AI \u5236\u4F5C\u952E\u76D8",
     "input.agent.openHint": "\u76F4\u51FA\u3001\u5168\u62FC\u3001\u53CC\u62FC\u4E09\u79CD\u952E\u76D8\uFF1B\u63CF\u8FF0\u952E\u4F4D\u548C\u89D2\u6807\uFF0C\u9884\u89C8\u91CC\u8BD5\u6309\uFF0C\u518D\u5B89\u88C5\u6216\u5BFC\u51FA\u5206\u4EAB\u3002",
     "input.agent.provider": "\u6A21\u578B\u670D\u52A1",
@@ -720,6 +769,8 @@ const I18N = {
     "ck.t9.sameAsDefault": "\u4E0E\u9ED8\u8BA4\u76F8\u540C",
     "ck.lang.pinyin": "\u5168\u62FC\u952E\u76D8",
     "ck.lang.dp": "\u53CC\u62FC\u952E\u76D8",
+    "ck.lang.flypy": "\u97F3\u5F62\u952E\u76D8",
+    "ck.lang.hintShape": "\u70B9\u6309\u5B57\u6BCD\u7167\u5E38\u8F93\u5165\u5F62\u7801\u3002\u70B9\u9884\u89C8\u4E2D\u7684\u952E\uFF0C\u53EF\u7F16\u8F91\u89D2\u6807\u548C\u4E0A\u4E0B\u6ED1\u52A8\u4F5C\u3002",
     "ck.lang.english": "\u82F1\u6587\u952E\u76D8",
     "ck.lang.french": "\u6CD5\u8BED\u952E\u76D8",
     "ck.lang.russian": "\u4FC4\u8BED\u952E\u76D8",
@@ -758,6 +809,36 @@ const I18N = {
     "ck.lang.cnEn": "\u4E2D/\u82F1",
     "ck.sym.title": "\u7B26\u53F7\u952E\u76D8",
     "ck.sym.entry": "\u300C\u5B9A\u5236\u300D\u7B26\u53F7\u9875",
+    "ck.category.title": "\u7B26\u53F7\u5206\u7C7B",
+    "ck.category.hint": "\u8C03\u6574\u5206\u7C7B\u680F\u7684\u987A\u5E8F\u548C\u663E\u793A\u72B6\u6001\u3002\u81EA\u5EFA\u5206\u7C7B\u53EF\u4EE5\u7F16\u8F91\u6216\u5220\u9664\u3002\u66F4\u6539\u7ACB\u5373\u751F\u6548\u3002",
+    "ck.category.add": "\u6DFB\u52A0\u5206\u7C7B",
+    "ck.category.name": "\u5206\u7C7B\u540D\u79F0",
+    "ck.category.values": "\u7B26\u53F7",
+    "ck.category.valuesHint": "\u7528\u7A7A\u683C\u6216\u6362\u884C\u5206\u9694\u6BCF\u4E2A\u7B26\u53F7\u3002\u4F8B\u5982 A B C \u6216 \xB9 \xB2 \xB3\u3002\u8FDE\u5728\u4E00\u8D77\u7684\u5B57\u7B26\u4F5C\u4E3A\u4E00\u4E2A\u6309\u952E\u3002",
+    "ck.category.moveUp": "\u524D\u79FB",
+    "ck.category.moveDown": "\u540E\u79FB",
+    "ck.category.visible": "\u663E\u793A",
+    "ck.category.edit": "\u7F16\u8F91",
+    "ck.category.delete": "\u5220\u9664",
+    "ck.category.deleteConfirm": "\u5220\u9664\u300C{0}\u300D\u53CA\u5176\u4E2D\u7684\u7B26\u53F7\uFF1F",
+    "ck.category.restore": "\u6062\u590D\u9ED8\u8BA4\u6392\u5E8F\u548C\u663E\u793A",
+    "ck.category.invalid": "\u8BF7\u586B\u5199\u540D\u79F0\uFF0C\u5E76\u8F93\u5165 1\u2013100 \u4E2A\u7B26\u53F7\u3002\u6BCF\u4E2A\u7B26\u53F7\u6700\u591A 24 \u4E2A\u5B57\u7B26\u3002",
+    "ck.category.failed": "\u5206\u7C7B\u4FDD\u5B58\u5931\u8D25",
+    "ck.category.saved": "\u5DF2\u4FDD\u5B58",
+    "ck.category.common": "\u5E38\u7528",
+    "ck.category.custom": "\u5B9A\u5236",
+    "ck.category.recent": "\u6700\u8FD1",
+    "ck.category.quote": "\u5F15\u53F7",
+    "ck.category.money": "\u8D27\u5E01",
+    "ck.category.math": "\u6570\u5B66",
+    "ck.category.special": "\u7279\u6B8A",
+    "ck.category.boxdraw": "\u5236\u8868",
+    "ck.category.arrows": "\u65B9\u5411",
+    "ck.category.num": "\u5E8F\u53F7",
+    "ck.category.pinyin": "\u62FC\u97F3",
+    "ck.category.hira": "\u5E73\u5047\u540D",
+    "ck.category.kata": "\u7247\u5047\u540D",
+    "ck.category.greek": "\u5E0C\u814A",
     "ck.sym.hint": "\u70B9\u6309\u4FEE\u6539\uFF0C\u957F\u6309\u79FB\u52A8/\u5220\u9664",
     "ck.sym.pageTitle": "\u300C\u5B9A\u5236\u300D\u7B26\u53F7\u9875",
     "ck.f.mode.def": "\u952E\u76D8\u9ED8\u8BA4",
@@ -1566,6 +1647,22 @@ const I18N = {
     "input.keyboards.restoredCount": "Restored {count} bundled keyboard(s)",
     "input.keyboards.restoredNone": "No bundled keyboards needed restoring",
     "input.agent.title": "AI keyboard designer",
+    "input.agent.guideTitle": "Getting started",
+    "input.agent.guideAccount": "Get a DeepSeek API key",
+    "input.agent.guidePlatform": "Open the DeepSeek platform",
+    "input.agent.guideTopUp": "Sign up and sign in. If you need to add funds, start with a small top-up such as CNY 10 where available. Create a key under API Keys and copy it.",
+    "input.agent.guideProvider": "Set up the model",
+    "input.agent.guideProviderText": "Open Model service, choose New provider, select the DeepSeek preset, paste your API key, and choose deepseek-flash. Test the connection, then save.",
+    "input.agent.guideOpenProvider": "Open model settings",
+    "input.agent.guideCreate": "Make an 18-key double Pinyin keyboard",
+    "input.agent.guideDraftName": "18-key Double Pinyin",
+    "input.agent.guideCreateText": "Start from Double Pinyin \u2192 14-key. Select DeepSeek's deepseek-flash in the chat and try the two example prompts. Count only the letter keys.",
+    "input.agent.guideOpenTemplate": "Open the double Pinyin template",
+    "input.agent.guidePromptOne": "Turn this draft into a Ziranma double Pinyin keyboard with 18 letter keys. From left to right: QW E R TY U I OP / AS D F GH J KL / ZX C V BN M. Put each group on one key and keep it in the double Pinyin engine. Keep the bottom row and backspace actions.",
+    "input.agent.guideReply": "Example reply: U and I are separate. The three rows have 7, 6, and 5 letter keys. Try the preview.",
+    "input.agent.guidePromptTwo": "Keep the layout. Set upward swipes on the top row to 1 through 7 and show those digits as hints. Keep voice input on long-pressing space.",
+    "input.agent.guideCopy": "Copy this prompt",
+    "input.agent.guideFinish": "Count the three rows in Preview. Check that U and I are separate and upward swipes type digits. After installing and switching to the new keyboard, try Ziranma ni and hk and look for \u4F60 and \u597D.",
     "input.agent.open": "Design a keyboard with AI",
     "input.agent.openHint": "Direct, pinyin or double-pinyin; describe keys and corner labels, try them in the preview, then install or export to share.",
     "input.agent.provider": "Model provider",
@@ -1858,6 +1955,8 @@ const I18N = {
     "ck.t9.sameAsDefault": "Same as default",
     "ck.lang.pinyin": "Pinyin (26-key)",
     "ck.lang.dp": "Double Pinyin",
+    "ck.lang.flypy": "Shape-code keyboard",
+    "ck.lang.hintShape": "Tapping letters still enters shape codes. Tap a key in the preview to edit its hint and swipe actions.",
     "ck.lang.english": "English",
     "ck.lang.french": "French",
     "ck.lang.russian": "Russian",
@@ -1896,6 +1995,36 @@ const I18N = {
     "ck.lang.cnEn": "\u4E2D/EN",
     "ck.sym.title": "Symbol keyboard",
     "ck.sym.entry": "\u201CCustom\u201D symbol tab",
+    "ck.category.title": "Symbol categories",
+    "ck.category.hint": "Set the order and visibility of tabs. You can edit or delete categories you create. Changes take effect immediately.",
+    "ck.category.add": "Add category",
+    "ck.category.name": "Category name",
+    "ck.category.values": "Symbols",
+    "ck.category.valuesHint": "Separate symbols with spaces or new lines, for example A B C or \xB9 \xB2 \xB3. Text without spaces becomes one key.",
+    "ck.category.moveUp": "Move earlier",
+    "ck.category.moveDown": "Move later",
+    "ck.category.visible": "Show",
+    "ck.category.edit": "Edit",
+    "ck.category.delete": "Delete",
+    "ck.category.deleteConfirm": "Delete \u201C{0}\u201D and its symbols?",
+    "ck.category.restore": "Restore default order and visibility",
+    "ck.category.invalid": "Enter a name and 1\u2013100 symbols. Each symbol may contain up to 24 characters.",
+    "ck.category.failed": "Could not save categories",
+    "ck.category.saved": "Saved",
+    "ck.category.common": "Common",
+    "ck.category.custom": "Custom",
+    "ck.category.recent": "Recent",
+    "ck.category.quote": "Quotes",
+    "ck.category.money": "Currency",
+    "ck.category.math": "Math",
+    "ck.category.special": "Special",
+    "ck.category.boxdraw": "Box drawing",
+    "ck.category.arrows": "Arrows",
+    "ck.category.num": "Numbers",
+    "ck.category.pinyin": "Pinyin",
+    "ck.category.hira": "Hiragana",
+    "ck.category.kata": "Katakana",
+    "ck.category.greek": "Greek",
     "ck.sym.hint": "Tap to edit, long-press to move/delete",
     "ck.sym.pageTitle": "\u201CCustom\u201D symbol tab",
     "ck.f.mode.def": "Keyboard default",
@@ -2723,7 +2852,7 @@ Object.assign(I18N.en, {
   "entry.voice.subtitle": "Recognition mode \xB7 Hotwords",
   "hero.tag": "Input method settings"
 });
-const PAGES = ["home", "appearance", "skin", "input", "pairs", "fuzzy", "landscape", "keyboards", "kbagent", "dict", "phrases", "userwords", "voice", "modelsources", "update", "backup", "about", "customkeys", "ckcommon", "cksymbol", "cklang", "ckt9strip", "ckstrokestrip", "ckinkstrip", "cknumpadstrip", "licenses", "test"];
+const PAGES = ["home", "appearance", "skin", "input", "pairs", "fuzzy", "landscape", "keyboards", "kbagent", "dict", "phrases", "userwords", "voice", "modelsources", "update", "backup", "about", "customkeys", "ckcommon", "cksymbol", "ckcategories", "cklang", "ckt9strip", "ckstrokestrip", "ckinkstrip", "cknumpadstrip", "licenses", "test"];
 const ERROR_KEYS = new Set(Object.keys(I18N.zh).filter((key) => key.startsWith("error.")));
 const progressPercent = {};
 const progressMember = {};
@@ -2753,7 +2882,7 @@ function t(key, values) {
 __name(t, "t");
 function call(action, ...args) {
   try {
-    if (typeof BRIDGE[action] === "function") BRIDGE[action](...args, token);
+    if (typeof BRIDGE[action] === "function") return BRIDGE[action](...args, token);
   } catch (error) {
     console.warn("bridge call failed", action, error);
   }
@@ -3289,6 +3418,10 @@ function showPage(name) {
     requestAnimationFrame(() => ckRenderRows());
   }
   if (name === "cklang") renderLangKb(ckLangCurrent);
+  if (name === "ckcategories") {
+    $("ckCategoryEditor").hidden = true;
+    renderSymbolCategorySettings();
+  }
   if (CK_STRIP_PAGES[name]) renderStripPage(CK_STRIP_PAGES[name]);
   if (name === "customkeys" && !wasCustomkeys && typeof refreshLangCounts === "function") {
     refreshLangCounts();
@@ -4436,6 +4569,7 @@ function renderCustom(state) {
   const symCard = document.getElementById("ckSymCard");
   if (symCard) symCard.hidden = false;
   if (document.activeElement !== $("customEnabled")) $("customEnabled").checked = !!custom.enabled;
+  if (currentPage === "ckcategories") renderSymbolCategorySettings();
   if (document.activeElement !== $("customJson") && !$(`customJson`).value && !ckDirty) {
     $("customJson").value = custom.json || "";
   }
@@ -4785,7 +4919,7 @@ const AGENT_PROVIDER_PRESETS = [
     id: "deepseek",
     label: "DeepSeek",
     baseUrl: "https://api.deepseek.com",
-    models: ["deepseek-v4-flash", "deepseek-flash"]
+    models: ["deepseek-flash", "deepseek-v4-pro"]
   },
   {
     id: "zhipu",
@@ -6830,6 +6964,28 @@ document.querySelectorAll(".agent-tab").forEach((node) => {
   node.addEventListener("click", () => agentShowTab(node.dataset.agentTab));
 });
 if ($("kbAgentNew")) $("kbAgentNew").addEventListener("click", agentShowCreate);
+if ($("kbAgentGuideProvider")) {
+  $("kbAgentGuideProvider").addEventListener("click", () => {
+    $("kbAgentGuide").open = false;
+    agentShowTab("provider");
+  });
+  $("kbAgentGuideTemplate").addEventListener("click", () => {
+    if (agentPending) {
+      setNote("kbAgentNote", t("input.agent.stopFirst"));
+      return;
+    }
+    $("kbAgentGuide").open = false;
+    agentRememberInput();
+    agentShowCreate();
+    agentSelectCategory("double-pinyin");
+    agentSelectTemplate("dp14");
+    $("kbAgentNewName").value = t("input.agent.guideDraftName");
+    $("kbAgentCreate").scrollIntoView({ block: "start" });
+  });
+  document.querySelectorAll("[data-guide-copy]").forEach((button) => {
+    button.addEventListener("click", () => call("copyText", t(button.dataset.guideCopy)));
+  });
+}
 if ($("kbAgentCreateClose")) $("kbAgentCreateClose").addEventListener("click", agentShowPicker);
 if ($("kbAgentCreateGo")) $("kbAgentCreateGo").addEventListener("click", agentCreateFromTemplate);
 if ($("kbAgentCopyCurrent")) $("kbAgentCopyCurrent").addEventListener("click", agentCopyCurrent);
@@ -10234,7 +10390,10 @@ function renderLangKb(lay) {
   const hint2El = document.querySelector('[data-page="cklang"] p.hint:nth-of-type(2)');
   if (conf.t9) {
     if (hintEl) hintEl.textContent = t("ck.lang.hintT9");
-    if (hint2El) hint2El.textContent = t("ck.lang.hint2T9");
+    if (hint2El) {
+      hint2El.hidden = false;
+      hint2El.textContent = t("ck.lang.hint2T9");
+    }
     for (const rowKeys of conf.rows.map(String)) {
       const rowEl = document.createElement("div");
       rowEl.className = "ck-lang-row ck-t9-row";
@@ -10243,8 +10402,11 @@ function renderLangKb(lay) {
     }
     return;
   }
-  if (hintEl) hintEl.textContent = t("ck.lang.hint1");
-  if (hint2El) hint2El.textContent = t(conf.leftKey === "shift" ? "ck.lang.hint2" : "experience.sepHint");
+  if (hintEl) hintEl.textContent = t(lay === "flypy" ? "ck.lang.hintShape" : "ck.lang.hint1");
+  if (hint2El) {
+    hint2El.hidden = lay === "flypy";
+    hint2El.textContent = t(conf.leftKey === "shift" ? "ck.lang.hint2" : "experience.sepHint");
+  }
   const rows = conf.rows.map(String);
   rows.forEach((rowKeys, idx) => {
     var _a;
@@ -10291,7 +10453,7 @@ function ckLangKeyEl(lay, key, cell) {
   el.className = "ck-lang-key";
   const isPunct = key === ".";
   el.innerHTML = '<span class="ck-lang-sub"></span><span class="ck-lang-main"></span>';
-  el.querySelector(".ck-lang-main").textContent = isPunct ? "\uFF0C" : key;
+  el.querySelector(".ck-lang-main").textContent = isPunct ? "\uFF0C" : lay === "flypy" ? key.toUpperCase() : key;
   const sub = cell && cell.alt != null ? cell.alt : isPunct ? "\u3002" : ckLangDefaultAlt(lay, key);
   el.querySelector(".ck-lang-sub").textContent = sub;
   if (cell && Object.keys(cell).length) el.classList.add("ck-lang-custom");
@@ -10337,6 +10499,139 @@ document.querySelectorAll("[data-cklang]").forEach((row) => {
     showPage("cklang");
     renderLangKb(ckLangCurrent);
   });
+});
+const BUILT_IN_SYMBOL_TABS = [
+  "common",
+  "custom",
+  "recent",
+  "quote",
+  "money",
+  "math",
+  "special",
+  "boxdraw",
+  "arrows",
+  "num",
+  "pinyin",
+  "hira",
+  "kata",
+  "greek"
+];
+function configuredSymbolTabs() {
+  var _a;
+  const rows = ((_a = lastState == null ? void 0 : lastState.custom) == null ? void 0 : _a.symbolCategories) || [];
+  const builtIn = new Set(BUILT_IN_SYMBOL_TABS);
+  const ordered = rows.filter((row) => builtIn.delete(row.id) || row.name);
+  return [...ordered, ...[...builtIn].map((id) => ({ id }))];
+}
+__name(configuredSymbolTabs, "configuredSymbolTabs");
+function saveSymbolTabs(rows) {
+  if (call("saveSymbolCategories", JSON.stringify(rows)) !== true) {
+    setNote("ckCategoryNote", t("ck.category.failed"));
+    return false;
+  }
+  lastState.custom.symbolCategories = rows;
+  renderSymbolCategorySettings();
+  setNote("ckCategoryNote", t("ck.category.saved"));
+  return true;
+}
+__name(saveSymbolTabs, "saveSymbolTabs");
+function renderSymbolCategorySettings() {
+  const host = $("ckCategoryList");
+  const tabs = configuredSymbolTabs();
+  host.replaceChildren();
+  $("ckCategoryAdd").disabled = tabs.filter((tab) => tab.name).length >= 20;
+  tabs.forEach((tab, index) => {
+    const name = tab.name || t("ck.category." + tab.id);
+    const row = document.createElement("div");
+    row.className = "row ck-category-row";
+    const label = document.createElement("span");
+    label.className = "row-label";
+    label.textContent = name;
+    const actions = document.createElement("div");
+    actions.className = "ck-category-actions";
+    const button = /* @__PURE__ */ __name((key, text, action, disabled = false) => {
+      const el = document.createElement("button");
+      el.type = "button";
+      el.className = "btn small";
+      el.textContent = text;
+      el.disabled = disabled;
+      el.setAttribute("aria-label", t("ck.category." + key) + " " + name);
+      el.addEventListener("click", action);
+      actions.append(el);
+    }, "button");
+    const visibility = document.createElement("label");
+    const toggle = document.createElement("input");
+    toggle.type = "checkbox";
+    toggle.checked = !tab.hidden;
+    toggle.setAttribute("aria-label", t("ck.category.visible") + " " + name);
+    toggle.addEventListener("change", () => {
+      const next = tabs.slice();
+      next[index] = { ...tab, hidden: !toggle.checked };
+      if (!saveSymbolTabs(next)) toggle.checked = !tab.hidden;
+    });
+    const visibilityText = document.createElement("span");
+    visibilityText.textContent = t("ck.category.visible");
+    visibility.append(toggle, visibilityText);
+    actions.append(visibility);
+    const move = /* @__PURE__ */ __name((delta) => {
+      const next = tabs.slice();
+      next.splice(index, 1);
+      next.splice(index + delta, 0, tab);
+      saveSymbolTabs(next);
+    }, "move");
+    button("moveUp", "\u2191", () => move(-1), index === 0);
+    button("moveDown", "\u2193", () => move(1), index === tabs.length - 1);
+    if (tab.name) {
+      button("edit", t("ck.category.edit"), () => editSymbolTab(tab));
+      button("delete", t("ck.category.delete"), () => showKbConfirm(
+        t("ck.category.deleteConfirm", [name]),
+        () => {
+          if (saveSymbolTabs(configuredSymbolTabs().filter((item) => item.id !== tab.id))) {
+            if ($("ckCategoryEditor").dataset.id === tab.id) $("ckCategoryEditor").hidden = true;
+          }
+        },
+        t("ck.category.delete")
+      ));
+    }
+    row.append(label, actions);
+    host.append(row);
+  });
+}
+__name(renderSymbolCategorySettings, "renderSymbolCategorySettings");
+function editSymbolTab(tab) {
+  const form = $("ckCategoryEditor");
+  form.hidden = false;
+  form.dataset.id = (tab == null ? void 0 : tab.id) || "";
+  $("ckCategoryName").value = (tab == null ? void 0 : tab.name) || "";
+  $("ckCategoryValues").value = ((tab == null ? void 0 : tab.values) || []).join(" ");
+  $("ckCategoryName").focus();
+}
+__name(editSymbolTab, "editSymbolTab");
+$("ckCategoriesEntry").addEventListener("click", () => showPage("ckcategories"));
+$("ckCategoryAdd").addEventListener("click", () => editSymbolTab(null));
+$("ckCategoryCancel").addEventListener("click", () => {
+  $("ckCategoryEditor").hidden = true;
+});
+$("ckCategoryRestore").addEventListener("click", () => {
+  const custom = configuredSymbolTabs().filter((tab) => tab.name).map((tab) => ({ id: tab.id, name: tab.name, values: tab.values }));
+  saveSymbolTabs([...BUILT_IN_SYMBOL_TABS.map((id) => ({ id })), ...custom]);
+});
+$("ckCategoryEditor").addEventListener("submit", (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const name = $("ckCategoryName").value.trim();
+  const text = $("ckCategoryValues").value.trim();
+  const values = text ? text.split(/\s+/u) : [];
+  if (!name || name.length > 18 || !values.length || values.length > 100 || values.some((value) => value.length > 24)) {
+    setNote("ckCategoryNote", t("ck.category.invalid"));
+    return;
+  }
+  const tabs = configuredSymbolTabs();
+  const id = form.dataset.id;
+  const index = tabs.findIndex((tab) => tab.id === id);
+  if (index >= 0) tabs[index] = { ...tabs[index], name, values };
+  else tabs.push({ id: "user-" + Date.now().toString(36), name, values });
+  if (saveSymbolTabs(tabs)) form.hidden = true;
 });
 $("ckCommonEntry").addEventListener("click", () => showPage("ckcommon"));
 $("ckCommonVariant").addEventListener("change", () => {

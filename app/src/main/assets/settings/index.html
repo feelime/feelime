@@ -975,6 +975,37 @@
 
     <section class="agent-panel" id="agentPanelChat" data-agent-panel="chat">
 
+      <details class="card agent-guide" id="kbAgentGuide">
+        <summary data-i18n="input.agent.guideTitle">新手教程</summary>
+        <ol>
+          <li>
+            <h3 data-i18n="input.agent.guideAccount">准备 DeepSeek API Key</h3>
+            <p data-i18n="input.agent.guideTopUp"></p>
+            <a href="https://platform.deepseek.com/" data-i18n="input.agent.guidePlatform">打开 DeepSeek 开放平台</a>
+          </li>
+          <li>
+            <h3 data-i18n="input.agent.guideProvider">配置模型服务</h3>
+            <p data-i18n="input.agent.guideProviderText"></p>
+            <button class="btn small" id="kbAgentGuideProvider" type="button" data-i18n="input.agent.guideOpenProvider">去配置模型服务</button>
+          </li>
+          <li>
+            <h3 data-i18n="input.agent.guideCreate">创建 18 键双拼</h3>
+            <p data-i18n="input.agent.guideCreateText"></p>
+            <button class="btn small" id="kbAgentGuideTemplate" type="button" data-i18n="input.agent.guideOpenTemplate">打开双拼模板</button>
+            <blockquote>
+              <p data-i18n="input.agent.guidePromptOne"></p>
+              <button class="btn small" type="button" data-guide-copy="input.agent.guidePromptOne" data-i18n="input.agent.guideCopy">复制这轮示例</button>
+            </blockquote>
+            <p data-i18n="input.agent.guideReply"></p>
+            <blockquote>
+              <p data-i18n="input.agent.guidePromptTwo"></p>
+              <button class="btn small" type="button" data-guide-copy="input.agent.guidePromptTwo" data-i18n="input.agent.guideCopy">复制这轮示例</button>
+            </blockquote>
+            <p data-i18n="input.agent.guideFinish"></p>
+          </li>
+        </ol>
+      </details>
+
       <!-- 第一步：选择要定制的键盘。没有选键盘时不显示对话输入框。 -->
       <section class="card" id="kbAgentPicker">
         <div class="section-heading">
@@ -1619,6 +1650,10 @@
           <span class="row-label"><span data-i18n="ck.lang.dp">双拼键盘</span><small id="cklangCount-dp">默认</small></span>
           <svg class="chev settings-chevron settings-chevron-next" viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg>
         </div>
+        <div class="row" data-cklang="flypy" data-keywords="音形 形码 键盘 定制 上滑 下滑 角标">
+          <span class="row-label"><span data-i18n="ck.lang.flypy">音形键盘</span><small id="cklangCount-flypy">默认</small></span>
+          <svg class="chev settings-chevron settings-chevron-next" viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg>
+        </div>
         <div class="row" data-cklang="english" data-keywords="英文 键盘 定制 上滑 下滑 角标">
           <span class="row-label"><span data-i18n="ck.lang.english">英文键盘</span><small id="cklangCount-english">默认</small></span>
           <svg class="chev settings-chevron settings-chevron-next" viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg>
@@ -1676,6 +1711,10 @@
     <section class="card" id="ckSymCard" aria-labelledby="ckSymHead">
       <div class="section-heading"><h2 id="ckSymHead" data-i18n="ck.sym.title">符号键盘</h2></div>
       <div class="rows">
+        <button class="row nav-row" id="ckCategoriesEntry" type="button" data-keywords="符号 分类 自定 排序 隐藏 新建">
+          <span class="row-label" data-i18n="ck.category.title">符号分类</span>
+          <span class="chev" aria-hidden="true">›</span>
+        </button>
         <div class="row" id="ckSymbolEntry" data-keywords="符号 定制 剪贴板 收藏 常用语">
           <span class="row-label"><span data-i18n="ck.sym.entry">「定制」符号页</span><small data-i18n="ck.sym.hint">点按修改，长按移动/删除</small></span>
           <svg class="chev settings-chevron settings-chevron-next" viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg>
@@ -1760,6 +1799,39 @@
     <button class="btn" id="ckSave" type="button" data-i18n="ck.save">保存</button>
     <span class="save-note" id="ckSaveNote" role="status" aria-live="polite"></span>
   </div>
+</div>
+
+<div class="page" data-page="ckcategories" hidden>
+  <header class="page-head">
+    <button class="page-back" type="button" data-back="customkeys" data-i18n-aria="nav.back" aria-label="返回">‹</button>
+    <h2 class="page-title" data-i18n="ck.category.title">符号分类</h2>
+  </header>
+  <main>
+    <section class="card">
+      <p class="hint" data-i18n="ck.category.hint"></p>
+      <div class="actions">
+        <button class="btn primary small" id="ckCategoryAdd" type="button" data-i18n="ck.category.add">添加分类</button>
+        <button class="btn small" id="ckCategoryRestore" type="button" data-i18n="ck.category.restore">恢复默认排序和显示</button>
+      </div>
+      <form id="ckCategoryEditor" hidden>
+        <div class="row stack">
+          <label class="row-label" for="ckCategoryName" data-i18n="ck.category.name">分类名称</label>
+          <input id="ckCategoryName" type="text" required maxlength="18">
+        </div>
+        <div class="row stack">
+          <label class="row-label" for="ckCategoryValues" data-i18n="ck.category.values">符号</label>
+          <textarea id="ckCategoryValues" rows="3" required maxlength="2500" aria-describedby="ckCategoryValuesHint"></textarea>
+          <p class="hint" id="ckCategoryValuesHint" data-i18n="ck.category.valuesHint"></p>
+        </div>
+        <div class="actions">
+          <button class="btn primary small" type="submit" data-i18n="ck.save">保存</button>
+          <button class="btn small" id="ckCategoryCancel" type="button" data-i18n="common.cancel">取消</button>
+        </div>
+      </form>
+      <p class="save-note" id="ckCategoryNote" role="status" aria-live="polite"></p>
+      <div class="rows" id="ckCategoryList"></div>
+    </section>
+  </main>
 </div>
 
 <div class="page" data-page="cklang" hidden>

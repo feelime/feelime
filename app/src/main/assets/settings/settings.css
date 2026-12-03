@@ -2312,3 +2312,20 @@ details[open] > .settings-disclosure > .settings-chevron { transform: rotate(180
     .agent-model-row select { max-width: 96px; }
     .agent-model-row input { min-width: 60px; }
 }
+
+.agent-guide > summary { cursor: pointer; font-weight: 600; }
+.agent-guide ol { margin: 12px 0 0; padding-inline-start: 24px; }
+.agent-guide li + li { margin-block-start: 16px; }
+.agent-guide h3 { margin: 0; font-size: 1em; }
+.agent-guide p { margin: 6px 0; line-height: 1.55; overflow-wrap: anywhere; }
+.agent-guide blockquote {
+  margin: 10px 0;
+  padding: 6px 10px;
+  border-inline-start: 2px solid currentColor;
+}
+
+.ck-category-row { flex-wrap: wrap; gap: 6px 10px; }
+.ck-category-row > .row-label { overflow-wrap: anywhere; }
+.ck-category-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.ck-category-actions label { display: inline-flex; align-items: center; gap: 4px; }
+#ckCategoryEditor input, #ckCategoryEditor textarea { width: 100%; min-width: 0; }

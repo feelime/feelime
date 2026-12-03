@@ -1427,14 +1427,14 @@ test('navigation: home starts as the only visible page; showPage swaps and repor
         [...world.doc.querySelectorAll('[data-page]')].map(p => [p.dataset.page, p.hidden]));
     equal(hiddenMap(), {
         home: false, appearance: true, skin: true, input: true, pairs: true, fuzzy: true, landscape: true, keyboards: true, kbagent: true, dict: true, userwords: true, phrases: true, voice: true, modelsources: true, update: true,
-        backup: true, about: true, customkeys: true, ckcommon: true, cksymbol: true, cklang: true,
+        backup: true, about: true, customkeys: true, ckcommon: true, cksymbol: true, ckcategories: true, cklang: true,
         ckt9strip: true, ckstrokestrip: true, ckinkstrip: true, cknumpadstrip: true, licenses: true, test: true,
     }, 'initial: home visible, sub-pages hidden');
 
     world.FeelimeSettings().showPage('voice');
     equal(hiddenMap(), {
         home: true, appearance: true, skin: true, input: true, pairs: true, fuzzy: true, landscape: true, keyboards: true, kbagent: true, dict: true, userwords: true, phrases: true, voice: false, modelsources: true, update: true,
-        backup: true, about: true, customkeys: true, ckcommon: true, cksymbol: true, cklang: true,
+        backup: true, about: true, customkeys: true, ckcommon: true, cksymbol: true, ckcategories: true, cklang: true,
         ckt9strip: true, ckstrokestrip: true, ckinkstrip: true, cknumpadstrip: true, licenses: true, test: true,
     }, 'voice page visible, everything else hidden');
     equal(world.lastCall('reportPage').args, ['voice', 'home', world.token], 'reportPage(page, parent) on sub-page');
@@ -1783,7 +1783,7 @@ test('AI keyboard agent: provider presets, save/clear/test, template creation, r
         .find(node => node.textContent === 'DeepSeek').click();
     equal(world.$('agentPresetLabel').textContent, 'DeepSeek', 'preset can be selected again');
 
-    world.$('agentModel').value = 'deepseek-v4-flash';
+    equal(world.$('agentModel').value, 'deepseek-flash', 'DeepSeek preset defaults to Flash');
     world.$('agentContext').value = '8192';
     world.$('agentMaxOutput').value = '1024';
     world.$('agentApiKey').value = 'sk-secret';
@@ -1800,15 +1800,15 @@ test('AI keyboard agent: provider presets, save/clear/test, template creation, r
         'key carries the origin it was typed under');
     equal(saved.name, 'deepseek', 'save carries the provider name');
     equal(saved.id, '', 'new provider starts without an id');
-    equal(saved.models.includes('deepseek-v4-flash'), true, 'model list is saved');
+    equal(saved.models.includes('deepseek-flash'), true, 'model list is saved');
 
     world.$('agentProviderTest').click();
     const tested = JSON.parse(world.lastCall('testAgentProvider').args[0]);
-    equal(tested.model, 'deepseek-v4-flash', 'test uses the form model');
+    equal(tested.model, 'deepseek-flash', 'test uses the form model');
     equal(tested.keyMode, 'replace', 'test uses the typed key');
     world.FeelimeSettings().onEvent({
         type: 'agentProviderTested', requestId: tested.requestId, ok: true,
-        model: 'deepseek-v4-flash', latencyMs: 620,
+        model: 'deepseek-flash', latencyMs: 620,
     });
     assert(world.$('agentProviderStatus').textContent.includes('可响应'),
         'test result is visible');
@@ -3778,7 +3778,7 @@ test('lang keys: entry page lists keyboards and counts customized keys', () => {
     const world = new SettingsWorld();
     world.push({ ...BASE_STATE });
     try {
-    equal(world.doc.querySelectorAll('[data-cklang]').length, 6, 'six language keyboard entries (#118 t9)');
+    equal(world.doc.querySelectorAll('[data-cklang]').length, 7, 'seven language keyboard entries including Shape');
     world.FeelimeSettings().showPage('cklang');
     const kb = world.doc.getElementById('cklangKb');
     const allKeys = kb.querySelectorAll('.ck-lang-key');

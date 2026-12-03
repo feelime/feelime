@@ -473,6 +473,7 @@ class UserdataBackup(
                 "dp_scheme",
                 "selected_input_mode",
             ),
+            "feelime_custom_keys" to setOf("symbol_categories"),
         )
 
         /** 读侧 getBoolean 的键（CustomKeysStore/AsrSettings/自动检查）。 */

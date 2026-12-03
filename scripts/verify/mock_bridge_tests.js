@@ -12352,6 +12352,52 @@ test('issue12: double-pinyin auto-commits too', {since: '3.68.0'}, () => {
 
 
 // ---- 语言键盘定制（#60 定制按键升级：角标 + 上滑/下滑虚拟按键） ----
+test('shape key customizations preserve engine input and stay separate from Pinyin', {since: '3.76.11'}, () => {
+    const world = fresh();
+    world.native.customKeysPayload = JSON.stringify({
+        version: 1, rows: [],
+        langKeys: {
+            flypy: { q: { alt: '形', up: '↑', down: '↓' }, '.': { alt: '、' } },
+            pinyin: { q: { alt: '拼' } },
+        },
+    });
+    world.hello({ mode: 'flypy', engineDataReady: { flypy: true, pinyin: true } });
+    world.engineState({ mode: 'flypy' });
+    const q = world.key('q');
+    equal(q.querySelector('.kb-alt').textContent, '形', 'shape uses its own hint');
+    equal(world.key('.').querySelector('.kb-alt').textContent, '、', 'punctuation hint also survives relabeling');
+    world.tap(q);
+    equal(world.native.of('key').at(-1).args[0], 'q', 'tap sends the lowercase code to the engine');
+    for (const [dy, text] of [[-50, '↑'], [50, '↓']]) {
+        world.touchDown(q, 20, 70);
+        world.move(q, 20, 70 + dy);
+        world.touchUp(q);
+        world.clock.advance(400);
+        equal(world.native.of('commitText').at(-1).args[0], text, 'flick commits the configured symbol');
+    }
+    world.engineState({ mode: 'pinyin' });
+    equal(world.key('q').querySelector('.kb-alt').textContent, '拼', 'Pinyin remains independent');
+});
+
+test('configured symbol tabs order, visibility, literal output and default fallback', {since: '3.76.11'}, () => {
+    const world = fresh({
+        symbolCategories: [
+            { id: 'user-letters', name: '字母', values: ['Ａ', '🄰', '㊙️'] },
+            { id: 'money', hidden: true },
+        ],
+    });
+    world.tap(world.document.querySelector('[data-role="symbols"]'));
+    const tabs = world.$('symCats').querySelectorAll('[data-sym-cat]');
+    equal(tabs[0].dataset.symCat, 'user-letters', 'first visible tab opens by default');
+    assert(!Array.from(tabs).some(tab => tab.dataset.symCat === 'money'), 'hidden tab is absent');
+    const keys = world.$('symGrid').querySelectorAll('button');
+    equal(keys[2].textContent, '㊙️', 'variation selector survives');
+    world.tap(keys[2]);
+    equal(world.native.of('commitText').at(-1).args[0], '㊙️', 'custom symbol commits verbatim');
+    world.hello({ symbolCategories: [] });
+    equal(world.$('symCats').querySelector('[data-sym-cat]').dataset.symCat, 'common', 'reset restores stock order');
+});
+
 test('lang keys: [edit:x] ops execute via editorAction / combo channel', {since: '3.73.41'}, () => {
     const world = fresh();
     // 行为驱动：edit 步通过定制手势触发——copy 走 editorAction，undo

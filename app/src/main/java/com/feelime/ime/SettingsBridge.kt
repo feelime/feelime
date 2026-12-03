@@ -1154,7 +1154,8 @@ class SettingsBridge(
             .put("custom", JSONObject()
                 .put("enabled", customKeysStore.enabled())
                 .put("summary", customKeysStore.summary(context))
-                .put("json", customKeysStore.json()))
+                .put("json", customKeysStore.json())
+                .put("symbolCategories", customKeysStore.symbolCategories()))
             // 键盘选择/快捷切换对（快捷设置 tile 直达设置页管理）：值是
             // 键盘 localStorage 的 JSON 字符串（["pinyin",...]），空串=未设
             // 置（键盘用默认菜单）。
@@ -4236,6 +4237,19 @@ class SettingsBridge(
         )
     }
 
+    @JavascriptInterface
+    fun saveSymbolCategories(json: String, token: String): Boolean {
+        var saved = false
+        guarded(token) {
+            saved = customKeysStore.saveSymbolCategories(json)
+            if (saved) {
+                pushState()
+                context.sendBroadcast(Intent(ACTION_KEYBOARD_PREFS_CHANGED).setPackage(context.packageName))
+            }
+        }
+        return saved
+    }
+
     /** 快捷设置入口外移（验收 2026-09-24）：键盘选择（长按菜单内容）与
      *  快捷切换对在设置页管理。真相源仍是键盘 localStorage + pushStores
      *  原生镜像（备份走原生）；设置页写同一镜像（rev+1），广播后键盘
@@ -6033,6 +6047,43 @@ class CustomKeysStore internal constructor(private val prefs: SharedPreferences)
 
     fun json(): String = prefs.getString(KEY_JSON, "") ?: ""
 
+    fun symbolCategories(): JSONArray =
+        parseSymbolCategories(prefs.getString(KEY_SYMBOL_CATEGORIES, "").orEmpty()) ?: JSONArray()
+
+    fun saveSymbolCategories(json: String): Boolean {
+        val categories = parseSymbolCategories(json) ?: return false
+        return prefs.edit().putString(KEY_SYMBOL_CATEGORIES, categories.toString()).commit()
+    }
+
+    private fun parseSymbolCategories(json: String): JSONArray? {
+        if (json.length > 131072) return null
+        val source = runCatching { JSONArray(json) }.getOrNull() ?: return null
+        if (source.length() > 34) return null
+        val result = JSONArray()
+        val usedIds = mutableSetOf<String>()
+        var userCount = 0
+        for (index in 0 until source.length()) {
+            val row = source.optJSONObject(index) ?: return null
+            val id = row.opt("id") as? String ?: return null
+            if (!usedIds.add(id) || !SYMBOL_CATEGORY_ID.matches(id)) return null
+            val cleaned = JSONObject().put("id", id)
+            if (row.opt("hidden") == true) cleaned.put("hidden", true)
+            if (id.startsWith("user-")) {
+                if (++userCount > 20) return null
+                val name = (row.opt("name") as? String)?.trim().orEmpty()
+                val values = row.optJSONArray("values") ?: return null
+                if (name.length !in 1..18 || values.length() !in 1..100) return null
+                for (valueIndex in 0 until values.length()) {
+                    val value = values.opt(valueIndex) as? String ?: return null
+                    if (value.length !in 1..24 || value.any { it.isWhitespace() }) return null
+                }
+                cleaned.put("name", name).put("values", values)
+            }
+            result.put(cleaned)
+        }
+        return result
+    }
+
     /** 未写过 pref 的存储必须视为启用（codex 评审 P1）：§15 之前版本的
      *  定制键表只存在于键盘 localStorage，首次 hello 时靠 customKeys()
      *  返回空串走上推迁移；默认若是 false 会答 "disabled"，键盘先删掉
@@ -6086,5 +6137,7 @@ class CustomKeysStore internal constructor(private val prefs: SharedPreferences)
         const val PREFS = "feelime_custom_keys"
         const val KEY_JSON = "json"
         const val KEY_ENABLED = "enabled"
+        const val KEY_SYMBOL_CATEGORIES = "symbol_categories"
+        val SYMBOL_CATEGORY_ID = Regex("[a-z]{2,20}|user-[a-z0-9]{1,24}")
     }
 }

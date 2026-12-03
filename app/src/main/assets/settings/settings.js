@@ -101,6 +101,10 @@ const LANG_KB = {
             a: '-', s: '/', d: ':', f: ';', g: '(', h: ')', j: '~', k: '"', l: "'",
             z: '@', x: '_', c: '#', v: '&', b: '?', n: '!', m: '…', '.': ',' } },
     dp: { title: 'ck.lang.dp', rows: ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'], leftKey: 'sep', share: 'pinyin' },
+    flypy: { title: 'ck.lang.flypy', rows: ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'], leftKey: 'shift',
+        alts: { q: '1', w: '2', e: '3', r: '4', t: '5', y: '6', u: '7', i: '8', o: '9', p: '0',
+            a: '-', s: '/', d: '：', f: '；', g: '（', h: '）', j: '～', k: '“', l: '”',
+            z: '@', x: '.', c: '#', v: '、', b: '？', n: '！', m: '…' } },
     english: { title: 'ck.lang.english', rows: ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'], leftKey: 'shift', share: 'pinyin' },
     french: { title: 'ck.lang.french', rows: ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'], leftKey: 'shift',
         alts: { q: '1', w: '2', e: 'é', r: '4', t: '5', y: 'ÿ', u: 'ù', i: 'î', o: 'ô', p: '0',
@@ -324,6 +328,22 @@ const I18N = {
         "input.keyboards.restoredCount": "已恢复 {count} 个随包键盘",
         "input.keyboards.restoredNone": "没有需要恢复的随包键盘",
         "input.agent.title": "AI 定制键盘",
+        "input.agent.guideTitle": "新手教程",
+        "input.agent.guideAccount": "准备 DeepSeek API Key",
+        "input.agent.guidePlatform": "打开 DeepSeek 开放平台",
+        "input.agent.guideTopUp": "注册并登录。余额不足时，可以先充值 10 元试用，以平台显示的金额为准。在「API Keys」创建并复制密钥。",
+        "input.agent.guideProvider": "配置模型服务",
+        "input.agent.guideProviderText": "在模型服务中选「新建服务商」，从预设中选 DeepSeek，粘贴 API Key，选 deepseek-flash。点「测试连接」，成功后保存。",
+        "input.agent.guideOpenProvider": "去配置模型服务",
+        "input.agent.guideCreate": "创建 18 键双拼",
+        "input.agent.guideDraftName": "18 键双拼",
+        "input.agent.guideCreateText": "用「双拼 → 14 键」作为起点。在对话里选 DeepSeek 的 deepseek-flash，再按下面的示例分两轮聊。18 键只数三排字母键。",
+        "input.agent.guideOpenTemplate": "打开双拼模板",
+        "input.agent.guidePromptOne": "请把当前草稿改成自然码双拼，三排字母键一共 18 个。从左到右：QW E R TY U I OP / AS D F GH J KL / ZX C V BN M。同一组的字母放在一键，点按组键走双拼出候选。保留底行和退格键的原动作。",
+        "input.agent.guideReply": "示例回复：已把 U 和 I 拆开，三排分别是 7、6、5 个字母键。可以打开预览试按。",
+        "input.agent.guidePromptTwo": "布局保留。请把第一排的上滑动作依次设为 1 到 7，角标显示对应数字。空格键长按保留语音输入。",
+        "input.agent.guideCopy": "复制这轮示例",
+        "input.agent.guideFinish": "试打时数一下三排键，检查 U 和 I 是否分开、上滑是否输入数字。安装后切换到新键盘，试打自然码 ni、hk，确认能选到「你」「好」。",
         "input.agent.open": "用 AI 制作键盘",
         "input.agent.openHint": "直出、全拼、双拼三种键盘；描述键位和角标，预览里试按，再安装或导出分享。",
         "input.agent.provider": "模型服务",
@@ -616,6 +636,8 @@ const I18N = {
         "ck.t9.sameAsDefault": "与默认相同",
         "ck.lang.pinyin": "全拼键盘",
         "ck.lang.dp": "双拼键盘",
+        "ck.lang.flypy": "音形键盘",
+        "ck.lang.hintShape": "点按字母照常输入形码。点预览中的键，可编辑角标和上下滑动作。",
         "ck.lang.english": "英文键盘",
         "ck.lang.french": "法语键盘",
         "ck.lang.russian": "俄语键盘",
@@ -654,6 +676,36 @@ const I18N = {
         "ck.lang.cnEn": "中/英",
         "ck.sym.title": "符号键盘",
         "ck.sym.entry": "「定制」符号页",
+        "ck.category.title": "符号分类",
+        "ck.category.hint": "调整分类栏的顺序和显示状态。自建分类可以编辑或删除。更改立即生效。",
+        "ck.category.add": "添加分类",
+        "ck.category.name": "分类名称",
+        "ck.category.values": "符号",
+        "ck.category.valuesHint": "用空格或换行分隔每个符号。例如 A B C 或 ¹ ² ³。连在一起的字符作为一个按键。",
+        "ck.category.moveUp": "前移",
+        "ck.category.moveDown": "后移",
+        "ck.category.visible": "显示",
+        "ck.category.edit": "编辑",
+        "ck.category.delete": "删除",
+        "ck.category.deleteConfirm": "删除「{0}」及其中的符号？",
+        "ck.category.restore": "恢复默认排序和显示",
+        "ck.category.invalid": "请填写名称，并输入 1–100 个符号。每个符号最多 24 个字符。",
+        "ck.category.failed": "分类保存失败",
+        "ck.category.saved": "已保存",
+        "ck.category.common": "常用",
+        "ck.category.custom": "定制",
+        "ck.category.recent": "最近",
+        "ck.category.quote": "引号",
+        "ck.category.money": "货币",
+        "ck.category.math": "数学",
+        "ck.category.special": "特殊",
+        "ck.category.boxdraw": "制表",
+        "ck.category.arrows": "方向",
+        "ck.category.num": "序号",
+        "ck.category.pinyin": "拼音",
+        "ck.category.hira": "平假名",
+        "ck.category.kata": "片假名",
+        "ck.category.greek": "希腊",
         "ck.sym.hint": "点按修改，长按移动/删除",
         "ck.sym.pageTitle": "「定制」符号页",
         "ck.f.mode.def": "键盘默认",
@@ -1461,6 +1513,22 @@ const I18N = {
         "input.keyboards.restoredCount": "Restored {count} bundled keyboard(s)",
         "input.keyboards.restoredNone": "No bundled keyboards needed restoring",
         "input.agent.title": "AI keyboard designer",
+        "input.agent.guideTitle": "Getting started",
+        "input.agent.guideAccount": "Get a DeepSeek API key",
+        "input.agent.guidePlatform": "Open the DeepSeek platform",
+        "input.agent.guideTopUp": "Sign up and sign in. If you need to add funds, start with a small top-up such as CNY 10 where available. Create a key under API Keys and copy it.",
+        "input.agent.guideProvider": "Set up the model",
+        "input.agent.guideProviderText": "Open Model service, choose New provider, select the DeepSeek preset, paste your API key, and choose deepseek-flash. Test the connection, then save.",
+        "input.agent.guideOpenProvider": "Open model settings",
+        "input.agent.guideCreate": "Make an 18-key double Pinyin keyboard",
+        "input.agent.guideDraftName": "18-key Double Pinyin",
+        "input.agent.guideCreateText": "Start from Double Pinyin → 14-key. Select DeepSeek's deepseek-flash in the chat and try the two example prompts. Count only the letter keys.",
+        "input.agent.guideOpenTemplate": "Open the double Pinyin template",
+        "input.agent.guidePromptOne": "Turn this draft into a Ziranma double Pinyin keyboard with 18 letter keys. From left to right: QW E R TY U I OP / AS D F GH J KL / ZX C V BN M. Put each group on one key and keep it in the double Pinyin engine. Keep the bottom row and backspace actions.",
+        "input.agent.guideReply": "Example reply: U and I are separate. The three rows have 7, 6, and 5 letter keys. Try the preview.",
+        "input.agent.guidePromptTwo": "Keep the layout. Set upward swipes on the top row to 1 through 7 and show those digits as hints. Keep voice input on long-pressing space.",
+        "input.agent.guideCopy": "Copy this prompt",
+        "input.agent.guideFinish": "Count the three rows in Preview. Check that U and I are separate and upward swipes type digits. After installing and switching to the new keyboard, try Ziranma ni and hk and look for 你 and 好.",
         "input.agent.open": "Design a keyboard with AI",
         "input.agent.openHint": "Direct, pinyin or double-pinyin; describe keys and corner labels, try them in the preview, then install or export to share.",
         "input.agent.provider": "Model provider",
@@ -1753,6 +1821,8 @@ const I18N = {
         "ck.t9.sameAsDefault": "Same as default",
         "ck.lang.pinyin": "Pinyin (26-key)",
         "ck.lang.dp": "Double Pinyin",
+        "ck.lang.flypy": "Shape-code keyboard",
+        "ck.lang.hintShape": "Tapping letters still enters shape codes. Tap a key in the preview to edit its hint and swipe actions.",
         "ck.lang.english": "English",
         "ck.lang.french": "French",
         "ck.lang.russian": "Russian",
@@ -1791,6 +1861,36 @@ const I18N = {
         "ck.lang.cnEn": "中/EN",
         "ck.sym.title": "Symbol keyboard",
         "ck.sym.entry": "“Custom” symbol tab",
+        "ck.category.title": "Symbol categories",
+        "ck.category.hint": "Set the order and visibility of tabs. You can edit or delete categories you create. Changes take effect immediately.",
+        "ck.category.add": "Add category",
+        "ck.category.name": "Category name",
+        "ck.category.values": "Symbols",
+        "ck.category.valuesHint": "Separate symbols with spaces or new lines, for example A B C or ¹ ² ³. Text without spaces becomes one key.",
+        "ck.category.moveUp": "Move earlier",
+        "ck.category.moveDown": "Move later",
+        "ck.category.visible": "Show",
+        "ck.category.edit": "Edit",
+        "ck.category.delete": "Delete",
+        "ck.category.deleteConfirm": "Delete “{0}” and its symbols?",
+        "ck.category.restore": "Restore default order and visibility",
+        "ck.category.invalid": "Enter a name and 1–100 symbols. Each symbol may contain up to 24 characters.",
+        "ck.category.failed": "Could not save categories",
+        "ck.category.saved": "Saved",
+        "ck.category.common": "Common",
+        "ck.category.custom": "Custom",
+        "ck.category.recent": "Recent",
+        "ck.category.quote": "Quotes",
+        "ck.category.money": "Currency",
+        "ck.category.math": "Math",
+        "ck.category.special": "Special",
+        "ck.category.boxdraw": "Box drawing",
+        "ck.category.arrows": "Arrows",
+        "ck.category.num": "Numbers",
+        "ck.category.pinyin": "Pinyin",
+        "ck.category.hira": "Hiragana",
+        "ck.category.kata": "Katakana",
+        "ck.category.greek": "Greek",
         "ck.sym.hint": "Tap to edit, long-press to move/delete",
         "ck.sym.pageTitle": "“Custom” symbol tab",
         "ck.f.mode.def": "Keyboard default",
@@ -2609,7 +2709,7 @@ Object.assign(I18N.en, {
 });
 
 // #39-12：customkeys（二级）与 customkeys-editor（三级）。
-const PAGES = ["home", "appearance", "skin", "input", "pairs", "fuzzy", "landscape", "keyboards", "kbagent", "dict", "phrases", "userwords", "voice", "modelsources", "update", "backup", "about", "customkeys", "ckcommon", "cksymbol", "cklang", "ckt9strip", "ckstrokestrip", "ckinkstrip", "cknumpadstrip", "licenses", "test"];
+const PAGES = ["home", "appearance", "skin", "input", "pairs", "fuzzy", "landscape", "keyboards", "kbagent", "dict", "phrases", "userwords", "voice", "modelsources", "update", "backup", "about", "customkeys", "ckcommon", "cksymbol", "ckcategories", "cklang", "ckt9strip", "ckstrokestrip", "ckinkstrip", "cknumpadstrip", "licenses", "test"];
 const ERROR_KEYS = new Set(Object.keys(I18N.zh).filter(key => key.startsWith("error.")));
 const progressPercent = {};
 /** 整套下载里最近一次进度事件点名的成员（事件自带，不拿状态去猜）。 */
@@ -2642,7 +2742,7 @@ function t(key, values) {
 
 function call(action, ...args) {
     try {
-        if (typeof BRIDGE[action] === "function") BRIDGE[action](...args, token);
+        if (typeof BRIDGE[action] === "function") return BRIDGE[action](...args, token);
     } catch (error) {
         console.warn("bridge call failed", action, error);
     }
@@ -3263,6 +3363,10 @@ function showPage(name) {
         requestAnimationFrame(() => ckRenderRows());
     }
     if (name === "cklang") renderLangKb(ckLangCurrent);
+    if (name === "ckcategories") {
+        $("ckCategoryEditor").hidden = true;
+        renderSymbolCategorySettings();
+    }
     if (CK_STRIP_PAGES[name]) renderStripPage(CK_STRIP_PAGES[name]);
     if (name === "customkeys" && !wasCustomkeys && typeof refreshLangCounts === "function") {
         refreshLangCounts();
@@ -4536,6 +4640,7 @@ function renderCustom(state) {
     const symCard = document.getElementById("ckSymCard");
     if (symCard) symCard.hidden = false;
     if (document.activeElement !== $("customEnabled")) $("customEnabled").checked = !!custom.enabled;
+    if (currentPage === "ckcategories") renderSymbolCategorySettings();
     if (document.activeElement !== $("customJson") && !$(`customJson`).value && !ckDirty) {
         $("customJson").value = custom.json || "";
     }
@@ -4856,7 +4961,7 @@ const AGENT_PROVIDER_PRESETS = [
       baseUrl: "https://api.fireworks.ai/inference/v1",
       models: ["accounts/fireworks/models/kimi-k2-instruct"] },
     { id: "deepseek", label: "DeepSeek", baseUrl: "https://api.deepseek.com",
-      models: ["deepseek-v4-flash", "deepseek-flash"] },
+      models: ["deepseek-flash", "deepseek-v4-pro"] },
     { id: "zhipu", label: "智谱（bigmodel.cn）",
       baseUrl: "https://open.bigmodel.cn/api/paas/v4",
       models: ["glm-5.3-flashx", "glm-5.3-flash"] },
@@ -6855,6 +6960,29 @@ document.querySelectorAll(".agent-tab").forEach(node => {
     node.addEventListener("click", () => agentShowTab(node.dataset.agentTab));
 });
 if ($("kbAgentNew")) $("kbAgentNew").addEventListener("click", agentShowCreate);
+if ($("kbAgentGuideProvider")) {
+    $("kbAgentGuideProvider").addEventListener("click", () => {
+        $("kbAgentGuide").open = false;
+        agentShowTab("provider");
+    });
+    $("kbAgentGuideTemplate").addEventListener("click", () => {
+        if (agentPending) {
+            setNote("kbAgentNote", t("input.agent.stopFirst"));
+            return;
+        }
+        $("kbAgentGuide").open = false;
+        agentRememberInput();
+        agentShowCreate();
+        agentSelectCategory("double-pinyin");
+        agentSelectTemplate("dp14");
+        $("kbAgentNewName").value = t("input.agent.guideDraftName");
+        $("kbAgentCreate").scrollIntoView({ block: "start" });
+    });
+    document.querySelectorAll("[data-guide-copy]").forEach(button => {
+        button.addEventListener("click", () => call("copyText", t(button.dataset.guideCopy)));
+    });
+}
+
 if ($("kbAgentCreateClose")) $("kbAgentCreateClose").addEventListener("click", agentShowPicker);
 if ($("kbAgentCreateGo")) $("kbAgentCreateGo").addEventListener("click", agentCreateFromTemplate);
 if ($("kbAgentCopyCurrent")) $("kbAgentCopyCurrent").addEventListener("click", agentCopyCurrent);
@@ -10534,7 +10662,10 @@ function renderLangKb(lay) {
     const hint2El = document.querySelector('[data-page="cklang"] p.hint:nth-of-type(2)');
     if (conf.t9) {
         if (hintEl) hintEl.textContent = t("ck.lang.hintT9");
-        if (hint2El) hint2El.textContent = t("ck.lang.hint2T9");
+        if (hint2El) {
+            hint2El.hidden = false;
+            hint2El.textContent = t("ck.lang.hint2T9");
+        }
         for (const rowKeys of conf.rows.map(String)) {
             const rowEl = document.createElement("div");
             rowEl.className = "ck-lang-row ck-t9-row";
@@ -10543,8 +10674,11 @@ function renderLangKb(lay) {
         }
         return;
     }
-    if (hintEl) hintEl.textContent = t("ck.lang.hint1");
-    if (hint2El) hint2El.textContent = t(conf.leftKey === "shift" ? "ck.lang.hint2" : "experience.sepHint");
+    if (hintEl) hintEl.textContent = t(lay === "flypy" ? "ck.lang.hintShape" : "ck.lang.hint1");
+    if (hint2El) {
+        hint2El.hidden = lay === "flypy";
+        hint2El.textContent = t(conf.leftKey === "shift" ? "ck.lang.hint2" : "experience.sepHint");
+    }
     const rows = conf.rows.map(String);
     rows.forEach((rowKeys, idx) => {
         const rowEl = document.createElement("div");
@@ -10593,7 +10727,7 @@ function ckLangKeyEl(lay, key, cell) {
     el.className = "ck-lang-key";
     const isPunct = key === ".";
     el.innerHTML = '<span class="ck-lang-sub"></span><span class="ck-lang-main"></span>';
-    el.querySelector(".ck-lang-main").textContent = isPunct ? "，" : key;
+    el.querySelector(".ck-lang-main").textContent = isPunct ? "，" : (lay === "flypy" ? key.toUpperCase() : key);
     // 标点槽默认角标复刻真机中文态：主字「，」下沉 + 顶部居中角标「。」
     // （上滑值）；字母键取布局 alts 默认表。定制值恒优先。
     const sub = cell && cell.alt != null ? cell.alt
@@ -10651,6 +10785,129 @@ document.querySelectorAll("[data-cklang]").forEach(row => {
         renderLangKb(ckLangCurrent);
     });
 });
+// Same IDs and order as the built-in symbol tabs in keyboard.js.
+const BUILT_IN_SYMBOL_TABS = [
+    "common", "custom", "recent", "quote", "money", "math", "special",
+    "boxdraw", "arrows", "num", "pinyin", "hira", "kata", "greek",
+];
+
+function configuredSymbolTabs() {
+    const rows = lastState?.custom?.symbolCategories || [];
+    const builtIn = new Set(BUILT_IN_SYMBOL_TABS);
+    const ordered = rows.filter(row => builtIn.delete(row.id) || row.name);
+    return [...ordered, ...[...builtIn].map(id => ({ id }))];
+}
+
+function saveSymbolTabs(rows) {
+    if (call("saveSymbolCategories", JSON.stringify(rows)) !== true) {
+        setNote("ckCategoryNote", t("ck.category.failed"));
+        return false;
+    }
+    lastState.custom.symbolCategories = rows;
+    renderSymbolCategorySettings();
+    setNote("ckCategoryNote", t("ck.category.saved"));
+    return true;
+}
+
+function renderSymbolCategorySettings() {
+    const host = $("ckCategoryList");
+    const tabs = configuredSymbolTabs();
+    host.replaceChildren();
+    $("ckCategoryAdd").disabled = tabs.filter(tab => tab.name).length >= 20;
+    tabs.forEach((tab, index) => {
+        const name = tab.name || t("ck.category." + tab.id);
+        const row = document.createElement("div");
+        row.className = "row ck-category-row";
+        const label = document.createElement("span");
+        label.className = "row-label";
+        label.textContent = name;
+        const actions = document.createElement("div");
+        actions.className = "ck-category-actions";
+        const button = (key, text, action, disabled = false) => {
+            const el = document.createElement("button");
+            el.type = "button";
+            el.className = "btn small";
+            el.textContent = text;
+            el.disabled = disabled;
+            el.setAttribute("aria-label", t("ck.category." + key) + " " + name);
+            el.addEventListener("click", action);
+            actions.append(el);
+        };
+        const visibility = document.createElement("label");
+        const toggle = document.createElement("input");
+        toggle.type = "checkbox";
+        toggle.checked = !tab.hidden;
+        toggle.setAttribute("aria-label", t("ck.category.visible") + " " + name);
+        toggle.addEventListener("change", () => {
+            const next = tabs.slice();
+            next[index] = { ...tab, hidden: !toggle.checked };
+            if (!saveSymbolTabs(next)) toggle.checked = !tab.hidden;
+        });
+        const visibilityText = document.createElement("span");
+        visibilityText.textContent = t("ck.category.visible");
+        visibility.append(toggle, visibilityText);
+        actions.append(visibility);
+        const move = delta => {
+            const next = tabs.slice();
+            next.splice(index, 1);
+            next.splice(index + delta, 0, tab);
+            saveSymbolTabs(next);
+        };
+        button("moveUp", "↑", () => move(-1), index === 0);
+        button("moveDown", "↓", () => move(1), index === tabs.length - 1);
+        if (tab.name) {
+            button("edit", t("ck.category.edit"), () => editSymbolTab(tab));
+            button("delete", t("ck.category.delete"), () => showKbConfirm(
+                t("ck.category.deleteConfirm", [name]),
+                () => {
+                    if (saveSymbolTabs(configuredSymbolTabs().filter(item => item.id !== tab.id))) {
+                        if ($("ckCategoryEditor").dataset.id === tab.id) $("ckCategoryEditor").hidden = true;
+                    }
+                },
+                t("ck.category.delete"),
+            ));
+        }
+        row.append(label, actions);
+        host.append(row);
+    });
+}
+
+function editSymbolTab(tab) {
+    const form = $("ckCategoryEditor");
+    form.hidden = false;
+    form.dataset.id = tab?.id || "";
+    $("ckCategoryName").value = tab?.name || "";
+    $("ckCategoryValues").value = (tab?.values || []).join(" ");
+    $("ckCategoryName").focus();
+}
+
+$("ckCategoriesEntry").addEventListener("click", () => showPage("ckcategories"));
+$("ckCategoryAdd").addEventListener("click", () => editSymbolTab(null));
+$("ckCategoryCancel").addEventListener("click", () => { $("ckCategoryEditor").hidden = true; });
+$("ckCategoryRestore").addEventListener("click", () => {
+    const custom = configuredSymbolTabs().filter(tab => tab.name)
+        .map(tab => ({ id: tab.id, name: tab.name, values: tab.values }));
+    saveSymbolTabs([...BUILT_IN_SYMBOL_TABS.map(id => ({ id })), ...custom]);
+});
+$("ckCategoryEditor").addEventListener("submit", event => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const name = $("ckCategoryName").value.trim();
+    const text = $("ckCategoryValues").value.trim();
+    const values = text ? text.split(/\s+/u) : [];
+    if (!name || name.length > 18 || !values.length || values.length > 100
+        || values.some(value => value.length > 24)) {
+        setNote("ckCategoryNote", t("ck.category.invalid"));
+        return;
+    }
+    const tabs = configuredSymbolTabs();
+    const id = form.dataset.id;
+    const index = tabs.findIndex(tab => tab.id === id);
+    if (index >= 0) tabs[index] = { ...tabs[index], name, values };
+    else tabs.push({ id: "user-" + Date.now().toString(36), name, values });
+    if (saveSymbolTabs(tabs)) form.hidden = true;
+});
+
 $("ckCommonEntry").addEventListener("click", () => showPage("ckcommon"));
 $("ckCommonVariant").addEventListener("change", () => {
     ckSelectRows($("ckCommonVariant").value);

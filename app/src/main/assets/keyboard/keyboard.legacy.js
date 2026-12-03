@@ -858,7 +858,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
     });
   }
   __name(translateStaticUi, "translateStaticUi");
-  const KEYBOARD_VERSION = "3.76.10";
+  const KEYBOARD_VERSION = "3.76.11";
   const PAIR_OPEN_SYMBOLS = /* @__PURE__ */ new Set(["(", "\uFF08", "[", "\u3010", "{", "\u300A", "\u300C", "\u300E"]);
   const EXCLUSIVE_VIEWS = {
     settings: { el: "settingsPanel", openClass: "open", close: "closeSettingsPanel", returnField: "settingsReturnLayer" },
@@ -2197,6 +2197,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       this.preeditCaret = -1;
       this.localCaret = null;
       this.symbolCat = "common";
+      this.symbolCategoryPreferences = [];
       this.tableVariants = {};
       this.keyLayer = "letters";
       this.editSelecting = false;
@@ -6041,7 +6042,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       return upper ? glyph.toUpperCase() : glyph;
     }
     updateLabels() {
-      var _a;
+      var _a, _b, _c;
       const chinese = this.mode === "pinyin" || this.mode === "double-pinyin" || this.mode === "flypy";
       document.querySelectorAll("[data-key]").forEach((button) => {
         const key = button.dataset.key;
@@ -6051,10 +6052,13 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
         main.textContent = button._directOptions && Object.prototype.hasOwnProperty.call(button._directOptions, "label") ? button._directOptions.label : this.keyLabel(glyph);
       });
       const punct = document.querySelector('[data-key="."] .kb-alt');
-      if (punct) punct.textContent = chinese ? "\u3002" : this.altCandidates(".")[0] || "";
+      if (punct) {
+        const custom = (_a = this.langKeysTable()) == null ? void 0 : _a["."];
+        punct.textContent = (_b = custom == null ? void 0 : custom.alt) != null ? _b : chinese ? "\u3002" : this.altCandidates(".")[0] || "";
+      }
       const punctMain = document.querySelector('[data-key="."] .kb-main');
       if (punctMain) punctMain.textContent = chinese ? "\uFF0C" : ".";
-      (_a = document.querySelector('[data-key="."]')) == null ? void 0 : _a.classList.toggle("zh-punct", chinese);
+      (_c = document.querySelector('[data-key="."]')) == null ? void 0 : _c.classList.toggle("zh-punct", chinese);
       const shift = document.querySelector(".shift");
       shift == null ? void 0 : shift.classList.toggle("active", this.shift);
       shift == null ? void 0 : shift.classList.toggle("locked", this.caps);
@@ -6145,7 +6149,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       });
     }
     showSymbols() {
-      this.symbolCat = "common";
+      this.symbolCat = "";
       this.renderSymbolCats();
       this.renderSymbols();
       this.showKeyLayer("symbols");
@@ -6353,14 +6357,30 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       const values = [emoji, ...this.emojiRecents().filter((item) => item !== emoji)].slice(0, 16);
       localStorage.setItem("feelime_emoji_recent", JSON.stringify(values));
     }
+    visibleSymbolCategories() {
+      const available = new Map(SYMBOL_CATEGORIES.filter((category) => category.id !== "custom" || this.hasCustomRows()).map((category) => [category.id, category]));
+      const visible = [];
+      for (const preference of this.symbolCategoryPreferences) {
+        const builtIn = available.get(preference.id);
+        available.delete(preference.id);
+        if (preference.hidden) continue;
+        if (builtIn) visible.push(builtIn);
+        else if (preference.name && Array.isArray(preference.values)) {
+          visible.push({ id: preference.id, label: preference.name, user: true });
+        }
+      }
+      visible.push(...available.values());
+      return visible.length ? visible : [SYMBOL_CATEGORIES[0]];
+    }
     renderSymbolCats() {
       const strip = document.getElementById("symCats");
       strip.replaceChildren();
-      SYMBOL_CATEGORIES.forEach((category) => {
-        if (category.id === "custom" && !this.hasCustomRows()) return;
+      const visible = this.visibleSymbolCategories();
+      if (!visible.some((category) => category.id === this.symbolCat)) this.symbolCat = visible[0].id;
+      visible.forEach((category) => {
         const button = document.createElement("button");
         button.className = "sym-cat" + (category.id === this.symbolCat ? " active" : "");
-        button.textContent = t(category.label);
+        button.textContent = category.user ? category.label : t(category.label);
         button.dataset.symCat = category.id;
         if (VARIANT_TABLES[category.id]) {
           button.classList.add("sym-cat-variant");
@@ -6534,13 +6554,15 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       return null;
     }
     /** 输入法 mode → 语言键盘定制 layout id（与设置页四级页一致；
-     *  不在集合内（T9/笔画/手写/音形等）返回 null=不开放）。 */
+     *  笔画、手写等不适用此定制表，返回 null）。 */
     langKeyLayoutId() {
       switch (this.mode) {
         case "pinyin":
           return "pinyin";
         case "double-pinyin":
           return "dp";
+        case "flypy":
+          return "flypy";
         case "direct":
           return "english";
         case "french":
@@ -6800,7 +6822,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       if (typeof data !== "object" || Array.isArray(data)) {
         return { ok: false, error: t("langKeys \u5FC5\u987B\u662F\u5BF9\u8C61") };
       }
-      const LAYOUTS_OK = ["pinyin", "dp", "english", "french", "russian", "t9"];
+      const LAYOUTS_OK = ["pinyin", "dp", "flypy", "english", "french", "russian", "t9"];
       const out = {};
       let any = false;
       for (const lay of Object.keys(data)) {
@@ -7187,6 +7209,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       this.pumpCustomChain();
     }
     symbolCategoryRows() {
+      var _a;
       let values;
       if (VARIANT_TABLES[this.symbolCat]) {
         values = this.rowsFor(this.symbolCat).flat();
@@ -7199,8 +7222,9 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
           }
         }
       } else {
-        const category = SYMBOL_CATEGORIES.find((c) => c.id === this.symbolCat) || SYMBOL_CATEGORIES[0];
-        values = category.rows.flat();
+        const user = this.symbolCategoryPreferences.find((c) => c.id === this.symbolCat);
+        const builtIn = SYMBOL_CATEGORIES.find((c) => c.id === this.symbolCat);
+        values = (user == null ? void 0 : user.values) || ((_a = builtIn == null ? void 0 : builtIn.rows) == null ? void 0 : _a.flat()) || [];
       }
       const rows = [];
       for (let i = 0; i < values.length; i += 10) rows.push(values.slice(i, i + 10));
@@ -12517,6 +12541,13 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       }
       this.renderCalculator();
       if (typeof payload.inkPinyin === "boolean") this.inkPinyin = payload.inkPinyin;
+      if (Array.isArray(payload.symbolCategories) && JSON.stringify(payload.symbolCategories) !== JSON.stringify(this.symbolCategoryPreferences)) {
+        this.symbolCategoryPreferences = payload.symbolCategories;
+        if (!document.getElementById("symbolLayer").hidden) {
+          this.renderSymbolCats();
+          this.renderSymbols();
+        }
+      }
       if (typeof payload.clipboardSuggestion === "boolean") {
         this.clipboardSuggestion = payload.clipboardSuggestion;
         if (!this.clipboardSuggestion) this.dismissClipboardSuggestion();
