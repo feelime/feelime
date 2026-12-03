@@ -3645,6 +3645,8 @@ class SettingsBridge(
         runCatching {
             worker.execute {
                 if (closed) return@execute
+                Diagnostics.log("backup", "restore source=local")
+                var stage = "read"
                 runCatching {
                     val bytes = context.contentResolver.openInputStream(uri)?.use { input ->
                         // 有界读取：超出上限即拒绝，不把整个文件吃进内存。
@@ -3662,8 +3664,10 @@ class SettingsBridge(
                         }
                         buffer.toByteArray()
                     } ?: throw java.io.IOException("selected document has no readable stream")
+                    stage = "restore"
                     restoreUserdataBytes(bytes)
                 }.onFailure { failure ->
+                    Diagnostics.log("backup", "restore failed stage=$stage code=IO_ERROR type=${failure.javaClass.simpleName}")
                     Log.w(TAG, "userdata import failed", failure)
                     pushEvent(
                         JSONObject().put("type", "backupStatus").put("direction", "import")
@@ -3689,12 +3693,14 @@ class SettingsBridge(
             onStatsRestore = { json -> statsOk = InputStats.restoreFromBackup(context, json) },
         ).restore(bytes)
         if (result is UserdataBackup.RestoreResult.Fail) {
+            Diagnostics.log("backup", "restore rejected code=${result.code}")
             pushEvent(
                 JSONObject().put("type", "backupStatus").put("direction", "import")
                     .put("ok", false).put("code", result.code),
             )
             return false
         } else {
+            Diagnostics.log("backup", if (statsOk) "restore ok" else "restore failed stage=stats code=IO_ERROR")
             com.feelime.ime.panel.PanelStoreSignals.fireFavoritesChanged()
             // 不带词库的备份也要广播：键盘页要刷新运行时设置；
             // 页面不在时 rev 协议保证下次握手仍会拉到恢复值。

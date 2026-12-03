@@ -1,5 +1,6 @@
 package com.feelime.ime.backup
 
+import com.feelime.ime.AsrSettings
 import com.feelime.ime.BOTTOM_PAD_STEPS
 import com.feelime.ime.FEEL_HOLD_STEPS
 import com.feelime.ime.KEYCAP_FONT_RANGE
@@ -118,7 +119,7 @@ class UserdataBackup(
             if (name !in PREFS_FILES) continue
             val section = importedSettings.optJSONObject(name) ?: continue
             for (key in section.keys()) {
-                if (name == UPDATE_PREFS && key !in UPDATE_KEEP) continue
+                if (!isBackupPreference(name, key)) continue
                 val value = section.opt(key) ?: continue
                 val checked = try {
                     // input_stats.stats 是唯一 String 契约键（#71 review P1）：
@@ -227,9 +228,13 @@ class UserdataBackup(
 
     // ---- prefs 编解码 ----------------------------------------------------
 
-    private fun filtered(prefsName: String): Map<String, Any?> {
-        val all = prefs.all(prefsName)
-        return if (prefsName == UPDATE_PREFS) all.filterKeys { it in UPDATE_KEEP } else all
+    private fun filtered(prefsName: String): Map<String, Any?> =
+        prefs.all(prefsName).filterKeys { isBackupPreference(prefsName, it) }
+
+    private fun isBackupPreference(prefsName: String, key: String): Boolean = when (prefsName) {
+        UPDATE_PREFS -> key in UPDATE_KEEP
+        AsrSettings.PREFS -> key !in ASR_RUNTIME_KEYS
+        else -> true
     }
 
     /** Android 的 JSONObject 不是 Map（putAll 在设备上不存在），显式循环；
@@ -411,6 +416,12 @@ class UserdataBackup(
         /** 热更配置只搬地址类键；过程状态(update_state/hash/指针)必须重新校验，
          * 直接恢复会把新设备钉死在失效的热更上（设计 §1.1）。 */
         private val UPDATE_KEEP = setOf("update_url", "update_source_url", "update_auto_check_enabled")
+
+        // The last recording describes this installation, not a restorable setting.
+        // Older backups include an epoch Long that the preference schema rejects.
+        private val ASR_RUNTIME_KEYS = setOf(
+            AsrSettings.KEY_LAST_ENGINE, AsrSettings.KEY_LAST_ENGINE_AT, AsrSettings.KEY_ENGINE_LOAD_FAILURE,
+        )
 
         /** 读侧 getInt 的键（FeelimeService.storedKeyboardHeight）。 */
         private val INT_KEYS = mapOf(

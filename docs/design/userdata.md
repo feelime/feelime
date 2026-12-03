@@ -38,6 +38,8 @@
   `keyboard_update` 只保留三个配置键（update_url / source_url / auto_check），
   丢弃 update_state、content_hash 等过程状态——恢复时这些必须重新走一次
   安装/校验，直接搬会把新设备钉死在一个失效的热更指针上。
+  `feelime_asr` 只迁移用户设置，上次实际录音的引擎、时间和加载失败原因
+  留在原设备。导入旧备份时会跳过这三个运行状态。
 - `favorites`：常用语，TSV（`items` 键）解码成 JSON 数组，方便人肉编辑；
   导入时用 PanelCodec 重新编码写回（上限同 FavoritesStore：200 条）。
 - `customKeys`：自定义键位（feelime_custom_keys 的 json+enabled），随 settings 走。

@@ -661,6 +661,8 @@ test('backup: export calls straight through; import gates on overwrite consent; 
     assert(world.$('backupNote').textContent.includes('导入完成'), 'success note');
     world.FeelimeSettings().onEvent({ type: 'backupStatus', direction: 'import', ok: false, code: 'KIND' });
     assert(world.$('backupNote').textContent.includes('不是 Feelime 备份'), 'wrong-kind note');
+    world.FeelimeSettings().onEvent({ type: 'backupStatus', direction: 'import', ok: false, code: 'SCHEMA' });
+    assert(world.$('backupNote').textContent.includes('设置项的类型或取值无效'), 'schema error renders in Chinese');
 });
 
 test('keyboard signature mismatch: confirmable errors open the consent; confirm reinstalls once', () => {

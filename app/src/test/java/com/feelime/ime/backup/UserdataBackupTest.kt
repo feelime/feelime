@@ -1,5 +1,6 @@
 package com.feelime.ime.backup
 
+import com.feelime.ime.AsrSettings
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -25,6 +26,38 @@ class UserdataBackupTest {
     }
 
     private fun newDir(): File = Files.createTempDirectory("feelime-backup").toFile()
+
+    @Test
+    fun restoresBackupsExportedAfterVoiceRecording() {
+        val asr = AsrSettings.PREFS
+        val recordedAt = 1796255316000L
+        // v1.5.1 exported the entire feelime_asr preferences section.
+        val legacy = JSONObject().put("kind", UserdataBackup.KIND).put("version", 2)
+            .put("appVersion", "1.5.1")
+            .put("settings", JSONObject().put(asr, JSONObject()
+                .put(AsrSettings.KEY_LAST_ENGINE, "xasr")
+                .put(AsrSettings.KEY_LAST_ENGINE_AT, recordedAt)
+                .put("strip_final_period", true)))
+        val target = FakePrefs()
+        target.put(asr, AsrSettings.KEY_LAST_ENGINE, "default")
+        target.put(asr, AsrSettings.KEY_LAST_ENGINE_AT, 1234L)
+        val backup = UserdataBackup(target, newDir())
+
+        val result = backup.restore(legacy.toString().toByteArray())
+        assertTrue("legacy backup must restore: $result", result is UserdataBackup.RestoreResult.Ok)
+        assertEquals(true, target.all(asr)["strip_final_period"])
+        assertEquals("default", target.all(asr)[AsrSettings.KEY_LAST_ENGINE])
+        assertEquals(1234L, target.all(asr)[AsrSettings.KEY_LAST_ENGINE_AT])
+
+        val current = backup.export().getJSONObject("settings").getJSONObject(asr)
+        assertTrue(current.getBoolean("strip_final_period"))
+        assertFalse(current.has(AsrSettings.KEY_LAST_ENGINE))
+        assertFalse(current.has(AsrSettings.KEY_LAST_ENGINE_AT))
+        val newTarget = FakePrefs()
+        val currentResult = UserdataBackup(newTarget, newDir()).restore(backup.export().toString().toByteArray())
+        assertTrue(currentResult is UserdataBackup.RestoreResult.Ok)
+        assertEquals(true, newTarget.all(asr)["strip_final_period"])
+    }
 
     @Test
     fun roundTripRestoresTypedPrefsAndFavorites() {
