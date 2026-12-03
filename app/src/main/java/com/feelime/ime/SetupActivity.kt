@@ -684,12 +684,9 @@ class SetupActivity : AppCompatActivity() {
                 if (!canTouchWebView()) return@runOnUiThread
                 pendingModelImportId = modelId
                 runCatching {
-                    modelDocumentLauncher.launch(arrayOf(
-                        "application/zip",
-                        "application/x-bzip2",
-                        "application/x-tar",
-                        "application/octet-stream",
-                    ))
+                    // Files providers can label .tar.bz2 with different MIME types.
+                    // The importer checks the archive format and verifies every model file.
+                    modelDocumentLauncher.launch(arrayOf("*/*"))
                 }.onFailure { Log.w(TAG, "model picker launch dropped", it) }
             }
         }
