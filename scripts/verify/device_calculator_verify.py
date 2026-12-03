@@ -18,6 +18,12 @@ def tap(selector, settle=.2):
     d.tap(*d.devtools_to_screen(point['x'], point['y']), settle)
 
 
+def prepare_toolbar():
+    d.prepare()
+    if E("!!document.querySelector('#clipboardHintBar:not([hidden])')"):
+        tap('#clipboardHintClose')
+
+
 def expression(value):
     tap('[data-calc="C"]')
     for key in value:
@@ -31,7 +37,7 @@ def host():
 def main():
     if os.environ.get('FEELIME_DEVICE_NO_APP_RESET') == '1':
         raise SystemExit('calculator gate requires an isolated emulator')
-    d.prepare(); d.clear_field()
+    prepare_toolbar(); d.clear_field()
     state = E('Feelime.debugState()')
     layout = json.dumps({'left':state['toolbarLeft'], 'right':state['toolbarRight']})
     try:
@@ -60,7 +66,7 @@ def main():
         expression('1÷0')
         check('calculator: division by zero cannot insert', E("['calculatorInsert','calculatorInsertExpression'].every(id=>document.getElementById(id).disabled)"))
         tap('#calculatorClose')
-        d.prepare();tap('#toolCalculator')
+        prepare_toolbar();tap('#toolCalculator')
         check('calculator: toolbar item and both output actions survive restart', E("!document.getElementById('calculatorLayer').hidden && ['calculatorInsert','calculatorInsertExpression'].every(id=>document.getElementById(id).getBoundingClientRect().width>0)"))
         tap('#calculatorClose')
         E("window.__noticeTime={start:performance.now()};window.__noticeObserver=new MutationObserver(()=>{if(!document.getElementById('toast').classList.contains('open'))__noticeTime.elapsed=performance.now()-__noticeTime.start});__noticeObserver.observe(document.getElementById('toast'),{attributes:true,attributeFilter:['class']});Feelime.showToast('长提示自动换行，并根据显示行数适当延长停留。'.repeat(8));true")

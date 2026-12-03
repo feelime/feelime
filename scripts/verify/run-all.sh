@@ -711,8 +711,12 @@ for entry in "${SEGMENTS[@]}"; do
             esac
             ;;
         device)
-            if [[ "$device_reset_pending" == "1" && "${FEELIME_GATE_NO_RESET:-0}" != "1" ]]; then
-                settle_device   # 冷启 AVD 可能卡在 SystemUI ANR 弹窗后面，先排掉
+            # T9 checks the built-in ranking. The normal sweep preserves Rime’s
+            # learned candidates, so reuse the clean baseline before this suite.
+            if [[ "${FEELIME_GATE_NO_RESET:-0}" != "1" && ( "$device_reset_pending" == "1" || "$label" == "9p t9" ) ]]; then
+                if [[ "$device_reset_pending" == "1" ]]; then
+                    settle_device   # 冷启 AVD 可能卡在 SystemUI ANR 弹窗后面，先排掉
+                fi
                 reset_device
                 device_reset_pending=0
             fi
