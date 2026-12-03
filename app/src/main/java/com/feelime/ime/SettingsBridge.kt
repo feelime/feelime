@@ -4452,6 +4452,18 @@ class SettingsBridge(
         }
     }
 
+    @JavascriptInterface
+    fun openPrivacyPolicy(token: String) = guarded(token) {
+        runCatching {
+            context.startActivity(
+                android.content.Intent(
+                    android.content.Intent.ACTION_VIEW,
+                    android.net.Uri.parse("https://feelime.github.io/feelime/privacy.html"),
+                ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+        }
+    }
+
     /** 关于页「加入飞书交流群」：浏览器打开内置邀请链接（固定白名单，
      *  与 openGithub 同原则——不收 WebView 传来的任意 URL）。 */
     @JavascriptInterface
@@ -4658,6 +4670,7 @@ class SettingsBridge(
         .put("name", provider.label)
         .put("baseUrl", provider.baseUrl)
         .put("endpoint", provider.endpoint)
+        .put("transferDisclosureAccepted", com.feelime.ime.agent.AgentProviderStore.transferDisclosureAccepted(context, provider))
         .put("model", provider.model)
         .put("protocol", provider.protocol)
         .put("models", JSONArray().apply { provider.models.forEach { put(it) } })
@@ -5292,6 +5305,25 @@ class SettingsBridge(
             agentWorker.execute {
             try {
                 if (closed) return@execute
+                val providers = com.feelime.ime.agent.AgentProviderStore
+                val providerBase = providers.read(context)
+                val admissionError = when {
+                    providerBase.endpoint.isEmpty() ||
+                        providerBase.id != obj.optString("providerId") ||
+                        providerBase.endpoint != obj.optString("endpoint") -> "PROVIDER_CHANGED"
+                    providers.transferDisclosureAccepted(context, providerBase) -> null
+                    obj.optBoolean("transferConfirmed") &&
+                        providers.acceptTransferDisclosure(context, providerBase) -> null
+                    else -> "TRANSFER_NOT_CONFIRMED"
+                }
+                if (admissionError != null) {
+                    pushEvent(
+                        JSONObject().put("type", "keyboardAgentError")
+                            .put("requestId", requestId).put("draftId", draftId)
+                            .put("code", admissionError),
+                    )
+                    return@execute
+                }
                 // 锁内重读草稿再恢复/取会话：锁外快照可能已被刚完成的
                 // 一轮提交超越；旧快照恢复会误删唯一的补写日志。
                 val pair = synchronized(agentCommitLock) {
@@ -5336,7 +5368,6 @@ class SettingsBridge(
                 val session = pair.second
                 // endpoint 与 key 在同一时刻取快照；key 还带 origin 校验——
                 // 请求期间重新保存配置不会把旧 key 发到新地址。
-                val providerBase = com.feelime.ime.agent.AgentProviderStore.read(context)
                 val provider = if (requestedModel.isNotEmpty()) {
                     providerBase.withModel(requestedModel)
                 } else providerBase

@@ -1763,6 +1763,18 @@ input[type="range"]::-moz-range-thumb { width: 15px; height: 15px; border: 2px s
 .settings-option-check { flex: none; width: 18px; text-align: center; }
 .settings-option-group { padding: 10px; color: var(--muted); font-size: 12px; }
 #settingsChoiceFilter { flex: none; min-height: 38px; margin: 0 0 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--text); }
+#kbConfirmMessage {
+    margin: 12px 16px;
+    min-height: 0;
+    overflow-y: auto;
+    white-space: pre-line;
+    word-wrap: break-word;
+}
+#kbConfirmModal.transfer-confirm #kbConfirmMessage {
+    margin: 4px 0 8px;
+    color: var(--text);
+    line-height: 1.5;
+}
 .settings-dialog-text { margin: 2px 0 8px; font-size: 13px; line-height: 1.65; color: var(--muted); white-space: pre-line; }
 .help-overlay .settings-overlay-mask { background: transparent; }
 .help-overlay .settings-dialog { width: min(340px, calc(100vw - 24px)); bottom: auto; transform: none; border-radius: 12px; max-height: calc(100dvh - 48px); }

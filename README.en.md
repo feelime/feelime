@@ -1,6 +1,6 @@
 # Feelime Keyboard
 
-**Feelime** is an open-source, fully offline keyboard for Android with a
+**Feelime** is an open-source, offline-first keyboard for Android with a
 modern interface and built-in voice input. The keyboard area is rendered
 with local HTML/CSS/JavaScript and talks to Android's `InputConnection`
 through a token-gated JS Bridge. Speech recognition uses two passes: a
@@ -19,10 +19,10 @@ tokens and interaction rules — see
 [docs/design/appearance.md](docs/design/appearance.md)) plus streaming
 offline speech recognition with final-pass correction.
 
-**Private** · fully offline. The WebView has no network or file access;
-audio never touches disk (at most ~24 s of PCM kept in memory) and never
-leaves the device. Password fields disable voice input and clipboard
-history collection.
+**Private** · everyday typing and voice recognition run on device. Password
+fields disable voice input and clipboard history collection. Optional AI
+customization and WebDAV backups send data to services you choose. See the
+[privacy policy](https://feelime.github.io/feelime/privacy.html).
 
 ## Features
 

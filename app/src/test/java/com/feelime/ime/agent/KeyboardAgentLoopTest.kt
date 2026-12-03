@@ -20,6 +20,8 @@ class KeyboardAgentLoopTest {
 
     @Test
     fun localHttpProviderKeepsItsEndpointAndCredentialOrigin() {
+        assertEquals("https://example.com:8443/v1",
+            AgentProviderStore.normalizeBaseUrl("example.com:8443/v1"))
         val url = AgentProviderStore.normalizeBaseUrl(" http://localhost:18080/v1/ ")
         assertEquals("http://localhost:18080/v1", url)
         assertEquals("http://localhost:18080/v1/chat/completions", AgentProviderStore.endpoint(url))

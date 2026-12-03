@@ -75,7 +75,22 @@ const token = 'preview-settings-token';
 const THEMES = ['dark', 'light'];
 let theme = 'dark';
 let locale = 'zh';
-let currentPage = new URLSearchParams(location.search).get('page') || 'home';
+const previewParams = new URLSearchParams(location.search);
+let currentPage = previewParams.get('page') || 'home';
+const demoDisclosure = previewParams.get('act') === 'agent-disclosure';
+const modelBase = previewParams.get('transport') === 'http'
+  ? 'http://model.example.com/v1' : 'https://model.example.com/v1';
+const demoDraft = {
+  draftId: 'demo-draft', name: { zh: '三键草稿', en: 'Three-key draft' },
+  rev: 1, exportVersion: 3,
+  layout: { formatVersion: 2, rows: [
+    { id: 'r1', keys: [
+      { id: 'yes', label: '好', tap: { type: 'text', text: '好' } },
+      { id: 'thanks', label: '谢谢', tap: { type: 'text', text: '谢谢' } },
+      { id: 'hi', label: '你好', tap: { type: 'text', text: '你好' } },
+    ] },
+  ] },
+};
 
 const state = {
   theme,
@@ -160,6 +175,16 @@ window.PreviewBridge = {
   },
   openAppStore(...args) { log('openAppStore', args); },
   copyText(...args) { log('copyText', args); },
+  getAgentProvider() {
+    return demoDisclosure ? JSON.stringify({
+      id: 'example', name: 'Example Models', protocol: 'openai',
+      baseUrl: modelBase, endpoint: modelBase + '/chat/completions',
+      model: 'demo', hasKey: true, credentialState: 'usable',
+    }) : '';
+  },
+  listKeyboardDrafts() { return JSON.stringify(demoDisclosure ? [demoDraft] : []); },
+  openKeyboardDraftById() { return demoDisclosure ? JSON.stringify({ draft: demoDraft }) : ''; },
+  sendKeyboardAgentTurn(...args) { log('sendKeyboardAgentTurn', args); },
   enableIme(...args) {
     log('enableIme', args);
     state.ime.enabled = true;
@@ -284,7 +309,13 @@ async function load() {
         });
         pushState();
         showPage(currentPage);
-        const focus = new URLSearchParams(location.search).get('focus');
+        if (demoDisclosure) {
+          win.document.getElementById('kbAgentOpen').click();
+          win.document.querySelector('#kbAgentDraftList .agent-draft-main').click();
+          win.document.getElementById('kbAgentInput').value = '把三个键放在一行';
+          win.document.getElementById('kbAgentSend').click();
+        }
+        const focus = previewParams.get('focus');
         if (focus) frame.contentWindow.FeelimeSettings.focusSetting(focus);
       }, { once: true });
       return;

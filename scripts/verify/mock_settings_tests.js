@@ -1569,8 +1569,9 @@ test('AI keyboard agent: pick a draft, chat carries interactions and usage', {si
     const rows = [{ id: 'r1', keys: [{ id: 'thanks', label: '谢谢',
         tap: { type: 'text', text: '谢谢' } }] }];
     world.native.agentProvider = JSON.stringify({
-        baseUrl: 'https://api.example.com/v1',
-        endpoint: 'https://api.example.com/v1/chat/completions',
+        id: 'demo-provider', name: 'Demo provider',
+        baseUrl: 'http://api.example.com/v1',
+        endpoint: 'http://api.example.com/v1/chat/completions',
         model: 'demo-model', models: ['demo-model', 'demo-2'],
         contextSize: 8192, maxOutput: 1024, hasKey: true,
         credentialState: 'usable',
@@ -1613,7 +1614,7 @@ test('AI keyboard agent: pick a draft, chat carries interactions and usage', {si
 
     world.$('kbAgentDraftList').querySelector('.agent-draft-main').click();
     equal(world.lastCall('openKeyboardDraftById').args[0], 'draft-1', 'opens the chosen draft');
-    equal(world.$('agentBaseUrl').value, 'https://api.example.com/v1', 'provider URL filled');
+    equal(world.$('agentBaseUrl').value, 'http://api.example.com/v1', 'provider URL filled');
     equal(world.$('agentModel').value, 'demo-model', 'active model filled');
     equal(world.$('kbAgentChatView').hidden, false, 'chat view shown');
     assert(mounted && mounted.rows.length === 1, 'preview mounted from the draft');
@@ -1638,6 +1639,16 @@ test('AI keyboard agent: pick a draft, chat carries interactions and usage', {si
 
     world.$('kbAgentInput').value = '把谢谢的上滑改成谢啦';
     world.$('kbAgentSend').click();
+    assert(!world.$('kbConfirmModal').hidden, 'first send asks for confirmation');
+    const disclosure = world.$('kbConfirmMessage').textContent;
+    for (const item of ['Demo provider', 'http://api.example.com/v1/chat/completions', '键盘草稿',
+        '会话上下文', '32', 'API Key', 'TLS']) assert(disclosure.includes(item), 'disclosure includes ' + item);
+    equal(world.native.calls.filter(c => c.method === 'sendKeyboardAgentTurn').length, 0, 'no request before confirmation');
+    world.$('kbConfirmCancel').click();
+    equal(world.$('kbAgentInput').value, '把谢谢的上滑改成谢啦', 'cancel preserves prompt');
+    equal(world.native.calls.filter(c => c.method === 'sendKeyboardAgentTurn').length, 0, 'cancel sends nothing');
+    world.$('kbAgentSend').click();
+    world.$('kbConfirmOk').click();
     const sent = world.lastCall('sendKeyboardAgentTurn');
     equal(sent.args[1], world.token, 'send carries the page token');
     const payload = JSON.parse(sent.args[0]);
@@ -1646,6 +1657,9 @@ test('AI keyboard agent: pick a draft, chat carries interactions and usage', {si
     equal(payload.baseRev, 3, 'send carries the draft revision');
     equal(payload.sessionId, 's-1', 'send carries the session id');
     equal(payload.model, 'demo-model', 'send carries the selected model');
+    equal(payload.providerId, 'demo-provider', 'send is pinned to the shown provider');
+    equal(payload.endpoint, 'http://api.example.com/v1/chat/completions', 'send is pinned to the confirmed address');
+    equal(payload.transferConfirmed, true, 'positive consent reaches the native bridge');
     equal(payload.interactions.length, 1, 'preview interaction attached');
     equal(payload.interactions[0].keyId, 'thanks', 'interaction key id');
     equal(payload.history, undefined, 'history comes from the native session, not the page');
@@ -1695,6 +1709,18 @@ test('AI keyboard agent: pick a draft, chat carries interactions and usage', {si
             layout: { formatVersion: 2, rows } },
     });
     equal(world.$('kbAgentRev').textContent, 'v4', 'another draft never overwrites the preview');
+
+    world.native.agentProvider = JSON.stringify({
+        ...JSON.parse(world.native.agentProvider),
+        baseUrl: 'https://other.example.com/v1',
+        endpoint: 'https://other.example.com/v1/chat/completions',
+    });
+    world.FeelimeSettings().onEvent({ type: 'agentProviderSaved', ok: true });
+    world.$('kbAgentInput').value = '再加一键';
+    world.$('kbAgentSend').click();
+    assert(!world.$('kbConfirmModal').hidden, 'new endpoint needs its own confirmation');
+    assert(world.$('kbConfirmMessage').textContent.includes('https://other.example.com'), 'displays the new destination');
+    equal(world.native.calls.filter(c => c.method === 'sendKeyboardAgentTurn').length, 1, 'no turn sent to unconfirmed endpoint');
 });
 
 test('AI keyboard agent: provider presets, save/clear/test, template creation, rename', {since: '3.74.7'}, () => {
@@ -4934,7 +4960,8 @@ test('AI keyboard agent: a failed send keeps its text, shows the reason and retr
     const rows = [{ id: 'r1', keys: [{ id: 'thanks', label: '谢谢',
         tap: { type: 'text', text: '谢谢' } }] }];
     world.native.agentProvider = JSON.stringify({
-        baseUrl: 'https://api.example.com/v1', model: 'demo-model',
+        id: 'demo-provider', baseUrl: 'https://api.example.com/v1', model: 'demo-model',
+        endpoint: 'https://api.example.com/v1/chat/completions', transferDisclosureAccepted: true,
         contextSize: 8192, maxOutput: 1024, hasKey: true, credentialState: 'usable',
     });
     world.native.agentDraftList = JSON.stringify([{

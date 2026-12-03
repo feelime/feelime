@@ -439,7 +439,13 @@ const I18N = {
     "input.agent.newProvider": "\uFF0B \u65B0\u5EFA\u670D\u52A1\u5546",
     "input.agent.deleteProvider": "\u5220\u9664\u670D\u52A1\u5546",
     "input.agent.deleteProviderConfirm": "\u5220\u9664\u8FD9\u4E2A\u670D\u52A1\u5546\u53CA\u5176\u5BC6\u94A5\uFF1F",
-    "input.agent.baseUrlHint": "HTTP/HTTPS \u6839\u8DEF\u5F84\uFF0C\u4F8B\u5982 http://example.com/v1\uFF1B\u8BF7\u6C42\u4F1A\u8FFD\u52A0 /chat/completions\u3002",
+    "input.agent.baseUrlHint": "\u4F8B\u5982 https://example.com/v1\u3002\u7701\u7565\u534F\u8BAE\u65F6\u4F7F\u7528 HTTPS\u3002\u663E\u5F0F\u586B\u5199 http:// \u65F6\uFF0C\u8BF7\u6C42\u548C API Key \u6CA1\u6709 TLS \u52A0\u5BC6\u3002",
+    "input.agent.transferTitle": "\u53D1\u9001\u524D\u786E\u8BA4",
+    "input.agent.transferMessage": "\u5C06\u53D1\u9001\u7ED9 {provider}\n{endpoint}\n\u53D1\u9001\u672C\u6B21\u63D0\u793A\u8BCD\u3001\u952E\u76D8\u8349\u7A3F\uFF08\u542B\u81EA\u5B9A\u4E49\u6309\u952E\u6587\u5B57\uFF09\u3001\u4F1A\u8BDD\u4E0A\u4E0B\u6587\u548C\u6700\u591A 32 \u6761\u9884\u89C8\u8BD5\u6309\u8BB0\u5F55\u3002\u670D\u52A1\u5546\u6309\u5176\u9690\u79C1\u653F\u7B56\u5904\u7406\u8FD9\u4E9B\u5185\u5BB9\u3002",
+    "input.agent.transferHttp": "\u6B64\u5730\u5740\u4F7F\u7528 HTTP\u3002\u53D1\u9001\u5185\u5BB9\u548C API Key \u6CA1\u6709 TLS \u52A0\u5BC6\u3002",
+    "input.agent.transferSend": "\u540C\u610F\u5E76\u53D1\u9001",
+    "input.agent.err.PROVIDER_CHANGED": "\u6A21\u578B\u670D\u52A1\u5730\u5740\u5DF2\u66F4\u6362\uFF0C\u8BF7\u786E\u8BA4\u65B0\u5730\u5740\u540E\u91CD\u8BD5\u3002",
+    "input.agent.err.TRANSFER_NOT_CONFIRMED": "\u672A\u80FD\u4FDD\u5B58\u53D1\u9001\u786E\u8BA4\uFF0C\u8BF7\u91CD\u8BD5\u3002",
     "input.agent.model": "\u6A21\u578B",
     "input.agent.context": "\u4E0A\u4E0B\u6587\u5927\u5C0F",
     "input.agent.contextHint": "\u8F93\u5165\u4E0E\u8F93\u51FA\u5408\u8BA1\u9884\u7B97\uFF08token\uFF09",
@@ -967,7 +973,7 @@ const I18N = {
     "webdav.backup": "\u7ACB\u5373\u5907\u4EFD",
     "webdav.restoreBtn": "\u6062\u590D\u4E91\u7AEF\u5907\u4EFD",
     "webdav.backupModal.title": "\u5907\u4EFD\u5230\u4E91\u7AEF",
-    "webdav.backupModal.hint": "\u5C06\u4E0A\u4F20\u4E00\u4EFD\u65B0\u5907\u4EFD\u6587\u4EF6\uFF0C\u6587\u4EF6\u540D\u9ED8\u8BA4\u6309\u5F53\u524D\u65F6\u95F4\u751F\u6210\uFF0C\u53EF\u4FEE\u6539\u3002",
+    "webdav.backupModal.hint": "\u8BBE\u7F6E\u3001\u5E38\u7528\u8BED\u548C\u7528\u6237\u8BCD\u5E93\u7B49\u5C06\u4E0A\u4F20\u5230\u4F60\u914D\u7F6E\u7684 WebDAV \u670D\u52A1\u5668\u3002\u5907\u4EFD\u7531\u8BE5\u670D\u52A1\u5668\u4FDD\u5B58\uFF0C\u53EF\u5728\u670D\u52A1\u5668\u4E0A\u5220\u9664\u3002",
     "webdav.backupModal.nameLabel": "\u5907\u4EFD\u6587\u4EF6\u540D",
     "webdav.backupModal.go": "\u5F00\u59CB\u5907\u4EFD",
     "webdav.backupModal.dup": "\u26A0 \u4E91\u7AEF\u5DF2\u6709\u540C\u540D\u6587\u4EF6\uFF0C\u4FDD\u5B58\u5C06\u8986\u76D6\u5B83",
@@ -1035,7 +1041,8 @@ const I18N = {
     "update.available": "\u53D1\u73B0\u65B0\u7248\u672C v{0}\uFF08\u5F53\u524D v{1}\uFF09\uFF0C\u5EFA\u8BAE\u4E0B\u8F7D\uFF1A",
     "update.failed": "\u68C0\u67E5\u66F4\u65B0\u5931\u8D25\uFF0C\u8BF7\u7A0D\u540E\u518D\u8BD5\uFF08\u6216\u5230 GitHub Releases \u9875\u67E5\u770B\uFF09",
     "about.copyHint": "\u53CD\u9988\u95EE\u9898\u65F6\u76F4\u63A5\u7C98\u8D34\uFF1B\u590D\u5236\u5185\u5BB9\u6807\u8BB0\u4E3A\u654F\u611F\uFF0C\u4E0D\u4F1A\u8FDB\u5165\u952E\u76D8\u526A\u8D34\u677F\u5386\u53F2\u3002",
-    "about.offlineHint": "\u5168\u7A0B\u79BB\u7EBF\uFF1A\u8BED\u97F3\u8BC6\u522B\u4E0E\u6587\u5B57\u5019\u9009\u90FD\u4E0D\u8054\u7F51\u3002",
+    "about.offlineHint": "\u65E5\u5E38\u8F93\u5165\u3001\u6587\u5B57\u5019\u9009\u4E0E\u8BED\u97F3\u8BC6\u522B\u5728\u672C\u673A\u5B8C\u6210\u3002\u4F7F\u7528 AI \u5B9A\u5236\u6216 WebDAV \u5907\u4EFD\u65F6\uFF0C\u76F8\u5173\u5185\u5BB9\u4F1A\u53D1\u5F80\u4F60\u9009\u62E9\u7684\u670D\u52A1\u3002",
+    "about.privacyPolicy": "\u9690\u79C1\u653F\u7B56",
     "about.noticesTitle": "\u7B2C\u4E09\u65B9\u8BB8\u53EF\u4E0E\u7EC4\u4EF6\u8BF4\u660E",
     "about.legalBadge": "\u8BB8\u53EF",
     "about.expandNotices": "\u5C55\u5F00\u5B8C\u6574\u8BF4\u660E",
@@ -1570,7 +1577,13 @@ const I18N = {
     "input.agent.newProvider": "\uFF0B New provider",
     "input.agent.deleteProvider": "Delete provider",
     "input.agent.deleteProviderConfirm": "Delete this provider and its key?",
-    "input.agent.baseUrlHint": "HTTP/HTTPS API root, e.g. http://example.com/v1; /chat/completions is appended.",
+    "input.agent.baseUrlHint": "For example, https://example.com/v1. Addresses without a scheme use HTTPS. With an explicit http:// address, requests and the API key have no TLS protection.",
+    "input.agent.transferTitle": "Confirm before sending",
+    "input.agent.transferMessage": "Sending to {provider}\n{endpoint}\nThis sends your prompt, keyboard draft (including custom key text), conversation context, and up to 32 preview key interactions. The provider handles this data under its privacy policy.",
+    "input.agent.transferHttp": "This endpoint uses HTTP. The content and API key have no TLS protection.",
+    "input.agent.transferSend": "Agree and send",
+    "input.agent.err.PROVIDER_CHANGED": "The provider endpoint has changed. Review the new address and retry.",
+    "input.agent.err.TRANSFER_NOT_CONFIRMED": "The confirmation could not be saved. Please retry.",
     "input.agent.model": "Model",
     "input.agent.context": "Context size",
     "input.agent.contextHint": "Combined input and output budget (tokens)",
@@ -2092,7 +2105,7 @@ const I18N = {
     "webdav.backup": "Back up now",
     "webdav.restoreBtn": "Restore from cloud",
     "webdav.backupModal.title": "Back up to cloud",
-    "webdav.backupModal.hint": "A new backup file will be uploaded. The name defaults to the current time and can be edited.",
+    "webdav.backupModal.hint": "Your settings, saved phrases, and user dictionaries will be uploaded to the WebDAV server you configured. You can delete the backup from that server.",
     "webdav.backupModal.nameLabel": "Backup file name",
     "webdav.backupModal.go": "Start backup",
     "webdav.backupModal.dup": "\u26A0 A file with this name already exists in the cloud; saving will overwrite it",
@@ -2160,7 +2173,8 @@ const I18N = {
     "update.available": "New version v{0} available (current v{1}). Download:",
     "update.failed": "Update check failed. Try again later, or visit GitHub Releases.",
     "about.copyHint": "Paste this when reporting a problem. The copied report is marked sensitive and is kept out of keyboard clipboard history.",
-    "about.offlineHint": "Everything stays offline: voice recognition and text candidates use no network.",
+    "about.offlineHint": "Typing, suggestions, and speech recognition run on device. Optional AI customization and WebDAV backups send the relevant content to the services you choose.",
+    "about.privacyPolicy": "Privacy policy",
     "about.noticesTitle": "Third-party licenses & components",
     "about.legalBadge": "Licenses",
     "about.expandNotices": "Show full notices",
@@ -4891,6 +4905,7 @@ const AGENT_PROVIDER_PRESETS = [
 ];
 let agentTab = "chat";
 let agentProvider = null;
+let agentApprovedTransfer = null;
 let agentProviders = [];
 let agentEditingProviderId = "";
 let agentKeyPreview = "";
@@ -4975,8 +4990,13 @@ function agentHostOf(url) {
   }
 }
 __name(agentHostOf, "agentHostOf");
+function agentBaseUrlWithScheme(value) {
+  const text = String(value || "").trim();
+  return !text || text.includes("://") || text.startsWith("/") ? text : "https://" + text;
+}
+__name(agentBaseUrlWithScheme, "agentBaseUrlWithScheme");
 function agentOriginOf(url) {
-  const text = String(url || "").trim();
+  const text = agentBaseUrlWithScheme(url);
   if (!text) return "";
   const match = /^(https?):\/\/([^/:?#\s]+)(?::(\d+))?/i.exec(text);
   if (!match) return "";
@@ -5694,8 +5714,9 @@ function agentSend() {
 }
 __name(agentSend, "agentSend");
 function agentStartTurn(text, retryOf) {
+  var _a;
   if (!agentDraft || agentPending) return;
-  if (!agentProvider || !agentProvider.baseUrl || !agentProvider.model) {
+  if (!agentProvider || !agentProvider.endpoint || !agentProvider.model) {
     setNote("kbAgentNote", t("input.agent.noProvider"));
     agentShowAlert(t("input.agent.noProvider"));
     return;
@@ -5704,6 +5725,23 @@ function agentStartTurn(text, retryOf) {
     const message = agentProvider.credentialState === "rebindRequired" ? t("input.agent.keyRebind") : t("input.agent.noKey");
     setNote("kbAgentNote", message);
     agentShowAlert(message);
+    return;
+  }
+  const provider = agentProvider;
+  const draft = agentDraft;
+  const transferConfirmed = (agentApprovedTransfer == null ? void 0 : agentApprovedTransfer.id) === provider.id && (agentApprovedTransfer == null ? void 0 : agentApprovedTransfer.endpoint) === provider.endpoint;
+  if (!provider.transferDisclosureAccepted && !transferConfirmed) {
+    const message = t("input.agent.transferMessage", {
+      provider: provider.name || provider.id,
+      endpoint: provider.endpoint
+    });
+    const httpNotice = /^http:\/\//i.test(provider.endpoint) ? "\n" + t("input.agent.transferHttp") : "";
+    (_a = document.activeElement) == null ? void 0 : _a.blur();
+    showKbConfirm(message + httpNotice, () => {
+      if (agentDraft !== draft || (agentProvider == null ? void 0 : agentProvider.id) !== provider.id || agentProvider.endpoint !== provider.endpoint) return;
+      agentApprovedTransfer = provider;
+      agentStartTurn(text, retryOf);
+    }, t("input.agent.transferSend"), null, t("input.agent.transferTitle"));
     return;
   }
   const draftId = agentDraft.draftId;
@@ -5737,7 +5775,10 @@ function agentStartTurn(text, retryOf) {
     draftId,
     sessionId: agentSession ? agentSession.sessionId : "",
     baseRev: agentDraft.rev,
-    model: agentProvider.model,
+    model: provider.model,
+    providerId: provider.id,
+    endpoint: provider.endpoint,
+    transferConfirmed,
     text,
     interactions: agentSentInteractions
   };
@@ -6173,6 +6214,7 @@ function agentRefreshProvider(force) {
   if (!force && agentProviderDirty) return;
   const data = agentParseJson(BRIDGE.getAgentProvider(token));
   if (!data) return;
+  if ((agentProvider == null ? void 0 : agentProvider.id) !== data.id || (agentProvider == null ? void 0 : agentProvider.endpoint) !== data.endpoint) agentApprovedTransfer = null;
   agentProvider = data;
   agentProviders = Array.isArray(data.providers) ? data.providers : [data];
   agentProviderDirty = false;
@@ -6459,6 +6501,7 @@ function agentRenderProviderStatus() {
 }
 __name(agentRenderProviderStatus, "agentRenderProviderStatus");
 function agentSaveProvider(keyMode, keyValue) {
+  var _a;
   if (!token || typeof BRIDGE.saveAgentProvider !== "function") return;
   if (keyMode === "replace" && keyValue.includes("\u2022")) {
     setNote("agentProviderNote", t("input.agent.keyIncomplete"));
@@ -6490,7 +6533,7 @@ function agentSaveProvider(keyMode, keyValue) {
   const payload = {
     id: agentEditingProviderId || "",
     name,
-    baseUrl: $("agentBaseUrl") ? $("agentBaseUrl").value.trim() : "",
+    baseUrl: agentBaseUrlWithScheme((_a = $("agentBaseUrl")) == null ? void 0 : _a.value),
     model,
     models: models.slice(),
     contextSize: Number($("agentContext") ? $("agentContext").value : 0) || Number(fallback.contextSize) || AGENT_DEFAULT_CONTEXT,
@@ -6504,6 +6547,7 @@ function agentSaveProvider(keyMode, keyValue) {
 }
 __name(agentSaveProvider, "agentSaveProvider");
 function agentTestProvider() {
+  var _a;
   if (!token || typeof BRIDGE.testAgentProvider !== "function") return;
   const typedCheck = $("agentApiKey") ? $("agentApiKey").value.trim() : "";
   if (typedCheck && typedCheck !== agentKeyPreview && typedCheck.includes("\u2022")) {
@@ -6538,7 +6582,7 @@ function agentTestProvider() {
   BRIDGE.testAgentProvider(JSON.stringify({
     requestId,
     id: agentEditingProviderId || "",
-    baseUrl: $("agentBaseUrl") ? $("agentBaseUrl").value.trim() : "",
+    baseUrl: agentBaseUrlWithScheme((_a = $("agentBaseUrl")) == null ? void 0 : _a.value),
     model,
     contextSize: Number($("agentContext") ? $("agentContext").value : 0) || Number(fallback.contextSize) || AGENT_DEFAULT_CONTEXT,
     maxOutput: Number($("agentMaxOutput") ? $("agentMaxOutput").value : 0) || Number(fallback.maxOutput) || AGENT_DEFAULT_MAX_OUTPUT,
@@ -6624,6 +6668,10 @@ function agentHandleError(event) {
   const friendly = agentErrorText(event.code || "ERROR");
   agentShowAlert(friendly);
   if (!agentPending || requestId !== agentPending.requestId) return;
+  if (event.code === "PROVIDER_CHANGED" || event.code === "TRANSFER_NOT_CONFIRMED") {
+    agentApprovedTransfer = null;
+    agentRefreshProvider(true);
+  }
   const failedDraftId = agentPending.draftId;
   const failedText = agentPending.text || "";
   agentPending = null;
@@ -6967,10 +7015,13 @@ document.addEventListener("click", (event) => {
 });
 let kbConfirmOkAction = null;
 let kbConfirmCancelAction = null;
-function showKbConfirm(message, onOk, okLabel, onCancel) {
+function showKbConfirm(message, onOk, okLabel, onCancel, title) {
   const modal = $("kbConfirmModal");
   if (!modal) return;
-  $("kbConfirmTitle").textContent = t("input.keyboards.confirmTitle");
+  $("kbConfirmTitle").textContent = title || t("input.keyboards.confirmTitle");
+  modal.classList.toggle("transfer-confirm", !!title);
+  $("kbConfirmOk").classList.toggle("danger", !title);
+  $("kbConfirmOk").classList.toggle("primary", !!title);
   $("kbConfirmMessage").textContent = message;
   $("kbConfirmOk").textContent = okLabel || t("common.confirm");
   $("kbConfirmCancel").textContent = t("common.cancel");
@@ -8543,6 +8594,7 @@ $("btnExportDiagnostics").addEventListener("click", () => {
 });
 $("btnAppStore").addEventListener("click", () => call("openAppStore"));
 $("btnGithubRepo").addEventListener("click", () => call("openGithub", "repo"));
+$("btnPrivacyPolicy").addEventListener("click", () => call("openPrivacyPolicy"));
 $("btnCustomDocs").addEventListener("click", () => call("openDocs"));
 const CK_KEYS = [
   ["esc", "Esc"],

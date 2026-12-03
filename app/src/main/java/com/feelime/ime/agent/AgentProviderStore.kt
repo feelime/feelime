@@ -57,6 +57,8 @@ object AgentProviderStore {
     private const val PREF_MAX_OUTPUT = "max_output"
     private const val PREF_PROVIDERS = "providers_json"
     private const val PREF_ACTIVE = "active_provider_id"
+    // Deliberately excluded from backups. Consent applies to this provider and exact endpoint.
+    private const val TRANSFER_DISCLOSURE_PREFIX = "transfer_disclosure_v1_"
     private const val MAX_MODELS = 24
     private const val MAX_PROVIDERS = 24
     private const val MAX_NAME = 64
@@ -88,6 +90,17 @@ object AgentProviderStore {
                 hasKey = false,
             )
         toProvider(context, chosen)
+    }
+
+    fun transferDisclosureAccepted(context: Context, provider: AgentProvider): Boolean {
+        if (provider.id.isEmpty() || provider.endpoint.isEmpty()) return false
+        return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getString(TRANSFER_DISCLOSURE_PREFIX + provider.id, null) == provider.endpoint
+    }
+
+    fun acceptTransferDisclosure(context: Context, provider: AgentProvider): Boolean {
+        return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putString(TRANSFER_DISCLOSURE_PREFIX + provider.id, provider.endpoint).commit()
     }
 
     /** 所有已配置的 Provider；模型下拉与 Provider 选择器共用。 */
@@ -487,8 +500,10 @@ object AgentProviderStore {
 
     /** 出站地址接受 HTTP/HTTPS 根路径：拒绝凭据、query、fragment。 */
     fun normalizeBaseUrl(raw: String): String {
-        val text = raw.trim().trimEnd('/')
-        if (text.isEmpty() || text.length > 512) throw IllegalArgumentException("BAD_URL")
+        val input = raw.trim().trimEnd('/')
+        if (input.isEmpty() || input.startsWith('/')) throw IllegalArgumentException("BAD_URL")
+        val text = if ("://" in input) input else "https://$input"
+        if (text.length > 512) throw IllegalArgumentException("BAD_URL")
         val uri = runCatching { URI(text) }.getOrNull()
             ?: throw IllegalArgumentException("BAD_URL")
         if (uri.scheme?.lowercase() !in setOf("http", "https")) throw IllegalArgumentException("BAD_URL")

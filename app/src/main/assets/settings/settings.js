@@ -335,7 +335,13 @@ const I18N = {
         "input.agent.newProvider": "＋ 新建服务商",
         "input.agent.deleteProvider": "删除服务商",
         "input.agent.deleteProviderConfirm": "删除这个服务商及其密钥？",
-        "input.agent.baseUrlHint": "HTTP/HTTPS 根路径，例如 http://example.com/v1；请求会追加 /chat/completions。",
+        "input.agent.baseUrlHint": "例如 https://example.com/v1。省略协议时使用 HTTPS。显式填写 http:// 时，请求和 API Key 没有 TLS 加密。",
+        "input.agent.transferTitle": "发送前确认",
+        "input.agent.transferMessage": "将发送给 {provider}\n{endpoint}\n发送本次提示词、键盘草稿（含自定义按键文字）、会话上下文和最多 32 条预览试按记录。服务商按其隐私政策处理这些内容。",
+        "input.agent.transferHttp": "此地址使用 HTTP。发送内容和 API Key 没有 TLS 加密。",
+        "input.agent.transferSend": "同意并发送",
+        "input.agent.err.PROVIDER_CHANGED": "模型服务地址已更换，请确认新地址后重试。",
+        "input.agent.err.TRANSFER_NOT_CONFIRMED": "未能保存发送确认，请重试。",
         "input.agent.model": "模型",
         "input.agent.context": "上下文大小",
         "input.agent.contextHint": "输入与输出合计预算（token）",
@@ -863,7 +869,7 @@ const I18N = {
         "webdav.backup": "立即备份",
         "webdav.restoreBtn": "恢复云端备份",
         "webdav.backupModal.title": "备份到云端",
-        "webdav.backupModal.hint": "将上传一份新备份文件，文件名默认按当前时间生成，可修改。",
+        "webdav.backupModal.hint": "设置、常用语和用户词库等将上传到你配置的 WebDAV 服务器。备份由该服务器保存，可在服务器上删除。",
         "webdav.backupModal.nameLabel": "备份文件名",
         "webdav.backupModal.go": "开始备份",
         "webdav.backupModal.dup": "⚠ 云端已有同名文件，保存将覆盖它",
@@ -931,7 +937,8 @@ const I18N = {
         "update.available": "发现新版本 v{0}（当前 v{1}），建议下载：",
         "update.failed": "检查更新失败，请稍后再试（或到 GitHub Releases 页查看）",
         "about.copyHint": "反馈问题时直接粘贴；复制内容标记为敏感，不会进入键盘剪贴板历史。",
-        "about.offlineHint": "全程离线：语音识别与文字候选都不联网。",
+        "about.offlineHint": "日常输入、文字候选与语音识别在本机完成。使用 AI 定制或 WebDAV 备份时，相关内容会发往你选择的服务。",
+        "about.privacyPolicy": "隐私政策",
         "about.noticesTitle": "第三方许可与组件说明",
         "about.legalBadge": "许可",
         "about.expandNotices": "展开完整说明",
@@ -1465,7 +1472,13 @@ const I18N = {
         "input.agent.newProvider": "＋ New provider",
         "input.agent.deleteProvider": "Delete provider",
         "input.agent.deleteProviderConfirm": "Delete this provider and its key?",
-        "input.agent.baseUrlHint": "HTTP/HTTPS API root, e.g. http://example.com/v1; /chat/completions is appended.",
+        "input.agent.baseUrlHint": "For example, https://example.com/v1. Addresses without a scheme use HTTPS. With an explicit http:// address, requests and the API key have no TLS protection.",
+        "input.agent.transferTitle": "Confirm before sending",
+        "input.agent.transferMessage": "Sending to {provider}\n{endpoint}\nThis sends your prompt, keyboard draft (including custom key text), conversation context, and up to 32 preview key interactions. The provider handles this data under its privacy policy.",
+        "input.agent.transferHttp": "This endpoint uses HTTP. The content and API key have no TLS protection.",
+        "input.agent.transferSend": "Agree and send",
+        "input.agent.err.PROVIDER_CHANGED": "The provider endpoint has changed. Review the new address and retry.",
+        "input.agent.err.TRANSFER_NOT_CONFIRMED": "The confirmation could not be saved. Please retry.",
         "input.agent.model": "Model",
         "input.agent.context": "Context size",
         "input.agent.contextHint": "Combined input and output budget (tokens)",
@@ -1987,7 +2000,7 @@ const I18N = {
         "webdav.backup": "Back up now",
         "webdav.restoreBtn": "Restore from cloud",
         "webdav.backupModal.title": "Back up to cloud",
-        "webdav.backupModal.hint": "A new backup file will be uploaded. The name defaults to the current time and can be edited.",
+        "webdav.backupModal.hint": "Your settings, saved phrases, and user dictionaries will be uploaded to the WebDAV server you configured. You can delete the backup from that server.",
         "webdav.backupModal.nameLabel": "Backup file name",
         "webdav.backupModal.go": "Start backup",
         "webdav.backupModal.dup": "⚠ A file with this name already exists in the cloud; saving will overwrite it",
@@ -2055,7 +2068,8 @@ const I18N = {
         "update.available": "New version v{0} available (current v{1}). Download:",
         "update.failed": "Update check failed. Try again later, or visit GitHub Releases.",
         "about.copyHint": "Paste this when reporting a problem. The copied report is marked sensitive and is kept out of keyboard clipboard history.",
-        "about.offlineHint": "Everything stays offline: voice recognition and text candidates use no network.",
+        "about.offlineHint": "Typing, suggestions, and speech recognition run on device. Optional AI customization and WebDAV backups send the relevant content to the services you choose.",
+        "about.privacyPolicy": "Privacy policy",
         "about.noticesTitle": "Third-party licenses & components",
         "about.legalBadge": "Licenses",
         "about.expandNotices": "Show full notices",
@@ -4900,6 +4914,7 @@ const AGENT_PROVIDER_PRESETS = [
 
 let agentTab = "chat";
 let agentProvider = null;
+let agentApprovedTransfer = null;
 let agentProviders = [];
 let agentEditingProviderId = "";
 let agentKeyPreview = "";
@@ -4980,9 +4995,14 @@ function agentHostOf(url) {
     }
 }
 
+function agentBaseUrlWithScheme(value) {
+    const text = String(value || "").trim();
+    return !text || text.includes("://") || text.startsWith("/") ? text : "https://" + text;
+}
+
 /** scheme + host + 有效端口：与原生 origin 绑定口径一致。 */
 function agentOriginOf(url) {
-    const text = String(url || "").trim();
+    const text = agentBaseUrlWithScheme(url);
     if (!text) return "";
     // 不依赖 URL 构造器（旧 WebView/测试沙箱可能没有）；只处理
     // HTTP/HTTPS 根路径这一种合法输入。
@@ -5722,7 +5742,7 @@ function agentSend() {
  *  失败时补写的用户消息，避免会话里同一句话出现两次）。 */
 function agentStartTurn(text, retryOf) {
     if (!agentDraft || agentPending) return;
-    if (!agentProvider || !agentProvider.baseUrl || !agentProvider.model) {
+    if (!agentProvider || !agentProvider.endpoint || !agentProvider.model) {
         setNote("kbAgentNote", t("input.agent.noProvider"));
         agentShowAlert(t("input.agent.noProvider"));
         return;
@@ -5733,6 +5753,25 @@ function agentStartTurn(text, retryOf) {
             ? t("input.agent.keyRebind") : t("input.agent.noKey");
         setNote("kbAgentNote", message);
         agentShowAlert(message);
+        return;
+    }
+    const provider = agentProvider;
+    const draft = agentDraft;
+    const transferConfirmed = agentApprovedTransfer?.id === provider.id &&
+        agentApprovedTransfer?.endpoint === provider.endpoint;
+    if (!provider.transferDisclosureAccepted && !transferConfirmed) {
+        const message = t("input.agent.transferMessage", {
+            provider: provider.name || provider.id,
+            endpoint: provider.endpoint,
+        });
+        const httpNotice = /^http:\/\//i.test(provider.endpoint) ? "\n" + t("input.agent.transferHttp") : "";
+        document.activeElement?.blur();
+        showKbConfirm(message + httpNotice, () => {
+            if (agentDraft !== draft || agentProvider?.id !== provider.id ||
+                agentProvider.endpoint !== provider.endpoint) return;
+            agentApprovedTransfer = provider;
+            agentStartTurn(text, retryOf);
+        }, t("input.agent.transferSend"), null, t("input.agent.transferTitle"));
         return;
     }
     const draftId = agentDraft.draftId;
@@ -5767,7 +5806,10 @@ function agentStartTurn(text, retryOf) {
         draftId: draftId,
         sessionId: agentSession ? agentSession.sessionId : "",
         baseRev: agentDraft.rev,
-        model: agentProvider.model,
+        model: provider.model,
+        providerId: provider.id,
+        endpoint: provider.endpoint,
+        transferConfirmed,
         text: text,
         interactions: agentSentInteractions,
     };
@@ -6166,6 +6208,7 @@ function agentRefreshProvider(force) {
     if (!force && agentProviderDirty) return;
     const data = agentParseJson(BRIDGE.getAgentProvider(token));
     if (!data) return;
+    if (agentProvider?.id !== data.id || agentProvider?.endpoint !== data.endpoint) agentApprovedTransfer = null;
     agentProvider = data;
     agentProviders = Array.isArray(data.providers) ? data.providers : [data];
     agentProviderDirty = false;
@@ -6492,7 +6535,7 @@ function agentSaveProvider(keyMode, keyValue) {
     const payload = {
         id: agentEditingProviderId || "",
         name: name,
-        baseUrl: $("agentBaseUrl") ? $("agentBaseUrl").value.trim() : "",
+        baseUrl: agentBaseUrlWithScheme($("agentBaseUrl")?.value),
         model: model,
         models: models.slice(),
         contextSize: Number($("agentContext") ? $("agentContext").value : 0) ||
@@ -6542,7 +6585,7 @@ function agentTestProvider() {
     BRIDGE.testAgentProvider(JSON.stringify({
         requestId: requestId,
         id: agentEditingProviderId || "",
-        baseUrl: $("agentBaseUrl") ? $("agentBaseUrl").value.trim() : "",
+        baseUrl: agentBaseUrlWithScheme($("agentBaseUrl")?.value),
         model: model,
         contextSize: Number($("agentContext") ? $("agentContext").value : 0) ||
             Number(fallback.contextSize) || AGENT_DEFAULT_CONTEXT,
@@ -6637,6 +6680,10 @@ function agentHandleError(event) {
     const friendly = agentErrorText(event.code || "ERROR");
     agentShowAlert(friendly);
     if (!agentPending || requestId !== agentPending.requestId) return;
+    if (event.code === "PROVIDER_CHANGED" || event.code === "TRANSFER_NOT_CONFIRMED") {
+        agentApprovedTransfer = null;
+        agentRefreshProvider(true);
+    }
     const failedDraftId = agentPending.draftId;
     const failedText = agentPending.text || "";
     agentPending = null;
@@ -7000,11 +7047,14 @@ document.addEventListener("click", (event) => {
 /* 通用确认框状态（自绘，禁用原生 confirm/alert——见 AGENTS.md）。 */
 let kbConfirmOkAction = null;
 let kbConfirmCancelAction = null;
-function showKbConfirm(message, onOk, okLabel, onCancel) {
+function showKbConfirm(message, onOk, okLabel, onCancel, title) {
     const modal = $("kbConfirmModal");
     // 缺少弹层时终止操作（此前直接执行 onOk，等于无提示删除）。
     if (!modal) return;
-    $("kbConfirmTitle").textContent = t("input.keyboards.confirmTitle");
+    $("kbConfirmTitle").textContent = title || t("input.keyboards.confirmTitle");
+    modal.classList.toggle("transfer-confirm", !!title);
+    $("kbConfirmOk").classList.toggle("danger", !title);
+    $("kbConfirmOk").classList.toggle("primary", !!title);
     $("kbConfirmMessage").textContent = message;
     $("kbConfirmOk").textContent = okLabel || t("common.confirm");
     $("kbConfirmCancel").textContent = t("common.cancel");
@@ -8693,6 +8743,7 @@ $("btnExportDiagnostics").addEventListener("click", () => {
 $("btnAppStore").addEventListener("click", () => call("openAppStore"));
 // #29-4：关于页开源仓库/问题反馈入口（native 侧只认内置两址）。
 $("btnGithubRepo").addEventListener("click", () => call("openGithub", "repo"));
+$("btnPrivacyPolicy").addEventListener("click", () => call("openPrivacyPolicy"));
 // #29-8：定制键盘 JSON 的官方说明文档（native 只认内置地址）。
 $("btnCustomDocs").addEventListener("click", () => call("openDocs"));
 

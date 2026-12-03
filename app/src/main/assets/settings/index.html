@@ -1135,7 +1135,7 @@
           <div id="agentProtocolMenu" class="agent-menu" role="listbox" hidden></div>
         </div>
         <div class="row stack">
-          <label class="row-label" for="agentBaseUrl"><span>API Base URL</span><small data-i18n="input.agent.baseUrlHint">HTTP/HTTPS 根路径，例如 http://example.com/v1；请求会追加 /chat/completions。</small></label>
+          <label class="row-label" for="agentBaseUrl"><span>API Base URL</span><small data-i18n="input.agent.baseUrlHint">例如 https://example.com/v1。省略协议时使用 HTTPS。显式填写 http:// 时，请求和 API Key 没有 TLS 加密。</small></label>
           <input id="agentBaseUrl" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://">
         </div>
         <div class="row stack">
@@ -1491,7 +1491,7 @@
         <div class="ck-modal-head"><span id="webdavBackupTitle" data-i18n="webdav.backupModal.title">备份到云端</span>
           <button class="ck-modal-x" id="webdavBackupX" type="button" aria-label="close">×</button></div>
         <div id="webdavBackupBody">
-          <p class="hint block" data-i18n="webdav.backupModal.hint">将上传一份新备份文件，文件名默认按当前时间生成，可修改。</p>
+          <p class="hint block" data-i18n="webdav.backupModal.hint">设置、常用语和用户词库等将上传到你配置的 WebDAV 服务器。备份由该服务器保存，可在服务器上删除。</p>
           <label class="field-label" for="webdavNameInput" data-i18n="webdav.backupModal.nameLabel">备份文件名</label>
           <input id="webdavNameInput" type="text" maxlength="128" autocomplete="off" spellcheck="false">
           <p class="danger-note" id="webdavDupWarn" hidden></p>
@@ -1549,13 +1549,14 @@
         <button class="btn" id="btnDlThin" type="button" hidden data-i18n="action.dlThin">下载精简版</button>
         <button class="btn" id="btnDlFull" type="button" hidden data-i18n="action.dlFull">下载完整版</button>
         <button class="btn" id="btnAppStore" type="button" hidden data-i18n="action.appStore">在 Google Play 查看应用</button>
+        <button class="btn" id="btnPrivacyPolicy" type="button" data-i18n="about.privacyPolicy">隐私政策</button>
         <button class="btn" id="btnGithubRepo" type="button" data-i18n="action.githubRepo">GitHub 仓库</button>
         <button class="btn" id="btnGithubIssues" type="button" data-i18n="action.githubIssues">问题反馈</button>
         <button class="btn" id="btnFeishuGroup" type="button" data-i18n="action.feishuGroup">加入飞书交流群</button>
         <span class="save-note" id="aboutNote" role="status" aria-live="polite"></span>
       </div>
       <p class="hint" data-i18n="about.copyHint">反馈问题时直接粘贴；复制内容标记为敏感，不会进入键盘剪贴板历史。</p>
-      <p class="hint" data-i18n="about.offlineHint">全程离线：语音识别与文字候选都不联网。</p>
+      <p class="hint" data-i18n="about.offlineHint">日常输入、文字候选与语音识别在本机完成。使用 AI 定制或 WebDAV 备份时，相关内容会发往你选择的服务。</p>
     </section>
 
     <section class="card" id="sec-diagnostics" aria-labelledby="diagTitle">
@@ -2003,9 +2004,9 @@
          删除键盘、签名警告等一律用本页自绘弹层）。 -->
     <div id="kbConfirmModal" class="ck-modal" hidden>
       <div class="ck-modal-mask" id="kbConfirmMask"></div>
-      <div class="ck-modal-sheet" role="dialog" aria-modal="true" aria-labelledby="kbConfirmTitle">
+      <div class="ck-modal-sheet" role="dialog" aria-modal="true" aria-labelledby="kbConfirmTitle" aria-describedby="kbConfirmMessage">
         <div class="ck-modal-head"><span id="kbConfirmTitle"></span></div>
-        <p class="hint block" id="kbConfirmMessage" style="margin:12px 16px;"></p>
+        <p class="hint block" id="kbConfirmMessage"></p>
         <div class="ck-modal-foot">
           <button class="btn" id="kbConfirmCancel" type="button"></button>
           <button class="btn danger" id="kbConfirmOk" type="button"></button>

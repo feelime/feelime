@@ -1,14 +1,16 @@
 # Feelime 输入法
 
-> **Feelime** is an open-source, fully offline Android keyboard with modern
-> visuals and built-in voice input. Everything — keystrokes, candidates,
-> speech recognition — stays on your device.
+> **Feelime** is an open-source, offline-first Android keyboard with modern
+> visuals and built-in voice input. Everyday typing, suggestions and speech
+> recognition stay on your device.
 >
 > **Open** · completely open source and free; the keyboard UI is plain
 > HTML/CSS/JS that you can customize without repacking the APK.
 > **Modern** · a clean, modern interface plus streaming bilingual
 > speech recognition.
-> **Private** · fully offline, no network access, nothing leaves the device.
+> **Private** · everyday typing and voice recognition run on device. Optional
+> AI customization and WebDAV backups send data to services you choose. See the
+> [privacy policy](https://feelime.github.io/feelime/privacy.html).
 >
 > English details: [README.en.md](README.en.md)
 

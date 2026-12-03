@@ -27,33 +27,24 @@
 <div class="lang-switch"><a href="#en">English</a><a href="#zh">中文</a></div>
 
 <h1 id="en">Feelime Privacy Policy</h1>
-<p class="meta">Effective: 2026-09-08 · Version 1.0</p>
+<p class="meta">Updated: 2026-12-03 · Version 1.1</p>
 
-<p>Feelime (the "app") is an <strong>offline-first</strong> keyboard app for Android. Its design principle: your input data never leaves your device.</p>
+<p>Feelime is an offline-first keyboard for Android. Everyday typing, suggestions, speech recognition, and sentence correction run on your device. Feelime does not upload your everyday keystrokes or voice audio. The app includes no advertising, analytics, or automatic crash reporting.</p>
 
-<h2>What we collect</h2>
-<p><strong>We do not collect, store, or transmit any personal data to any server.</strong> Specifically:</p>
+<h2>Optional features that send data</h2>
 <ul>
-  <li>Text you type, candidate words, and voice audio are processed <strong>locally on your device</strong> and never pass through any server;</li>
-  <li>Speech recognition and sentence correction run on on-device models — no cloud service involved;</li>
-  <li>The app contains no ads, analytics, or crash-reporting SDKs.</li>
+  <li><strong>AI keyboard customization.</strong> When you send a message, Feelime sends the prompt, keyboard draft, relevant conversation context, and up to 32 recent preview key interactions to the model endpoint you selected. Drafts can contain custom key labels or text. Your API key authenticates the request. A connection test sends the API key and a test message. The service provider's own privacy and retention policies apply. An explicit <code>http://</code> endpoint provides no TLS protection for your content or API key; use HTTPS when supported.</li>
+  <li><strong>WebDAV backups.</strong> When you start a backup, Feelime uploads an export to your configured WebDAV server. A backup may contain settings, saved phrases, custom key settings, and user dictionaries. Clipboard history and API keys are excluded. The WebDAV credentials are used to authenticate requests and are excluded from the backup. The server stores the uploaded file until you or its operator removes it. A WebDAV address using HTTP provides no TLS protection for the file or credentials.</li>
+  <li><strong>Downloads and updates.</strong> Voice model and keyboard update requests go to the distribution host or mirror you use. They do not contain what you type or say. If you turn on automatic update checks, Feelime can check the configured source at startup. Servers you contact can see your IP address and standard connection information.</li>
 </ul>
-
-<h2>When the app uses the network</h2>
-<p>The following features require a network connection and happen <strong>only when you explicitly trigger them</strong>:</p>
-<ul>
-  <li><strong>Voice model download</strong>: on first use of offline voice input, model files are downloaded from GitHub Releases or HuggingFace mirrors;</li>
-  <li><strong>Keyboard updates</strong>: checking for and downloading keyboard update packages (GitHub).</li>
-</ul>
-<p>These requests contain none of your input. As with any network request, the servers you contact (GitHub, HuggingFace, and their mirrors) can see your IP address — an inherent property of internet communication.</p>
 
 <h2>Data storage and deletion</h2>
-<p>Your settings, saved phrases, clipboard history, and user lexicon live entirely in the app's private directory on your device, unreadable by other apps. Uninstalling the app permanently erases all of it.</p>
+<p>Feelime keeps settings, clipboard history, saved phrases, user dictionaries, and AI drafts and sessions in the app's private storage. You can clear the clipboard history or delete local drafts in the app. Uninstalling removes the app's private data. To remove an export, delete it from the destination where you saved it. To remove information already sent to a model provider or a WebDAV server, use the provider's deletion tools or contact the server operator.</p>
 
 <h2>Permissions</h2>
 <ul>
-  <li><code>RECORD_AUDIO</code> (microphone): recording happens only while the voice key is held; it stops on release and is never saved or uploaded;</li>
-  <li><code>INTERNET</code> / <code>ACCESS_NETWORK_STATE</code>: used solely for the download and update checks described above, and for warning about metered networks before model downloads;</li>
+  <li><code>RECORD_AUDIO</code> (microphone): records audio when you start voice input. Audio for recognition is processed on your device and is never uploaded;</li>
+  <li><code>INTERNET</code> / <code>ACCESS_NETWORK_STATE</code>: used for the network features listed above and for warning about metered networks before model downloads;</li>
   <li>Input method service binding: required by Android to commit text into input fields;</li>
   <li>Home-screen shortcuts and the quick-settings tile are created through the system <code>ShortcutManager</code> / tile APIs — launching them only switches your active keyboard and opens no web content.</li>
 </ul>
@@ -70,33 +61,24 @@
 <hr>
 
 <h1 id="zh">Feelime 隐私政策</h1>
-<p class="meta">生效日期：2026-09-08 · 版本 1.0</p>
+<p class="meta">更新日期：2026-12-03 · 版本 1.1</p>
 
-<p>Feelime（下称"本应用"）是一款<strong>离线优先</strong>的 Android 输入法。本项目的设计原则是：你的输入数据不出设备。</p>
+<p>Feelime 是一款离线优先的 Android 输入法。日常打字、文字候选、语音识别和整句纠错都在你的设备上完成。Feelime 不会上传日常按键或语音录音，也不含广告、统计分析或自动崩溃上报。</p>
 
-<h2 class="zh">我们收集什么</h2>
-<p><strong>我们不收集、不存储、不向任何服务器传输你的个人数据。</strong>具体而言：</p>
+<h2 class="zh">哪些功能会发送数据</h2>
 <ul>
-  <li>你输入的文字、候选词、语音录音均在<strong>设备本地</strong>处理，全程不经过任何服务器；</li>
-  <li>语音识别与整句纠错由设备上的本地模型完成，不使用云服务；</li>
-  <li>本应用不含广告、统计分析或崩溃上报 SDK。</li>
+  <li><strong>AI 定制键盘。</strong> 你主动发送消息后，Feelime 会将提示词、键盘草稿、相关会话上下文和最近最多 32 条预览试按记录发给你选定的模型服务。草稿可能含自定义按键的标签或文字。API Key 用于认证。连接测试会发送 API Key 和测试消息。服务商如何使用和保留数据，以其隐私政策为准。显式填写 <code>http://</code> 地址时，发送内容和 API Key 没有 TLS 加密。服务端支持时请使用 HTTPS。</li>
+  <li><strong>WebDAV 备份。</strong> 你主动开始备份后，Feelime 会上传备份文件到你配置的 WebDAV 服务器，内容可能包含设置、常用语、自定义键位和用户词库。备份不含剪贴板历史或 API Key。WebDAV 凭据用于请求认证，也不写入备份文件。你可以在相应服务器上删除备份。若使用 HTTP 地址，备份内容和凭据在传输中没有 TLS 加密。</li>
+  <li><strong>下载与更新。</strong> 语音模型和键盘更新的请求发往你使用的分发站点或镜像，不包含你的日常输入或语音。打开自动检查更新后，应用可在启动时检查配置的更新源。你访问的服务器可看到你的 IP 地址及常规连接信息。</li>
 </ul>
-
-<h2 class="zh">本应用何时访问网络</h2>
-<p>以下功能需要联网，且<strong>仅在你主动触发时</strong>发生：</p>
-<ul>
-  <li><strong>语音模型下载</strong>：首次使用离线语音时，从 GitHub Releases 或 HuggingFace 镜像下载模型文件；</li>
-  <li><strong>键盘更新</strong>：检查并下载键盘更新包（GitHub）。</li>
-</ul>
-<p>这些请求不包含你的任何输入内容。与所有网络请求一样，所访问的服务器（GitHub、HuggingFace 及其镜像）能看到你的 IP 地址，这是互联网通信的技术必然。</p>
 
 <h2 class="zh">数据存储与删除</h2>
-<p>你的设置、常用语、剪贴板历史、用户词库等全部保存在设备本地的应用私有目录中，其他应用无法读取。卸载本应用即彻底删除全部数据。</p>
+<p>设置、剪贴板历史、常用语、用户词库以及 AI 草稿和会话保存在本机的应用私有存储中。你可以在应用内清空剪贴板历史、删除本地草稿。卸载会清除应用的私有数据。已导出的文件可在保存位置删除。已经发送给模型服务商或 WebDAV 服务器的数据，可通过相应服务的删除功能处理，或联系服务器运营方。</p>
 
 <h2 class="zh">权限说明</h2>
 <ul>
-  <li><code>RECORD_AUDIO</code>（麦克风）：仅在按住语音键时录音，松开即停止，录音不保存、不上传；</li>
-  <li><code>INTERNET</code> / <code>ACCESS_NETWORK_STATE</code>（网络）：仅用于上述模型下载与更新检查，以及在模型下载前对计费网络进行提醒；</li>
+  <li><code>RECORD_AUDIO</code>（麦克风）：在你启动语音输入时录音，识别用的音频在设备上处理，不会上传；</li>
+  <li><code>INTERNET</code> / <code>ACCESS_NETWORK_STATE</code>（网络）：用于上文列出的联网功能，以及在模型下载前对计费网络进行提醒；</li>
   <li>输入法服务权限：Android 系统要求，用于在输入框中上屏文字；</li>
   <li>桌面快捷方式与快捷设置磁贴通过系统 <code>ShortcutManager</code> / 磁贴 API 创建——点按它们只会切换当前输入法，不会打开任何网页内容。</li>
 </ul>
