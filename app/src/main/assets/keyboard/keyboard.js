@@ -255,6 +255,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
         "内容超过单次粘贴上限": "Text exceeds the paste limit",
         "剪贴板保存失败": "Could not save clipboard entry",
         "粘贴新复制内容": "Paste newly copied text",
+        "关闭剪贴板提示": "Dismiss clipboard suggestion",
         "分词键需要键面和点击动作": "The Split key needs a label and an action",
         "额外符号最多 8 个，每个 1–3 个字符": "Use up to 8 symbols, each 1–3 characters",
         "定制": "Custom",
@@ -515,7 +516,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
         });
     }
 
-    const KEYBOARD_VERSION = '3.76.8';
+    const KEYBOARD_VERSION = '3.76.9';
     const PAIR_OPEN_SYMBOLS = new Set(['(', '（', '[', '【', '{', '《', '「', '『']);
     // #39-12 收口：整屏级互斥视图注册表（单一事实源）。统计浮层、
     // 定制面板两轮同款叠层事故的根因是互关调用散装在各个 toggle 里，
@@ -2532,6 +2533,9 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                 }
                 this.clearComposing();
             });
+            const clipboardHintClose = document.getElementById('clipboardHintClose');
+            clipboardHintClose.addEventListener('mousedown', event => event.preventDefault());
+            clipboardHintClose.addEventListener('click', () => this.dismissClipboardSuggestion());
             document.getElementById('composeExpand').addEventListener('click', () => this.setExpanded(true));
             document.getElementById('expandCollapse').addEventListener('click', () => this.setExpanded(false));
             // Infinite horizontal strip: dragging near the right edge (or a
@@ -2666,6 +2670,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
         }
 
         sendKey(key) {
+            this.dismissClipboardSuggestion();
             // Inside the ctrl view an ARMED sticky modifier turns
             // the main keyboard's letter taps into host combos (Ctrl then w
             // sends Ctrl+W) - letting "w" fall through to the engine would
@@ -2739,6 +2744,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
          * commitText bypasses composition, like panel paste.
          */
         sendSymbol(text, allowPair = true) {
+            this.dismissClipboardSuggestion();
             if (!text) return;
             // #45 万象功能引导（/sj 时间 /ri 日期）：默认 '/' 直发上屏，
             // 绕过引擎——万象方案的 recognizer 收不到键，功能引导永远
@@ -3997,6 +4003,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                  (this.inkStrokes || []).length > 0 ||
                  this.inkTouchId !== null);
             this.inkBarActive = active;
+            if (active) this.dismissClipboardSuggestion();
             const assocOnly = this.mode === 'handwriting' && !active &&
                 (this.assocWords || []).length > 0;
             const tag = document.getElementById('inkTag');
@@ -4289,6 +4296,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
          * 点选符号走字面通道，组合随之落地。 */
         t9SymbolBar() {
             if (this.voiceState !== 'idle') return;
+            this.dismissClipboardSuggestion();
             this.t9SymBar = true;
             this.t9BarChrome = true;
             this.setToolbarYield(true);
@@ -6674,6 +6682,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
         /** 收口互斥（#39-12）：开 except 视图前关掉其余开着的互斥视图。
          *  except 省略 = 全关（resetToHome/renderMode 等全收场景）。 */
         closeOtherViews(except) {
+            this.dismissClipboardSuggestion();
             Object.keys(EXCLUSIVE_VIEWS).forEach(name => {
                 if (name === except || !this.exclusiveOpen(name)) return;
                 const close = EXCLUSIVE_VIEWS[name].close;
@@ -6682,6 +6691,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
         }
 
         showKeyLayer(name) {
+            this.dismissClipboardSuggestion();
             this.keyLayer = name;
             // #39-5 面板互斥：层切换（数字/表情/符号/字母）收掉长按
             // 模式菜单浮层——它锚在 IME 键上不随层走，留着会叠在新层
@@ -6733,7 +6743,6 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
          * there. Closes every panel/layer and returns to the letters (the
          * active MODE is untouched - renderMode would also drop it). */
         resetToHome() {
-            this.clipSuggestion = null;
             // 回主视图 = 上一个输入会话的触摸账本/浮层全部作废
             // （onStartInputView 非 restarting 路径也走这里；键盘收起
             // 期间丢掉的 end 不能让浮层跨会话存活——codex 复发分析 4.5）。
@@ -8118,6 +8127,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             // Review P3: the editor strip (custom-symbol editing)
             // owns the bar too - it would fight the ctrl rows for the slot.
             if (on && document.body.classList.contains('editing')) return;
+            if (on) this.dismissClipboardSuggestion();
             this.ctrlView = on;
             this.ctrlSuspended = false;
             this.hwNotifyPanelHeight(); // #H 控制行=候选条预算+行高
@@ -9591,7 +9601,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             // 的栏上 .tool）+ toolbarLeft/Right 配置数。
             const domIds = Object.values(TOOL_CATALOG);
             const fixedCount = [...bar.querySelectorAll('.tool')]
-                .filter(el => !el.hidden && el.id && domIds.indexOf(el.id) < 0).length;
+                .filter(el => el.parentNode === bar && !el.hidden && el.id && domIds.indexOf(el.id) < 0).length;
             const nCfg = this.toolbarLeft.length + this.toolbarRight.length;
             const N = fixedCount + nCfg;
             if (N < 1) return;
@@ -11697,6 +11707,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
         }
 
         setExpanded(expanded) {
+            if (expanded) this.dismissClipboardSuggestion();
             this.expanded = expanded;
             this.hwNotifyPanelHeight(); // #H 展开候选=完整高度
             document.body.classList.toggle('expanded', expanded);
@@ -12811,30 +12822,62 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             return out;
         }
 
-        appendClipboardSuggestion(bar, state) {
-            if (state.composing || this.voiceState !== 'idle' || !this.clipboardSuggestion ||
-                !this.clipSuggestion || this.panelOpen ||
-                (this.mode === 'handwriting' && this.inkStrokes.length)) return false;
+        dismissClipboardSuggestion() {
+            this.clipSuggestion = null;
+            const button = document.getElementById('clipboardSuggestion');
+            if (!button) return;
+            button.remove();
+            document.getElementById('clipboardHintBar').hidden = true;
+            document.getElementById('candidateBar').classList.remove('clipboard-hint');
+        }
+
+        renderClipboardSuggestion(state) {
             const item = this.clipSuggestion;
+            const bar = document.getElementById('candidateBar');
+            const hasCandidates = this.mode === 'handwriting'
+                ? this.inkBarActive || (this.inkCandidates || []).length
+                : (this.expandCandidates || []).length;
+            if (!item || !this.clipboardSuggestion || this.editorSensitive ||
+                state.composing || this.voiceState !== 'idle' || hasCandidates ||
+                this.assocWords.length || this.t9SymBar || this.expanded ||
+                this.toolbarEdit || this.settingsInputFocus || bar.hidden ||
+                !document.getElementById('engineStatus').hidden ||
+                Object.keys(EXCLUSIVE_VIEWS).some(name => this.exclusiveOpen(name))) {
+                this.dismissClipboardSuggestion();
+                return;
+            }
+
             const byId = typeof item.preview === 'string' && typeof Native.pasteClipboardItem === 'function';
-            if (!byId && (typeof item.text !== 'string' || [...item.text].length > this.clipboardPasteLimit)) return false;
+            if (!byId && (typeof item.text !== 'string' || [...item.text].length > this.clipboardPasteLimit)) {
+                this.dismissClipboardSuggestion();
+                return;
+            }
+            const previous = document.getElementById('clipboardSuggestion');
+            if (previous && previous._clipboardItem === item) return;
+            if (previous) previous.remove();
             const button = document.createElement('button');
-            button.id = 'clipboardSuggestion'; button.className = 'candidate clipboard-suggestion';
-            button.textContent = byId ? item.preview : [...item.text].slice(0, 60).join('');
+            button.id = 'clipboardSuggestion';
+            button.type = 'button';
+            button._clipboardItem = item;
+            const preview = byId ? item.preview : [...item.text].slice(0, 60).join('');
+            button.textContent = preview.trim() || t('粘贴新复制内容');
             button.setAttribute('aria-label', t('粘贴新复制内容'));
             button.addEventListener('mousedown', event => event.preventDefault());
             button.addEventListener('click', () => {
+                this.dismissClipboardSuggestion();
                 this.call(() => byId ? Native.pasteClipboardItem(item.id, this.token) : Native.pasteText(item.text, this.token));
-                this.clipSuggestion = null; this.renderCandidates(this.lastEngineState || {});
             });
-            bar.append(button);
-            return true;
+            const hintBar = document.getElementById('clipboardHintBar');
+            hintBar.insertBefore(button, hintBar.firstChild);
+            hintBar.hidden = false;
+            bar.classList.add('clipboard-hint');
         }
 
         renderCandidates(state) {
             // Variant replay bursts intermediate events: freeze the bar like
             // the grid (the replay's target echo repaints it).
             if (this.variantReplaying) return;
+            this.renderClipboardSuggestion(state);
             // 手写（issue #28）：候选来自识别结果而非引擎池。整条自持——
             // 按键通道（退格/空格）的空引擎事件不得把未点选的识别候选
             // 洗掉；点选/清笔迹/离开模式时由 inkReset 收走。
@@ -12869,7 +12912,6 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                     button.addEventListener('mousedown', event => event.preventDefault());
                     inkBar.append(button);
                 });
-                if (!ink.length && !this.assocWords.length) this.appendClipboardSuggestion(inkBar, state);
                 inkBar.scrollLeft = inkHeld;
                 // 互斥态（整行替换工具栏）跟候选走，每次重渲染都对账。
                 this.applyInkBarChrome();
@@ -12921,7 +12963,6 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                 bar.scrollLeft = held;
                 return;
             }
-            if (!ordered.length && this.appendClipboardSuggestion(bar, state)) return;
             // The bar renders the WHOLE accumulated pool (same pool
             // the expanded grid scrolls) - native paging must not cap it at
             // one page, and swiping the bar reveals the rest. The first pool
@@ -13410,6 +13451,11 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                     const remove = document.createElement('button'); remove.type = 'button';
                     remove.className = 'panel-remove';
                     remove.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M4 4l16 16M20 4L4 20"/></svg>';
+                    const compactRemove = document.createElement('span');
+                    compactRemove.className = 'panel-remove-compact';
+                    compactRemove.setAttribute('aria-hidden', 'true');
+                    compactRemove.textContent = '×';
+                    remove.append(compactRemove);
                     remove.setAttribute('aria-label', t("删除"));
                     remove.addEventListener('click', event => {
                         event.stopPropagation();
@@ -13463,6 +13509,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
          * onPanelCommit/onPanelDelete instead of the host editor. */
         setPanelInput(active) {
             const changed = this.settingsInputFocus !== active;
+            if (active) this.dismissClipboardSuggestion();
             this.settingsInputFocus = active;
             if (changed) {
                 this.panelSession = (this.panelSession || 0) + 1;
@@ -14069,6 +14116,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                 if (this.clipSuggestion && !this.clipboardItems.some(item => item.id === this.clipSuggestion.id)) this.clipSuggestion = null;
             }
             if (this.panelOpen && this.panelTab === 'clipboard') {
+                this.dismissClipboardSuggestion();
                 if (payload.refreshPanel) this.call(() => Native.getClipboard(this.token));
                 if (Array.isArray(payload.items)) this.renderPanel();
             }
@@ -14296,7 +14344,16 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             }
             this.renderCalculator();
             if (typeof payload.inkPinyin === 'boolean') this.inkPinyin = payload.inkPinyin;
-            if (typeof payload.clipboardSuggestion === 'boolean') this.clipboardSuggestion = payload.clipboardSuggestion;
+            if (typeof payload.clipboardSuggestion === 'boolean') {
+                this.clipboardSuggestion = payload.clipboardSuggestion;
+                if (!this.clipboardSuggestion) this.dismissClipboardSuggestion();
+            }
+            if (typeof payload.panelSmallIcons === 'boolean') {
+                document.body.classList.toggle('panel-small-icons', payload.panelSmallIcons);
+            }
+            if (typeof payload.panelSeparators === 'boolean') {
+                document.body.classList.toggle('panel-no-separators', !payload.panelSeparators);
+            }
             if (Number.isInteger(payload.clipboardPasteLimit)) this.clipboardPasteLimit = payload.clipboardPasteLimit;
             const lingerMs = Number(payload.bubbleLinger);
             if (lingerMs >= 0) this.bubbleLinger = lingerMs;
@@ -14905,6 +14962,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             // 候选占位，flex:1 塌掉→右侧工具瞬间贴到左侧再弹回（切换输入法
             // 时肉眼可见的整排 icon 抖动）。门槛内布局纹丝不动。
             if (candidates) candidates.hidden = showNow;
+            if (showNow) this.dismissClipboardSuggestion();
             if (this.warming) {
                 el.textContent = t("正在准备语言数据…");
                 if (showNow) {
@@ -15139,6 +15197,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
         onNativeState(payload) {
             const prevVoiceState = this.voiceState;
             this.voiceState = payload.state || 'idle';
+            if (this.voiceState !== 'idle') this.dismissClipboardSuggestion();
             // 语音就绪震动（公众号 NULL）：只在「未加载→已加载」转换震——
             // 本次进入经历了 loading 才提示；模型已就绪的后续进入直接
             // listening，无 loading 前态，不震。
@@ -15198,6 +15257,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
         onEditorInfo(payload) {
             const sensitivityChanged = this.editorSensitive !== !!payload.sensitive;
             this.editorSensitive = !!payload.sensitive;
+            if (this.editorSensitive) this.dismissClipboardSuggestion();
             if (sensitivityChanged) {
                 this.setCalculatorHistoryOpen(false);
                 this.setCalculatorExpression('', 0);

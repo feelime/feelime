@@ -13273,7 +13273,14 @@ test('1.5 clipboard hint pastes full long Unicode text and does not reappear on 
     const w=touchWorld({clipboardPasteLimit:100000,clipboardSuggestion:true}); const kb=w.context.testKeyboard;
     const text='汉😀'.repeat(2000), item={id:'capture',text,time:1};
     w.context.window.Feelime.onClipboard({items:[item],suggestion:item});
-    assert(w.$('clipboardSuggestion'),'new capture has idle hint');
+    assert(w.$('candidateBar').classList.contains('clipboard-hint'), 'hint takes the toolbar slot');
+    assert(!w.$('clipboardHintBar').hidden, 'only the dedicated hint row is visible');
+    equal(w.$('clipboardSuggestion').parentNode.id, 'clipboardHintBar', 'hint does not use the candidate strip');
+    w.tap(w.$('clipboardHintClose'));
+    assert(w.$('clipboardHintBar').hidden && !w.$('candidateBar').classList.contains('clipboard-hint'),
+        'dismiss restores tools immediately');
+    assert(w.native.of('pasteText').length === 0, 'dismiss does not paste');
+    w.context.window.Feelime.onClipboard({items:[item],suggestion:item});
     w.tap(w.$('clipboardSuggestion'));
     equal(w.native.of('pasteText').slice(-1)[0].args[0],text,'full text reaches dedicated paste bridge');
     w.context.window.Feelime.onClipboard({items:[item]});
@@ -13281,6 +13288,15 @@ test('1.5 clipboard hint pastes full long Unicode text and does not reappear on 
     w.context.window.Feelime.onClipboard({items:[item],suggestion:item}); kb.resetToHome();
     w.context.window.Feelime.onClipboard({items:[item]});
     assert(!w.$('clipboardSuggestion'),'reopen without new capture stays clear');
+    w.context.window.Feelime.onClipboard({items:[item],suggestion:item});
+    kb.toggleSettingsPanel();
+    assert(w.$('clipboardHintBar').hidden, 'quick settings takes over from the hint');
+    w.context.window.Feelime.onClipboard({items:[item],suggestion:item});
+    assert(w.$('clipboardHintBar').hidden, 'copy cannot interrupt quick settings');
+    kb.closeSettingsPanel();
+    w.context.window.Feelime.onClipboard({items:[item],suggestion:item});
+    w.tap(w.key('n'));
+    assert(w.$('clipboardHintBar').hidden, 'typing dismisses the hint before engine response');
 });
 
 test('clipboard notice previews a copy without pulling history until the panel opens', {since:'3.74.5'}, () => {

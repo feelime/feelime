@@ -381,6 +381,7 @@ class UserdataBackupTest {
             "input_numberFirst" to true, "input_inkPinyin" to true,
             "input_clipboardSuggestion" to false, "input_cursorFeedback" to true,
             "input_clipboardClearHaptic" to false, "input_clipboardMaxItems" to 2000,
+            "input_panelSmallIcons" to true, "input_panelSeparators" to false,
             "input_clipboardBudgetMiB" to 16, "input_hapticAmplitude" to 1,
             "input_hapticDuration" to 3,
         )

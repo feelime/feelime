@@ -487,6 +487,7 @@ class UserdataBackup(
                 PREF_PINYIN_LOWERCASE,
                 "input_numberFirst", "input_inkPinyin", "input_clipboardSuggestion",
                 "input_cursorFeedback", "input_clipboardClearHaptic",
+                "input_panelSmallIcons", "input_panelSeparators",
             ),
             UPDATE_PREFS to setOf("update_auto_check_enabled"),
         )

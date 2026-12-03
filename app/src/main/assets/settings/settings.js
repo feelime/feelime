@@ -2407,6 +2407,8 @@ Object.assign(I18N.zh, {
     "experience.inkPinyin": "手写候选显示拼音",
     "experience.inkPinyinHint": "候选下方显示读音，多音字并列显示，帮助认识不会读的字。",
     "experience.clipboardTitle": "剪贴板",
+    "experience.panelSmallIcons": "剪贴板使用小图标",
+    "experience.panelSeparators": "剪贴板和常用语显示分割线",
     "experience.clipboardSuggestion": "顶栏显示新复制内容",
     "experience.clipboardSuggestionHint": "复制后第一次唤起键盘可一键粘贴，再次唤起不重复提示。",
     "experience.clipboardMaxItems": "最多保留条数",
@@ -2438,6 +2440,8 @@ Object.assign(I18N.en, {
     "experience.inkPinyin": "Show pinyin on handwriting candidates",
     "experience.inkPinyinHint": "Shows available pronunciations beneath each candidate, including multiple readings.",
     "experience.clipboardTitle": "Clipboard",
+    "experience.panelSmallIcons": "Use small clipboard icons",
+    "experience.panelSeparators": "Show dividers in Clipboard and Saved phrases",
     "experience.clipboardSuggestion": "Suggest newly copied text",
     "experience.clipboardSuggestionHint": "Offers one-tap paste on the first keyboard opening after a copy; does not repeat on reopening.",
     "experience.clipboardMaxItems": "Maximum entries",
@@ -4480,12 +4484,13 @@ function renderAsr(state) {
     if (document.activeElement !== $("numItn")) $("numItn").checked = asr.itn === true;
 }
 
-const EXPERIENCE_BOOLS = ['numberFirst', 'inkPinyin', 'clipboardSuggestion', 'cursorFeedback', 'clipboardClearHaptic'];
+const EXPERIENCE_BOOLS = ['numberFirst', 'inkPinyin', 'clipboardSuggestion', 'cursorFeedback', 'clipboardClearHaptic',
+    'panelSmallIcons', 'panelSeparators'];
 const EXPERIENCE_NUMBERS = ['clipboardMaxItems', 'clipboardBudgetMiB', 'hapticAmplitude', 'hapticDuration'];
 function renderExperience(state) {
     const defaults = { clipboardMaxItems: 200, clipboardBudgetMiB: 4, hapticAmplitude: 31, hapticDuration: 18 };
     EXPERIENCE_BOOLS.forEach(key => { $(key).checked = state[key] === undefined
-        ? ['inkPinyin', 'clipboardSuggestion', 'clipboardClearHaptic'].includes(key) : state[key] === true; });
+        ? ['inkPinyin', 'clipboardSuggestion', 'clipboardClearHaptic', 'panelSeparators'].includes(key) : state[key] === true; });
     EXPERIENCE_NUMBERS.forEach(key => {
         if (document.activeElement !== $(key)) $(key).value = String(state[key] ?? defaults[key]);
         const output = $(key + 'Out');

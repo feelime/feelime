@@ -10,6 +10,7 @@ object InputExperiencePrefs {
         "numberFirst" to false, "inkPinyin" to true,
         "clipboardSuggestion" to true, "cursorFeedback" to false,
         "clipboardClearHaptic" to true,
+        "panelSmallIcons" to false, "panelSeparators" to true,
     )
     private val integers = mapOf(
         "clipboardMaxItems" to (200 to 50..2000),

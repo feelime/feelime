@@ -4881,6 +4881,14 @@ test('1.5 input settings: mutually exclusive notices and independent feedback co
     equal(w.lastCall('setInputOption').args, ['numberFirst', '1', w.token], 'native saves both values');
     w.$('bottomSymSplit').checked = true; change('bottomSymSplit');
     equal(w.$('numberFirst').checked, false, 'enabling split clears numeric tap locally');
+    assert(!w.$('panelSmallIcons').checked && w.$('panelSeparators').checked, 'panel style defaults');
+    w.$('panelSmallIcons').checked = true; change('panelSmallIcons');
+    equal(w.lastCall('setInputOption').args, ['panelSmallIcons', '1', w.token], 'saves the small icons option');
+    assert(w.$('panelSeparators').checked, 'icon change leaves dividers enabled');
+    w.$('panelSeparators').checked = false; change('panelSeparators');
+    equal(w.lastCall('setInputOption').args, ['panelSeparators', '0', w.token], 'saves the dividers option');
+    w.push({ ...BASE_STATE, panelSmallIcons: true, panelSeparators: false });
+    assert(w.$('panelSmallIcons').checked && !w.$('panelSeparators').checked, 'renders saved styles');
     for (const [id, value] of [['hapticAmplitude','1'], ['hapticDuration','3'], ['clipboardMaxItems','2000'], ['clipboardBudgetMiB','16']]) {
         w.$(id).value = value; change(id);
         equal(w.lastCall('setInputOption').args, [id, value, w.token], 'native persists '+id);

@@ -597,6 +597,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
     "\u5185\u5BB9\u8D85\u8FC7\u5355\u6B21\u7C98\u8D34\u4E0A\u9650": "Text exceeds the paste limit",
     "\u526A\u8D34\u677F\u4FDD\u5B58\u5931\u8D25": "Could not save clipboard entry",
     "\u7C98\u8D34\u65B0\u590D\u5236\u5185\u5BB9": "Paste newly copied text",
+    "\u5173\u95ED\u526A\u8D34\u677F\u63D0\u793A": "Dismiss clipboard suggestion",
     "\u5206\u8BCD\u952E\u9700\u8981\u952E\u9762\u548C\u70B9\u51FB\u52A8\u4F5C": "The Split key needs a label and an action",
     "\u989D\u5916\u7B26\u53F7\u6700\u591A 8 \u4E2A\uFF0C\u6BCF\u4E2A 1\u20133 \u4E2A\u5B57\u7B26": "Use up to 8 symbols, each 1\u20133 characters",
     "\u5B9A\u5236": "Custom",
@@ -857,7 +858,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
     });
   }
   __name(translateStaticUi, "translateStaticUi");
-  const KEYBOARD_VERSION = "3.76.8";
+  const KEYBOARD_VERSION = "3.76.9";
   const PAIR_OPEN_SYMBOLS = /* @__PURE__ */ new Set(["(", "\uFF08", "[", "\u3010", "{", "\u300A", "\u300C", "\u300E"]);
   const EXCLUSIVE_VIEWS = {
     settings: { el: "settingsPanel", openClass: "open", close: "closeSettingsPanel", returnField: "settingsReturnLayer" },
@@ -2742,6 +2743,9 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
         }
         this.clearComposing();
       });
+      const clipboardHintClose = document.getElementById("clipboardHintClose");
+      clipboardHintClose.addEventListener("mousedown", (event) => event.preventDefault());
+      clipboardHintClose.addEventListener("click", () => this.dismissClipboardSuggestion());
       document.getElementById("composeExpand").addEventListener("click", () => this.setExpanded(true));
       document.getElementById("expandCollapse").addEventListener("click", () => this.setExpanded(false));
       document.getElementById("expandGrid").addEventListener("scroll", () => this.maybeLoadMoreCandidates());
@@ -2835,6 +2839,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       return this.isChineseMode() || this.mode === "flypy";
     }
     sendKey(key) {
+      this.dismissClipboardSuggestion();
       const stickyArmed = this.ctrlView && this.sticky && Object.keys(this.sticky).some((name) => this.sticky[name]);
       if (stickyArmed) {
         const mods = Object.keys(this.sticky).filter((name) => this.sticky[name]);
@@ -2885,6 +2890,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
      * commitText bypasses composition, like panel paste.
      */
     sendSymbol(text, allowPair = true) {
+      this.dismissClipboardSuggestion();
       if (!text) return;
       if (text === "/" && this.wxSlashOn && (this.mode === "pinyin" || this.mode === "double-pinyin")) {
         this.call(() => Native.key("/", this.token));
@@ -3936,6 +3942,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
     applyInkBarChrome() {
       const active = this.mode === "handwriting" && ((this.inkCandidates || []).length > 0 || (this.inkStrokes || []).length > 0 || this.inkTouchId !== null);
       this.inkBarActive = active;
+      if (active) this.dismissClipboardSuggestion();
       const assocOnly = this.mode === "handwriting" && !active && (this.assocWords || []).length > 0;
       const tag = document.getElementById("inkTag");
       if (tag) tag.hidden = !active;
@@ -4181,6 +4188,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
      * 点选符号走字面通道，组合随之落地。 */
     t9SymbolBar() {
       if (this.voiceState !== "idle") return;
+      this.dismissClipboardSuggestion();
       this.t9SymBar = true;
       this.t9BarChrome = true;
       this.setToolbarYield(true);
@@ -6108,6 +6116,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
     /** 收口互斥（#39-12）：开 except 视图前关掉其余开着的互斥视图。
      *  except 省略 = 全关（resetToHome/renderMode 等全收场景）。 */
     closeOtherViews(except) {
+      this.dismissClipboardSuggestion();
       Object.keys(EXCLUSIVE_VIEWS).forEach((name) => {
         if (name === except || !this.exclusiveOpen(name)) return;
         const close = EXCLUSIVE_VIEWS[name].close;
@@ -6115,6 +6124,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       });
     }
     showKeyLayer(name) {
+      this.dismissClipboardSuggestion();
       this.keyLayer = name;
       this.closeModeMenu();
       Object.entries(EXCLUSIVE_VIEWS).forEach(([viewName, v]) => {
@@ -6148,7 +6158,6 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
      * there. Closes every panel/layer and returns to the letters (the
      * active MODE is untouched - renderMode would also drop it). */
     resetToHome() {
-      this.clipSuggestion = null;
       this.cancelTouches();
       this.closeOtherViews();
       this.clearEditorStrip();
@@ -7380,6 +7389,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       if (on && document.getElementById("settingsPanel").classList.contains("open")) return;
       if (on && !document.getElementById("editLayer").hidden) return;
       if (on && document.body.classList.contains("editing")) return;
+      if (on) this.dismissClipboardSuggestion();
       this.ctrlView = on;
       this.ctrlSuspended = false;
       this.hwNotifyPanelHeight();
@@ -8601,7 +8611,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       const bar = document.getElementById("candidateBar");
       if (!bar || !bar.clientWidth) return;
       const domIds = Object.values(TOOL_CATALOG);
-      const fixedCount = [...bar.querySelectorAll(".tool")].filter((el) => !el.hidden && el.id && domIds.indexOf(el.id) < 0).length;
+      const fixedCount = [...bar.querySelectorAll(".tool")].filter((el) => el.parentNode === bar && !el.hidden && el.id && domIds.indexOf(el.id) < 0).length;
       const nCfg = this.toolbarLeft.length + this.toolbarRight.length;
       const N = fixedCount + nCfg;
       if (N < 1) return;
@@ -10489,6 +10499,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       if (this.expanded) this.setExpanded(false);
     }
     setExpanded(expanded) {
+      if (expanded) this.dismissClipboardSuggestion();
       this.expanded = expanded;
       this.hwNotifyPanelHeight();
       document.body.classList.toggle("expanded", expanded);
@@ -11330,27 +11341,50 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       });
       return out;
     }
-    appendClipboardSuggestion(bar, state) {
-      if (state.composing || this.voiceState !== "idle" || !this.clipboardSuggestion || !this.clipSuggestion || this.panelOpen || this.mode === "handwriting" && this.inkStrokes.length) return false;
+    dismissClipboardSuggestion() {
+      this.clipSuggestion = null;
+      const button = document.getElementById("clipboardSuggestion");
+      if (!button) return;
+      button.remove();
+      document.getElementById("clipboardHintBar").hidden = true;
+      document.getElementById("candidateBar").classList.remove("clipboard-hint");
+    }
+    renderClipboardSuggestion(state) {
       const item = this.clipSuggestion;
+      const bar = document.getElementById("candidateBar");
+      const hasCandidates = this.mode === "handwriting" ? this.inkBarActive || (this.inkCandidates || []).length : (this.expandCandidates || []).length;
+      if (!item || !this.clipboardSuggestion || this.editorSensitive || state.composing || this.voiceState !== "idle" || hasCandidates || this.assocWords.length || this.t9SymBar || this.expanded || this.toolbarEdit || this.settingsInputFocus || bar.hidden || !document.getElementById("engineStatus").hidden || Object.keys(EXCLUSIVE_VIEWS).some((name) => this.exclusiveOpen(name))) {
+        this.dismissClipboardSuggestion();
+        return;
+      }
       const byId = typeof item.preview === "string" && typeof Native.pasteClipboardItem === "function";
-      if (!byId && (typeof item.text !== "string" || [...item.text].length > this.clipboardPasteLimit)) return false;
+      if (!byId && (typeof item.text !== "string" || [...item.text].length > this.clipboardPasteLimit)) {
+        this.dismissClipboardSuggestion();
+        return;
+      }
+      const previous = document.getElementById("clipboardSuggestion");
+      if (previous && previous._clipboardItem === item) return;
+      if (previous) previous.remove();
       const button = document.createElement("button");
       button.id = "clipboardSuggestion";
-      button.className = "candidate clipboard-suggestion";
-      button.textContent = byId ? item.preview : [...item.text].slice(0, 60).join("");
+      button.type = "button";
+      button._clipboardItem = item;
+      const preview = byId ? item.preview : [...item.text].slice(0, 60).join("");
+      button.textContent = preview.trim() || t("\u7C98\u8D34\u65B0\u590D\u5236\u5185\u5BB9");
       button.setAttribute("aria-label", t("\u7C98\u8D34\u65B0\u590D\u5236\u5185\u5BB9"));
       button.addEventListener("mousedown", (event) => event.preventDefault());
       button.addEventListener("click", () => {
+        this.dismissClipboardSuggestion();
         this.call(() => byId ? Native.pasteClipboardItem(item.id, this.token) : Native.pasteText(item.text, this.token));
-        this.clipSuggestion = null;
-        this.renderCandidates(this.lastEngineState || {});
       });
-      bar.append(button);
-      return true;
+      const hintBar = document.getElementById("clipboardHintBar");
+      hintBar.insertBefore(button, hintBar.firstChild);
+      hintBar.hidden = false;
+      bar.classList.add("clipboard-hint");
     }
     renderCandidates(state) {
       if (this.variantReplaying) return;
+      this.renderClipboardSuggestion(state);
       if (this.mode === "handwriting") {
         const inkBar = document.getElementById("candidates");
         const inkHeld = inkBar.scrollLeft || 0;
@@ -11376,7 +11410,6 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
           button.addEventListener("mousedown", (event) => event.preventDefault());
           inkBar.append(button);
         });
-        if (!ink.length && !this.assocWords.length) this.appendClipboardSuggestion(inkBar, state);
         inkBar.scrollLeft = inkHeld;
         this.applyInkBarChrome();
         return;
@@ -11411,7 +11444,6 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
         bar.scrollLeft = held;
         return;
       }
-      if (!ordered.length && this.appendClipboardSuggestion(bar, state)) return;
       ordered.forEach((candidate, index) => {
         if (appendOnly && index < existing.length) return;
         const button = document.createElement("button");
@@ -11727,6 +11759,11 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
           remove.type = "button";
           remove.className = "panel-remove";
           remove.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M4 4l16 16M20 4L4 20"/></svg>';
+          const compactRemove = document.createElement("span");
+          compactRemove.className = "panel-remove-compact";
+          compactRemove.setAttribute("aria-hidden", "true");
+          compactRemove.textContent = "\xD7";
+          remove.append(compactRemove);
           remove.setAttribute("aria-label", t("\u5220\u9664"));
           remove.addEventListener("click", (event) => {
             event.stopPropagation();
@@ -11779,6 +11816,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
      * onPanelCommit/onPanelDelete instead of the host editor. */
     setPanelInput(active) {
       const changed = this.settingsInputFocus !== active;
+      if (active) this.dismissClipboardSuggestion();
       this.settingsInputFocus = active;
       if (changed) {
         this.panelSession = (this.panelSession || 0) + 1;
@@ -12302,6 +12340,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
         if (this.clipSuggestion && !this.clipboardItems.some((item) => item.id === this.clipSuggestion.id)) this.clipSuggestion = null;
       }
       if (this.panelOpen && this.panelTab === "clipboard") {
+        this.dismissClipboardSuggestion();
         if (payload.refreshPanel) this.call(() => Native.getClipboard(this.token));
         if (Array.isArray(payload.items)) this.renderPanel();
       } else this.renderCandidates(this.lastEngineState || {});
@@ -12477,7 +12516,16 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       }
       this.renderCalculator();
       if (typeof payload.inkPinyin === "boolean") this.inkPinyin = payload.inkPinyin;
-      if (typeof payload.clipboardSuggestion === "boolean") this.clipboardSuggestion = payload.clipboardSuggestion;
+      if (typeof payload.clipboardSuggestion === "boolean") {
+        this.clipboardSuggestion = payload.clipboardSuggestion;
+        if (!this.clipboardSuggestion) this.dismissClipboardSuggestion();
+      }
+      if (typeof payload.panelSmallIcons === "boolean") {
+        document.body.classList.toggle("panel-small-icons", payload.panelSmallIcons);
+      }
+      if (typeof payload.panelSeparators === "boolean") {
+        document.body.classList.toggle("panel-no-separators", !payload.panelSeparators);
+      }
       if (Number.isInteger(payload.clipboardPasteLimit)) this.clipboardPasteLimit = payload.clipboardPasteLimit;
       const lingerMs = Number(payload.bubbleLinger);
       if (lingerMs >= 0) this.bubbleLinger = lingerMs;
@@ -12885,6 +12933,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       this.warmingShowTimer = null;
       const showNow = degradedActive || !!this.warming && Date.now() - (this.warmingSince || 0) >= 800;
       if (candidates) candidates.hidden = showNow;
+      if (showNow) this.dismissClipboardSuggestion();
       if (this.warming) {
         el.textContent = t("\u6B63\u5728\u51C6\u5907\u8BED\u8A00\u6570\u636E\u2026");
         if (showNow) {
@@ -13027,6 +13076,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
     onNativeState(payload) {
       const prevVoiceState = this.voiceState;
       this.voiceState = payload.state || "idle";
+      if (this.voiceState !== "idle") this.dismissClipboardSuggestion();
       if (prevVoiceState === "loading" && this.voiceState === "listening" && this.voiceReadyHaptic) {
         this.call(() => {
           if (typeof Native.voiceReadyHaptic === "function") {
@@ -13063,6 +13113,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
     onEditorInfo(payload) {
       const sensitivityChanged = this.editorSensitive !== !!payload.sensitive;
       this.editorSensitive = !!payload.sensitive;
+      if (this.editorSensitive) this.dismissClipboardSuggestion();
       if (sensitivityChanged) {
         this.setCalculatorHistoryOpen(false);
         this.setCalculatorExpression("", 0);

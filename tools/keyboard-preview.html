@@ -610,6 +610,8 @@ function pushHello() {
     win.Feelime.onBridgeHello({
         ...previewPrefs,
         clipboardPasteLimit: 100000,
+        panelSmallIcons: new URLSearchParams(window.location.search).get('panelSmallIcons') === 'on',
+        panelSeparators: new URLSearchParams(window.location.search).get('panelSeparators') !== 'off',
         nativeApiVersion: 1,
         capabilities: caps,
         uiLocale: document.getElementById('previewLocale').value,
@@ -1047,7 +1049,8 @@ build();
                 if (selector) win.document.querySelector(selector)?.click();
             }, 250);
         } else if (act === 'cliphint') {
-            win.Feelime.onClipboard({ items: panelClip, suggestion: panelClip[0] });
+            const copy = { id: 'cliphint', text: '周五下午三点在 402 会议室碰面，记得带上键盘设计稿和讨论记录。开会前先整理一下待确认的问题。', time: Date.now() };
+            win.Feelime.onClipboard({ items: [copy, ...panelClip], suggestion: copy });
         } else if (act === 't9extras') {
             previewCustomJson = JSON.stringify({ version: 1, rows: [], langKeys: { t9: { '5': { extraSyms: ['@', '#', '$', '%', '+', '-', '*', '/'] } } } });
             document.getElementById('actT9').click();

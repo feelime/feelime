@@ -2524,6 +2524,8 @@ Object.assign(I18N.zh, {
   "experience.inkPinyin": "\u624B\u5199\u5019\u9009\u663E\u793A\u62FC\u97F3",
   "experience.inkPinyinHint": "\u5019\u9009\u4E0B\u65B9\u663E\u793A\u8BFB\u97F3\uFF0C\u591A\u97F3\u5B57\u5E76\u5217\u663E\u793A\uFF0C\u5E2E\u52A9\u8BA4\u8BC6\u4E0D\u4F1A\u8BFB\u7684\u5B57\u3002",
   "experience.clipboardTitle": "\u526A\u8D34\u677F",
+  "experience.panelSmallIcons": "\u526A\u8D34\u677F\u4F7F\u7528\u5C0F\u56FE\u6807",
+  "experience.panelSeparators": "\u526A\u8D34\u677F\u548C\u5E38\u7528\u8BED\u663E\u793A\u5206\u5272\u7EBF",
   "experience.clipboardSuggestion": "\u9876\u680F\u663E\u793A\u65B0\u590D\u5236\u5185\u5BB9",
   "experience.clipboardSuggestionHint": "\u590D\u5236\u540E\u7B2C\u4E00\u6B21\u5524\u8D77\u952E\u76D8\u53EF\u4E00\u952E\u7C98\u8D34\uFF0C\u518D\u6B21\u5524\u8D77\u4E0D\u91CD\u590D\u63D0\u793A\u3002",
   "experience.clipboardMaxItems": "\u6700\u591A\u4FDD\u7559\u6761\u6570",
@@ -2555,6 +2557,8 @@ Object.assign(I18N.en, {
   "experience.inkPinyin": "Show pinyin on handwriting candidates",
   "experience.inkPinyinHint": "Shows available pronunciations beneath each candidate, including multiple readings.",
   "experience.clipboardTitle": "Clipboard",
+  "experience.panelSmallIcons": "Use small clipboard icons",
+  "experience.panelSeparators": "Show dividers in Clipboard and Saved phrases",
   "experience.clipboardSuggestion": "Suggest newly copied text",
   "experience.clipboardSuggestionHint": "Offers one-tap paste on the first keyboard opening after a copy; does not repeat on reopening.",
   "experience.clipboardMaxItems": "Maximum entries",
@@ -4372,12 +4376,20 @@ function renderAsr(state) {
   if (document.activeElement !== $("numItn")) $("numItn").checked = asr.itn === true;
 }
 __name(renderAsr, "renderAsr");
-const EXPERIENCE_BOOLS = ["numberFirst", "inkPinyin", "clipboardSuggestion", "cursorFeedback", "clipboardClearHaptic"];
+const EXPERIENCE_BOOLS = [
+  "numberFirst",
+  "inkPinyin",
+  "clipboardSuggestion",
+  "cursorFeedback",
+  "clipboardClearHaptic",
+  "panelSmallIcons",
+  "panelSeparators"
+];
 const EXPERIENCE_NUMBERS = ["clipboardMaxItems", "clipboardBudgetMiB", "hapticAmplitude", "hapticDuration"];
 function renderExperience(state) {
   const defaults = { clipboardMaxItems: 200, clipboardBudgetMiB: 4, hapticAmplitude: 31, hapticDuration: 18 };
   EXPERIENCE_BOOLS.forEach((key) => {
-    $(key).checked = state[key] === void 0 ? ["inkPinyin", "clipboardSuggestion", "clipboardClearHaptic"].includes(key) : state[key] === true;
+    $(key).checked = state[key] === void 0 ? ["inkPinyin", "clipboardSuggestion", "clipboardClearHaptic", "panelSeparators"].includes(key) : state[key] === true;
   });
   EXPERIENCE_NUMBERS.forEach((key) => {
     var _a;

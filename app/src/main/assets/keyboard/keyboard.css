@@ -705,6 +705,31 @@ body.settings-page #candidateBar > .tool { display: none; }
 #candidateBar .tool[hidden] { display: none; }
 /* The clipboard/favorites panel replaces the toolbar row entirely. */
 #candidateBar[hidden] { display: none; }
+#clipboardHintBar {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+    align-items: center;
+    gap: inherit;
+}
+#clipboardHintBar[hidden],
+#candidateBar.clipboard-hint > :not(#clipboardHintBar) { display: none; }
+#clipboardSuggestion {
+    flex: 1;
+    min-width: 0;
+    height: 32px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 16px;
+    background: var(--pill);
+    color: var(--text);
+    font-size: 13px;
+    text-align: start;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+#clipboardSuggestion:active { background: var(--pressed); }
 #modeButton {
     width: auto;
     min-width: 30px;
@@ -1888,6 +1913,7 @@ body.landscape .panel-head { margin: var(--preedit-band, 18px) 0 4px; }
     background: var(--line);
     pointer-events: none;
 }
+body.panel-no-separators .panel-item + .panel-item::before { display: none; }
 .panel-item:active { background: var(--pressed); }
 .panel-item.disabled { color: var(--muted); }
 .panel-text {
@@ -3467,12 +3493,15 @@ body[data-floating="on"] .t9-group.t9-cjk { font-size: 13px; }
 /* Optional handwriting readings share the existing candidate-bar height. */
 .candidate.ink-with-pinyin { display: flex; flex-direction: column; justify-content: center; line-height: 1.1; }
 .ink-pinyin { display: block; font-size: 10px; line-height: 1.1; color: var(--muted); }
-.clipboard-suggestion { max-width: 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
 
 /* Clipboard editing shares the phrase card and the native input redirect. */
 .panel-edit, button.panel-remove { flex: none; width: 28px; height: 28px; padding: 4px;
     border: 0; border-radius: 50%; background: transparent; color: var(--muted); }
 .panel-edit { display: flex; align-items: center; justify-content: center; }
+.panel-remove-compact { display: none; }
+body.panel-small-icons .panel-remove svg { display: none; }
+body.panel-small-icons .panel-remove-compact { display: inline; }
+body.panel-small-icons .panel-edit svg { width: 12px; height: 12px; }
 .panel-edit:active, button.panel-remove:active { background: var(--pressed); }
 #panelUndoDelete { margin-left: auto; }
 #panelUndoDelete:not([hidden]) + #panelClear { margin-left: 0; }

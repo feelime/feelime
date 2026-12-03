@@ -200,7 +200,7 @@ window.PreviewBridge = {
   saveAsrSettings(...args) { log('saveAsrSettings', args); },
   setInputOption(key, value, ...args) {
     log('setInputOption', [key, value, ...args]);
-    state[key] = ['numberFirst','inkPinyin','clipboardSuggestion','cursorFeedback','clipboardClearHaptic'].includes(key) ? value === '1' : Number(value);
+    state[key] = ['numberFirst','inkPinyin','clipboardSuggestion','cursorFeedback','clipboardClearHaptic','panelSmallIcons','panelSeparators'].includes(key) ? value === '1' : Number(value);
     if (key === 'numberFirst' && value === '1') state.bottomSymSplit = false;
     pushState();
   },
