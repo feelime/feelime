@@ -89,7 +89,7 @@
       "id": "x-asr-punct-streaming-zh-en",
       "role": "asr-xasr-streaming",
       "version": "2026-06-05-punct",
-      "importable": false,
+      "bundled": false,
       "files": [
         {
           "path": "xasr-punct-streaming/encoder.int8.onnx",
@@ -137,7 +137,7 @@
       "id": "x-asr-punct-offline-zh-en",
       "role": "asr-xasr-final",
       "version": "2026-06-03-punct",
-      "importable": false,
+      "bundled": false,
       "files": [
         {
           "path": "xasr-punct-final/encoder-epoch-99-avg-1.int8.onnx",

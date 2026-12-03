@@ -1394,8 +1394,13 @@ CANCEL+DOWN+UP 终结流）不授权清理新指、注入脚本在渲染侧执�
 - 本地导入：系统文件选择器（当次授权，不申请存储目录权限）；先在临时
   目录校验完整性，全部符合当前清单才替换安装目录；选择器期间旋转可
   恢复请求；取消不改动现有模型；ZIP 未声明条目大小时按实际读取计数。
-  清单标 `importable: false` 的模型（由几个上游模型拼成，没有单一官方
-  归档可选，#120 的整套模型）不显示导入入口，桥面入口也直接拒绝。
+  清单标 `importable: false` 的模型不显示导入入口，桥面入口也直接拒绝。
+- X-ASR 可以从手机文件导入。先在能联网的设备下载 [流式模型归档](https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-x-asr-960ms-streaming-zipformer-transducer-zh-en-punct-int8-2026-06-05.tar.bz2)
+  或 [整句模型归档](https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-x-asr-zipformer-transducer-zh-en-punct-int8-2026-06-03.tar.bz2)，
+  拷到手机上，无需解压。进入「语音识别」，将识别版本选为「X-ASR 2026」，
+  在模型卡片的「模型管理 → 导入单个模型」分别选取对应文件。流式或整句
+  模式只需对应的一个归档，两段式需要两个。模型内容按内置 SHA-256 校验，
+  X-ASR 仍作为单独模型分发。
 - 模型清单见 `third_party/`（来源、SHA-256、许可证）。
 
 ### 12.4 热词

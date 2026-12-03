@@ -494,15 +494,11 @@ val generateModelManifest = tasks.register("generateModelManifest") {
                 }
                 model["urls"] = devPrefixes + existing
             }
-            // Download-only models (X-ASR, issue #120) never sit in the local
-            // tree - that would package them into full APKs; the static
-            // digests in the repo manifest are what ships for them.
+            // Full builds package this tree as-is. Optional assets such as X-ASR
+            // are verified from the pinned manifest when downloaded or imported.
             val bundledLocally = File(modelsDir ?: repoModelsDir, modelDir).isDirectory
-            // A download-only set (issue #120: assembled from several upstream
-            // models, nothing to import) must never sit in the local tree:
-            // full builds package that tree as-is.
-            check(model["importable"] != false || !bundledLocally) {
-                "download-only model ${model["id"]} must not be in the local model tree ($modelDir/)"
+            check(model["bundled"] != false || !bundledLocally) {
+                "separately distributed model ${model["id"]} must not be in the local model tree ($modelDir/)"
             }
             for (file in model["files"] as List<MutableMap<Any?, Any?>>) {
                 val local = File(modelsDir ?: repoModelsDir, "${file["path"]}")

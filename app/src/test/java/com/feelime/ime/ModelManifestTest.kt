@@ -165,7 +165,7 @@ class ModelManifestTest {
         )
     }
 
-    /** X-ASR 两件（#124）只走下载、不进任何本地模型树，仓库清单里的指纹就是
+    /** X-ASR 两件（#124）支持下载或本地导入，仓库清单里的指纹就是
      * 发布口径：内外两层都钉死，换模型文件必须先重发布频道
      * （asr-xasr-streaming / asr-xasr-final，两个 encoder 的 .gz 各对半分卷）
      * 再同步改这里。模型文件的 sha256 与 X-ASR 上游（Gilgamesh-J/X-ASR，
@@ -180,8 +180,7 @@ class ModelManifestTest {
         assertEquals("x-asr-punct-streaming-zh-en", streaming.id)
         assertEquals("xasr-punct-streaming", streaming.dir)
         assertTrue(streaming.verified)
-        // 由几个上游模型拼成，没有单一官方归档可选：只能下载。
-        assertFalse(streaming.importable)
+        assertTrue(streaming.importable)
         // 落盘路径 = AsrEngine.xasrStreamingConfig 读的路径。
         assertEquals(
             listOf(
@@ -218,7 +217,7 @@ class ModelManifestTest {
         assertEquals("x-asr-punct-offline-zh-en", final.id)
         assertEquals("xasr-punct-final", final.dir)
         assertTrue(final.verified)
-        assertFalse(final.importable)
+        assertTrue(final.importable)
         assertEquals(
             listOf(
                 "xasr-punct-final/encoder-epoch-99-avg-1.int8.onnx", "xasr-punct-final/decoder-epoch-99-avg-1.onnx",

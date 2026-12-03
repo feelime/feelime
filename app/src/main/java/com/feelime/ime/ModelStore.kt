@@ -71,8 +71,7 @@ data class ModelSpec(
     /** Legacy mirror prefixes (dev-urls 注入目标）；no longer consulted for
      * source selection - kept so a developer manifest still parses. */
     val urls: List<String> = emptyList(),
-    /** False for a set assembled from several upstream models with no single
-     * official archive to import (issue #120): download only. */
+    /** Whether this model has a compatible local archive. Independent of APK packaging. */
     val importable: Boolean = true,
 ) {
     val dir: String get() = files.first().path.substringBefore('/')
