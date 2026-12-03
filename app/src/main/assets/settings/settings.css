@@ -1803,7 +1803,7 @@ details[open] > .settings-disclosure > .settings-chevron { transform: rotate(180
 
 @media (prefers-reduced-motion: reduce) { .ime-overview-chevron, .settings-chevron { transition: none; } }
 /* ===== AI 定制键盘（v2 直出包）=====
- * 双 tab：对话 / 模型服务。对话页先选键盘，再显示气泡、工具状态、
+ * 对话页先选键盘，再显示气泡、工具状态、
  * 统计与预览试打；键面本体由 addon-face/direct-layout-v2.css 提供，
  * 设置页与 IME 共用同一份组件。 */
 .agent-tabs {
@@ -2313,8 +2313,7 @@ details[open] > .settings-disclosure > .settings-chevron { transform: rotate(180
     .agent-model-row input { min-width: 60px; }
 }
 
-.agent-guide > summary { cursor: pointer; font-weight: 600; }
-.agent-guide ol { margin: 12px 0 0; padding-inline-start: 24px; }
+.agent-guide ol { margin: 0; padding-inline-start: 24px; }
 .agent-guide li + li { margin-block-start: 16px; }
 .agent-guide h3 { margin: 0; font-size: 1em; }
 .agent-guide p { margin: 6px 0; line-height: 1.55; overflow-wrap: anywhere; }
@@ -2322,6 +2321,30 @@ details[open] > .settings-disclosure > .settings-chevron { transform: rotate(180
   margin: 10px 0;
   padding: 6px 10px;
   border-inline-start: 2px solid currentColor;
+}
+
+#agentPanelGuide:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100vh - 88px);
+}
+.agent-guide-key { display: flex; align-items: stretch; gap: 8px; }
+.agent-guide-key input { flex: 1; min-width: 0; }
+.agent-guide-key .btn { flex: none; }
+.agent-guide-footer {
+  position: sticky;
+  bottom: var(--app-ime-bottom, 0px);
+  z-index: 2;
+  margin-top: auto;
+  padding: 8px 0 calc(8px + max(env(safe-area-inset-bottom), var(--app-inset-bottom, 0px)));
+  border-top: 1px solid var(--line);
+  background: var(--bg);
+}
+.agent-guide-footer .btn { width: 100%; }
+@media (max-width: 380px) {
+  .agent-page-head { flex-wrap: wrap; }
+  .agent-page-head .agent-tabs { flex: 0 0 100%; }
+  .agent-page-head .agent-tab { flex: 1; }
 }
 
 .ck-category-row { flex-wrap: wrap; gap: 6px 10px; }

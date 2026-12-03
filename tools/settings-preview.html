@@ -79,6 +79,7 @@ let locale = previewParams.get('locale') === 'en' ? 'en' : 'zh';
 let currentPage = previewParams.get('page') || 'home';
 const previewAction = previewParams.get('act');
 const demoDisclosure = previewAction === 'agent-disclosure';
+let demoQuickProvider = null;
 const modelBase = previewParams.get('transport') === 'http'
   ? 'http://model.example.com/v1' : 'https://model.example.com/v1';
 const demoDraft = {
@@ -176,7 +177,25 @@ window.PreviewBridge = {
   },
   openAppStore(...args) { log('openAppStore', args); },
   copyText(...args) { log('copyText', args); },
+  getAgentLastTab() { return sessionStorage.getItem('previewAgentTab') || ''; },
+  setAgentLastTab(tab) { sessionStorage.setItem('previewAgentTab', tab); },
+  quickSetupDeepSeek(key) {
+    log('quickSetupDeepSeek', []);
+    window.setTimeout(() => {
+      if (key !== 'demo-deepseek-key') {
+        notify({ type: 'agentDeepSeekSetup', code: 'AUTH' });
+        return;
+      }
+      demoQuickProvider = {
+        id: 'preview-deepseek', name: 'deepseek', baseUrl: 'https://api.deepseek.com',
+        endpoint: 'https://api.deepseek.com/chat/completions', model: 'deepseek-flash',
+        models: ['deepseek-flash', 'deepseek-v4-pro'], hasKey: true, credentialState: 'usable',
+      };
+      notify({ type: 'agentDeepSeekSetup', ok: true, id: demoQuickProvider.id });
+    }, 400);
+  },
   getAgentProvider() {
+    if (demoQuickProvider) return JSON.stringify(demoQuickProvider);
     return demoDisclosure ? JSON.stringify({
       id: 'example', name: 'Example Models', protocol: 'openai',
       baseUrl: modelBase, endpoint: modelBase + '/chat/completions',
@@ -318,13 +337,14 @@ async function load() {
         showPage(currentPage);
         if (demoDisclosure) {
           win.document.getElementById('kbAgentOpen').click();
+          win.document.getElementById('agentTabChat').click();
           win.document.querySelector('#kbAgentDraftList .agent-draft-main').click();
           win.document.getElementById('kbAgentInput').value = '把三个键放在一行';
           win.document.getElementById('kbAgentSend').click();
         }
         if (previewAction === 'agent-guide') {
           win.document.getElementById('kbAgentOpen').click();
-          win.document.getElementById('kbAgentGuide').open = true;
+          win.document.getElementById('agentTabGuide').click();
         }
         if (previewAction === 'shape-customization') {
           showPage('customkeys');

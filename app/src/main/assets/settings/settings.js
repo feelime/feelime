@@ -328,16 +328,23 @@ const I18N = {
         "input.keyboards.restoredCount": "已恢复 {count} 个随包键盘",
         "input.keyboards.restoredNone": "没有需要恢复的随包键盘",
         "input.agent.title": "AI 定制键盘",
-        "input.agent.guideTitle": "新手教程",
+        "input.agent.guideTitle": "教程",
         "input.agent.guideAccount": "准备 DeepSeek API Key",
         "input.agent.guidePlatform": "打开 DeepSeek 开放平台",
         "input.agent.guideTopUp": "注册并登录。余额不足时，可以先充值 10 元试用，以平台显示的金额为准。在「API Keys」创建并复制密钥。",
-        "input.agent.guideProvider": "配置模型服务",
-        "input.agent.guideProviderText": "在模型服务中选「新建服务商」，从预设中选 DeepSeek，粘贴 API Key，选 deepseek-flash。点「测试连接」，成功后保存。",
-        "input.agent.guideOpenProvider": "去配置模型服务",
+        "input.agent.guideProvider": "连接 DeepSeek",
+        "input.agent.guideProviderText": "粘贴 API Key，点「确定」。Feelime 会向 DeepSeek 发送一条测试请求，成功后自动保存。",
+        "input.agent.guideConfirm": "确定",
+        "input.agent.guideStart": "开始",
+        "input.agent.guideKeyRequired": "请粘贴完整的 DeepSeek API Key。",
+        "input.agent.guideTesting": "正在测试 DeepSeek 连接…",
+        "input.agent.guideReady": "DeepSeek 已设置，可以开始定制。",
+        "input.agent.guideSetupFailed": "设置失败。{error}",
+        "input.agent.guideAuth": "请检查 API Key 是否复制完整。",
+        "input.agent.guideBalance": "DeepSeek 账户余额不足，请先充值。",
         "input.agent.guideCreate": "创建 18 键双拼",
         "input.agent.guideDraftName": "18 键双拼",
-        "input.agent.guideCreateText": "用「双拼 → 14 键」作为起点。在对话里选 DeepSeek 的 deepseek-flash，再按下面的示例分两轮聊。18 键只数三排字母键。",
+        "input.agent.guideCreateText": "用「双拼 → 14 键」作为起点。按下面的示例分两轮聊。18 键只数三排字母键。",
         "input.agent.guideOpenTemplate": "打开双拼模板",
         "input.agent.guidePromptOne": "请把当前草稿改成自然码双拼，三排字母键一共 18 个。从左到右：QW E R TY U I OP / AS D F GH J KL / ZX C V BN M。同一组的字母放在一键，点按组键走双拼出候选。保留底行和退格键的原动作。",
         "input.agent.guideReply": "示例回复：已把 U 和 I 拆开，三排分别是 7、6、5 个字母键。可以打开预览试按。",
@@ -1513,16 +1520,23 @@ const I18N = {
         "input.keyboards.restoredCount": "Restored {count} bundled keyboard(s)",
         "input.keyboards.restoredNone": "No bundled keyboards needed restoring",
         "input.agent.title": "AI keyboard designer",
-        "input.agent.guideTitle": "Getting started",
+        "input.agent.guideTitle": "Guide",
         "input.agent.guideAccount": "Get a DeepSeek API key",
         "input.agent.guidePlatform": "Open the DeepSeek platform",
         "input.agent.guideTopUp": "Sign up and sign in. If you need to add funds, start with a small top-up such as CNY 10 where available. Create a key under API Keys and copy it.",
-        "input.agent.guideProvider": "Set up the model",
-        "input.agent.guideProviderText": "Open Model service, choose New provider, select the DeepSeek preset, paste your API key, and choose deepseek-flash. Test the connection, then save.",
-        "input.agent.guideOpenProvider": "Open model settings",
+        "input.agent.guideProvider": "Connect to DeepSeek",
+        "input.agent.guideProviderText": "Paste your API key and select Confirm. Feelime sends one test request to DeepSeek and saves the setup if the test succeeds.",
+        "input.agent.guideConfirm": "Confirm",
+        "input.agent.guideStart": "Start",
+        "input.agent.guideKeyRequired": "Paste your full DeepSeek API key.",
+        "input.agent.guideTesting": "Testing the DeepSeek connection…",
+        "input.agent.guideReady": "DeepSeek is ready. You can start customizing.",
+        "input.agent.guideSetupFailed": "Setup failed. {error}",
+        "input.agent.guideAuth": "Check that you copied the full API key.",
+        "input.agent.guideBalance": "Add funds to your DeepSeek account and try again.",
         "input.agent.guideCreate": "Make an 18-key double Pinyin keyboard",
         "input.agent.guideDraftName": "18-key Double Pinyin",
-        "input.agent.guideCreateText": "Start from Double Pinyin → 14-key. Select DeepSeek's deepseek-flash in the chat and try the two example prompts. Count only the letter keys.",
+        "input.agent.guideCreateText": "Start from Double Pinyin → 14-key. Try the two example prompts. Count only the letter keys.",
         "input.agent.guideOpenTemplate": "Open the double Pinyin template",
         "input.agent.guidePromptOne": "Turn this draft into a Ziranma double Pinyin keyboard with 18 letter keys. From left to right: QW E R TY U I OP / AS D F GH J KL / ZX C V BN M. Put each group on one key and keep it in the double Pinyin engine. Keep the bottom row and backspace actions.",
         "input.agent.guideReply": "Example reply: U and I are separate. The three rows have 7, 6, and 5 letter keys. Try the preview.",
@@ -3006,6 +3020,9 @@ window.FeelimeSettings = {
                 setNote("kbAddonNote", (event.code ? event.code + " " : "") +
                     (event.message || t("input.keyboards.installFailed")));
                 break;
+            case "agentDeepSeekSetup":
+                agentGuideSetupResult(event);
+                break;
             case "agentProviderSaved":
                 agentHideAlert();
                 if (event.id) agentEditingProviderId = event.id;
@@ -3363,6 +3380,7 @@ function showPage(name) {
         requestAnimationFrame(() => ckRenderRows());
     }
     if (name === "cklang") renderLangKb(ckLangCurrent);
+    if (name === "kbagent") agentShowTab(call("getAgentLastTab") || agentTab, false);
     if (name === "ckcategories") {
         $("ckCategoryEditor").hidden = true;
         renderSymbolCategorySettings();
@@ -5017,7 +5035,9 @@ const AGENT_PROVIDER_PRESETS = [
       models: ["ZhipuAI/GLM-4.6", "Qwen/Qwen3-Coder-30B-A3B-Instruct"] },
 ];
 
-let agentTab = "chat";
+const AGENT_TAB_IDS = ["agentTabGuide", "agentTabChat", "agentTabProvider"];
+let agentTab = "guide";
+let agentGuideTesting = false;
 let agentProvider = null;
 let agentApprovedTransfer = null;
 let agentProviders = [];
@@ -5170,25 +5190,28 @@ function agentJumpToPreview() {
 
 /* ---- 页面与 tab ---- */
 
-function agentShowTab(tab) {
-    agentTab = tab === "provider" ? "provider" : "chat";
-    document.querySelectorAll(".agent-tab").forEach(node => {
+function agentShowTab(tab, remember = true) {
+    agentTab = ["chat", "provider", "guide"].includes(tab) ? tab : "guide";
+    AGENT_TAB_IDS.forEach(id => {
+        const node = $(id);
+        if (!node) return;
         const active = node.dataset.agentTab === agentTab;
         node.classList.toggle("active", active);
         node.setAttribute("aria-selected", active ? "true" : "false");
+        const panel = $(node.getAttribute("aria-controls"));
+        if (panel) panel.hidden = !active;
     });
-    const chat = $("agentPanelChat");
-    const provider = $("agentPanelProvider");
-    if (chat) chat.hidden = agentTab !== "chat";
-    if (provider) provider.hidden = agentTab !== "provider";
+    if (remember) {
+        call("setAgentLastTab", agentTab);
+        window.scrollTo(0, 0);
+    }
     if (agentTab === "provider") agentRefreshProvider(false);
 }
 
 function agentOpenPage() {
     showPage("kbagent");
-    agentShowTab("chat");
     // 保留用户未保存的表单：只有事件回执/首次加载才强制刷新。
-    agentRefreshProvider(false);
+    if (agentTab !== "provider") agentRefreshProvider(false);
     agentShowPicker();
 }
 
@@ -6956,21 +6979,36 @@ if ($("kbAgentAlert")) {
 if ($("kbAgentOpen")) {
     $("kbAgentOpen").addEventListener("click", agentOpenPage);
 }
-document.querySelectorAll(".agent-tab").forEach(node => {
-    node.addEventListener("click", () => agentShowTab(node.dataset.agentTab));
+AGENT_TAB_IDS.forEach(id => {
+    const node = $(id);
+    node?.addEventListener("click", () => agentShowTab(node.dataset.agentTab));
 });
 if ($("kbAgentNew")) $("kbAgentNew").addEventListener("click", agentShowCreate);
-if ($("kbAgentGuideProvider")) {
-    $("kbAgentGuideProvider").addEventListener("click", () => {
-        $("kbAgentGuide").open = false;
-        agentShowTab("provider");
-    });
-    $("kbAgentGuideTemplate").addEventListener("click", () => {
-        if (agentPending) {
-            setNote("kbAgentNote", t("input.agent.stopFirst"));
+if ($("kbAgentGuideSetup")) {
+    $("kbAgentGuideSetup").addEventListener("submit", event => {
+        event.preventDefault();
+        if (!token || agentGuideTesting || typeof BRIDGE.quickSetupDeepSeek !== "function") return;
+        const field = $("kbAgentGuideKey");
+        const key = field.value.trim();
+        if (!key || key.includes("•")) {
+            setNote("kbAgentGuideNote", t("input.agent.guideKeyRequired"));
+            field.focus();
             return;
         }
-        $("kbAgentGuide").open = false;
+        agentGuideTesting = true;
+        field.blur();
+        $("kbAgentGuideKey").disabled = true;
+        $("kbAgentGuideConfirm").disabled = true;
+        setNote("kbAgentGuideNote", t("input.agent.guideTesting"));
+        call("quickSetupDeepSeek", key);
+    });
+    $("kbAgentGuideStart").addEventListener("click", () => agentShowTab("chat"));
+    $("kbAgentGuideTemplate").addEventListener("click", () => {
+        if (agentPending) {
+            setNote("kbAgentGuideNote", t("input.agent.stopFirst"));
+            return;
+        }
+        agentShowTab("chat");
         agentRememberInput();
         agentShowCreate();
         agentSelectCategory("double-pinyin");
@@ -6983,6 +7021,22 @@ if ($("kbAgentGuideProvider")) {
     });
 }
 
+function agentGuideSetupResult(event) {
+    agentGuideTesting = false;
+    $("kbAgentGuideKey").disabled = false;
+    $("kbAgentGuideConfirm").disabled = false;
+    if (event.ok) {
+        $("kbAgentGuideKey").value = "";
+        if (event.id) agentEditingProviderId = event.id;
+        agentRefreshProvider(true);
+        setNote("kbAgentGuideNote", t("input.agent.guideReady"));
+        return;
+    }
+    const error = event.code === "AUTH" ? t("input.agent.guideAuth")
+        : event.code === "HTTP_402" ? t("input.agent.guideBalance")
+        : agentErrorText(event.code || "NETWORK");
+    setNote("kbAgentGuideNote", t("input.agent.guideSetupFailed", { error }));
+}
 if ($("kbAgentCreateClose")) $("kbAgentCreateClose").addEventListener("click", agentShowPicker);
 if ($("kbAgentCreateGo")) $("kbAgentCreateGo").addEventListener("click", agentCreateFromTemplate);
 if ($("kbAgentCopyCurrent")) $("kbAgentCopyCurrent").addEventListener("click", agentCopyCurrent);

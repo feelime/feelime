@@ -94,6 +94,12 @@ class MockSettingsNative {
         return this.agentProvider || '';
     }
     saveAgentProvider(...a) { this._rec('saveAgentProvider', a); }
+    getAgentLastTab() { return this.agentLastTab || ''; }
+    setAgentLastTab(tab, token) {
+        this._rec('setAgentLastTab', [tab, token]);
+        this.agentLastTab = tab;
+    }
+    quickSetupDeepSeek(...a) { this._rec('quickSetupDeepSeek', a); }
     openKeyboardDraft(...a) {
         this._rec('openKeyboardDraft', a);
         return this.agentDraft || '';
@@ -2040,6 +2046,39 @@ test('AI keyboard agent: 14-key engine preview matches the installed uppercase f
     world.$('kbAgentTemplates').querySelector('[data-kind="pinyin14"]').click();
     equal(face.querySelector('.agent-t9-face'), null, 'three-letter groups stay pinyin');
     equal(face.querySelector('.agent-engine-group').textContent, 'QWE', 'arbitrary group labels remain intact');
+});
+
+test('AI guide: first entry, remembered tab and DeepSeek setup receipts', () => {
+    const world = new SettingsWorld();
+    world.$('kbAgentOpen').click();
+    equal(world.$('agentPanelGuide').hidden, false, 'first entry shows the tutorial');
+    equal(world.$('agentPanelChat').hidden, true, 'chat starts hidden');
+    equal(world.$('agentTabGuide').getAttribute('aria-selected'), 'true', 'guide tab is selected');
+    world.$('kbAgentGuideStart').click();
+    equal(world.$('agentPanelChat').hidden, false, 'Start goes to chat');
+    equal(world.native.agentLastTab, 'chat', 'tab persists through the native bridge');
+    const reopened = new SettingsWorld();
+    reopened.native.agentLastTab = world.native.agentLastTab;
+    reopened.$('kbAgentOpen').click();
+    equal(reopened.$('agentPanelChat').hidden, false, 'reopening restores last tab');
+
+    world.$('agentTabGuide').click();
+    const field = world.$('kbAgentGuideKey');
+    const form = world.$('kbAgentGuideSetup');
+    const submit = () => form.dispatchEvent({ type: 'submit', preventDefault() {} });
+    field.value = 'demo-not-a-real-key';
+    submit();
+    submit();
+    equal(world.native.of('quickSetupDeepSeek').length, 1, 'double submit cannot send a second test');
+    equal(world.lastCall('quickSetupDeepSeek').args, [field.value, world.token], 'the user only supplies the key');
+    world.FeelimeSettings().onEvent({ type: 'agentDeepSeekSetup', code: 'HTTP_402' });
+    assert(world.$('kbAgentGuideNote').textContent.includes('余额不足'), 'the user sees the balance error');
+    equal(field.value, 'demo-not-a-real-key', 'failed test preserves the typed key for retry');
+    submit();
+    world.FeelimeSettings().onEvent({ type: 'agentDeepSeekSetup', ok: true, id: 'preview-deepseek' });
+    equal(field.value, '', 'successful setup clears the key field');
+    assert(world.$('kbAgentGuideNote').textContent.includes('已设置'), 'the user sees confirmation');
+    equal(world.$('agentPanelGuide').hidden, false, 'setup keeps the tutorial open');
 });
 
 test('AI keyboard agent: header tabs, read-only trial and mixed direct keys', {since: '3.75.11'}, () => {

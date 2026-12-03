@@ -461,16 +461,23 @@ const I18N = {
     "input.keyboards.restoredCount": "\u5DF2\u6062\u590D {count} \u4E2A\u968F\u5305\u952E\u76D8",
     "input.keyboards.restoredNone": "\u6CA1\u6709\u9700\u8981\u6062\u590D\u7684\u968F\u5305\u952E\u76D8",
     "input.agent.title": "AI \u5B9A\u5236\u952E\u76D8",
-    "input.agent.guideTitle": "\u65B0\u624B\u6559\u7A0B",
+    "input.agent.guideTitle": "\u6559\u7A0B",
     "input.agent.guideAccount": "\u51C6\u5907 DeepSeek API Key",
     "input.agent.guidePlatform": "\u6253\u5F00 DeepSeek \u5F00\u653E\u5E73\u53F0",
     "input.agent.guideTopUp": "\u6CE8\u518C\u5E76\u767B\u5F55\u3002\u4F59\u989D\u4E0D\u8DB3\u65F6\uFF0C\u53EF\u4EE5\u5148\u5145\u503C 10 \u5143\u8BD5\u7528\uFF0C\u4EE5\u5E73\u53F0\u663E\u793A\u7684\u91D1\u989D\u4E3A\u51C6\u3002\u5728\u300CAPI Keys\u300D\u521B\u5EFA\u5E76\u590D\u5236\u5BC6\u94A5\u3002",
-    "input.agent.guideProvider": "\u914D\u7F6E\u6A21\u578B\u670D\u52A1",
-    "input.agent.guideProviderText": "\u5728\u6A21\u578B\u670D\u52A1\u4E2D\u9009\u300C\u65B0\u5EFA\u670D\u52A1\u5546\u300D\uFF0C\u4ECE\u9884\u8BBE\u4E2D\u9009 DeepSeek\uFF0C\u7C98\u8D34 API Key\uFF0C\u9009 deepseek-flash\u3002\u70B9\u300C\u6D4B\u8BD5\u8FDE\u63A5\u300D\uFF0C\u6210\u529F\u540E\u4FDD\u5B58\u3002",
-    "input.agent.guideOpenProvider": "\u53BB\u914D\u7F6E\u6A21\u578B\u670D\u52A1",
+    "input.agent.guideProvider": "\u8FDE\u63A5 DeepSeek",
+    "input.agent.guideProviderText": "\u7C98\u8D34 API Key\uFF0C\u70B9\u300C\u786E\u5B9A\u300D\u3002Feelime \u4F1A\u5411 DeepSeek \u53D1\u9001\u4E00\u6761\u6D4B\u8BD5\u8BF7\u6C42\uFF0C\u6210\u529F\u540E\u81EA\u52A8\u4FDD\u5B58\u3002",
+    "input.agent.guideConfirm": "\u786E\u5B9A",
+    "input.agent.guideStart": "\u5F00\u59CB",
+    "input.agent.guideKeyRequired": "\u8BF7\u7C98\u8D34\u5B8C\u6574\u7684 DeepSeek API Key\u3002",
+    "input.agent.guideTesting": "\u6B63\u5728\u6D4B\u8BD5 DeepSeek \u8FDE\u63A5\u2026",
+    "input.agent.guideReady": "DeepSeek \u5DF2\u8BBE\u7F6E\uFF0C\u53EF\u4EE5\u5F00\u59CB\u5B9A\u5236\u3002",
+    "input.agent.guideSetupFailed": "\u8BBE\u7F6E\u5931\u8D25\u3002{error}",
+    "input.agent.guideAuth": "\u8BF7\u68C0\u67E5 API Key \u662F\u5426\u590D\u5236\u5B8C\u6574\u3002",
+    "input.agent.guideBalance": "DeepSeek \u8D26\u6237\u4F59\u989D\u4E0D\u8DB3\uFF0C\u8BF7\u5148\u5145\u503C\u3002",
     "input.agent.guideCreate": "\u521B\u5EFA 18 \u952E\u53CC\u62FC",
     "input.agent.guideDraftName": "18 \u952E\u53CC\u62FC",
-    "input.agent.guideCreateText": "\u7528\u300C\u53CC\u62FC \u2192 14 \u952E\u300D\u4F5C\u4E3A\u8D77\u70B9\u3002\u5728\u5BF9\u8BDD\u91CC\u9009 DeepSeek \u7684 deepseek-flash\uFF0C\u518D\u6309\u4E0B\u9762\u7684\u793A\u4F8B\u5206\u4E24\u8F6E\u804A\u300218 \u952E\u53EA\u6570\u4E09\u6392\u5B57\u6BCD\u952E\u3002",
+    "input.agent.guideCreateText": "\u7528\u300C\u53CC\u62FC \u2192 14 \u952E\u300D\u4F5C\u4E3A\u8D77\u70B9\u3002\u6309\u4E0B\u9762\u7684\u793A\u4F8B\u5206\u4E24\u8F6E\u804A\u300218 \u952E\u53EA\u6570\u4E09\u6392\u5B57\u6BCD\u952E\u3002",
     "input.agent.guideOpenTemplate": "\u6253\u5F00\u53CC\u62FC\u6A21\u677F",
     "input.agent.guidePromptOne": "\u8BF7\u628A\u5F53\u524D\u8349\u7A3F\u6539\u6210\u81EA\u7136\u7801\u53CC\u62FC\uFF0C\u4E09\u6392\u5B57\u6BCD\u952E\u4E00\u5171 18 \u4E2A\u3002\u4ECE\u5DE6\u5230\u53F3\uFF1AQW E R TY U I OP / AS D F GH J KL / ZX C V BN M\u3002\u540C\u4E00\u7EC4\u7684\u5B57\u6BCD\u653E\u5728\u4E00\u952E\uFF0C\u70B9\u6309\u7EC4\u952E\u8D70\u53CC\u62FC\u51FA\u5019\u9009\u3002\u4FDD\u7559\u5E95\u884C\u548C\u9000\u683C\u952E\u7684\u539F\u52A8\u4F5C\u3002",
     "input.agent.guideReply": "\u793A\u4F8B\u56DE\u590D\uFF1A\u5DF2\u628A U \u548C I \u62C6\u5F00\uFF0C\u4E09\u6392\u5206\u522B\u662F 7\u30016\u30015 \u4E2A\u5B57\u6BCD\u952E\u3002\u53EF\u4EE5\u6253\u5F00\u9884\u89C8\u8BD5\u6309\u3002",
@@ -1647,16 +1654,23 @@ const I18N = {
     "input.keyboards.restoredCount": "Restored {count} bundled keyboard(s)",
     "input.keyboards.restoredNone": "No bundled keyboards needed restoring",
     "input.agent.title": "AI keyboard designer",
-    "input.agent.guideTitle": "Getting started",
+    "input.agent.guideTitle": "Guide",
     "input.agent.guideAccount": "Get a DeepSeek API key",
     "input.agent.guidePlatform": "Open the DeepSeek platform",
     "input.agent.guideTopUp": "Sign up and sign in. If you need to add funds, start with a small top-up such as CNY 10 where available. Create a key under API Keys and copy it.",
-    "input.agent.guideProvider": "Set up the model",
-    "input.agent.guideProviderText": "Open Model service, choose New provider, select the DeepSeek preset, paste your API key, and choose deepseek-flash. Test the connection, then save.",
-    "input.agent.guideOpenProvider": "Open model settings",
+    "input.agent.guideProvider": "Connect to DeepSeek",
+    "input.agent.guideProviderText": "Paste your API key and select Confirm. Feelime sends one test request to DeepSeek and saves the setup if the test succeeds.",
+    "input.agent.guideConfirm": "Confirm",
+    "input.agent.guideStart": "Start",
+    "input.agent.guideKeyRequired": "Paste your full DeepSeek API key.",
+    "input.agent.guideTesting": "Testing the DeepSeek connection\u2026",
+    "input.agent.guideReady": "DeepSeek is ready. You can start customizing.",
+    "input.agent.guideSetupFailed": "Setup failed. {error}",
+    "input.agent.guideAuth": "Check that you copied the full API key.",
+    "input.agent.guideBalance": "Add funds to your DeepSeek account and try again.",
     "input.agent.guideCreate": "Make an 18-key double Pinyin keyboard",
     "input.agent.guideDraftName": "18-key Double Pinyin",
-    "input.agent.guideCreateText": "Start from Double Pinyin \u2192 14-key. Select DeepSeek's deepseek-flash in the chat and try the two example prompts. Count only the letter keys.",
+    "input.agent.guideCreateText": "Start from Double Pinyin \u2192 14-key. Try the two example prompts. Count only the letter keys.",
     "input.agent.guideOpenTemplate": "Open the double Pinyin template",
     "input.agent.guidePromptOne": "Turn this draft into a Ziranma double Pinyin keyboard with 18 letter keys. From left to right: QW E R TY U I OP / AS D F GH J KL / ZX C V BN M. Put each group on one key and keep it in the double Pinyin engine. Keep the bottom row and backspace actions.",
     "input.agent.guideReply": "Example reply: U and I are separate. The three rows have 7, 6, and 5 letter keys. Try the preview.",
@@ -3124,6 +3138,9 @@ window.FeelimeSettings = {
       case "keyboardAddonError":
         setNote("kbAddonNote", (event.code ? event.code + " " : "") + (event.message || t("input.keyboards.installFailed")));
         break;
+      case "agentDeepSeekSetup":
+        agentGuideSetupResult(event);
+        break;
       case "agentProviderSaved":
         agentHideAlert();
         if (event.id) agentEditingProviderId = event.id;
@@ -3418,6 +3435,7 @@ function showPage(name) {
     requestAnimationFrame(() => ckRenderRows());
   }
   if (name === "cklang") renderLangKb(ckLangCurrent);
+  if (name === "kbagent") agentShowTab(call("getAgentLastTab") || agentTab, false);
   if (name === "ckcategories") {
     $("ckCategoryEditor").hidden = true;
     renderSymbolCategorySettings();
@@ -5037,7 +5055,9 @@ const AGENT_PROVIDER_PRESETS = [
     models: ["ZhipuAI/GLM-4.6", "Qwen/Qwen3-Coder-30B-A3B-Instruct"]
   }
 ];
-let agentTab = "chat";
+const AGENT_TAB_IDS = ["agentTabGuide", "agentTabChat", "agentTabProvider"];
+let agentTab = "guide";
+let agentGuideTesting = false;
 let agentProvider = null;
 let agentApprovedTransfer = null;
 let agentProviders = [];
@@ -5187,24 +5207,27 @@ function agentJumpToPreview() {
   }
 }
 __name(agentJumpToPreview, "agentJumpToPreview");
-function agentShowTab(tab) {
-  agentTab = tab === "provider" ? "provider" : "chat";
-  document.querySelectorAll(".agent-tab").forEach((node) => {
+function agentShowTab(tab, remember = true) {
+  agentTab = ["chat", "provider", "guide"].includes(tab) ? tab : "guide";
+  AGENT_TAB_IDS.forEach((id) => {
+    const node = $(id);
+    if (!node) return;
     const active = node.dataset.agentTab === agentTab;
     node.classList.toggle("active", active);
     node.setAttribute("aria-selected", active ? "true" : "false");
+    const panel = $(node.getAttribute("aria-controls"));
+    if (panel) panel.hidden = !active;
   });
-  const chat = $("agentPanelChat");
-  const provider = $("agentPanelProvider");
-  if (chat) chat.hidden = agentTab !== "chat";
-  if (provider) provider.hidden = agentTab !== "provider";
+  if (remember) {
+    call("setAgentLastTab", agentTab);
+    window.scrollTo(0, 0);
+  }
   if (agentTab === "provider") agentRefreshProvider(false);
 }
 __name(agentShowTab, "agentShowTab");
 function agentOpenPage() {
   showPage("kbagent");
-  agentShowTab("chat");
-  agentRefreshProvider(false);
+  if (agentTab !== "provider") agentRefreshProvider(false);
   agentShowPicker();
 }
 __name(agentOpenPage, "agentOpenPage");
@@ -6960,21 +6983,36 @@ if ($("kbAgentAlert")) {
 if ($("kbAgentOpen")) {
   $("kbAgentOpen").addEventListener("click", agentOpenPage);
 }
-document.querySelectorAll(".agent-tab").forEach((node) => {
-  node.addEventListener("click", () => agentShowTab(node.dataset.agentTab));
+AGENT_TAB_IDS.forEach((id) => {
+  const node = $(id);
+  node == null ? void 0 : node.addEventListener("click", () => agentShowTab(node.dataset.agentTab));
 });
 if ($("kbAgentNew")) $("kbAgentNew").addEventListener("click", agentShowCreate);
-if ($("kbAgentGuideProvider")) {
-  $("kbAgentGuideProvider").addEventListener("click", () => {
-    $("kbAgentGuide").open = false;
-    agentShowTab("provider");
-  });
-  $("kbAgentGuideTemplate").addEventListener("click", () => {
-    if (agentPending) {
-      setNote("kbAgentNote", t("input.agent.stopFirst"));
+if ($("kbAgentGuideSetup")) {
+  $("kbAgentGuideSetup").addEventListener("submit", (event) => {
+    event.preventDefault();
+    if (!token || agentGuideTesting || typeof BRIDGE.quickSetupDeepSeek !== "function") return;
+    const field = $("kbAgentGuideKey");
+    const key = field.value.trim();
+    if (!key || key.includes("\u2022")) {
+      setNote("kbAgentGuideNote", t("input.agent.guideKeyRequired"));
+      field.focus();
       return;
     }
-    $("kbAgentGuide").open = false;
+    agentGuideTesting = true;
+    field.blur();
+    $("kbAgentGuideKey").disabled = true;
+    $("kbAgentGuideConfirm").disabled = true;
+    setNote("kbAgentGuideNote", t("input.agent.guideTesting"));
+    call("quickSetupDeepSeek", key);
+  });
+  $("kbAgentGuideStart").addEventListener("click", () => agentShowTab("chat"));
+  $("kbAgentGuideTemplate").addEventListener("click", () => {
+    if (agentPending) {
+      setNote("kbAgentGuideNote", t("input.agent.stopFirst"));
+      return;
+    }
+    agentShowTab("chat");
     agentRememberInput();
     agentShowCreate();
     agentSelectCategory("double-pinyin");
@@ -6986,6 +7024,21 @@ if ($("kbAgentGuideProvider")) {
     button.addEventListener("click", () => call("copyText", t(button.dataset.guideCopy)));
   });
 }
+function agentGuideSetupResult(event) {
+  agentGuideTesting = false;
+  $("kbAgentGuideKey").disabled = false;
+  $("kbAgentGuideConfirm").disabled = false;
+  if (event.ok) {
+    $("kbAgentGuideKey").value = "";
+    if (event.id) agentEditingProviderId = event.id;
+    agentRefreshProvider(true);
+    setNote("kbAgentGuideNote", t("input.agent.guideReady"));
+    return;
+  }
+  const error = event.code === "AUTH" ? t("input.agent.guideAuth") : event.code === "HTTP_402" ? t("input.agent.guideBalance") : agentErrorText(event.code || "NETWORK");
+  setNote("kbAgentGuideNote", t("input.agent.guideSetupFailed", { error }));
+}
+__name(agentGuideSetupResult, "agentGuideSetupResult");
 if ($("kbAgentCreateClose")) $("kbAgentCreateClose").addEventListener("click", agentShowPicker);
 if ($("kbAgentCreateGo")) $("kbAgentCreateGo").addEventListener("click", agentCreateFromTemplate);
 if ($("kbAgentCopyCurrent")) $("kbAgentCopyCurrent").addEventListener("click", agentCopyCurrent);

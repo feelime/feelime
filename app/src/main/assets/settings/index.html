@@ -958,11 +958,12 @@
   <header class="page-head agent-page-head">
     <button type="button" class="page-back" data-back="keyboards" aria-label="返回键盘选择" data-i18n-aria="nav.back">‹</button>
     <h2 class="page-title" data-i18n="input.agent.title">AI 定制键盘</h2>
-    <!-- 两个 tab：对话（选键盘 → 聊需求 → 试打/安装）与模型服务。
-         贴在标题右侧，省掉单独一行。 -->
     <div class="agent-tabs" role="tablist" aria-label="AI 定制键盘" data-i18n-aria="input.agent.title">
+      <button class="agent-tab active" type="button" role="tab" id="agentTabGuide"
+              data-agent-tab="guide" aria-selected="true" aria-controls="agentPanelGuide"
+              data-i18n="input.agent.guideTitle">教程</button>
       <button class="agent-tab" type="button" role="tab" id="agentTabChat"
-              data-agent-tab="chat" aria-selected="true" aria-controls="agentPanelChat"
+              data-agent-tab="chat" aria-selected="false" aria-controls="agentPanelChat"
               data-i18n="input.agent.tabChat">对话</button>
       <button class="agent-tab" type="button" role="tab" id="agentTabProvider"
               data-agent-tab="provider" aria-selected="false" aria-controls="agentPanelProvider"
@@ -973,10 +974,8 @@
 
     <div id="kbAgentAlert" class="agent-alert" role="alert" hidden></div>
 
-    <section class="agent-panel" id="agentPanelChat" data-agent-panel="chat">
-
-      <details class="card agent-guide" id="kbAgentGuide">
-        <summary data-i18n="input.agent.guideTitle">新手教程</summary>
+    <section class="agent-panel" id="agentPanelGuide" data-agent-panel="guide" role="tabpanel" aria-labelledby="agentTabGuide">
+      <div class="card agent-guide" id="kbAgentGuide">
         <ol>
           <li>
             <h3 data-i18n="input.agent.guideAccount">准备 DeepSeek API Key</h3>
@@ -984,9 +983,17 @@
             <a href="https://platform.deepseek.com/" data-i18n="input.agent.guidePlatform">打开 DeepSeek 开放平台</a>
           </li>
           <li>
-            <h3 data-i18n="input.agent.guideProvider">配置模型服务</h3>
+            <h3 data-i18n="input.agent.guideProvider">连接 DeepSeek</h3>
             <p data-i18n="input.agent.guideProviderText"></p>
-            <button class="btn small" id="kbAgentGuideProvider" type="button" data-i18n="input.agent.guideOpenProvider">去配置模型服务</button>
+            <form id="kbAgentGuideSetup">
+              <label class="row-label" for="kbAgentGuideKey">DeepSeek API Key</label>
+              <div class="agent-guide-key">
+                <input id="kbAgentGuideKey" type="password" maxlength="512"
+                       autocomplete="off" autocapitalize="none" spellcheck="false" required>
+                <button class="btn" id="kbAgentGuideConfirm" type="submit" data-i18n="input.agent.guideConfirm">确定</button>
+              </div>
+              <p class="save-note" id="kbAgentGuideNote" role="status" aria-live="polite"></p>
+            </form>
           </li>
           <li>
             <h3 data-i18n="input.agent.guideCreate">创建 18 键双拼</h3>
@@ -1004,8 +1011,13 @@
             <p data-i18n="input.agent.guideFinish"></p>
           </li>
         </ol>
-      </details>
+      </div>
+      <div class="agent-guide-footer">
+        <button class="btn primary" id="kbAgentGuideStart" type="button" data-i18n="input.agent.guideStart">开始</button>
+      </div>
+    </section>
 
+    <section class="agent-panel" id="agentPanelChat" data-agent-panel="chat" role="tabpanel" aria-labelledby="agentTabChat" hidden>
       <!-- 第一步：选择要定制的键盘。没有选键盘时不显示对话输入框。 -->
       <section class="card" id="kbAgentPicker">
         <div class="section-heading">
@@ -1134,7 +1146,7 @@
       </section>
     </section>
 
-    <section class="agent-panel" id="agentPanelProvider" data-agent-panel="provider" hidden>
+    <section class="agent-panel" id="agentPanelProvider" data-agent-panel="provider" role="tabpanel" aria-labelledby="agentTabProvider" hidden>
       <section class="card">
         <div class="section-heading"><h2 data-i18n="input.agent.provider">模型服务</h2></div>
         <div class="row stack">

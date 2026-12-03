@@ -4668,6 +4668,51 @@ class SettingsBridge(
         !closed && pageToken.isNotEmpty() && token == pageToken
 
     @JavascriptInterface
+    fun getAgentLastTab(token: String): String =
+        if (tokenOk(token)) UiLanguage.preferences(context).getString("agent_last_tab", "").orEmpty() else ""
+
+    @JavascriptInterface
+    fun setAgentLastTab(tab: String, token: String) = guarded(token) {
+        if (tab == "guide" || tab == "chat" || tab == "provider") {
+            UiLanguage.preferences(context).edit().putString("agent_last_tab", tab).commit()
+        }
+    }
+
+    @JavascriptInterface
+    fun quickSetupDeepSeek(apiKey: String, token: String) = guarded(token) {
+        val key = apiKey.trim()
+        if (key.isEmpty() || key.length > 512 || key.contains('•') || key.any { Character.isISOControl(it.code) }) {
+            pushEvent(JSONObject().put("type", "agentDeepSeekSetup").put("code", "BAD_KEY"))
+            return@guarded
+        }
+        agentWorker.execute {
+            if (closed) return@execute
+            val preset = com.feelime.ime.agent.AgentProviderStore.deepSeekPreset
+            val probeError = try {
+                com.feelime.ime.agent.KeyboardAgent.probeProvider(preset, key)
+                null
+            } catch (error: com.feelime.ime.agent.AgentException) {
+                error.code
+            } catch (_: Exception) {
+                "NETWORK"
+            }
+            val event = JSONObject().put("type", "agentDeepSeekSetup")
+            if (probeError != null) {
+                pushEvent(event.put("code", probeError))
+                return@execute
+            }
+            try {
+                val provider = com.feelime.ime.agent.AgentProviderStore.saveQuickDeepSeek(context, key)
+                pushEvent(event.put("ok", true).put("id", provider.id))
+            } catch (error: IllegalArgumentException) {
+                pushEvent(event.put("code", error.message ?: "BAD_PROVIDER"))
+            } catch (_: Exception) {
+                pushEvent(event.put("code", "PROVIDER_UNSAVED"))
+            }
+        }
+    }
+
+    @JavascriptInterface
     fun getAgentProvider(token: String): String {
         if (!tokenOk(token)) return ""
         val active = com.feelime.ime.agent.AgentProviderStore.read(context)

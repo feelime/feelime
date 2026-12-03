@@ -461,6 +461,7 @@ class UserdataBackup(
          *  getString 直接 ClassCastException），导入阶段就拒绝。成对符号
          *  分组勾选集（2026-11-20）在此登记。 */
         private val STRING_KEYS = mapOf(
+            "feelime_ui" to setOf("agent_last_tab"),
             "feelime_keyboard" to setOf(
                 PREF_PAIRED_SYMBOLS_CN,
                 PREF_PAIRED_SYMBOLS_EN,

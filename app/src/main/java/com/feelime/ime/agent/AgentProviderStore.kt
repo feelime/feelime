@@ -70,6 +70,40 @@ object AgentProviderStore {
     private const val BLOB_ORIGIN = 0xFF
     private const val MAX_ORIGIN_BYTES = 255
 
+    internal val deepSeekPreset = AgentProvider(
+        name = "deepseek",
+        baseUrl = "https://api.deepseek.com",
+        model = "deepseek-flash",
+        contextSize = DEFAULT_CONTEXT_SIZE,
+        maxOutput = DEFAULT_MAX_OUTPUT,
+        hasKey = true,
+        models = listOf("deepseek-flash", "deepseek-v4-pro"),
+    )
+
+    internal fun saveQuickDeepSeek(context: Context, apiKey: String): AgentProvider = synchronized(saveLock) {
+        val preset = deepSeekPreset
+        val active = read(context)
+        val existing = (listOf(active) + providers(context))
+            .firstOrNull {
+                it.id.isNotEmpty() && it.protocol == preset.protocol &&
+                    (it.endpoint == preset.endpoint || it.baseUrl == preset.baseUrl + "/v1")
+            }
+        save(
+            context = context,
+            providerId = existing?.id.orEmpty(),
+            name = existing?.label ?: preset.name,
+            baseUrl = preset.baseUrl,
+            model = preset.model,
+            contextSize = existing?.contextSize ?: preset.contextSize,
+            maxOutput = existing?.maxOutput ?: preset.maxOutput,
+            keyMode = "replace",
+            apiKey = apiKey,
+            models = (preset.models + existing?.models.orEmpty()).distinct().take(MAX_MODELS),
+            keyOrigin = preset.baseUrl,
+            protocol = preset.protocol,
+        )
+    }
+
     private data class Stored(
         val id: String,
         val name: String,
