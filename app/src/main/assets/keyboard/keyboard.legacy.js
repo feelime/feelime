@@ -858,7 +858,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
     });
   }
   __name(translateStaticUi, "translateStaticUi");
-  const KEYBOARD_VERSION = "3.76.9";
+  const KEYBOARD_VERSION = "3.76.10";
   const PAIR_OPEN_SYMBOLS = /* @__PURE__ */ new Set(["(", "\uFF08", "[", "\u3010", "{", "\u300A", "\u300C", "\u300E"]);
   const EXCLUSIVE_VIEWS = {
     settings: { el: "settingsPanel", openClass: "open", close: "closeSettingsPanel", returnField: "settingsReturnLayer" },
@@ -12016,6 +12016,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
     }
     renderPanelEditorLabels() {
       const clip = this.editorMode === "clipboard";
+      document.getElementById("phraseCardClose").hidden = !clip;
       const title = document.getElementById("phraseCardTitle");
       title.textContent = t(clip ? "\u7F16\u8F91\u526A\u8D34\u677F" : this.panelEditItem ? "\u7F16\u8F91\u5E38\u7528\u8BED" : "\u6DFB\u52A0\u5E38\u7528\u8BED");
       const save = document.getElementById("phraseCardSave");

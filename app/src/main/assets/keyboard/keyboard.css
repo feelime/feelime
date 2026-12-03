@@ -2954,6 +2954,8 @@ body[data-bg-image="on"] #settingsPanel { background: transparent; }
     font-weight: 650;
     color: var(--text);
 }
+#phraseCard .pc-head { grid-auto-rows: minmax(28px, auto); }
+#phraseCard .pc-title { grid-column: 2; }
 #phraseCard .pc-close {
     width: 28px;
     height: 28px;

@@ -1037,8 +1037,9 @@ build();
                 touch(win, el, 'touchstart', r.x + r.width / 2, r.y + r.height / 2);
                 touch(win, el, 'touchend', r.x + r.width / 2, r.y + r.height / 2);
             }
-        } else if (act === 'favorites') {
+        } else if (act === 'favorites' || act === 'phraseadd') {
             win.document.getElementById('favoritesButton').click();
+            if (act === 'phraseadd') win.document.getElementById('panelManage').click();
         } else if (act === 'emoji') {
             win.Feelime.toolbarAdd('emoji', 'right');
             win.document.getElementById('toolEmoji').click();

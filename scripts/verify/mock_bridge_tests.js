@@ -3575,6 +3575,9 @@ test('editor card zeroes panelOpen; a layer switch still closes an open panel', 
     assert(!world.$('panelLayer').hidden, 'panel open');
     world.tap(world.$('panelManage'));
     assert(!world.$('phraseCard').hidden, 'editor card open');
+    if (verAtLeast(KEYBOARD_VERSION, '3.76.10')) {
+        assert(world.$('phraseCardClose').hidden, 'cancel is the only dismissal action for saved phrases');
+    }
     equal(world.$('candidateBar').hidden, false, 'toolbar back while the card owns the screen');
     // 取消 → closePanelEditor → openPanel('favorites') 恢复面板。
     world.tap(world.$('phraseCardCancel'));
@@ -13351,6 +13354,7 @@ test('clipboard editor saves exact long draft without closing and pastes after r
 test('clipboard save failure retains draft; X discards edits without pasting', {since:'3.74.1'}, () => {
     const w=touchWorld(), kb=w.context.testKeyboard;
     kb.openPanelEditor({id:'a1',text:'original',time:1},'clipboard');
+    assert(!w.$('phraseCardClose').hidden, 'clipboard editor keeps its close button');
     w.$('clipboardCardInput').value='draft'; kb.savePanelEditor();kb.onPanelFlushed({session:kb.panelSession});
     kb.onClipboardEdited({requestId:w.native.of('updateClipboard')[0].args[2],success:false});
     assert(kb.phraseCardOpen(),'failed save stays open'); equal(w.$('clipboardCardInput').value,'draft','draft retained');
