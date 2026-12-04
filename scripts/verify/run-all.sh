@@ -458,7 +458,9 @@ sweep_device() {
         "run-as $PKG sh -c 'rm -f shared_prefs/*.xml shared_prefs/*.xml.bak'" \
         >/dev/null 2>&1 || { echo "sweep: prefs cleanup failed" >&2; return 1; }
     pin_hwkb_form
-    adb -s "$FEELIME_ADB_SERIAL" shell settings put global hide_error_dialogs 1 >/dev/null 2>&1 || true
+    # Re-stop after writing clean prefs so an auto-rebound IME process cannot
+    # hold stale in-memory SharedPreferences into the next suite.
+    adb -s "$FEELIME_ADB_SERIAL" shell "am force-stop $PKG; settings put global hide_error_dialogs 1" >/dev/null 2>&1 || true
 }
 
 EMU_ERR_COUNT=0

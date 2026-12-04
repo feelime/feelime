@@ -187,10 +187,9 @@ elif [[ "$FEELIME_RECORD_BASELINE" == 0 ]]; then
     ' "$FEELIME_RESULT_DIR/summary.json" >/dev/null
 fi
 
-ANDROID_HOME="$FEELIME_SDK" "$PROJECT_DIR/gradlew" \
+ANDROID_HOME="$FEELIME_SDK" "$PROJECT_DIR/gradlew" -p "$PROJECT_DIR" \
     "${FEELIME_AAPT_ARGS[@]}" \
-    :app:testDirectDebugUnitTest --tests com.feelime.ime.EnglishTextNormalizerTest \
-    :app:testPlayDebugUnitTest --tests com.feelime.ime.EnglishTextNormalizerTest >/dev/null
+    :app:testDirectDebugUnitTest --tests com.feelime.ime.EnglishTextNormalizerTest >/dev/null
 
 echo "$FEELIME_RESULT_DIR/summary.json"
 cat "$FEELIME_RESULT_DIR/summary.json"

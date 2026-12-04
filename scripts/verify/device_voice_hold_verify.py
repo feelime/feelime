@@ -108,12 +108,18 @@ def run_cases(kb):
                 break
         tap_dom("#mic", kb)
     # The stop is async (stopping -> idle); a startVoice fired while still
-    # stopping is swallowed and the hold's overlay never opens (observed as
-    # overlayOpen=False). Wait the session ALL the way out before the hold.
-    for _ in range(20):
+    # stopping is swallowed and the hold's overlay never opens. Wait for the
+    # warmup overlay to close, and fall back to teardown_overlay() so a stuck
+    # tap-to-finish warmup session can never leak into the space-hold test.
+    closed = False
+    for _ in range(15):
         if overlay_state() and overlay_state().get("open") is False:
+            closed = True
             break
         time.sleep(1.0)
+    if not closed:
+        teardown_overlay()
+        d.fresh_kb(refocus=True)
     time.sleep(1.0)
 
     sx, sy = kb["<space>"]
