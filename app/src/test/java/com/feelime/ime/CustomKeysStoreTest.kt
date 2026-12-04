@@ -80,4 +80,46 @@ class CustomKeysStoreTest {
         assertTrue("save keeps json and enabled written as a pair (no half state)",
             prefs.contains("json") && prefs.contains("enabled"))
     }
+
+    @Test
+    fun storesRowBoundariesAndInitialCategoryAndRejectsInvalidLengths() {
+        val prefs = FakePrefs()
+        val store = CustomKeysStore(prefs)
+        val edit = """[
+            {"id":"quote","variants":{"zh":["「","」"],"en":["["]},"variantRowLengths":{"zh":[1,1],"en":[1]}},
+            {"id":"user-extra","name":"备用","default":true,"values":["X","Y","Z"],"rowLengths":[1,2],
+             "original":{"values":["✓"],"rowLengths":[1]}}
+        ]"""
+        assertTrue(store.saveSymbolCategories(edit))
+        val stored = CustomKeysStore(prefs).symbolCategories()
+        assertEquals("[1,1]", stored.getJSONObject(0).getJSONObject("variantRowLengths").getJSONArray("zh").toString())
+        val user = stored.getJSONObject(1)
+        assertTrue(user.getBoolean("default"))
+        assertEquals("[1,2]", user.getJSONArray("rowLengths").toString())
+        assertEquals("✓", user.getJSONObject("original").getJSONArray("values").getString(0))
+        assertFalse(store.saveSymbolCategories("""[{"id":"num","values":["¹"],"rowLengths":[2]}]"""))
+        assertFalse(store.saveSymbolCategories("""[{"id":"num","default":true},{"id":"quote","default":true}]"""))
+        assertEquals(stored.toString(), store.symbolCategories().toString())
+    }
+
+    @Test
+    fun keepsBuiltInEditsAndDisabledCustomTabsAcrossReads() {
+        val prefs = FakePrefs()
+        val store = CustomKeysStore(prefs)
+        val edit = """[
+            {"id":"num","values":["¹","🄰"]},
+            {"id":"quote","hidden":true,"variants":{"zh":["「"],"en":["["]}},
+            {"id":"user-extra","name":"备用","values":["✓"],"hidden":true},
+            {"id":"money","hidden":true}
+        ]"""
+        assertTrue(store.saveSymbolCategories(edit))
+        val rows = CustomKeysStore(prefs).symbolCategories()
+        assertEquals("🄰", rows.getJSONObject(0).getJSONArray("values").getString(1))
+        assertEquals("[", rows.getJSONObject(1).getJSONObject("variants").getJSONArray("en").getString(0))
+        assertTrue(rows.getJSONObject(2).getBoolean("hidden"))
+        assertFalse(rows.getJSONObject(3).has("values"))
+        assertFalse(store.saveSymbolCategories("""[{"id":"num","values":[]}]"""))
+        assertEquals(rows.toString(), store.symbolCategories().toString())
+    }
+
 }

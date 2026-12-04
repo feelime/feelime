@@ -15,6 +15,7 @@ const os = require('os');
 const { execFileSync } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '../..');
+execFileSync(process.execPath, [path.join(ROOT, 'scripts/generate-symbol-editor-defaults.js'), '--check'], { stdio: 'inherit' });
 const PAIRS = [
     { src: 'app/src/main/assets/keyboard/keyboard.js', legacy: 'app/src/main/assets/keyboard/keyboard.legacy.js' },
     { src: 'app/src/main/assets/settings/settings.js', legacy: 'app/src/main/assets/settings/settings.legacy.js' },

@@ -1400,6 +1400,10 @@
       <div class="section-heading"><h2 id="asrTitle" data-i18n="voice.asr.title">识别选项</h2></div>
       <label class="row switch-row" for="voiceReadyHaptic"><span class="row-label"><span data-i18n="voice.readyHaptic">语音就绪时震动</span></span><input type="checkbox" id="voiceReadyHaptic" class="toggle"></label>
       <label class="row switch-row" for="stripPeriod"><span class="row-label"><span data-i18n="voice.asr.stripPeriod">去掉句尾句号</span><small data-i18n="voice.asr.stripHint">问号和叹号保留</small></span><input type="checkbox" id="stripPeriod" class="toggle"></label>
+      <label class="row switch-row" for="asrCompactSingleLetters">
+        <span class="row-label"><span data-i18n="voice.asr.compactSingleLetters">去掉单个英文字母旁的空格</span><small data-i18n="voice.asr.compactSingleLettersHint"></small></span>
+        <input type="checkbox" id="asrCompactSingleLetters" class="toggle">
+      </label>
       <label class="row switch-row" for="numItn"><span class="row-label"><span data-i18n="voice.asr.numItn">数字自动转换</span><small data-i18n="voice.asr.numItnHint">例如：三个 → 3个</small></span><input type="checkbox" id="numItn" class="toggle"></label>
       <label class="row switch-row" for="asrIdleUnload"><span class="row-label"><span data-i18n="voice.asr.idleUnload">空闲时释放模型</span><small data-i18n="voice.asr.idleUnloadHint">5 分钟后释放，再次使用需重新加载</small></span><input type="checkbox" id="asrIdleUnload" class="toggle"></label>
     </section>
@@ -1723,7 +1727,7 @@
     <section class="card" id="ckSymCard" aria-labelledby="ckSymHead">
       <div class="section-heading"><h2 id="ckSymHead" data-i18n="ck.sym.title">符号键盘</h2></div>
       <div class="rows">
-        <button class="row nav-row" id="ckCategoriesEntry" type="button" data-keywords="符号 分类 自定 排序 隐藏 新建">
+        <button class="row nav-row" id="ckCategoriesEntry" type="button" data-keywords="符号 分类 自定 排序 拖动 隐藏 新建">
           <span class="row-label" data-i18n="ck.category.title">符号分类</span>
           <span class="chev" aria-hidden="true">›</span>
         </button>
@@ -1767,6 +1771,7 @@
   <header class="page-head">
     <button class="page-back" type="button" data-back="customkeys" data-i18n-aria="nav.back" aria-label="返回">‹</button>
     <h2 class="page-title" data-i18n="ck.sym.pageTitle">「定制」符号页</h2>
+    <button class="btn" id="ckSymbolReset" type="button" data-i18n="ck.category.restoreSymbols">恢复原始键位</button>
   </header>
   <main>
     <section class="card">
@@ -1825,19 +1830,29 @@
         <button class="btn primary small" id="ckCategoryAdd" type="button" data-i18n="ck.category.add">添加分类</button>
         <button class="btn small" id="ckCategoryRestore" type="button" data-i18n="ck.category.restore">恢复默认排序和显示</button>
       </div>
+      <label class="row" for="ckCategoryDefault">
+        <span class="row-label" data-i18n="ck.category.default">打开时显示</span>
+        <select id="ckCategoryDefault"></select>
+      </label>
       <form id="ckCategoryEditor" hidden>
+        <h3 id="ckCategoryEditTitle" hidden></h3>
         <div class="row stack">
           <label class="row-label" for="ckCategoryName" data-i18n="ck.category.name">分类名称</label>
           <input id="ckCategoryName" type="text" required maxlength="18">
         </div>
         <div class="row stack">
-          <label class="row-label" for="ckCategoryValues" data-i18n="ck.category.values">符号</label>
-          <textarea id="ckCategoryValues" rows="3" required maxlength="2500" aria-describedby="ckCategoryValuesHint"></textarea>
-          <p class="hint" id="ckCategoryValuesHint" data-i18n="ck.category.valuesHint"></p>
+          <label class="row-label" id="ckCategoryValuesLabel" for="ckCategoryValues">符号</label>
+          <textarea id="ckCategoryValues" rows="3" required maxlength="5000" aria-describedby="ckCategoryValuesHint"></textarea>
         </div>
+        <div class="row stack" hidden>
+          <label class="row-label" for="ckCategoryValuesEn" data-i18n="ck.category.valuesEn">英文符号</label>
+          <textarea id="ckCategoryValuesEn" rows="3" required disabled maxlength="5000" aria-describedby="ckCategoryValuesHint"></textarea>
+        </div>
+        <p class="hint" id="ckCategoryValuesHint" data-i18n="ck.category.valuesHint"></p>
         <div class="actions">
           <button class="btn primary small" type="submit" data-i18n="ck.save">保存</button>
           <button class="btn small" id="ckCategoryCancel" type="button" data-i18n="common.cancel">取消</button>
+          <button class="btn small" id="ckCategoryRestoreKeys" type="button" data-i18n="ck.category.restoreSymbols" hidden>恢复原始键位</button>
         </div>
       </form>
       <p class="save-note" id="ckCategoryNote" role="status" aria-live="polite"></p>
@@ -1863,7 +1878,7 @@
 
 <!-- #112 键盘符号栏编辑页 ×3（2026-11-15 二轮：独立入口独立页面，拖动
      排序替代 ↑↓）。列表/添加行/计数由 JS 渲染（renderStripPage(kind)）；
-     拖动会话 beginStripRowDrag（codex 方案 2026-11-15）。 -->
+     拖动会话 beginSettingsRowDrag（codex 方案 2026-11-15）。 -->
 <div class="page ck-strip-page" data-page="ckt9strip" hidden>
   <header class="page-head">
     <button class="page-back" type="button" data-back="customkeys" data-i18n-aria="nav.back" aria-label="返回">‹</button>

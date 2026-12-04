@@ -858,7 +858,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
     });
   }
   __name(translateStaticUi, "translateStaticUi");
-  const KEYBOARD_VERSION = "3.76.12";
+  const KEYBOARD_VERSION = "3.76.14";
   const PAIR_OPEN_SYMBOLS = /* @__PURE__ */ new Set(["(", "\uFF08", "[", "\u3010", "{", "\u300A", "\u300C", "\u300E"]);
   const EXCLUSIVE_VIEWS = {
     settings: { el: "settingsPanel", openClass: "open", close: "closeSettingsPanel", returnField: "settingsReturnLayer" },
@@ -1212,7 +1212,8 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
     custom: "toolCustom",
     // #67 颜文字面板：默认不上栏，用户从工具编辑仓库自选。
     kaomoji: "toolKaomoji",
-    calculator: "toolCalculator"
+    calculator: "toolCalculator",
+    paste: "toolPaste"
   };
   const HW_TEXT_MODES = /* @__PURE__ */ new Set(["pinyin", "double-pinyin", "flypy", "french", "russian", "japanese"]);
   const PREEDIT_SCRUB_MODES = /* @__PURE__ */ new Set(["pinyin", "double-pinyin"]);
@@ -1470,6 +1471,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
     // #39-10 编辑工具条：衬线 I（编辑语义）+ 左右小箭头（选区/光标
     // 可向两侧移动；2026-09-30 用户参照图定稿）。
     edit: "M9 4h6v2H9V4zM11 6h2v12h-2V6zM9 18h6v2H9v-2zM6 10L2.5 12 6 14zM18 10L21.5 12 18 14z",
+    paste: "M9 3a3 3 0 0 1 6 0h4a1 1 0 0 1 1 1v6h-2V5h-2v2H8V5H6v15h5v2H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zm3-1a1 1 0 1 0 0 2 1 1 0 0 0 0-2zM17 10h2v6h4l-5 5-5-5h4z",
     gear: "M19.14 12.94c.04-.31.06-.62.06-.94s-.02-.63-.07-.94l2.03-1.58a.49.49 0 00.12-.61l-1.92-3.32a.49.49 0 00-.59-.22l-2.39.96a7.03 7.03 0 00-1.62-.94l-.36-2.54a.484.484 0 00-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.49.49 0 00-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 00-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.49.49 0 00-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1112 8.4a3.6 3.6 0 010 7.2z"
   };
   const SVG_NS = "http://www.w3.org/2000/svg";
@@ -1714,10 +1716,14 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
         ["\u256C"]
       ]
     },
-    // The 方向 category fires HOST key events, not text - it has no
-    // rows of its own and is rendered by the arrows branch of
-    // renderSymbols (design §2.4).
-    { id: "arrows", label: "\u65B9\u5411", rows: null },
+    {
+      id: "arrows",
+      label: "\u65B9\u5411",
+      rows: [
+        ["\u2190", "\u2191", "\u2192", "\u2193", "\u2194", "\u2195", "\u2196", "\u2197", "\u2198", "\u2199"],
+        ["\u21E6", "\u21E8", "\u21E7", "\u21E9", "\u21A9", "\u21AA", "\u21B0", "\u21B1", "\u21B2", "\u21B3"]
+      ]
+    },
     {
       id: "num",
       label: "\u5E8F\u53F7",
@@ -6148,11 +6154,14 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
         if (el.id !== "ctrlLayer") el.hidden = true;
       });
     }
-    showSymbols() {
-      this.symbolCat = "";
+    showSymbols(categoryId = ((_a) => (_a = this.symbolCategoryPreferences.find((category) => category.default)) == null ? void 0 : _a.id)() || "common") {
+      var _a2;
+      this.symbolCat = categoryId;
       this.renderSymbolCats();
       this.renderSymbols();
       this.showKeyLayer("symbols");
+      const activeTab = document.getElementById("symCats").querySelector(".active");
+      (_a2 = activeTab == null ? void 0 : activeTab.scrollIntoView) == null ? void 0 : _a2.call(activeTab, { inline: "center", block: "nearest" });
     }
     showLetters() {
       this.showKeyLayer("letters");
@@ -6370,13 +6379,16 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
         }
       }
       visible.push(...available.values());
-      return visible.length ? visible : [SYMBOL_CATEGORIES[0]];
+      return visible;
     }
     renderSymbolCats() {
+      var _a;
       const strip = document.getElementById("symCats");
       strip.replaceChildren();
       const visible = this.visibleSymbolCategories();
-      if (!visible.some((category) => category.id === this.symbolCat)) this.symbolCat = visible[0].id;
+      if (!visible.some((category) => category.id === this.symbolCat)) {
+        this.symbolCat = visible.some((category) => category.id === "common") ? "common" : ((_a = visible[0]) == null ? void 0 : _a.id) || "";
+      }
       visible.forEach((category) => {
         const button = document.createElement("button");
         button.className = "sym-cat" + (category.id === this.symbolCat ? " active" : "");
@@ -7055,17 +7067,10 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
         this.call(() => Native.openSetupPage("customTitle", this.token));
         return;
       }
-      this.showSymbols();
-      this.symbolCat = "custom";
-      document.querySelectorAll("[data-sym-cat]").forEach((el) => el.classList.toggle("active", el.dataset.symCat === "custom"));
-      this.renderSymbols();
-      const customTab = document.querySelector('[data-sym-cat="custom"]');
-      if (customTab && customTab.scrollIntoView) {
-        customTab.scrollIntoView({
-          behavior: "smooth",
-          inline: "center",
-          block: "nearest"
-        });
+      if (this.symbolCategoryPreferences.some((category) => category.id === "custom" && category.hidden)) {
+        this.showSymbols();
+      } else {
+        this.showSymbols("custom");
       }
     }
     /** 定制表里有没有实际按键（#65）：`[]`/`[[],[],[]]` 是合法但
@@ -7209,10 +7214,13 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       this.pumpCustomChain();
     }
     symbolCategoryRows() {
-      var _a;
-      let values;
+      var _a, _b, _c;
+      let values, rowLengths;
+      const preference = this.symbolCategoryPreferences.find((category) => category.id === this.symbolCat);
       if (VARIANT_TABLES[this.symbolCat]) {
-        values = this.rowsFor(this.symbolCat).flat();
+        const variant = this.variantNow(this.symbolCat);
+        values = ((_a = preference == null ? void 0 : preference.variants) == null ? void 0 : _a[variant]) || this.rowsFor(this.symbolCat).flat();
+        rowLengths = (_b = preference == null ? void 0 : preference.variantRowLengths) == null ? void 0 : _b[variant];
       } else if (this.symbolCat === "recent") {
         values = this.recent();
         for (const row of this.commonRows()) {
@@ -7222,12 +7230,20 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
           }
         }
       } else {
-        const user = this.symbolCategoryPreferences.find((c) => c.id === this.symbolCat);
         const builtIn = SYMBOL_CATEGORIES.find((c) => c.id === this.symbolCat);
-        values = (user == null ? void 0 : user.values) || ((_a = builtIn == null ? void 0 : builtIn.rows) == null ? void 0 : _a.flat()) || [];
+        values = (preference == null ? void 0 : preference.values) || ((_c = builtIn == null ? void 0 : builtIn.rows) == null ? void 0 : _c.flat()) || [];
+        rowLengths = preference == null ? void 0 : preference.rowLengths;
       }
       const rows = [];
-      for (let i = 0; i < values.length; i += 10) rows.push(values.slice(i, i + 10));
+      if (rowLengths) {
+        let offset = 0;
+        for (const length of rowLengths) {
+          rows.push(values.slice(offset, offset + length));
+          offset += length;
+        }
+      } else {
+        for (let i = 0; i < values.length; i += 10) rows.push(values.slice(i, i + 10));
+      }
       return rows;
     }
     /** 通用符号格：click-only，绝不 bindTouch——bindTouch 的
@@ -7347,22 +7363,17 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
         grid.classList.toggle("sym-scrollable", grid.scrollHeight > grid.clientHeight);
         return;
       }
-      if (this.symbolCat === "arrows") {
-        const arrowsRows = [
-          [["\u2190"], ["\u2191"], ["\u2192"], ["\u2193"], ["\u2194"], ["\u2195"], ["\u2196"], ["\u2197"], ["\u2198"], ["\u2199"]],
-          [["\u21E6"], ["\u21E8"], ["\u21E7"], ["\u21E9"], ["\u21A9"], ["\u21AA"], ["\u21B0"], ["\u21B1"], ["\u21B2"], ["\u21B3"]]
-        ];
+      if (this.symbolCat === "arrows" && !this.symbolCategoryPreferences.some((category) => category.id === "arrows" && category.values)) {
         const wrap = document.createElement("div");
         wrap.className = "sym-arrows";
-        arrowsRows.forEach((cells) => {
+        this.symbolCategoryRows().forEach((cells) => {
           const row = this.row();
-          cells.forEach(([glyph, text]) => {
-            const value = text || glyph;
+          cells.forEach((glyph) => {
             row.append(this.functionKey(
               glyph,
               () => {
-                this.sendSymbol(value);
-                if (!text) this.remember(glyph);
+                this.sendSymbol(glyph);
+                this.remember(glyph);
               },
               "sym-single"
             ));
@@ -8455,7 +8466,8 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
         { key: "edit", id: "editTool", icon: "edit", label: "\u7F16\u8F91\u5DE5\u5177" },
         { key: "custom", id: "toolCustom", icon: "custom", label: "\u5B9A\u5236\u6309\u952E" },
         { key: "kaomoji", id: "toolKaomoji", icon: "kaomoji", label: "\u989C\u6587\u5B57" },
-        { key: "calculator", id: "toolCalculator", icon: "calculator", label: "\u8BA1\u7B97\u5668" }
+        { key: "calculator", id: "toolCalculator", icon: "calculator", label: "\u8BA1\u7B97\u5668" },
+        { key: "paste", id: "toolPaste", icon: "paste", label: "\u7C98\u8D34" }
       ];
       const pool = document.getElementById("toolbarEditorGrid");
       defs.forEach(({ key, id, icon, label }) => {
@@ -8506,8 +8518,8 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
             else this.openPanel("kaomoji");
             return;
           }
-          if (key === "share") {
-            this.runEditStep("share");
+          if (key === "share" || key === "paste") {
+            this.runEditStep(key);
             return;
           }
           this.toggleExtraTool(key);
@@ -11783,11 +11795,6 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
           remove.type = "button";
           remove.className = "panel-remove";
           remove.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M4 4l16 16M20 4L4 20"/></svg>';
-          const compactRemove = document.createElement("span");
-          compactRemove.className = "panel-remove-compact";
-          compactRemove.setAttribute("aria-hidden", "true");
-          compactRemove.textContent = "\xD7";
-          remove.append(compactRemove);
           remove.setAttribute("aria-label", t("\u5220\u9664"));
           remove.addEventListener("click", (event) => {
             event.stopPropagation();

@@ -684,19 +684,25 @@ const I18N = {
         "ck.sym.title": "符号键盘",
         "ck.sym.entry": "「定制」符号页",
         "ck.category.title": "符号分类",
-        "ck.category.hint": "调整分类栏的顺序和显示状态。自建分类可以编辑或删除。更改立即生效。",
+        "ck.category.hint": "拖动右侧手柄调整顺序。隐藏的分类可以重新显示，内置符号可编辑、还原。",
         "ck.category.add": "添加分类",
         "ck.category.name": "分类名称",
         "ck.category.values": "符号",
-        "ck.category.valuesHint": "用空格或换行分隔每个符号。例如 A B C 或 ¹ ² ³。连在一起的字符作为一个按键。",
-        "ck.category.moveUp": "前移",
-        "ck.category.moveDown": "后移",
-        "ck.category.visible": "显示",
+        "ck.category.valuesHint": "同一行用空格分隔按键，换行会在键盘上另起一行。每行最多 10 键。连在一起的字符作为一个键。",
+        "ck.category.drag": "拖动排序 {name}",
+        "ck.category.show": "显示",
+        "ck.category.hide": "隐藏",
         "ck.category.edit": "编辑",
-        "ck.category.delete": "删除",
-        "ck.category.deleteConfirm": "删除「{0}」及其中的符号？",
+        "ck.category.default": "打开时显示",
+        "ck.category.hidden": "{name}（已隐藏）",
+        "ck.category.restoreConfirm": "恢复「{name}」的原始键位？",
+        "ck.category.clearCustomConfirm": "恢复「定制」的原始键位会清空这个分类的按键。",
+        "ck.category.restoreSymbols": "恢复原始键位",
+        "ck.category.valuesZh": "中文符号",
+        "ck.category.valuesEn": "英文符号",
+        "ck.category.nameRequired": "请填写分类名称（最多 18 个字符）。",
         "ck.category.restore": "恢复默认排序和显示",
-        "ck.category.invalid": "请填写名称，并输入 1–100 个符号。每个符号最多 24 个字符。",
+        "ck.category.invalid": "每组填写 1–{limit} 个按键，每行最多 10 键，每个键最多 24 个字符。",
         "ck.category.failed": "分类保存失败",
         "ck.category.saved": "已保存",
         "ck.category.common": "常用",
@@ -858,6 +864,8 @@ const I18N = {
         "voice.asr.title": "语音识别设置",
         "voice.asr.badge": "识别",
         "voice.asr.stripPeriod": "去掉句尾句号",
+        "voice.asr.compactSingleLetters": "去掉单个英文字母旁的空格",
+        "voice.asr.compactSingleLettersHint": "字母紧挨汉字或数字时生效，例如「东风路A幢」和「123456X」。",
         "voice.asr.idleUnload": "空闲时释放语音模型",
         "voice.asr.idleUnloadHint": "默认关闭；开启后空闲 5 分钟释放，下次语音需要重新加载",
         "voice.asr.stripHint": "问号、叹号保留；关闭后保留模型输出",
@@ -1876,19 +1884,25 @@ const I18N = {
         "ck.sym.title": "Symbol keyboard",
         "ck.sym.entry": "“Custom” symbol tab",
         "ck.category.title": "Symbol categories",
-        "ck.category.hint": "Set the order and visibility of tabs. You can edit or delete categories you create. Changes take effect immediately.",
+        "ck.category.hint": "Drag the handle to reorder tabs. Hidden tabs can be shown again, and built-in symbols can be edited and restored.",
         "ck.category.add": "Add category",
         "ck.category.name": "Category name",
         "ck.category.values": "Symbols",
-        "ck.category.valuesHint": "Separate symbols with spaces or new lines, for example A B C or ¹ ² ³. Text without spaces becomes one key.",
-        "ck.category.moveUp": "Move earlier",
-        "ck.category.moveDown": "Move later",
-        "ck.category.visible": "Show",
+        "ck.category.valuesHint": "Separate keys with spaces. Start a new line to create a new keyboard row, with up to 10 keys per row. Text without spaces becomes one key.",
+        "ck.category.drag": "Drag to reorder {name}",
+        "ck.category.show": "Show",
+        "ck.category.hide": "Hide",
         "ck.category.edit": "Edit",
-        "ck.category.delete": "Delete",
-        "ck.category.deleteConfirm": "Delete “{0}” and its symbols?",
+        "ck.category.default": "Open to",
+        "ck.category.hidden": "{name} (hidden)",
+        "ck.category.restoreConfirm": "Restore the original keys for {name}?",
+        "ck.category.clearCustomConfirm": "Restoring the original keys for Custom will clear its keys.",
+        "ck.category.restoreSymbols": "Restore original keys",
+        "ck.category.valuesZh": "Chinese symbols",
+        "ck.category.valuesEn": "English symbols",
+        "ck.category.nameRequired": "Enter a category name (up to 18 characters).",
         "ck.category.restore": "Restore default order and visibility",
-        "ck.category.invalid": "Enter a name and 1–100 symbols. Each symbol may contain up to 24 characters.",
+        "ck.category.invalid": "Enter 1–{limit} keys per list, with up to 10 keys per row and 24 characters per key.",
         "ck.category.failed": "Could not save categories",
         "ck.category.saved": "Saved",
         "ck.category.common": "Common",
@@ -2044,6 +2058,8 @@ const I18N = {
         "voice.asr.title": "Voice recognition options",
         "voice.asr.badge": "Recognition",
         "voice.asr.stripPeriod": "Remove final periods",
+        "voice.asr.compactSingleLetters": "Remove spaces next to single letters",
+        "voice.asr.compactSingleLettersHint": "Applies next to Chinese characters or digits, such as 东风路A幢 and 123456X.",
         "voice.asr.idleUnload": "Release speech models when idle",
         "voice.asr.idleUnloadHint": "Off by default. Release after 5 idle minutes; the next recording reloads the models.",
         "voice.asr.stripHint": "Question and exclamation marks stay; turn off to keep model output unchanged",
@@ -3302,7 +3318,7 @@ function showPage(name) {
         if (kbModal && !kbModal.hidden) closeKbConfirm(false);
     }
     // 拖动会话不能跨页存活：先取消（回滚），再走既有切换流程。
-    if (typeof cancelStripDrag === "function") cancelStripDrag();
+    if (typeof cancelSettingsRowDrag === "function") cancelSettingsRowDrag();
     if (!PAGES.includes(name)) return;
     // #39-12 定制按键页：脏态离开先弹页内确认（改完退出没保存都不
     // 知道——用户验收实录；不用 confirm：WebChromeClient 不处理时恒
@@ -4618,6 +4634,9 @@ function renderAsr(state) {
     }
     if (document.activeElement !== $("stripPeriod")) $("stripPeriod").checked = !!asr.stripPeriod;
     if (document.activeElement !== $("numItn")) $("numItn").checked = asr.itn === true;
+    if (document.activeElement !== $("asrCompactSingleLetters")) {
+        $("asrCompactSingleLetters").checked = asr.compactSingleLetters === true;
+    }
 }
 
 const EXPERIENCE_BOOLS = ['numberFirst', 'inkPinyin', 'clipboardSuggestion', 'cursorFeedback', 'clipboardClearHaptic',
@@ -8446,6 +8465,8 @@ $("stripPeriod").addEventListener("change", event =>
     call("setAsrToggles", event.target.checked, $("numItn").checked));
 $("numItn").addEventListener("change", event =>
     call("setAsrToggles", $("stripPeriod").checked, event.target.checked));
+$("asrCompactSingleLetters").addEventListener("change", event =>
+    call("setAsrCompactSingleLetters", event.target.checked));
 let hotwordSaveTimer;
 function syncHotwordRows(save) {
     const rows = [...$("hotwordRows").querySelectorAll(".hotword-edit-row")];
@@ -10845,6 +10866,129 @@ const BUILT_IN_SYMBOL_TABS = [
     "boxdraw", "arrows", "num", "pinyin", "hira", "kata", "greek",
 ];
 
+// Generated by scripts/generate-symbol-editor-defaults.js from keyboard.js.
+const SYMBOL_EDITOR_DEFAULTS = {
+    money: [
+        ["$","€","£","¥","₩","₽","₹","₫","฿","¢"],
+        ["¤","₴","₦","₲","₱","﷼","₪","₭","₮","₯"],
+        ["₿","₺","₼","₾","ƒ","৳","₡","₵","₸","₠"],
+        ["₢","₣","₤","₥","₧","₨","₳","％","＄","＆"],
+    ],
+    math: [
+        ["+","-","±","×","÷","≠","≈","≤","≥","∞"],
+        ["√","°","∑","∫","∏","∈","∉","⊂","⊃","∪"],
+        ["∩","∅","′","″","‰","⊕","⊗","⊙","∵","∴"],
+        ["⊥","≡","≃","≅","∝","∠","∧","∨","¬","∃"],
+        ["∀","⊆","⊇","⊖","⊘","∖","∂","∇","ℵ","−"],
+        ["∎","⌈","⌉","⌊","⌋","∘","∗","⋅","∓","∷"],
+    ],
+    special: [
+        ["★","☆","✦","✧","✩","✓","✔","✗","✘","☑"],
+        ["♔","♕","♖","♗","♘","♙","♚","♛","♜","♝"],
+        ["♞","♟","♤","♥","♦","♧","♩","♪","♫"],
+        ["□","■","▢","▣","▤","▥","▦","▧","▨","▩"],
+        ["◐","◑","◒","◓","◕","◇","◆","◈","○","◎"],
+        ["●","☐","☒","♡","♢","▲","▼","◄","►","▬"],
+        ["◢"],
+    ],
+    boxdraw: [
+        ["─","━","│","┃","┄","┅","┆","┇","┈","┉"],
+        ["┊","┋","╴","╵","╶","╷","╸","╹","╺","╻"],
+        ["┌","┍","┎","┏","┐","┑","┒","┓","└","┕"],
+        ["┖","┗","┘","┙","┚","┛","├","┝","┞","┟"],
+        ["┠","┡","┢","┣","┤","┥","┦","┧","┨","┩"],
+        ["┪","┫","┬","┭","┮","┯","┰","┱","┲","┳"],
+        ["┴","┵","┶","┷","┸","┹","┺","┻","┼","┽"],
+        ["┾","┿","╀","╁","╂","╃","╄","╅","╆","╇"],
+        ["╈","╉","╋","╭","╮","╯","╰","╱","╲"],
+        ["╳","╿","═","║","╒","╓","╔","╕","╖","╗"],
+        ["╘","╙","╚","╛","╜","╝","╞","╟","╠","╡"],
+        ["╢","╣","╤","╥","╦","╧","╨","╩","╪","╫"],
+        ["╬"],
+    ],
+    arrows: [
+        ["←","↑","→","↓","↔","↕","↖","↗","↘","↙"],
+        ["⇦","⇨","⇧","⇩","↩","↪","↰","↱","↲","↳"],
+    ],
+    num: [
+        ["①","②","③","④","⑤","⑥","⑦","⑧","⑨","⑩"],
+        ["⑪","⑫","⑬","⑭","⑮","⑯","⑰","⑱","⑲","⑳"],
+        ["⒈","⒉","⒊","⒋","⒌","⒍","⒎","⒏","⒐","⒑"],
+        ["⒒","⒓","⒔","⒕","⒖","⒗","⒘","⒙","⒚","⒛"],
+        ["⑴","⑵","⑶","⑷","⑸","⑹","⑺","⑻","⑼","⑽"],
+        ["⑾","⑿","⒀","⒁","⒂","⒃","⒄","⒅","⒆","⒇"],
+        ["Ⅰ","Ⅱ","Ⅲ","Ⅳ","Ⅴ","Ⅵ","Ⅶ","Ⅷ","Ⅸ","Ⅹ"],
+        ["Ⅺ","Ⅻ","ⅰ","ⅱ","ⅲ","ⅳ","ⅴ","ⅵ","ⅶ","ⅷ"],
+        ["ⅸ","ⅹ","ⅺ","ⅻ","㈠","㈡","㈢","㈣","㈤","㈥"],
+        ["㈦","㈧","㈨","㈩","㊀","㊁","㊂","㊄","㊅","㊆"],
+        ["㊇","㊈","㊉","⓪","㉑","㉒","㉓","㉔","㉕","㉖"],
+        ["㉗","㉘","㉙","㉚","㉛","㉜","㉝","㉞","㉟","㊱"],
+        ["㊲","㊳","㊴","㊵","㊶","㊷","㊹","㊺","㊻","㊼"],
+        ["㊽","㊾","㊿"],
+        ["⓫","⓬","⓭","⓮","⓯","⓰","⓱"],
+    ],
+    pinyin: [
+        ["ā","á","ǎ","à","ō","ó","ǒ","ò","ē","é"],
+        ["ě","è","ī","í","ǐ","ì","ū","ú","ǔ","ù"],
+        ["ǖ","ǘ","ǚ","ǜ","ü","ê","ń","ň","ǹ"],
+        ["Ā","Á","Ǎ","À","Ō","Ó","Ǒ","Ò","Ē","É"],
+        ["Ě","È","Ī","Í","Ǐ","Ì","Ū","Ú","Ǔ","Ù"],
+        ["Ǖ","Ǘ","Ǚ","Ǜ","Ü","Ê","Ń","Ň","Ǹ"],
+        ["à","â","ä","é","è","ê","ë","î","ï","ô"],
+        ["ù","û","ü","ç","œ","æ","ÿ","ø","å","ñ"],
+        ["ã","õ","ì","ò","ý","č","š","ž","¿","¡"],
+        ["ř","ź"],
+    ],
+    hira: [
+        ["あ","い","う","え","お","か","き","く","け","こ"],
+        ["さ","し","す","せ","そ","た","ち","つ","て","と"],
+        ["な","に","ぬ","ね","の","は","ひ","ふ","へ","ほ"],
+        ["ま","み","む","め","も","や","ゆ","よ","ら","り"],
+        ["る","れ","ろ","わ","を","ん"],
+        ["っ","ぁ","ぃ","ぅ","ぇ","ぉ","ゃ","ゅ","ょ","ゎ"],
+        ["が","ぎ","ぐ","げ","ご","ざ","じ","ず","ぜ","ぞ"],
+        ["だ","ぢ","づ","で","ど","ば","び","ぶ","べ","ぼ"],
+        ["ぱ","ぴ","ぷ","ぺ","ぽ"],
+        ["ゐ","ゑ","ー","゛","゜","ゝ","ゞ","・","〆"],
+    ],
+    kata: [
+        ["ア","イ","ウ","エ","オ","カ","キ","ク","ケ","コ"],
+        ["サ","シ","ス","セ","ソ","タ","チ","ツ","テ","ト"],
+        ["ナ","ニ","ヌ","ネ","ノ","ハ","ヒ","フ","ヘ","ホ"],
+        ["マ","ミ","ム","メ","モ","ヤ","ユ","ヨ","ラ","リ"],
+        ["ル","レ","ロ","ワ","ヲ","ン"],
+        ["ッ","ァ","ィ","ゥ","ェ","ォ","ャ","ュ","ョ","ヮ"],
+        ["ガ","ギ","グ","ゲ","ゴ","ザ","ジ","ズ","ゼ","ゾ"],
+        ["ダ","ヂ","ヅ","デ","ド","バ","ビ","ブ","ベ","ボ"],
+        ["ヴ"],
+        ["パ","ピ","プ","ペ","ポ"],
+        ["ヰ","ヱ","ー","゛","゜","ヽ","ヾ","・"],
+    ],
+    greek: [
+        ["Α","Β","Γ","Δ","Ε","Ζ","Η","Θ","Ι","Κ"],
+        ["Λ","Μ","Ν","Ξ","Ο","Π","Ρ","Σ","Τ","Υ"],
+        ["Φ","Χ","Ψ","Ω","α","β","γ","δ","ε","ζ"],
+        ["η","θ","ι","κ","λ","μ","ν","ξ","ο","π"],
+        ["ρ","σ","ς","τ","υ","φ","χ","ψ","ω"],
+        ["ά","έ","ή","ί","ό","ύ","ώ","ϊ","ϋ","ΐ"],
+        ["ΰ","Ά","Έ","Ή","Ί","Ό","Ώ","ϖ","ϱ","ϲ"],
+        ["ϴ"],
+    ],
+    quote: {
+        zh: [
+            ["“","”","‘","’","„","‟","«","»","‹","›"],
+            ["「","」","『","』","【","】","〖","〗","〔","〕"],
+            ["《","》","〈","〉","［","］","｛","｝","＃","﹁"],
+        ],
+        en: [
+            ["[","]","{","}","(",")","<",">","'","\""],
+            ["`","*","/","\\","|","~","^","&","@","#"],
+            ["$","%","=","+","_","«","»","‹","›","§"],
+        ],
+    },
+};
+// End generated symbol editor defaults.
+
 function configuredSymbolTabs() {
     const rows = agentParseJson(call("getSymbolCategories")) || [];
     const builtIn = new Set(BUILT_IN_SYMBOL_TABS);
@@ -10864,100 +11008,203 @@ function saveSymbolTabs(rows) {
 
 function renderSymbolCategorySettings() {
     const host = $("ckCategoryList");
+    if (settingsRowDrag?.host === host) cancelSettingsRowDrag();
     const tabs = configuredSymbolTabs();
     host.replaceChildren();
     $("ckCategoryAdd").disabled = tabs.filter(tab => tab.name).length >= 20;
+    const initial = $("ckCategoryDefault");
+    initial.replaceChildren();
+    for (const tab of tabs) {
+        const option = document.createElement("option");
+        option.value = tab.id;
+        const name = tab.name || t("ck.category." + tab.id);
+        option.textContent = tab.hidden ? t("ck.category.hidden", { name }) : name;
+        option.disabled = !!tab.hidden;
+        initial.append(option);
+    }
+    initial.value = tabs.find(tab => tab.default)?.id || "common";
+    refreshSettingsSelects();
     tabs.forEach((tab, index) => {
         const name = tab.name || t("ck.category." + tab.id);
         const row = document.createElement("div");
         row.className = "row ck-category-row";
+        row.dataset.symbolCategory = tab.id;
+        const title = document.createElement("div");
+        title.className = "ck-category-name";
         const label = document.createElement("span");
         label.className = "row-label";
         label.textContent = name;
-        const actions = document.createElement("div");
-        actions.className = "ck-category-actions";
-        const button = (key, text, action, disabled = false) => {
+        title.append(label);
+        row.append(title);
+        const button = (key, action, labelKey = key) => {
             const el = document.createElement("button");
             el.type = "button";
             el.className = "btn small";
-            el.textContent = text;
-            el.disabled = disabled;
-            el.setAttribute("aria-label", t("ck.category." + key) + " " + name);
+            el.dataset.categoryAction = key;
+            el.textContent = t("ck.category." + labelKey);
+            el.setAttribute("aria-label", el.textContent + " " + name);
             el.addEventListener("click", action);
-            actions.append(el);
+            row.append(el);
+            return el;
         };
-        const visibility = document.createElement("label");
-        const toggle = document.createElement("input");
-        toggle.type = "checkbox";
-        toggle.checked = !tab.hidden;
-        toggle.setAttribute("aria-label", t("ck.category.visible") + " " + name);
-        toggle.addEventListener("change", () => {
-            const next = tabs.slice();
-            next[index] = { ...tab, hidden: !toggle.checked };
-            if (!saveSymbolTabs(next)) toggle.checked = !tab.hidden;
-        });
-        const visibilityText = document.createElement("span");
-        visibilityText.textContent = t("ck.category.visible");
-        visibility.append(toggle, visibilityText);
-        actions.append(visibility);
-        const move = delta => {
-            const next = tabs.slice();
-            next.splice(index, 1);
-            next.splice(index + delta, 0, tab);
-            saveSymbolTabs(next);
-        };
-        button("moveUp", "↑", () => move(-1), index === 0);
-        button("moveDown", "↓", () => move(1), index === tabs.length - 1);
-        if (tab.name) {
-            button("edit", t("ck.category.edit"), () => editSymbolTab(tab));
-            button("delete", t("ck.category.delete"), () => showKbConfirm(
-                t("ck.category.deleteConfirm", [name]),
-                () => {
-                    if (saveSymbolTabs(configuredSymbolTabs().filter(item => item.id !== tab.id))) {
-                        if ($("ckCategoryEditor").dataset.id === tab.id) $("ckCategoryEditor").hidden = true;
-                    }
-                },
-                t("ck.category.delete"),
-            ));
+        if (tab.name || SYMBOL_EDITOR_DEFAULTS[tab.id]) {
+            button("edit", () => editSymbolTab(tab));
+        } else if (tab.id === "common" || tab.id === "custom") {
+            button("edit", () => showPage(tab.id === "common" ? "ckcommon" : "cksymbol"));
         }
-        row.append(label, actions);
+        const visibility = button("visibility", () => {
+            const next = tabs.slice();
+            next[index] = { ...tab, hidden: !tab.hidden };
+            saveSymbolTabs(next);
+        }, tab.hidden ? "show" : "hide");
+        visibility.title = visibility.getAttribute("aria-label");
+        visibility.dataset.visible = String(!tab.hidden);
+        const eye = tab.hidden
+            ? '<path d="M2 2l20 20M10.6 10.7a2 2 0 0 0 2.7 2.7M6.6 6.6C3.7 8.2 2 12 2 12s3.6 6 10 6a10 10 0 0 0 4.3-.9M10 6.2a10 10 0 0 1 2-.2c6.4 0 10 6 10 6a13 13 0 0 1-2.4 2.9"/>'
+            : '<path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6-10-6-10-6Z"/><circle cx="12" cy="12" r="2.5"/>';
+        visibility.innerHTML = '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + eye + '</svg>';
+        const handle = document.createElement("button");
+        handle.type = "button";
+        handle.className = "btn small kb-drag ck-category-handle";
+        handle.dataset.categoryAction = "drag";
+        handle.textContent = "≡";
+        handle.setAttribute("aria-label", t("ck.category.drag", { name }));
+        handle.addEventListener("pointerdown", event => {
+            beginSettingsRowDrag(event, row, name, ordered => {
+                const byId = new Map(tabs.map(item => [item.id, item]));
+                if (!saveSymbolTabs(ordered.map(item => byId.get(item.dataset.symbolCategory)))) {
+                    renderSymbolCategorySettings();
+                }
+            }, document.scrollingElement || document.documentElement);
+        });
+        row.append(handle);
         host.append(row);
     });
 }
 
 function editSymbolTab(tab) {
     const form = $("ckCategoryEditor");
-    form.hidden = false;
+    const defaults = SYMBOL_EDITOR_DEFAULTS[tab?.id];
+    const builtIn = !!defaults;
+    const quotes = tab?.id === "quote";
+    const name = $("ckCategoryName");
+    const title = $("ckCategoryEditTitle");
     form.dataset.id = tab?.id || "";
-    $("ckCategoryName").value = tab?.name || "";
-    $("ckCategoryValues").value = (tab?.values || []).join(" ");
-    $("ckCategoryName").focus();
+    form.hidden = false;
+    title.hidden = !builtIn;
+    title.textContent = builtIn ? t("ck.category." + tab.id) : "";
+    name.parentElement.hidden = builtIn;
+    name.disabled = builtIn;
+    name.value = tab?.name || "";
+    const values = $("ckCategoryValues");
+    const enValues = $("ckCategoryValuesEn");
+    const label = $("ckCategoryValuesLabel");
+    label.dataset.i18n = quotes ? "ck.category.valuesZh" : "ck.category.values";
+    label.textContent = t(label.dataset.i18n);
+    values.value = quotes
+        ? formatSymbolValues(tab.variants?.zh || defaults.zh.flat(), tab.variantRowLengths?.zh)
+        : formatSymbolValues(tab?.values || defaults?.flat() || [], tab?.rowLengths);
+    enValues.parentElement.hidden = !quotes;
+    enValues.disabled = !quotes;
+    enValues.value = quotes ? formatSymbolValues(tab.variants?.en || defaults.en.flat(), tab.variantRowLengths?.en) : "";
+    $("ckCategoryRestoreKeys").hidden = !(builtIn || tab?.original);
+    $("ckCategoryRestoreKeys").disabled = !(tab?.values && builtIn || tab?.variants || tab?.original);
+    form.scrollIntoView({ block: "nearest" });
+    if (!builtIn) name.focus();
+}
+
+function formatSymbolValues(values, rowLengths) {
+    if (!values.length) return "";
+    const rows = [];
+    let offset = 0;
+    for (const length of rowLengths || Array(Math.ceil(values.length / 10)).fill(10)) {
+        rows.push(values.slice(offset, offset + length).join(" "));
+        offset += length;
+    }
+    return rows.join("\n");
+}
+
+function readSymbolValues(input, limit) {
+    const rows = input.value.split(/\r\n?|\n/u).map(line => line.trim()).filter(Boolean)
+        .map(line => line.split(/\s+/u));
+    const values = rows.flat();
+    return values.length && values.length <= limit && values.every(value => value.length <= 24)
+        && rows.every(row => row.length <= 10)
+        ? { values, rowLengths: rows.map(row => row.length) } : null;
 }
 
 $("ckCategoriesEntry").addEventListener("click", () => showPage("ckcategories"));
 $("ckCategoryAdd").addEventListener("click", () => editSymbolTab(null));
 $("ckCategoryCancel").addEventListener("click", () => { $("ckCategoryEditor").hidden = true; });
 $("ckCategoryRestore").addEventListener("click", () => {
-    const custom = configuredSymbolTabs().filter(tab => tab.name)
-        .map(tab => ({ id: tab.id, name: tab.name, values: tab.values }));
-    saveSymbolTabs([...BUILT_IN_SYMBOL_TABS.map(id => ({ id })), ...custom]);
+    const tabs = configuredSymbolTabs();
+    const defaults = BUILT_IN_SYMBOL_TABS.map(id => {
+        const { hidden, ...shown } = tabs.find(tab => tab.id === id);
+        return shown;
+    });
+    saveSymbolTabs([...defaults, ...tabs.filter(tab => tab.name)]);
+});
+$("ckCategoryDefault").addEventListener("change", event => {
+    const id = event.currentTarget.value;
+    const tabs = configuredSymbolTabs().map(tab => {
+        const { default: initial, ...rest } = tab;
+        return tab.id === id && id !== "common" ? { ...rest, default: true } : rest;
+    });
+    if (!saveSymbolTabs(tabs)) renderSymbolCategorySettings();
+});
+$("ckCategoryRestoreKeys").addEventListener("click", event => {
+    const form = $("ckCategoryEditor");
+    const id = form.dataset.id;
+    const tab = configuredSymbolTabs().find(item => item.id === id);
+    if (!tab) return;
+    const name = tab.name || t("ck.category." + id);
+    confirmSettingsAction(t("ck.category.restoreConfirm", { name }), event.currentTarget, () => {
+        const tabs = configuredSymbolTabs().map(item => {
+            if (item.id !== id) return item;
+            const { values, rowLengths, variants, variantRowLengths, original, ...rest } = item;
+            return { ...rest, ...original };
+        });
+        if (saveSymbolTabs(tabs)) editSymbolTab(tabs.find(item => item.id === id));
+    });
 });
 $("ckCategoryEditor").addEventListener("submit", event => {
     event.preventDefault();
     const form = event.currentTarget;
-    const name = $("ckCategoryName").value.trim();
-    const text = $("ckCategoryValues").value.trim();
-    const values = text ? text.split(/\s+/u) : [];
-    if (!name || name.length > 18 || !values.length || values.length > 100
-        || values.some(value => value.length > 24)) {
-        setNote("ckCategoryNote", t("ck.category.invalid"));
-        return;
-    }
     const tabs = configuredSymbolTabs();
     const id = form.dataset.id;
     const index = tabs.findIndex(tab => tab.id === id);
-    if (index >= 0) tabs[index] = { ...tabs[index], name, values };
-    else tabs.push({ id: "user-" + Date.now().toString(36), name, values });
+    const defaults = SYMBOL_EDITOR_DEFAULTS[id];
+    const limit = defaults ? 200 : 100;
+    const values = readSymbolValues($("ckCategoryValues"), limit);
+    const quotes = id === "quote";
+    const enValues = quotes ? readSymbolValues($("ckCategoryValuesEn"), limit) : null;
+    if (!values || (quotes && !enValues)) {
+        setNote("ckCategoryNote", t("ck.category.invalid", { limit }));
+        return;
+    }
+    let changes;
+    if (quotes) {
+        changes = {
+            variants: { zh: values.values, en: enValues.values },
+            variantRowLengths: { zh: values.rowLengths, en: enValues.rowLengths },
+        };
+    } else if (defaults) {
+        changes = values;
+    } else {
+        const name = $("ckCategoryName").value.trim();
+        if (!name || name.length > 18) {
+            setNote("ckCategoryNote", t("ck.category.nameRequired"));
+            return;
+        }
+        changes = { name, ...values };
+        const previous = tabs[index];
+        if (previous && !previous.original
+            && formatSymbolValues(previous.values, previous.rowLengths) !== formatSymbolValues(values.values, values.rowLengths)) {
+            changes.original = { values: previous.values, rowLengths: previous.rowLengths };
+        }
+    }
+    if (index >= 0) tabs[index] = { ...tabs[index], ...changes };
+    else tabs.push({ id: "user-" + Date.now().toString(36), ...changes });
     if (saveSymbolTabs(tabs)) form.hidden = true;
 });
 
@@ -10976,6 +11223,16 @@ $("ckCommonAddRow").addEventListener("click", () => {
     ckRenderRows();
     ckMarkDirty(true);
 });
+$("ckSymbolReset").addEventListener("click", event => {
+    confirmSettingsAction(t("ck.category.clearCustomConfirm"), event.currentTarget, () => {
+        ckCloseModal();
+        if (ckEditMode) { ckEndDragSession(); ckExitEditMode(); }
+        ckRows = [[], [], []];
+        ckRenderRows();
+        ckSyncJsonView();
+        ckMarkDirty(true);
+    });
+});
 $("ckCommonReset").addEventListener("click", () => {
     ckCloseModal();
     if (ckEditMode) { ckEndDragSession(); ckExitEditMode(); }
@@ -10993,7 +11250,7 @@ document.getElementById("ckNumpadStripEntry").addEventListener("click", () => sh
 /* ===== #112 键盘符号栏（2026-11-15 二轮：三键盘独立页面+拖动排序） =====
  * 信息架构（codex 方案）：customkeys 三行入口 → 三个独立编辑页
  * （ckt9strip/ckstrokestrip/ckinkstrip），路由映射 CK_STRIP_PAGES；
- * 单 kind 渲染（不猜 currentKind）。排序=拖柄拖动（beginStripRowDrag：
+ * 单 kind 渲染（不猜 currentKind）。排序=拖柄拖动（beginSettingsRowDrag：
  * host capture+指针 y 落点直接映射+浮起 ghost+边缘自动滚动+中断回滚），
  * 删除 ✕（最后一项禁删——键盘端空表=回默认的语义矛盾）、添加固定尾部、
  * 恢复默认页内确认。草稿与保存沿用 ck 家族：编辑写 ckStrips[kind]+
@@ -11065,7 +11322,11 @@ function renderStripList(kind) {
         handle.className = "btn small kb-drag ck-strip-handle";
         handle.textContent = "≡";
         handle.setAttribute("aria-label", t("ck.t9.drag"));
-        handle.addEventListener("pointerdown", e => beginStripRowDrag(e, kind, row));
+        handle.addEventListener("pointerdown", event => {
+            beginSettingsRowDrag(event, row, sym, ordered => {
+                commitStrip(kind, ordered.map(item => item.dataset.stripValue));
+            });
+        });
         row.append(handle);
         const label = document.createElement("span");
         label.className = "row-label";
@@ -11095,7 +11356,7 @@ function renderStripPage(kind) {
     refreshStripSummary();
 }
 function removeStripRow(kind, row) {
-    if (stripDrag) return;
+    if (settingsRowDrag) return;
     const host = row.parentElement;
     const index = Array.from(host.children).indexOf(row);
     const next = stripDraft(kind);
@@ -11139,32 +11400,30 @@ for (const cfg of STRIP_KINDS) {
  * capture/move 挂不移动的 host；指针 y 落点直接映射跨多行。新增：6px
  * 误触阈值、浮起 ghost+原行占位、main 边缘自动滚动、中断（cancel/丢
  * capture/切页/resize）回滚到拖动前顺序、松手仅在顺序确有变化时提交。） */
-let stripDrag = null;
-function beginStripRowDrag(e, kind, row) {
-    if (stripDrag || e.isPrimary === false) return;
+let settingsRowDrag = null;
+function beginSettingsRowDrag(e, row, label, onDrop, scroller = row.closest("main") || document.body) {
+    if (settingsRowDrag || e.isPrimary === false) return;
     if (e.pointerType === "mouse" && e.button !== 0) return;
     e.preventDefault();
     const host = row.parentElement;
     if (!host) return;
-    const s = stripDrag = {
-        kind, row, host,
-        scroller: row.closest("main") || document.body,
+    const s = settingsRowDrag = {
+        row, host, scroller, label, onDrop,
         pid: e.pointerId,
         startY: e.clientY,
         y: e.clientY,
         x: e.clientX,
         originalRows: Array.from(host.children),
-        before: stripDraft(kind),
         active: false,
         done: false,
         ghost: null,
         raf: 0,
-        lastT: 0,
+        lastT: null,
     };
-    const move = ev => { if (ev.pointerId === s.pid) moveStripDrag(s, ev); };
+    const move = ev => { if (ev.pointerId === s.pid) moveSettingsRowDrag(s, ev); };
     const finish = ev => {
         if (ev.pointerId !== s.pid && ev.type !== "lostpointercapture") return;
-        finishStripDrag(s, ev.type === "pointerup");
+        finishSettingsRowDrag(s, ev.type === "pointerup");
     };
     s.unbind = () => {
         host.removeEventListener("pointermove", move);
@@ -11177,9 +11436,9 @@ function beginStripRowDrag(e, kind, row) {
     host.addEventListener("pointercancel", finish);
     host.addEventListener("lostpointercapture", finish);
     try { host.setPointerCapture(s.pid); }
-    catch (_) { finishStripDrag(s, false); }
+    catch (_) { finishSettingsRowDrag(s, false); }
 }
-function moveStripDrag(s, ev) {
+function moveSettingsRowDrag(s, ev) {
     if (s.done) return;
     s.y = ev.clientY;
     s.x = ev.clientX;
@@ -11187,20 +11446,20 @@ function moveStripDrag(s, ev) {
     if (!s.active) {
         s.active = true;
         s.row.classList.add("dragging");
-        // 浮起预览：只挂符号文本，不克隆按钮（避免重复焦点/aria）。
+        // 浮起预览只显示标签，避免复制按钮和焦点。
         s.ghost = document.createElement("div");
         s.ghost.className = "ck-strip-ghost";
-        s.ghost.textContent = s.row.dataset.stripValue;
+        s.ghost.textContent = s.label;
         document.body.append(s.ghost);
         const rc = s.row.getBoundingClientRect();
         s.ghostOffX = s.x - rc.left;
         s.ghostOffY = s.y - rc.top;
-        startStripAutoScroll(s);
+        startSettingsRowAutoScroll(s);
     }
-    placeStripRow(s);
-    updateStripGhost(s);
+    placeSettingsRow(s);
+    updateSettingsRowGhost(s);
 }
-function placeStripRow(s) {
+function placeSettingsRow(s) {
     const siblings = Array.from(s.host.children).filter(n => n !== s.row);
     let anchor = null;
     for (const sib of siblings) {
@@ -11211,67 +11470,58 @@ function placeStripRow(s) {
         : s.host.lastElementChild === s.row;
     if (!inPlace) s.host.insertBefore(s.row, anchor);
 }
-function updateStripGhost(s) {
+function updateSettingsRowGhost(s) {
     if (!s.ghost) return;
     s.ghost.style.left = (s.x - s.ghostOffX) + "px";
     s.ghost.style.top = (s.y - s.ghostOffY) + "px";
 }
-// 边缘自动滚动：指针进入 main 上下 ~40px 区域时按帧推进；指针停住不动
+// 边缘自动滚动：指针进入滚动区上下 40px 时按帧推进；指针停住不动
 // 也要继续（无 pointermove 时的持续滚动），rAF 循环内自驱。
-function startStripAutoScroll(s) {
+function startSettingsRowAutoScroll(s) {
     const EDGE = 40, SPEED = 480;
-    // sandbox（mock settings）无 performance：Date.now 兜底（dt<=0 防御
-    // 会让同步 rAF 环境的自动滚动自停，这里只是取初值）。
-    s.lastT = (typeof performance !== "undefined" && performance.now)
-        ? performance.now() : Date.now();
     const tick = now => {
-        if (s.done) return;
-        const dt = Math.min(32, now - s.lastT);
-        // dt<=0 或 NaN（同步 rAF/回调参数与初值时钟不同源的测试环境）自停：
-        // 防 fake DOM 的立即执行 rAF 同步无限递归；真实浏览器 rAF 异步
-        // dt 恒为正不受影响。
-        if (!(dt > 0)) return;
+        if (s.done || !Number.isFinite(now)) return;
+        // 首帧用 rAF 时间戳做基准。同一帧的指针事件可能晚于该时间戳。
+        const dt = s.lastT === null ? 0 : Math.min(32, now - s.lastT);
         s.lastT = now;
-        const rc = s.scroller.getBoundingClientRect();
+        const rc = s.scroller === document.scrollingElement || s.scroller === document.documentElement
+            ? { top: 0, bottom: window.innerHeight }
+            : s.scroller.getBoundingClientRect();
         let dy = 0;
         if (s.y < rc.top + EDGE) dy = -SPEED * dt / 1000;
         else if (s.y > rc.bottom - EDGE) dy = SPEED * dt / 1000;
         if (dy) {
             s.scroller.scrollTop += dy;
-            placeStripRow(s);
+            placeSettingsRow(s);
         }
         s.raf = requestAnimationFrame(tick);
     };
     s.raf = requestAnimationFrame(tick);
 }
-function finishStripDrag(s, accept) {
+function finishSettingsRowDrag(s, accept) {
     if (!s || s.done) return;
     s.done = true;   // 防 release 触发的 lostpointercapture 二次进入
     if (typeof cancelAnimationFrame === "function") cancelAnimationFrame(s.raf);
     s.unbind();
     try { s.host.releasePointerCapture(s.pid); } catch (_) { /* 无捕获 */ }
-    const next = Array.from(s.host.children).map(r => r.dataset.stripValue);
+    const next = Array.from(s.host.children);
     if (!accept) {
         // 回滚：按拖动前顺序原样放回（originalRows 引用即原节点）。
         s.originalRows.forEach(r => s.host.append(r));
     }
     s.row.classList.remove("dragging");
     if (s.ghost) { s.ghost.remove(); s.ghost = null; }
-    stripDrag = null;
-    if (accept && s.active && !sameStrip(s.before, next)) {
-        // DOM 已是目标顺序，直接写草稿不重画。
-        ckStrips[s.kind] = next.slice();
-        ckMarkDirty(true);
-        refreshStripSummary();
-        updateStripControls(s.kind);
+    settingsRowDrag = null;
+    if (accept && s.active && next.some((row, index) => row !== s.originalRows[index])) {
+        s.onDrop(next);
     }
 }
 // 中断源：切页/页面隐藏/旋转（拖动中 DOM 重建会把状态打烂）。
-function cancelStripDrag() {
-    if (stripDrag) finishStripDrag(stripDrag, false);
+function cancelSettingsRowDrag() {
+    if (settingsRowDrag) finishSettingsRowDrag(settingsRowDrag, false);
 }
-document.addEventListener("visibilitychange", cancelStripDrag);
-window.addEventListener("resize", cancelStripDrag);
+document.addEventListener("visibilitychange", cancelSettingsRowDrag);
+window.addEventListener("resize", cancelSettingsRowDrag);
 document.getElementById("cklangReset").addEventListener("click", () => {
     delete ckLangKeys[ckLangCurrent];
     renderLangKb(ckLangCurrent);
@@ -11657,7 +11907,7 @@ function refreshSettingsSelects() {
 }
 
 function decorateSettingsHints() {
-    const fullLine = ["uiLanguage", "toastMs", "kbHeight", "stripPeriod", "numItn", "asrIdleUnload", "hotwordsEnabled", "quickSwitchPolicy"];
+    const fullLine = ["uiLanguage", "toastMs", "kbHeight", "stripPeriod", "numItn", "asrCompactSingleLetters", "asrIdleUnload", "hotwordsEnabled", "quickSwitchPolicy"];
     document.querySelectorAll(".row-label small").forEach(copy => {
         const label = copy.parentElement;
         const row = label.closest(".row");

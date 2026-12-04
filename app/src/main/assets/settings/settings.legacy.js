@@ -817,19 +817,25 @@ const I18N = {
     "ck.sym.title": "\u7B26\u53F7\u952E\u76D8",
     "ck.sym.entry": "\u300C\u5B9A\u5236\u300D\u7B26\u53F7\u9875",
     "ck.category.title": "\u7B26\u53F7\u5206\u7C7B",
-    "ck.category.hint": "\u8C03\u6574\u5206\u7C7B\u680F\u7684\u987A\u5E8F\u548C\u663E\u793A\u72B6\u6001\u3002\u81EA\u5EFA\u5206\u7C7B\u53EF\u4EE5\u7F16\u8F91\u6216\u5220\u9664\u3002\u66F4\u6539\u7ACB\u5373\u751F\u6548\u3002",
+    "ck.category.hint": "\u62D6\u52A8\u53F3\u4FA7\u624B\u67C4\u8C03\u6574\u987A\u5E8F\u3002\u9690\u85CF\u7684\u5206\u7C7B\u53EF\u4EE5\u91CD\u65B0\u663E\u793A\uFF0C\u5185\u7F6E\u7B26\u53F7\u53EF\u7F16\u8F91\u3001\u8FD8\u539F\u3002",
     "ck.category.add": "\u6DFB\u52A0\u5206\u7C7B",
     "ck.category.name": "\u5206\u7C7B\u540D\u79F0",
     "ck.category.values": "\u7B26\u53F7",
-    "ck.category.valuesHint": "\u7528\u7A7A\u683C\u6216\u6362\u884C\u5206\u9694\u6BCF\u4E2A\u7B26\u53F7\u3002\u4F8B\u5982 A B C \u6216 \xB9 \xB2 \xB3\u3002\u8FDE\u5728\u4E00\u8D77\u7684\u5B57\u7B26\u4F5C\u4E3A\u4E00\u4E2A\u6309\u952E\u3002",
-    "ck.category.moveUp": "\u524D\u79FB",
-    "ck.category.moveDown": "\u540E\u79FB",
-    "ck.category.visible": "\u663E\u793A",
+    "ck.category.valuesHint": "\u540C\u4E00\u884C\u7528\u7A7A\u683C\u5206\u9694\u6309\u952E\uFF0C\u6362\u884C\u4F1A\u5728\u952E\u76D8\u4E0A\u53E6\u8D77\u4E00\u884C\u3002\u6BCF\u884C\u6700\u591A 10 \u952E\u3002\u8FDE\u5728\u4E00\u8D77\u7684\u5B57\u7B26\u4F5C\u4E3A\u4E00\u4E2A\u952E\u3002",
+    "ck.category.drag": "\u62D6\u52A8\u6392\u5E8F {name}",
+    "ck.category.show": "\u663E\u793A",
+    "ck.category.hide": "\u9690\u85CF",
     "ck.category.edit": "\u7F16\u8F91",
-    "ck.category.delete": "\u5220\u9664",
-    "ck.category.deleteConfirm": "\u5220\u9664\u300C{0}\u300D\u53CA\u5176\u4E2D\u7684\u7B26\u53F7\uFF1F",
+    "ck.category.default": "\u6253\u5F00\u65F6\u663E\u793A",
+    "ck.category.hidden": "{name}\uFF08\u5DF2\u9690\u85CF\uFF09",
+    "ck.category.restoreConfirm": "\u6062\u590D\u300C{name}\u300D\u7684\u539F\u59CB\u952E\u4F4D\uFF1F",
+    "ck.category.clearCustomConfirm": "\u6062\u590D\u300C\u5B9A\u5236\u300D\u7684\u539F\u59CB\u952E\u4F4D\u4F1A\u6E05\u7A7A\u8FD9\u4E2A\u5206\u7C7B\u7684\u6309\u952E\u3002",
+    "ck.category.restoreSymbols": "\u6062\u590D\u539F\u59CB\u952E\u4F4D",
+    "ck.category.valuesZh": "\u4E2D\u6587\u7B26\u53F7",
+    "ck.category.valuesEn": "\u82F1\u6587\u7B26\u53F7",
+    "ck.category.nameRequired": "\u8BF7\u586B\u5199\u5206\u7C7B\u540D\u79F0\uFF08\u6700\u591A 18 \u4E2A\u5B57\u7B26\uFF09\u3002",
     "ck.category.restore": "\u6062\u590D\u9ED8\u8BA4\u6392\u5E8F\u548C\u663E\u793A",
-    "ck.category.invalid": "\u8BF7\u586B\u5199\u540D\u79F0\uFF0C\u5E76\u8F93\u5165 1\u2013100 \u4E2A\u7B26\u53F7\u3002\u6BCF\u4E2A\u7B26\u53F7\u6700\u591A 24 \u4E2A\u5B57\u7B26\u3002",
+    "ck.category.invalid": "\u6BCF\u7EC4\u586B\u5199 1\u2013{limit} \u4E2A\u6309\u952E\uFF0C\u6BCF\u884C\u6700\u591A 10 \u952E\uFF0C\u6BCF\u4E2A\u952E\u6700\u591A 24 \u4E2A\u5B57\u7B26\u3002",
     "ck.category.failed": "\u5206\u7C7B\u4FDD\u5B58\u5931\u8D25",
     "ck.category.saved": "\u5DF2\u4FDD\u5B58",
     "ck.category.common": "\u5E38\u7528",
@@ -991,6 +997,8 @@ const I18N = {
     "voice.asr.title": "\u8BED\u97F3\u8BC6\u522B\u8BBE\u7F6E",
     "voice.asr.badge": "\u8BC6\u522B",
     "voice.asr.stripPeriod": "\u53BB\u6389\u53E5\u5C3E\u53E5\u53F7",
+    "voice.asr.compactSingleLetters": "\u53BB\u6389\u5355\u4E2A\u82F1\u6587\u5B57\u6BCD\u65C1\u7684\u7A7A\u683C",
+    "voice.asr.compactSingleLettersHint": "\u5B57\u6BCD\u7D27\u6328\u6C49\u5B57\u6216\u6570\u5B57\u65F6\u751F\u6548\uFF0C\u4F8B\u5982\u300C\u4E1C\u98CE\u8DEFA\u5E62\u300D\u548C\u300C123456X\u300D\u3002",
     "voice.asr.idleUnload": "\u7A7A\u95F2\u65F6\u91CA\u653E\u8BED\u97F3\u6A21\u578B",
     "voice.asr.idleUnloadHint": "\u9ED8\u8BA4\u5173\u95ED\uFF1B\u5F00\u542F\u540E\u7A7A\u95F2 5 \u5206\u949F\u91CA\u653E\uFF0C\u4E0B\u6B21\u8BED\u97F3\u9700\u8981\u91CD\u65B0\u52A0\u8F7D",
     "voice.asr.stripHint": "\u95EE\u53F7\u3001\u53F9\u53F7\u4FDD\u7559\uFF1B\u5173\u95ED\u540E\u4FDD\u7559\u6A21\u578B\u8F93\u51FA",
@@ -2010,19 +2018,25 @@ const I18N = {
     "ck.sym.title": "Symbol keyboard",
     "ck.sym.entry": "\u201CCustom\u201D symbol tab",
     "ck.category.title": "Symbol categories",
-    "ck.category.hint": "Set the order and visibility of tabs. You can edit or delete categories you create. Changes take effect immediately.",
+    "ck.category.hint": "Drag the handle to reorder tabs. Hidden tabs can be shown again, and built-in symbols can be edited and restored.",
     "ck.category.add": "Add category",
     "ck.category.name": "Category name",
     "ck.category.values": "Symbols",
-    "ck.category.valuesHint": "Separate symbols with spaces or new lines, for example A B C or \xB9 \xB2 \xB3. Text without spaces becomes one key.",
-    "ck.category.moveUp": "Move earlier",
-    "ck.category.moveDown": "Move later",
-    "ck.category.visible": "Show",
+    "ck.category.valuesHint": "Separate keys with spaces. Start a new line to create a new keyboard row, with up to 10 keys per row. Text without spaces becomes one key.",
+    "ck.category.drag": "Drag to reorder {name}",
+    "ck.category.show": "Show",
+    "ck.category.hide": "Hide",
     "ck.category.edit": "Edit",
-    "ck.category.delete": "Delete",
-    "ck.category.deleteConfirm": "Delete \u201C{0}\u201D and its symbols?",
+    "ck.category.default": "Open to",
+    "ck.category.hidden": "{name} (hidden)",
+    "ck.category.restoreConfirm": "Restore the original keys for {name}?",
+    "ck.category.clearCustomConfirm": "Restoring the original keys for Custom will clear its keys.",
+    "ck.category.restoreSymbols": "Restore original keys",
+    "ck.category.valuesZh": "Chinese symbols",
+    "ck.category.valuesEn": "English symbols",
+    "ck.category.nameRequired": "Enter a category name (up to 18 characters).",
     "ck.category.restore": "Restore default order and visibility",
-    "ck.category.invalid": "Enter a name and 1\u2013100 symbols. Each symbol may contain up to 24 characters.",
+    "ck.category.invalid": "Enter 1\u2013{limit} keys per list, with up to 10 keys per row and 24 characters per key.",
     "ck.category.failed": "Could not save categories",
     "ck.category.saved": "Saved",
     "ck.category.common": "Common",
@@ -2178,6 +2192,8 @@ const I18N = {
     "voice.asr.title": "Voice recognition options",
     "voice.asr.badge": "Recognition",
     "voice.asr.stripPeriod": "Remove final periods",
+    "voice.asr.compactSingleLetters": "Remove spaces next to single letters",
+    "voice.asr.compactSingleLettersHint": "Applies next to Chinese characters or digits, such as \u4E1C\u98CE\u8DEFA\u5E62 and 123456X.",
     "voice.asr.idleUnload": "Release speech models when idle",
     "voice.asr.idleUnloadHint": "Off by default. Release after 5 idle minutes; the next recording reloads the models.",
     "voice.asr.stripHint": "Question and exclamation marks stay; turn off to keep model output unchanged",
@@ -3384,7 +3400,7 @@ function showPage(name) {
     const kbModal = $("kbConfirmModal");
     if (kbModal && !kbModal.hidden) closeKbConfirm(false);
   }
-  if (typeof cancelStripDrag === "function") cancelStripDrag();
+  if (typeof cancelSettingsRowDrag === "function") cancelSettingsRowDrag();
   if (!PAGES.includes(name)) return;
   const CK_FAMILY = ["customkeys", "ckcommon", "cksymbol", "cklang", "ckt9strip", "ckstrokestrip", "ckinkstrip", "cknumpadstrip"];
   if (typeof ckDirty !== "undefined" && CK_FAMILY.includes(currentPage) && !CK_FAMILY.includes(name) && ckDirty) {
@@ -4539,6 +4555,9 @@ function renderAsr(state) {
   }
   if (document.activeElement !== $("stripPeriod")) $("stripPeriod").checked = !!asr.stripPeriod;
   if (document.activeElement !== $("numItn")) $("numItn").checked = asr.itn === true;
+  if (document.activeElement !== $("asrCompactSingleLetters")) {
+    $("asrCompactSingleLetters").checked = asr.compactSingleLetters === true;
+  }
 }
 __name(renderAsr, "renderAsr");
 const EXPERIENCE_BOOLS = [
@@ -8339,6 +8358,7 @@ $("hotwords").addEventListener("input", () => {
 });
 $("stripPeriod").addEventListener("change", (event) => call("setAsrToggles", event.target.checked, $("numItn").checked));
 $("numItn").addEventListener("change", (event) => call("setAsrToggles", $("stripPeriod").checked, event.target.checked));
+$("asrCompactSingleLetters").addEventListener("change", (event) => call("setAsrCompactSingleLetters", event.target.checked));
 let hotwordSaveTimer;
 function syncHotwordRows(save) {
   const rows = [...$("hotwordRows").querySelectorAll(".hotword-edit-row")];
@@ -10569,6 +10589,126 @@ const BUILT_IN_SYMBOL_TABS = [
   "kata",
   "greek"
 ];
+const SYMBOL_EDITOR_DEFAULTS = {
+  money: [
+    ["$", "\u20AC", "\xA3", "\xA5", "\u20A9", "\u20BD", "\u20B9", "\u20AB", "\u0E3F", "\xA2"],
+    ["\xA4", "\u20B4", "\u20A6", "\u20B2", "\u20B1", "\uFDFC", "\u20AA", "\u20AD", "\u20AE", "\u20AF"],
+    ["\u20BF", "\u20BA", "\u20BC", "\u20BE", "\u0192", "\u09F3", "\u20A1", "\u20B5", "\u20B8", "\u20A0"],
+    ["\u20A2", "\u20A3", "\u20A4", "\u20A5", "\u20A7", "\u20A8", "\u20B3", "\uFF05", "\uFF04", "\uFF06"]
+  ],
+  math: [
+    ["+", "-", "\xB1", "\xD7", "\xF7", "\u2260", "\u2248", "\u2264", "\u2265", "\u221E"],
+    ["\u221A", "\xB0", "\u2211", "\u222B", "\u220F", "\u2208", "\u2209", "\u2282", "\u2283", "\u222A"],
+    ["\u2229", "\u2205", "\u2032", "\u2033", "\u2030", "\u2295", "\u2297", "\u2299", "\u2235", "\u2234"],
+    ["\u22A5", "\u2261", "\u2243", "\u2245", "\u221D", "\u2220", "\u2227", "\u2228", "\xAC", "\u2203"],
+    ["\u2200", "\u2286", "\u2287", "\u2296", "\u2298", "\u2216", "\u2202", "\u2207", "\u2135", "\u2212"],
+    ["\u220E", "\u2308", "\u2309", "\u230A", "\u230B", "\u2218", "\u2217", "\u22C5", "\u2213", "\u2237"]
+  ],
+  special: [
+    ["\u2605", "\u2606", "\u2726", "\u2727", "\u2729", "\u2713", "\u2714", "\u2717", "\u2718", "\u2611"],
+    ["\u2654", "\u2655", "\u2656", "\u2657", "\u2658", "\u2659", "\u265A", "\u265B", "\u265C", "\u265D"],
+    ["\u265E", "\u265F", "\u2664", "\u2665", "\u2666", "\u2667", "\u2669", "\u266A", "\u266B"],
+    ["\u25A1", "\u25A0", "\u25A2", "\u25A3", "\u25A4", "\u25A5", "\u25A6", "\u25A7", "\u25A8", "\u25A9"],
+    ["\u25D0", "\u25D1", "\u25D2", "\u25D3", "\u25D5", "\u25C7", "\u25C6", "\u25C8", "\u25CB", "\u25CE"],
+    ["\u25CF", "\u2610", "\u2612", "\u2661", "\u2662", "\u25B2", "\u25BC", "\u25C4", "\u25BA", "\u25AC"],
+    ["\u25E2"]
+  ],
+  boxdraw: [
+    ["\u2500", "\u2501", "\u2502", "\u2503", "\u2504", "\u2505", "\u2506", "\u2507", "\u2508", "\u2509"],
+    ["\u250A", "\u250B", "\u2574", "\u2575", "\u2576", "\u2577", "\u2578", "\u2579", "\u257A", "\u257B"],
+    ["\u250C", "\u250D", "\u250E", "\u250F", "\u2510", "\u2511", "\u2512", "\u2513", "\u2514", "\u2515"],
+    ["\u2516", "\u2517", "\u2518", "\u2519", "\u251A", "\u251B", "\u251C", "\u251D", "\u251E", "\u251F"],
+    ["\u2520", "\u2521", "\u2522", "\u2523", "\u2524", "\u2525", "\u2526", "\u2527", "\u2528", "\u2529"],
+    ["\u252A", "\u252B", "\u252C", "\u252D", "\u252E", "\u252F", "\u2530", "\u2531", "\u2532", "\u2533"],
+    ["\u2534", "\u2535", "\u2536", "\u2537", "\u2538", "\u2539", "\u253A", "\u253B", "\u253C", "\u253D"],
+    ["\u253E", "\u253F", "\u2540", "\u2541", "\u2542", "\u2543", "\u2544", "\u2545", "\u2546", "\u2547"],
+    ["\u2548", "\u2549", "\u254B", "\u256D", "\u256E", "\u256F", "\u2570", "\u2571", "\u2572"],
+    ["\u2573", "\u257F", "\u2550", "\u2551", "\u2552", "\u2553", "\u2554", "\u2555", "\u2556", "\u2557"],
+    ["\u2558", "\u2559", "\u255A", "\u255B", "\u255C", "\u255D", "\u255E", "\u255F", "\u2560", "\u2561"],
+    ["\u2562", "\u2563", "\u2564", "\u2565", "\u2566", "\u2567", "\u2568", "\u2569", "\u256A", "\u256B"],
+    ["\u256C"]
+  ],
+  arrows: [
+    ["\u2190", "\u2191", "\u2192", "\u2193", "\u2194", "\u2195", "\u2196", "\u2197", "\u2198", "\u2199"],
+    ["\u21E6", "\u21E8", "\u21E7", "\u21E9", "\u21A9", "\u21AA", "\u21B0", "\u21B1", "\u21B2", "\u21B3"]
+  ],
+  num: [
+    ["\u2460", "\u2461", "\u2462", "\u2463", "\u2464", "\u2465", "\u2466", "\u2467", "\u2468", "\u2469"],
+    ["\u246A", "\u246B", "\u246C", "\u246D", "\u246E", "\u246F", "\u2470", "\u2471", "\u2472", "\u2473"],
+    ["\u2488", "\u2489", "\u248A", "\u248B", "\u248C", "\u248D", "\u248E", "\u248F", "\u2490", "\u2491"],
+    ["\u2492", "\u2493", "\u2494", "\u2495", "\u2496", "\u2497", "\u2498", "\u2499", "\u249A", "\u249B"],
+    ["\u2474", "\u2475", "\u2476", "\u2477", "\u2478", "\u2479", "\u247A", "\u247B", "\u247C", "\u247D"],
+    ["\u247E", "\u247F", "\u2480", "\u2481", "\u2482", "\u2483", "\u2484", "\u2485", "\u2486", "\u2487"],
+    ["\u2160", "\u2161", "\u2162", "\u2163", "\u2164", "\u2165", "\u2166", "\u2167", "\u2168", "\u2169"],
+    ["\u216A", "\u216B", "\u2170", "\u2171", "\u2172", "\u2173", "\u2174", "\u2175", "\u2176", "\u2177"],
+    ["\u2178", "\u2179", "\u217A", "\u217B", "\u3220", "\u3221", "\u3222", "\u3223", "\u3224", "\u3225"],
+    ["\u3226", "\u3227", "\u3228", "\u3229", "\u3280", "\u3281", "\u3282", "\u3284", "\u3285", "\u3286"],
+    ["\u3287", "\u3288", "\u3289", "\u24EA", "\u3251", "\u3252", "\u3253", "\u3254", "\u3255", "\u3256"],
+    ["\u3257", "\u3258", "\u3259", "\u325A", "\u325B", "\u325C", "\u325D", "\u325E", "\u325F", "\u32B1"],
+    ["\u32B2", "\u32B3", "\u32B4", "\u32B5", "\u32B6", "\u32B7", "\u32B9", "\u32BA", "\u32BB", "\u32BC"],
+    ["\u32BD", "\u32BE", "\u32BF"],
+    ["\u24EB", "\u24EC", "\u24ED", "\u24EE", "\u24EF", "\u24F0", "\u24F1"]
+  ],
+  pinyin: [
+    ["\u0101", "\xE1", "\u01CE", "\xE0", "\u014D", "\xF3", "\u01D2", "\xF2", "\u0113", "\xE9"],
+    ["\u011B", "\xE8", "\u012B", "\xED", "\u01D0", "\xEC", "\u016B", "\xFA", "\u01D4", "\xF9"],
+    ["\u01D6", "\u01D8", "\u01DA", "\u01DC", "\xFC", "\xEA", "\u0144", "\u0148", "\u01F9"],
+    ["\u0100", "\xC1", "\u01CD", "\xC0", "\u014C", "\xD3", "\u01D1", "\xD2", "\u0112", "\xC9"],
+    ["\u011A", "\xC8", "\u012A", "\xCD", "\u01CF", "\xCC", "\u016A", "\xDA", "\u01D3", "\xD9"],
+    ["\u01D5", "\u01D7", "\u01D9", "\u01DB", "\xDC", "\xCA", "\u0143", "\u0147", "\u01F8"],
+    ["\xE0", "\xE2", "\xE4", "\xE9", "\xE8", "\xEA", "\xEB", "\xEE", "\xEF", "\xF4"],
+    ["\xF9", "\xFB", "\xFC", "\xE7", "\u0153", "\xE6", "\xFF", "\xF8", "\xE5", "\xF1"],
+    ["\xE3", "\xF5", "\xEC", "\xF2", "\xFD", "\u010D", "\u0161", "\u017E", "\xBF", "\xA1"],
+    ["\u0159", "\u017A"]
+  ],
+  hira: [
+    ["\u3042", "\u3044", "\u3046", "\u3048", "\u304A", "\u304B", "\u304D", "\u304F", "\u3051", "\u3053"],
+    ["\u3055", "\u3057", "\u3059", "\u305B", "\u305D", "\u305F", "\u3061", "\u3064", "\u3066", "\u3068"],
+    ["\u306A", "\u306B", "\u306C", "\u306D", "\u306E", "\u306F", "\u3072", "\u3075", "\u3078", "\u307B"],
+    ["\u307E", "\u307F", "\u3080", "\u3081", "\u3082", "\u3084", "\u3086", "\u3088", "\u3089", "\u308A"],
+    ["\u308B", "\u308C", "\u308D", "\u308F", "\u3092", "\u3093"],
+    ["\u3063", "\u3041", "\u3043", "\u3045", "\u3047", "\u3049", "\u3083", "\u3085", "\u3087", "\u308E"],
+    ["\u304C", "\u304E", "\u3050", "\u3052", "\u3054", "\u3056", "\u3058", "\u305A", "\u305C", "\u305E"],
+    ["\u3060", "\u3062", "\u3065", "\u3067", "\u3069", "\u3070", "\u3073", "\u3076", "\u3079", "\u307C"],
+    ["\u3071", "\u3074", "\u3077", "\u307A", "\u307D"],
+    ["\u3090", "\u3091", "\u30FC", "\u309B", "\u309C", "\u309D", "\u309E", "\u30FB", "\u3006"]
+  ],
+  kata: [
+    ["\u30A2", "\u30A4", "\u30A6", "\u30A8", "\u30AA", "\u30AB", "\u30AD", "\u30AF", "\u30B1", "\u30B3"],
+    ["\u30B5", "\u30B7", "\u30B9", "\u30BB", "\u30BD", "\u30BF", "\u30C1", "\u30C4", "\u30C6", "\u30C8"],
+    ["\u30CA", "\u30CB", "\u30CC", "\u30CD", "\u30CE", "\u30CF", "\u30D2", "\u30D5", "\u30D8", "\u30DB"],
+    ["\u30DE", "\u30DF", "\u30E0", "\u30E1", "\u30E2", "\u30E4", "\u30E6", "\u30E8", "\u30E9", "\u30EA"],
+    ["\u30EB", "\u30EC", "\u30ED", "\u30EF", "\u30F2", "\u30F3"],
+    ["\u30C3", "\u30A1", "\u30A3", "\u30A5", "\u30A7", "\u30A9", "\u30E3", "\u30E5", "\u30E7", "\u30EE"],
+    ["\u30AC", "\u30AE", "\u30B0", "\u30B2", "\u30B4", "\u30B6", "\u30B8", "\u30BA", "\u30BC", "\u30BE"],
+    ["\u30C0", "\u30C2", "\u30C5", "\u30C7", "\u30C9", "\u30D0", "\u30D3", "\u30D6", "\u30D9", "\u30DC"],
+    ["\u30F4"],
+    ["\u30D1", "\u30D4", "\u30D7", "\u30DA", "\u30DD"],
+    ["\u30F0", "\u30F1", "\u30FC", "\u309B", "\u309C", "\u30FD", "\u30FE", "\u30FB"]
+  ],
+  greek: [
+    ["\u0391", "\u0392", "\u0393", "\u0394", "\u0395", "\u0396", "\u0397", "\u0398", "\u0399", "\u039A"],
+    ["\u039B", "\u039C", "\u039D", "\u039E", "\u039F", "\u03A0", "\u03A1", "\u03A3", "\u03A4", "\u03A5"],
+    ["\u03A6", "\u03A7", "\u03A8", "\u03A9", "\u03B1", "\u03B2", "\u03B3", "\u03B4", "\u03B5", "\u03B6"],
+    ["\u03B7", "\u03B8", "\u03B9", "\u03BA", "\u03BB", "\u03BC", "\u03BD", "\u03BE", "\u03BF", "\u03C0"],
+    ["\u03C1", "\u03C3", "\u03C2", "\u03C4", "\u03C5", "\u03C6", "\u03C7", "\u03C8", "\u03C9"],
+    ["\u03AC", "\u03AD", "\u03AE", "\u03AF", "\u03CC", "\u03CD", "\u03CE", "\u03CA", "\u03CB", "\u0390"],
+    ["\u03B0", "\u0386", "\u0388", "\u0389", "\u038A", "\u038C", "\u038F", "\u03D6", "\u03F1", "\u03F2"],
+    ["\u03F4"]
+  ],
+  quote: {
+    zh: [
+      ["\u201C", "\u201D", "\u2018", "\u2019", "\u201E", "\u201F", "\xAB", "\xBB", "\u2039", "\u203A"],
+      ["\u300C", "\u300D", "\u300E", "\u300F", "\u3010", "\u3011", "\u3016", "\u3017", "\u3014", "\u3015"],
+      ["\u300A", "\u300B", "\u3008", "\u3009", "\uFF3B", "\uFF3D", "\uFF5B", "\uFF5D", "\uFF03", "\uFE41"]
+    ],
+    en: [
+      ["[", "]", "{", "}", "(", ")", "<", ">", "'", '"'],
+      ["`", "*", "/", "\\", "|", "~", "^", "&", "@", "#"],
+      ["$", "%", "=", "+", "_", "\xAB", "\xBB", "\u2039", "\u203A", "\xA7"]
+    ]
+  }
+};
 function configuredSymbolTabs() {
   const rows = agentParseJson(call("getSymbolCategories")) || [];
   const builtIn = new Set(BUILT_IN_SYMBOL_TABS);
@@ -10587,101 +10727,200 @@ function saveSymbolTabs(rows) {
 }
 __name(saveSymbolTabs, "saveSymbolTabs");
 function renderSymbolCategorySettings() {
+  var _a;
   const host = $("ckCategoryList");
+  if ((settingsRowDrag == null ? void 0 : settingsRowDrag.host) === host) cancelSettingsRowDrag();
   const tabs = configuredSymbolTabs();
   host.replaceChildren();
   $("ckCategoryAdd").disabled = tabs.filter((tab) => tab.name).length >= 20;
+  const initial = $("ckCategoryDefault");
+  initial.replaceChildren();
+  for (const tab of tabs) {
+    const option = document.createElement("option");
+    option.value = tab.id;
+    const name = tab.name || t("ck.category." + tab.id);
+    option.textContent = tab.hidden ? t("ck.category.hidden", { name }) : name;
+    option.disabled = !!tab.hidden;
+    initial.append(option);
+  }
+  initial.value = ((_a = tabs.find((tab) => tab.default)) == null ? void 0 : _a.id) || "common";
+  refreshSettingsSelects();
   tabs.forEach((tab, index) => {
     const name = tab.name || t("ck.category." + tab.id);
     const row = document.createElement("div");
     row.className = "row ck-category-row";
+    row.dataset.symbolCategory = tab.id;
+    const title = document.createElement("div");
+    title.className = "ck-category-name";
     const label = document.createElement("span");
     label.className = "row-label";
     label.textContent = name;
-    const actions = document.createElement("div");
-    actions.className = "ck-category-actions";
-    const button = /* @__PURE__ */ __name((key, text, action, disabled = false) => {
+    title.append(label);
+    row.append(title);
+    const button = /* @__PURE__ */ __name((key, action, labelKey = key) => {
       const el = document.createElement("button");
       el.type = "button";
       el.className = "btn small";
-      el.textContent = text;
-      el.disabled = disabled;
-      el.setAttribute("aria-label", t("ck.category." + key) + " " + name);
+      el.dataset.categoryAction = key;
+      el.textContent = t("ck.category." + labelKey);
+      el.setAttribute("aria-label", el.textContent + " " + name);
       el.addEventListener("click", action);
-      actions.append(el);
+      row.append(el);
+      return el;
     }, "button");
-    const visibility = document.createElement("label");
-    const toggle = document.createElement("input");
-    toggle.type = "checkbox";
-    toggle.checked = !tab.hidden;
-    toggle.setAttribute("aria-label", t("ck.category.visible") + " " + name);
-    toggle.addEventListener("change", () => {
-      const next = tabs.slice();
-      next[index] = { ...tab, hidden: !toggle.checked };
-      if (!saveSymbolTabs(next)) toggle.checked = !tab.hidden;
-    });
-    const visibilityText = document.createElement("span");
-    visibilityText.textContent = t("ck.category.visible");
-    visibility.append(toggle, visibilityText);
-    actions.append(visibility);
-    const move = /* @__PURE__ */ __name((delta) => {
-      const next = tabs.slice();
-      next.splice(index, 1);
-      next.splice(index + delta, 0, tab);
-      saveSymbolTabs(next);
-    }, "move");
-    button("moveUp", "\u2191", () => move(-1), index === 0);
-    button("moveDown", "\u2193", () => move(1), index === tabs.length - 1);
-    if (tab.name) {
-      button("edit", t("ck.category.edit"), () => editSymbolTab(tab));
-      button("delete", t("ck.category.delete"), () => showKbConfirm(
-        t("ck.category.deleteConfirm", [name]),
-        () => {
-          if (saveSymbolTabs(configuredSymbolTabs().filter((item) => item.id !== tab.id))) {
-            if ($("ckCategoryEditor").dataset.id === tab.id) $("ckCategoryEditor").hidden = true;
-          }
-        },
-        t("ck.category.delete")
-      ));
+    if (tab.name || SYMBOL_EDITOR_DEFAULTS[tab.id]) {
+      button("edit", () => editSymbolTab(tab));
+    } else if (tab.id === "common" || tab.id === "custom") {
+      button("edit", () => showPage(tab.id === "common" ? "ckcommon" : "cksymbol"));
     }
-    row.append(label, actions);
+    const visibility = button("visibility", () => {
+      const next = tabs.slice();
+      next[index] = { ...tab, hidden: !tab.hidden };
+      saveSymbolTabs(next);
+    }, tab.hidden ? "show" : "hide");
+    visibility.title = visibility.getAttribute("aria-label");
+    visibility.dataset.visible = String(!tab.hidden);
+    const eye = tab.hidden ? '<path d="M2 2l20 20M10.6 10.7a2 2 0 0 0 2.7 2.7M6.6 6.6C3.7 8.2 2 12 2 12s3.6 6 10 6a10 10 0 0 0 4.3-.9M10 6.2a10 10 0 0 1 2-.2c6.4 0 10 6 10 6a13 13 0 0 1-2.4 2.9"/>' : '<path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6-10-6-10-6Z"/><circle cx="12" cy="12" r="2.5"/>';
+    visibility.innerHTML = '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + eye + "</svg>";
+    const handle = document.createElement("button");
+    handle.type = "button";
+    handle.className = "btn small kb-drag ck-category-handle";
+    handle.dataset.categoryAction = "drag";
+    handle.textContent = "\u2261";
+    handle.setAttribute("aria-label", t("ck.category.drag", { name }));
+    handle.addEventListener("pointerdown", (event) => {
+      beginSettingsRowDrag(event, row, name, (ordered) => {
+        const byId = new Map(tabs.map((item) => [item.id, item]));
+        if (!saveSymbolTabs(ordered.map((item) => byId.get(item.dataset.symbolCategory)))) {
+          renderSymbolCategorySettings();
+        }
+      }, document.scrollingElement || document.documentElement);
+    });
+    row.append(handle);
     host.append(row);
   });
 }
 __name(renderSymbolCategorySettings, "renderSymbolCategorySettings");
 function editSymbolTab(tab) {
+  var _a, _b, _c, _d;
   const form = $("ckCategoryEditor");
-  form.hidden = false;
+  const defaults = SYMBOL_EDITOR_DEFAULTS[tab == null ? void 0 : tab.id];
+  const builtIn = !!defaults;
+  const quotes = (tab == null ? void 0 : tab.id) === "quote";
+  const name = $("ckCategoryName");
+  const title = $("ckCategoryEditTitle");
   form.dataset.id = (tab == null ? void 0 : tab.id) || "";
-  $("ckCategoryName").value = (tab == null ? void 0 : tab.name) || "";
-  $("ckCategoryValues").value = ((tab == null ? void 0 : tab.values) || []).join(" ");
-  $("ckCategoryName").focus();
+  form.hidden = false;
+  title.hidden = !builtIn;
+  title.textContent = builtIn ? t("ck.category." + tab.id) : "";
+  name.parentElement.hidden = builtIn;
+  name.disabled = builtIn;
+  name.value = (tab == null ? void 0 : tab.name) || "";
+  const values = $("ckCategoryValues");
+  const enValues = $("ckCategoryValuesEn");
+  const label = $("ckCategoryValuesLabel");
+  label.dataset.i18n = quotes ? "ck.category.valuesZh" : "ck.category.values";
+  label.textContent = t(label.dataset.i18n);
+  values.value = quotes ? formatSymbolValues(((_a = tab.variants) == null ? void 0 : _a.zh) || defaults.zh.flat(), (_b = tab.variantRowLengths) == null ? void 0 : _b.zh) : formatSymbolValues((tab == null ? void 0 : tab.values) || (defaults == null ? void 0 : defaults.flat()) || [], tab == null ? void 0 : tab.rowLengths);
+  enValues.parentElement.hidden = !quotes;
+  enValues.disabled = !quotes;
+  enValues.value = quotes ? formatSymbolValues(((_c = tab.variants) == null ? void 0 : _c.en) || defaults.en.flat(), (_d = tab.variantRowLengths) == null ? void 0 : _d.en) : "";
+  $("ckCategoryRestoreKeys").hidden = !(builtIn || (tab == null ? void 0 : tab.original));
+  $("ckCategoryRestoreKeys").disabled = !((tab == null ? void 0 : tab.values) && builtIn || (tab == null ? void 0 : tab.variants) || (tab == null ? void 0 : tab.original));
+  form.scrollIntoView({ block: "nearest" });
+  if (!builtIn) name.focus();
 }
 __name(editSymbolTab, "editSymbolTab");
+function formatSymbolValues(values, rowLengths) {
+  if (!values.length) return "";
+  const rows = [];
+  let offset = 0;
+  for (const length of rowLengths || Array(Math.ceil(values.length / 10)).fill(10)) {
+    rows.push(values.slice(offset, offset + length).join(" "));
+    offset += length;
+  }
+  return rows.join("\n");
+}
+__name(formatSymbolValues, "formatSymbolValues");
+function readSymbolValues(input, limit) {
+  const rows = input.value.split(/\r\n?|\n/u).map((line) => line.trim()).filter(Boolean).map((line) => line.split(/\s+/u));
+  const values = rows.flat();
+  return values.length && values.length <= limit && values.every((value) => value.length <= 24) && rows.every((row) => row.length <= 10) ? { values, rowLengths: rows.map((row) => row.length) } : null;
+}
+__name(readSymbolValues, "readSymbolValues");
 $("ckCategoriesEntry").addEventListener("click", () => showPage("ckcategories"));
 $("ckCategoryAdd").addEventListener("click", () => editSymbolTab(null));
 $("ckCategoryCancel").addEventListener("click", () => {
   $("ckCategoryEditor").hidden = true;
 });
 $("ckCategoryRestore").addEventListener("click", () => {
-  const custom = configuredSymbolTabs().filter((tab) => tab.name).map((tab) => ({ id: tab.id, name: tab.name, values: tab.values }));
-  saveSymbolTabs([...BUILT_IN_SYMBOL_TABS.map((id) => ({ id })), ...custom]);
+  const tabs = configuredSymbolTabs();
+  const defaults = BUILT_IN_SYMBOL_TABS.map((id) => {
+    const { hidden, ...shown } = tabs.find((tab) => tab.id === id);
+    return shown;
+  });
+  saveSymbolTabs([...defaults, ...tabs.filter((tab) => tab.name)]);
+});
+$("ckCategoryDefault").addEventListener("change", (event) => {
+  const id = event.currentTarget.value;
+  const tabs = configuredSymbolTabs().map((tab) => {
+    const { default: initial, ...rest } = tab;
+    return tab.id === id && id !== "common" ? { ...rest, default: true } : rest;
+  });
+  if (!saveSymbolTabs(tabs)) renderSymbolCategorySettings();
+});
+$("ckCategoryRestoreKeys").addEventListener("click", (event) => {
+  const form = $("ckCategoryEditor");
+  const id = form.dataset.id;
+  const tab = configuredSymbolTabs().find((item) => item.id === id);
+  if (!tab) return;
+  const name = tab.name || t("ck.category." + id);
+  confirmSettingsAction(t("ck.category.restoreConfirm", { name }), event.currentTarget, () => {
+    const tabs = configuredSymbolTabs().map((item) => {
+      if (item.id !== id) return item;
+      const { values, rowLengths, variants, variantRowLengths, original, ...rest } = item;
+      return { ...rest, ...original };
+    });
+    if (saveSymbolTabs(tabs)) editSymbolTab(tabs.find((item) => item.id === id));
+  });
 });
 $("ckCategoryEditor").addEventListener("submit", (event) => {
   event.preventDefault();
   const form = event.currentTarget;
-  const name = $("ckCategoryName").value.trim();
-  const text = $("ckCategoryValues").value.trim();
-  const values = text ? text.split(/\s+/u) : [];
-  if (!name || name.length > 18 || !values.length || values.length > 100 || values.some((value) => value.length > 24)) {
-    setNote("ckCategoryNote", t("ck.category.invalid"));
-    return;
-  }
   const tabs = configuredSymbolTabs();
   const id = form.dataset.id;
   const index = tabs.findIndex((tab) => tab.id === id);
-  if (index >= 0) tabs[index] = { ...tabs[index], name, values };
-  else tabs.push({ id: "user-" + Date.now().toString(36), name, values });
+  const defaults = SYMBOL_EDITOR_DEFAULTS[id];
+  const limit = defaults ? 200 : 100;
+  const values = readSymbolValues($("ckCategoryValues"), limit);
+  const quotes = id === "quote";
+  const enValues = quotes ? readSymbolValues($("ckCategoryValuesEn"), limit) : null;
+  if (!values || quotes && !enValues) {
+    setNote("ckCategoryNote", t("ck.category.invalid", { limit }));
+    return;
+  }
+  let changes;
+  if (quotes) {
+    changes = {
+      variants: { zh: values.values, en: enValues.values },
+      variantRowLengths: { zh: values.rowLengths, en: enValues.rowLengths }
+    };
+  } else if (defaults) {
+    changes = values;
+  } else {
+    const name = $("ckCategoryName").value.trim();
+    if (!name || name.length > 18) {
+      setNote("ckCategoryNote", t("ck.category.nameRequired"));
+      return;
+    }
+    changes = { name, ...values };
+    const previous = tabs[index];
+    if (previous && !previous.original && formatSymbolValues(previous.values, previous.rowLengths) !== formatSymbolValues(values.values, values.rowLengths)) {
+      changes.original = { values: previous.values, rowLengths: previous.rowLengths };
+    }
+  }
+  if (index >= 0) tabs[index] = { ...tabs[index], ...changes };
+  else tabs.push({ id: "user-" + Date.now().toString(36), ...changes });
   if (saveSymbolTabs(tabs)) form.hidden = true;
 });
 $("ckCommonEntry").addEventListener("click", () => showPage("ckcommon"));
@@ -10698,6 +10937,19 @@ $("ckCommonAddRow").addEventListener("click", () => {
   ckRows.push([]);
   ckRenderRows();
   ckMarkDirty(true);
+});
+$("ckSymbolReset").addEventListener("click", (event) => {
+  confirmSettingsAction(t("ck.category.clearCustomConfirm"), event.currentTarget, () => {
+    ckCloseModal();
+    if (ckEditMode) {
+      ckEndDragSession();
+      ckExitEditMode();
+    }
+    ckRows = [[], [], []];
+    ckRenderRows();
+    ckSyncJsonView();
+    ckMarkDirty(true);
+  });
 });
 $("ckCommonReset").addEventListener("click", () => {
   ckCloseModal();
@@ -10842,7 +11094,11 @@ function renderStripList(kind) {
     handle.className = "btn small kb-drag ck-strip-handle";
     handle.textContent = "\u2261";
     handle.setAttribute("aria-label", t("ck.t9.drag"));
-    handle.addEventListener("pointerdown", (e) => beginStripRowDrag(e, kind, row));
+    handle.addEventListener("pointerdown", (event) => {
+      beginSettingsRowDrag(event, row, sym, (ordered) => {
+        commitStrip(kind, ordered.map((item) => item.dataset.stripValue));
+      });
+    });
     row.append(handle);
     const label = document.createElement("span");
     label.className = "row-label";
@@ -10873,7 +11129,7 @@ function renderStripPage(kind) {
 }
 __name(renderStripPage, "renderStripPage");
 function removeStripRow(kind, row) {
-  if (stripDrag) return;
+  if (settingsRowDrag) return;
   const host = row.parentElement;
   const index = Array.from(host.children).indexOf(row);
   const next = stripDraft(kind);
@@ -10916,36 +11172,36 @@ for (const cfg of STRIP_KINDS) {
     });
   });
 }
-let stripDrag = null;
-function beginStripRowDrag(e, kind, row) {
-  if (stripDrag || e.isPrimary === false) return;
+let settingsRowDrag = null;
+function beginSettingsRowDrag(e, row, label, onDrop, scroller = row.closest("main") || document.body) {
+  if (settingsRowDrag || e.isPrimary === false) return;
   if (e.pointerType === "mouse" && e.button !== 0) return;
   e.preventDefault();
   const host = row.parentElement;
   if (!host) return;
-  const s = stripDrag = {
-    kind,
+  const s = settingsRowDrag = {
     row,
     host,
-    scroller: row.closest("main") || document.body,
+    scroller,
+    label,
+    onDrop,
     pid: e.pointerId,
     startY: e.clientY,
     y: e.clientY,
     x: e.clientX,
     originalRows: Array.from(host.children),
-    before: stripDraft(kind),
     active: false,
     done: false,
     ghost: null,
     raf: 0,
-    lastT: 0
+    lastT: null
   };
   const move = /* @__PURE__ */ __name((ev) => {
-    if (ev.pointerId === s.pid) moveStripDrag(s, ev);
+    if (ev.pointerId === s.pid) moveSettingsRowDrag(s, ev);
   }, "move");
   const finish = /* @__PURE__ */ __name((ev) => {
     if (ev.pointerId !== s.pid && ev.type !== "lostpointercapture") return;
-    finishStripDrag(s, ev.type === "pointerup");
+    finishSettingsRowDrag(s, ev.type === "pointerup");
   }, "finish");
   s.unbind = () => {
     host.removeEventListener("pointermove", move);
@@ -10960,11 +11216,11 @@ function beginStripRowDrag(e, kind, row) {
   try {
     host.setPointerCapture(s.pid);
   } catch (_) {
-    finishStripDrag(s, false);
+    finishSettingsRowDrag(s, false);
   }
 }
-__name(beginStripRowDrag, "beginStripRowDrag");
-function moveStripDrag(s, ev) {
+__name(beginSettingsRowDrag, "beginSettingsRowDrag");
+function moveSettingsRowDrag(s, ev) {
   if (s.done) return;
   s.y = ev.clientY;
   s.x = ev.clientX;
@@ -10974,18 +11230,18 @@ function moveStripDrag(s, ev) {
     s.row.classList.add("dragging");
     s.ghost = document.createElement("div");
     s.ghost.className = "ck-strip-ghost";
-    s.ghost.textContent = s.row.dataset.stripValue;
+    s.ghost.textContent = s.label;
     document.body.append(s.ghost);
     const rc = s.row.getBoundingClientRect();
     s.ghostOffX = s.x - rc.left;
     s.ghostOffY = s.y - rc.top;
-    startStripAutoScroll(s);
+    startSettingsRowAutoScroll(s);
   }
-  placeStripRow(s);
-  updateStripGhost(s);
+  placeSettingsRow(s);
+  updateSettingsRowGhost(s);
 }
-__name(moveStripDrag, "moveStripDrag");
-function placeStripRow(s) {
+__name(moveSettingsRowDrag, "moveSettingsRowDrag");
+function placeSettingsRow(s) {
   const siblings = Array.from(s.host.children).filter((n) => n !== s.row);
   let anchor = null;
   for (const sib of siblings) {
@@ -10998,35 +11254,33 @@ function placeStripRow(s) {
   const inPlace = anchor ? s.row.nextElementSibling === anchor : s.host.lastElementChild === s.row;
   if (!inPlace) s.host.insertBefore(s.row, anchor);
 }
-__name(placeStripRow, "placeStripRow");
-function updateStripGhost(s) {
+__name(placeSettingsRow, "placeSettingsRow");
+function updateSettingsRowGhost(s) {
   if (!s.ghost) return;
   s.ghost.style.left = s.x - s.ghostOffX + "px";
   s.ghost.style.top = s.y - s.ghostOffY + "px";
 }
-__name(updateStripGhost, "updateStripGhost");
-function startStripAutoScroll(s) {
+__name(updateSettingsRowGhost, "updateSettingsRowGhost");
+function startSettingsRowAutoScroll(s) {
   const EDGE = 40, SPEED = 480;
-  s.lastT = typeof performance !== "undefined" && performance.now ? performance.now() : Date.now();
   const tick = /* @__PURE__ */ __name((now) => {
-    if (s.done) return;
-    const dt = Math.min(32, now - s.lastT);
-    if (!(dt > 0)) return;
+    if (s.done || !Number.isFinite(now)) return;
+    const dt = s.lastT === null ? 0 : Math.min(32, now - s.lastT);
     s.lastT = now;
-    const rc = s.scroller.getBoundingClientRect();
+    const rc = s.scroller === document.scrollingElement || s.scroller === document.documentElement ? { top: 0, bottom: window.innerHeight } : s.scroller.getBoundingClientRect();
     let dy = 0;
     if (s.y < rc.top + EDGE) dy = -SPEED * dt / 1e3;
     else if (s.y > rc.bottom - EDGE) dy = SPEED * dt / 1e3;
     if (dy) {
       s.scroller.scrollTop += dy;
-      placeStripRow(s);
+      placeSettingsRow(s);
     }
     s.raf = requestAnimationFrame(tick);
   }, "tick");
   s.raf = requestAnimationFrame(tick);
 }
-__name(startStripAutoScroll, "startStripAutoScroll");
-function finishStripDrag(s, accept) {
+__name(startSettingsRowAutoScroll, "startSettingsRowAutoScroll");
+function finishSettingsRowDrag(s, accept) {
   if (!s || s.done) return;
   s.done = true;
   if (typeof cancelAnimationFrame === "function") cancelAnimationFrame(s.raf);
@@ -11035,7 +11289,7 @@ function finishStripDrag(s, accept) {
     s.host.releasePointerCapture(s.pid);
   } catch (_) {
   }
-  const next = Array.from(s.host.children).map((r) => r.dataset.stripValue);
+  const next = Array.from(s.host.children);
   if (!accept) {
     s.originalRows.forEach((r) => s.host.append(r));
   }
@@ -11044,21 +11298,18 @@ function finishStripDrag(s, accept) {
     s.ghost.remove();
     s.ghost = null;
   }
-  stripDrag = null;
-  if (accept && s.active && !sameStrip(s.before, next)) {
-    ckStrips[s.kind] = next.slice();
-    ckMarkDirty(true);
-    refreshStripSummary();
-    updateStripControls(s.kind);
+  settingsRowDrag = null;
+  if (accept && s.active && next.some((row, index) => row !== s.originalRows[index])) {
+    s.onDrop(next);
   }
 }
-__name(finishStripDrag, "finishStripDrag");
-function cancelStripDrag() {
-  if (stripDrag) finishStripDrag(stripDrag, false);
+__name(finishSettingsRowDrag, "finishSettingsRowDrag");
+function cancelSettingsRowDrag() {
+  if (settingsRowDrag) finishSettingsRowDrag(settingsRowDrag, false);
 }
-__name(cancelStripDrag, "cancelStripDrag");
-document.addEventListener("visibilitychange", cancelStripDrag);
-window.addEventListener("resize", cancelStripDrag);
+__name(cancelSettingsRowDrag, "cancelSettingsRowDrag");
+document.addEventListener("visibilitychange", cancelSettingsRowDrag);
+window.addEventListener("resize", cancelSettingsRowDrag);
 document.getElementById("cklangReset").addEventListener("click", () => {
   delete ckLangKeys[ckLangCurrent];
   renderLangKb(ckLangCurrent);
@@ -11424,7 +11675,7 @@ function refreshSettingsSelects() {
 }
 __name(refreshSettingsSelects, "refreshSettingsSelects");
 function decorateSettingsHints() {
-  const fullLine = ["uiLanguage", "toastMs", "kbHeight", "stripPeriod", "numItn", "asrIdleUnload", "hotwordsEnabled", "quickSwitchPolicy"];
+  const fullLine = ["uiLanguage", "toastMs", "kbHeight", "stripPeriod", "numItn", "asrCompactSingleLetters", "asrIdleUnload", "hotwordsEnabled", "quickSwitchPolicy"];
   document.querySelectorAll(".row-label small").forEach((copy) => {
     const label = copy.parentElement;
     const row = label.closest(".row");

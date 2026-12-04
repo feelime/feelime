@@ -359,7 +359,12 @@ class SetupActivity : AppCompatActivity() {
                     pushScript(imeScript)
                 }
             }.also { imeInsetHandler.postDelayed(it, 150) }
-            insets
+            // WebView M139 起会用下发的 IME inset 缩小 visualViewport。
+            // 设置页已用同一 inset 排版和补滚，交给页面这一层处理，保留系统栏和挖孔数据。
+            androidx.core.view.WindowInsetsCompat.Builder(insets)
+                .setInsets(androidx.core.view.WindowInsetsCompat.Type.ime(), androidx.core.graphics.Insets.NONE)
+                .setVisible(androidx.core.view.WindowInsetsCompat.Type.ime(), false)
+                .build()
         }
         contentResolver.registerContentObserver(
             Settings.Secure.getUriFor(Settings.Secure.DEFAULT_INPUT_METHOD),

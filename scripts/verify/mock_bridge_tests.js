@@ -7307,6 +7307,9 @@ test('share routes to the panel field while the embedded editor holds focus (#93
     kb.showToast = origToast;
 });
 
+const extraToolbarTools = 13 + Number(verAtLeast(KEYBOARD_VERSION, '3.74.3'))
+    + Number(verAtLeast(KEYBOARD_VERSION, '3.76.13'));
+
 test('toolbar edit mode: long-press enters, × removes to pool, tap adds back, done saves (issue #15)', {since: '3.44.0'}, () => {
     const w = fresh();
     w.hello({});
@@ -7336,7 +7339,7 @@ test('toolbar edit mode: long-press enters, × removes to pool, tap adds back, d
 
     // 默认 5 个工具全在栏上（left=[ctrl,ime] right=[clipboard,favorites,mic]）；
     // 仓库里是 8 个默认不上栏的开关型/动作型工具（动态创建）。
-    equal(w.$('toolbarEditorGrid').children.length, 13 + (verAtLeast(KEYBOARD_VERSION, '3.74.3') ? 1 : 0), 'pool starts with the 13 extra tools (#33-1 gear + #39-10 edit + #39-12 custom + #67 kaomoji + #55 floating + #93 share)');
+    equal(w.$('toolbarEditorGrid').children.length, extraToolbarTools, 'pool contains the optional tools');
     ['toolTheme', 'toolVibrate', 'toolSound', 'toolAssoc', 'toolOneHand',
      'toolNumpad', 'toolEmoji', 'editTool', 'toolCustom'].forEach(id => {
         assert(w.$(id), id + ' created');
@@ -7354,7 +7357,7 @@ test('toolbar edit mode: long-press enters, × removes to pool, tap adds back, d
     w.touchDown(x);
     w.touchUp(x);
     equal(kb().toolbarRight.join(','), 'clipboard,mic', '× removes favorites from right group');
-    equal(w.$('toolbarEditorGrid').children.length, 14 + (verAtLeast(KEYBOARD_VERSION, '3.74.3') ? 1 : 0), 'removed tool joins the 13 extra tools');
+    equal(w.$('toolbarEditorGrid').children.length, extraToolbarTools + 1, 'removed tool joins the optional tools');
 
     // 点仓库里的 favorites 加回（right 组未满 → 追加到队尾）。
     // 编辑态点仓库只做「上工具栏」：favorites 的 click 直连
@@ -7367,7 +7370,7 @@ test('toolbar edit mode: long-press enters, × removes to pool, tap adds back, d
     w.touchDown(fav);
     w.touchUp(fav);
     equal(kb().toolbarRight.join(','), 'clipboard,mic,favorites', 'pool tap appends to right group');
-    equal(w.$('toolbarEditorGrid').children.length, 13 + (verAtLeast(KEYBOARD_VERSION, '3.74.3') ? 1 : 0), 'pool back to the 13 extra tools');
+    equal(w.$('toolbarEditorGrid').children.length, extraToolbarTools, 'pool returns to its initial size');
 
     // #39-12：池里的定制按键必须能上栏——TOOL_CATALOG 漏登记时按钮
     // 照样创建，但接线循环遍历目录，池里那颗点不动（真机实录）。
@@ -7404,13 +7407,13 @@ test('toolbar edit mode: long-press enters, × removes to pool, tap adds back, d
     w.touchDown(xOf('mic'));
     w.touchUp(xOf('mic'));
     equal(kb().toolbarRight.join(','), 'clipboard', 'two removals land both in the pool');
-    equal(w.$('toolbarEditorGrid').children.length, 15 + (verAtLeast(KEYBOARD_VERSION, '3.74.3') ? 1 : 0),
-        'pool holds both removed tools + 13 extra tools (no innerHTML wipe)');
+    equal(w.$('toolbarEditorGrid').children.length, extraToolbarTools + 2,
+        'pool retains both removed tools');
     w.tap(w.$('toolbarEditCancel'));
     equal(kb().toolbarLeft.join(','), 'ctrl,ime', 'cancel restores left snapshot');
     equal(kb().toolbarRight.join(','), 'clipboard,mic,favorites', 'cancel restores right snapshot');
-    equal(w.$('toolbarEditorGrid').children.length, 13 + (verAtLeast(KEYBOARD_VERSION, '3.74.3') ? 1 : 0),
-        'pool drains back to the 13 extra tools after cancel');
+    equal(w.$('toolbarEditorGrid').children.length, extraToolbarTools,
+        'pool returns to its initial size after cancel');
     equal(w.native.of('setQuickPref').filter(c => c.args[0] === 'toolbarLayout').length, 1,
         'cancel never saves');
 
@@ -7427,7 +7430,7 @@ test('toolbar edit mode: long-press enters, × removes to pool, tap adds back, d
             w.touchUp(x);
         });
     equal(kb().toolbarLeft.length + kb().toolbarRight.length, 0, 'bar fully stripped');
-    equal(w.$('toolbarEditorGrid').children.length, 18 + (verAtLeast(KEYBOARD_VERSION, '3.74.3') ? 1 : 0), 'all eighteen tools in the pool (#33-1 gear + #39-10 edit + #39-12 custom + #67 kaomoji + #55 floating + #93 share)');
+    equal(w.$('toolbarEditorGrid').children.length, extraToolbarTools + 5, 'all tools return to the pool');
     w.tap(w.$('toolbarEditDone'));
     equal(kb().toolbarEdit, false, 'empty layout saves fine');
     w.touchDown(w.$('candidateBar'));
@@ -7480,7 +7483,7 @@ test('toolbar edit mode: long-press enters, × removes to pool, tap adds back, d
     equal(st.toolbarRight.includes('ime'), true, 'ime lands in the right group');
     equal(st.toolbarLeft.length, 1, 'left group keeps one (the displaced tool)');
     equal(st.toolbarLeft.length + st.toolbarRight.length, 5, 'no tool lost in the swap');
-    equal(poolNow.children.length, 13 + (verAtLeast(KEYBOARD_VERSION, '3.74.3') ? 1 : 0), 'pool back to the extra tools only');
+    equal(poolNow.children.length, extraToolbarTools, 'pool back to the extra tools only');
     w.tap(w.$('toolbarEditCancel'));
 });
 
@@ -12382,13 +12385,14 @@ test('shape key customizations preserve engine input and stay separate from Piny
 test('configured symbol tabs order, visibility, literal output and default fallback', {since: '3.76.11'}, () => {
     const world = fresh({
         symbolCategories: [
-            { id: 'user-letters', name: '字母', values: ['Ａ', '🄰', '㊙️'] },
+            { id: 'user-letters', name: '字母', values: ['Ａ', '🄰', '㊙️'],
+                ...(verAtLeast(KEYBOARD_VERSION, '3.76.14') ? { default: true } : {}) },
             { id: 'money', hidden: true },
         ],
     });
     world.tap(world.document.querySelector('[data-role="symbols"]'));
     const tabs = world.$('symCats').querySelectorAll('[data-sym-cat]');
-    equal(tabs[0].dataset.symCat, 'user-letters', 'first visible tab opens by default');
+    equal(tabs[0].dataset.symCat, 'user-letters', 'configured tab opens by default');
     assert(!Array.from(tabs).some(tab => tab.dataset.symCat === 'money'), 'hidden tab is absent');
     const keys = world.$('symGrid').querySelectorAll('button');
     equal(keys[2].textContent, '㊙️', 'variation selector survives');
@@ -12396,6 +12400,72 @@ test('configured symbol tabs order, visibility, literal output and default fallb
     equal(world.native.of('commitText').at(-1).args[0], '㊙️', 'custom symbol commits verbatim');
     world.hello({ symbolCategories: [] });
     equal(world.$('symCats').querySelector('[data-sym-cat]').dataset.symCat, 'common', 'reset restores stock order');
+});
+
+test('built-in symbol edits keep language variants and allow all tabs to be hidden', {since: '3.76.13'}, () => {
+    const world = fresh({
+        symbolCategories: [
+            { id: 'quote', variants: { zh: ['「'], en: ['['] },
+                ...(verAtLeast(KEYBOARD_VERSION, '3.76.14') ? { default: true } : {}) },
+            { id: 'num', values: ['¹', '²'] },
+        ],
+    });
+    world.engineState({ mode: 'pinyin' });
+    world.tap(world.document.querySelector('[data-role="symbols"]'));
+    const tab = id => world.$('symCats').querySelector('[data-sym-cat="' + id + '"]');
+    const keys = () => [...world.$('symGrid').querySelectorAll('button')].map(key => key.textContent);
+    equal(keys().join(' '), '「', 'edited Chinese quotes');
+    world.tap(tab('quote'));
+    equal(keys().join(' '), '[', 'edited English quotes');
+    world.tap(tab('num'));
+    equal(keys().join(' '), '¹ ²', 'built-in category uses the saved list');
+    world.hello({ symbolCategories: [{ id: 'num' }] });
+    assert(keys().includes('①') && !keys().includes('¹'), 'reset restores the built-in symbols');
+    const hidden = [...world.$('symCats').querySelectorAll('button')].map(button =>
+        ({ id: button.dataset.symCat, hidden: true }));
+    world.hello({ symbolCategories: hidden });
+    equal(world.$('symCats').querySelectorAll('button').length, 0, 'disabled categories stay out of the strip');
+    equal(keys().length, 0, 'no category is forced back into the grid');
+});
+
+test('symbol rows preserve authored breaks and the starting tab is independent of order', {since: '3.76.14'}, () => {
+    const preferences = [
+        { id: 'quote', variants: { zh: ['「', '」', '『'], en: ['[', ']'] },
+            variantRowLengths: { zh: [2, 1], en: [1, 1] } },
+        { id: 'num', default: true, values: ['¹', '²', '³'], rowLengths: [1, 2] },
+    ];
+    const world = fresh({ symbolCategories: preferences });
+    world.engineState({ mode: 'pinyin' });
+    const open = () => world.tap(world.document.querySelector('[data-role="symbols"]'));
+    const tab = id => world.$('symCats').querySelector('[data-sym-cat="' + id + '"]');
+    const active = () => world.$('symCats').querySelector('.active').dataset.symCat;
+    const rows = () => [...world.$('symGrid').querySelector('.sym-grid-inner').children]
+        .map(row => [...row.querySelectorAll('button')].map(key => key.textContent).join(' '));
+    open();
+    equal(active(), 'num', 'configured default wins across order');
+    equal(rows().join('|'), '¹|² ³', 'saved short rows stay separate');
+    world.tap(tab('quote'));
+    equal(rows().join('|'), '「 」|『', 'Chinese quotes have their own breaks');
+    world.tap(tab('quote'));
+    equal(rows().join('|'), '[|]', 'English quotes have their own breaks');
+    world.tap(world.document.querySelector('[data-action="letters"]'));
+    open();
+    equal(active(), 'num', 'reopening uses the configured tab');
+    world.hello({ symbolCategories: [preferences[0], { ...preferences[1], hidden: true }] });
+    equal(active(), 'common', 'hidden default falls back to Common');
+    world.hello({ symbolCategories: [preferences[0], { id: 'common', hidden: true }] });
+    equal(active(), 'quote', 'hidden Common falls back to the first visible tab');
+});
+
+test('one-tap paste is an optional toolbar item using the system editor action', {since: '3.76.13'}, () => {
+    const world = fresh();
+    const keyboard = world.context.Feelime.debugState();
+    assert(!keyboard.toolbarLeft.includes('paste') && !keyboard.toolbarRight.includes('paste'),
+        'existing toolbar does not change');
+    world.context.Feelime.toolbarAdd('paste');
+    world.$('toolPaste').click();
+    equal(world.native.of('editorAction').map(call => call.args[0]).join(','), 'paste', 'system clipboard is pasted once');
+    equal(world.native.of('pasteText').length, 0, 'history entries do not power the shortcut');
 });
 
 test('lang keys: [edit:x] ops execute via editorAction / combo channel', {since: '3.73.41'}, () => {

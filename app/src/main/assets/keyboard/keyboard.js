@@ -516,7 +516,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
         });
     }
 
-    const KEYBOARD_VERSION = '3.76.12';
+    const KEYBOARD_VERSION = '3.76.14';
     const PAIR_OPEN_SYMBOLS = new Set(['(', '（', '[', '【', '{', '《', '「', '『']);
     // #39-12 收口：整屏级互斥视图注册表（单一事实源）。统计浮层、
     // 定制面板两轮同款叠层事故的根因是互关调用散装在各个 toggle 里，
@@ -752,6 +752,7 @@ const TOOL_CATALOG = {
     // #67 颜文字面板：默认不上栏，用户从工具编辑仓库自选。
     kaomoji: 'toolKaomoji',
     calculator: 'toolCalculator',
+    paste: 'toolPaste',
 };
 // #H 硬键盘接字符的模式（design §2，与 native hwCharModes 同源集）。
 const HW_TEXT_MODES = new Set(['pinyin', 'double-pinyin', 'flypy', 'french', 'russian', 'japanese']);
@@ -949,6 +950,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
         // #39-10 编辑工具条：衬线 I（编辑语义）+ 左右小箭头（选区/光标
         // 可向两侧移动；2026-09-30 用户参照图定稿）。
         edit: 'M9 4h6v2H9V4zM11 6h2v12h-2V6zM9 18h6v2H9v-2zM6 10L2.5 12 6 14zM18 10L21.5 12 18 14z',
+        paste: 'M9 3a3 3 0 0 1 6 0h4a1 1 0 0 1 1 1v6h-2V5h-2v2H8V5H6v15h5v2H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zm3-1a1 1 0 1 0 0 2 1 1 0 0 0 0-2zM17 10h2v6h4l-5 5-5-5h4z',
         gear: 'M19.14 12.94c.04-.31.06-.62.06-.94s-.02-.63-.07-.94l2.03-1.58a.49.49 0 00.12-.61l-1.92-3.32a.49.49 0 00-.59-.22l-2.39.96a7.03 7.03 0 00-1.62-.94l-.36-2.54a.484.484 0 00-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.49.49 0 00-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 00-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.49.49 0 00-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1112 8.4a3.6 3.6 0 010 7.2z',
     };
     const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -1206,10 +1208,13 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                 ['╬'],
             ],
         },
-        // The 方向 category fires HOST key events, not text - it has no
-        // rows of its own and is rendered by the arrows branch of
-        // renderSymbols (design §2.4).
-        { id: 'arrows', label: '方向', rows: null },
+        {
+            id: 'arrows', label: '方向',
+            rows: [
+                ['←', '↑', '→', '↓', '↔', '↕', '↖', '↗', '↘', '↙'],
+                ['⇦', '⇨', '⇧', '⇩', '↩', '↪', '↰', '↱', '↲', '↳'],
+            ],
+        },
         {
             id: 'num', label: '序号',
             rows: [
@@ -6731,11 +6736,13 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             });
         }
 
-        showSymbols() {
-            this.symbolCat = '';
+        showSymbols(categoryId = this.symbolCategoryPreferences.find(category => category.default)?.id || 'common') {
+            this.symbolCat = categoryId;
             this.renderSymbolCats();
             this.renderSymbols();
             this.showKeyLayer('symbols');
+            const activeTab = document.getElementById('symCats').querySelector('.active');
+            activeTab?.scrollIntoView?.({ inline: 'center', block: 'nearest' });
         }
 
         showLetters() {
@@ -6986,14 +6993,16 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                 }
             }
             visible.push(...available.values());
-            return visible.length ? visible : [SYMBOL_CATEGORIES[0]];
+            return visible;
         }
 
         renderSymbolCats() {
             const strip = document.getElementById('symCats');
             strip.replaceChildren();
             const visible = this.visibleSymbolCategories();
-            if (!visible.some(category => category.id === this.symbolCat)) this.symbolCat = visible[0].id;
+            if (!visible.some(category => category.id === this.symbolCat)) {
+                this.symbolCat = visible.some(category => category.id === 'common') ? 'common' : visible[0]?.id || '';
+            }
             visible.forEach(category => {
                 const button = document.createElement('button');
                 button.className = 'sym-cat' + (category.id === this.symbolCat ? ' active' : '');
@@ -7721,17 +7730,10 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                 this.call(() => Native.openSetupPage('customTitle', this.token));
                 return;
             }
-            this.showSymbols();
-            this.symbolCat = 'custom';
-            document.querySelectorAll('[data-sym-cat]').forEach(el => (
-                el.classList.toggle('active', el.dataset.symCat === 'custom')));
-            this.renderSymbols();
-            // 分类条横滚：把定制 tab 滚进视口，否则用户看不到选中态
-            // （tab 点击 handler 同款）。
-            const customTab = document.querySelector('[data-sym-cat="custom"]');
-            if (customTab && customTab.scrollIntoView) {
-                customTab.scrollIntoView({ behavior: 'smooth',
-                    inline: 'center', block: 'nearest' });
+            if (this.symbolCategoryPreferences.some(category => category.id === 'custom' && category.hidden)) {
+                this.showSymbols();
+            } else {
+                this.showSymbols('custom');
             }
         }
 
@@ -7900,13 +7902,13 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             this.pumpCustomChain();
         }
         symbolCategoryRows() {
-            // 整表拉平、按 10 列重排（2026-10-28 用户反馈：按 authored
-            // 行渲染时短行尾留缺位格，每隔几行一个洞）。所有表的总量
-            // 都凑成 10 的倍数，拉平后没有空位；分类条 ⌫ 顶替换行键位
-            // 后网格不再需要预留删除格。
-            let values;
+            // 内置布局和旧配置按 10 键排满，文本编辑器保存的换行按原样排。
+            let values, rowLengths;
+            const preference = this.symbolCategoryPreferences.find(category => category.id === this.symbolCat);
             if (VARIANT_TABLES[this.symbolCat]) {
-                values = this.rowsFor(this.symbolCat).flat();
+                const variant = this.variantNow(this.symbolCat);
+                values = preference?.variants?.[variant] || this.rowsFor(this.symbolCat).flat();
+                rowLengths = preference?.variantRowLengths?.[variant];
             } else if (this.symbolCat === 'recent') {
                 values = this.recent();
                 // Fill the remainder from the common set so the grid always
@@ -7918,12 +7920,20 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                     }
                 }
             } else {
-                const user = this.symbolCategoryPreferences.find(c => c.id === this.symbolCat);
                 const builtIn = SYMBOL_CATEGORIES.find(c => c.id === this.symbolCat);
-                values = user?.values || builtIn?.rows?.flat() || [];
+                values = preference?.values || builtIn?.rows?.flat() || [];
+                rowLengths = preference?.rowLengths;
             }
             const rows = [];
-            for (let i = 0; i < values.length; i += 10) rows.push(values.slice(i, i + 10));
+            if (rowLengths) {
+                let offset = 0;
+                for (const length of rowLengths) {
+                    rows.push(values.slice(offset, offset + length));
+                    offset += length;
+                }
+            } else {
+                for (let i = 0; i < values.length; i += 10) rows.push(values.slice(i, i + 10));
+            }
             return rows;
         }
 
@@ -8064,27 +8074,18 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                 grid.classList.toggle('sym-scrollable', grid.scrollHeight > grid.clientHeight);
                 return;
             }
-            if (this.symbolCat === 'arrows') {
-                // The 方向 category commits directional TEXT (design §2.4):
-                // the glyphs land literally - no key events, no repeat, no
-                // \t 格（2026-10-28 用户定案移除）。Directional glyphs
-                // do land in 最近 (issue #48).
-                // Rows live in a top-aligned wrap: two rows spread across
-                // the three-row slot would read as a hole in the middle.
-                const arrowsRows = [
-                    [['←'], ['↑'], ['→'], ['↓'], ['↔'], ['↕'], ['↖'], ['↗'], ['↘'], ['↙']],
-                    [['⇦'], ['⇨'], ['⇧'], ['⇩'], ['↩'], ['↪'], ['↰'], ['↱'], ['↲'], ['↳']],
-                ];
+            if (this.symbolCat === 'arrows'
+                && !this.symbolCategoryPreferences.some(category => category.id === 'arrows' && category.values)) {
+                // Keep the default two rows together. Customized arrows use the ordinary scrollable grid.
                 const wrap = document.createElement('div');
                 wrap.className = 'sym-arrows';
-                arrowsRows.forEach(cells => {
+                this.symbolCategoryRows().forEach(cells => {
                     const row = this.row();
-                    cells.forEach(([glyph, text]) => {
-                        const value = text || glyph;
+                    cells.forEach(glyph => {
                         row.append(this.functionKey(glyph,
                             () => {
-                                this.sendSymbol(value);
-                                if (!text) this.remember(glyph);
+                                this.sendSymbol(glyph);
+                                this.remember(glyph);
                             },
                             'sym-single'));
                     });
@@ -9406,6 +9407,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                 { key: 'custom', id: 'toolCustom', icon: 'custom', label: '定制按键' },
                 { key: 'kaomoji', id: 'toolKaomoji', icon: 'kaomoji', label: '颜文字' },
                 { key: 'calculator', id: 'toolCalculator', icon: 'calculator', label: '计算器' },
+                { key: 'paste', id: 'toolPaste', icon: 'paste', label: '粘贴' },
             ];
             const pool = document.getElementById('toolbarEditorGrid');
             defs.forEach(({ key, id, icon, label }) => {
@@ -9466,8 +9468,8 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                     }
                     // #93 分享选中文字：一次性动作（无 toggle 态），与定制键
                     // [edit:share] 同一执行路径（读选区+系统分享面板都在原生）。
-                    if (key === 'share') {
-                        this.runEditStep('share');
+                    if (key === 'share' || key === 'paste') {
+                        this.runEditStep(key);
                         return;
                     }
                     this.toggleExtraTool(key);
@@ -13473,11 +13475,6 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                     const remove = document.createElement('button'); remove.type = 'button';
                     remove.className = 'panel-remove';
                     remove.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M4 4l16 16M20 4L4 20"/></svg>';
-                    const compactRemove = document.createElement('span');
-                    compactRemove.className = 'panel-remove-compact';
-                    compactRemove.setAttribute('aria-hidden', 'true');
-                    compactRemove.textContent = '×';
-                    remove.append(compactRemove);
                     remove.setAttribute('aria-label', t("删除"));
                     remove.addEventListener('click', event => {
                         event.stopPropagation();

@@ -255,6 +255,11 @@ window.PreviewBridge = {
   },
   setCustomEnabled(on, ...args) { log('setCustomEnabled', [on, ...args]); state.custom.enabled = on; pushState(); },
   saveCustom(json, enabled, ...args) { log('saveCustom', [json, enabled, ...args]); state.custom = { ...state.custom, json, enabled }; },
+  setAsrCompactSingleLetters(enabled) {
+    log('setAsrCompactSingleLetters', [enabled]);
+    state.asr.compactSingleLetters = enabled;
+    pushState();
+  },
   getSymbolCategories() { return JSON.stringify(state.custom.symbolCategories || []); },
   saveSymbolCategories(json) {
     log('saveSymbolCategories', [json]);
@@ -349,6 +354,10 @@ async function load() {
         if (previewAction === 'shape-customization') {
           showPage('customkeys');
           win.document.querySelector('[data-cklang="flypy"]').click();
+        }
+        if (previewAction === 'built-in-symbol-edit') {
+          showPage('ckcategories');
+          win.document.querySelector('[data-symbol-category="num"] [data-category-action="edit"]').click();
         }
         if (previewAction === 'symbol-category-edit') {
           showPage('ckcategories');

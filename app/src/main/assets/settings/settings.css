@@ -2347,8 +2347,35 @@ details[open] > .settings-disclosure > .settings-chevron { transform: rotate(180
   .agent-page-head .agent-tab { flex: 1; }
 }
 
-.ck-category-row { flex-wrap: wrap; gap: 6px 10px; }
-.ck-category-row > .row-label { overflow-wrap: anywhere; }
-.ck-category-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
-.ck-category-actions label { display: inline-flex; align-items: center; gap: 4px; }
+.ck-category-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 3.5rem 44px 40px;
+    gap: 6px;
+    align-items: center;
+}
+.ck-category-row > * { margin-left: 0; }
+.ck-category-name { display: grid; justify-items: start; min-width: 0; gap: 4px; }
+.ck-category-name .row-label { overflow-wrap: anywhere; word-break: break-word; }
+.ck-category-row > button[data-category-action="edit"] { grid-column: 2; }
+.ck-category-row > button[data-category-action="visibility"] {
+    grid-column: 3;
+    display: grid;
+    place-items: center;
+    min-height: 44px;
+    padding: 0;
+    color: var(--muted);
+}
+.ck-category-row > button[data-visible="true"] {
+    color: var(--accent-text);
+    background: var(--accent-soft);
+}
+#ckCategoryDefaultControl { max-width: 10rem; }
+.ck-category-row > .ck-category-handle {
+    grid-column: 4;
+    width: 40px;
+    min-width: 40px;
+    font-size: 18px;
+}
+.ck-category-row.dragging { outline: 1px dashed var(--accent); outline-offset: -1px; }
+.ck-category-row.dragging > :not(.ck-category-handle) { visibility: hidden; }
 #ckCategoryEditor input, #ckCategoryEditor textarea { width: 100%; min-width: 0; }

@@ -22,6 +22,8 @@ if [ ! -x "$ESBUILD" ]; then
     exit 1
 fi
 
+node "$ROOT/scripts/generate-symbol-editor-defaults.js"
+
 "$ESBUILD" "$ROOT/app/src/main/assets/keyboard/keyboard.js" \
     --target=chrome66 --keep-names \
     --outfile="$ROOT/app/src/main/assets/keyboard/keyboard.legacy.js"

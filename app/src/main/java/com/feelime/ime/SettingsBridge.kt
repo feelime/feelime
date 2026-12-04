@@ -1126,6 +1126,7 @@ class SettingsBridge(
             .put("models", modelsJson())
             .put("asr", JSONObject()
                 .put("stripPeriod", asrPrefs().getBoolean(AsrSettings.KEY_STRIP_FINAL_PERIOD, true))
+                .put("compactSingleLetters", AsrSettings.compactSingleLetters(context))
                 .put("itn", asrPrefs().getBoolean(AsrSettings.KEY_ITN, false))
                 .put("idleUnload", asrPrefs().getBoolean(AsrSettings.KEY_IDLE_UNLOAD, false))
                 .put("hotwords", asrPrefs().getString(AsrSettings.KEY_HOTWORDS, "") ?: "")
@@ -4156,6 +4157,12 @@ class SettingsBridge(
         pushState()
     }
 
+    @JavascriptInterface
+    fun setAsrCompactSingleLetters(enabled: Boolean, token: String) = guarded(token) {
+        asrPrefs().edit().putBoolean(AsrSettings.KEY_COMPACT_SINGLE_LETTERS, enabled).commit()
+        pushState()
+    }
+
     /** Sub-page presence for the shell's BACK callback. */
     @JavascriptInterface
     fun reportPage(page: String, parent: String?, token: String) = guarded(token) {
@@ -6103,32 +6110,90 @@ class CustomKeysStore internal constructor(private val prefs: SharedPreferences)
     }
 
     private fun parseSymbolCategories(json: String): JSONArray? {
-        if (json.length > 131072) return null
+        if (json.length > 393216) return null
         val source = runCatching { JSONArray(json) }.getOrNull() ?: return null
         if (source.length() > 34) return null
         val result = JSONArray()
         val usedIds = mutableSetOf<String>()
         var userCount = 0
+        var hasDefault = false
         for (index in 0 until source.length()) {
             val row = source.optJSONObject(index) ?: return null
             val id = row.opt("id") as? String ?: return null
             if (!usedIds.add(id) || !SYMBOL_CATEGORY_ID.matches(id)) return null
             val cleaned = JSONObject().put("id", id)
             if (row.opt("hidden") == true) cleaned.put("hidden", true)
+            if (row.opt("default") == true) {
+                if (hasDefault) return null
+                hasDefault = true
+                cleaned.put("default", true)
+            }
             if (id.startsWith("user-")) {
                 if (++userCount > 20) return null
                 val name = (row.opt("name") as? String)?.trim().orEmpty()
-                val values = row.optJSONArray("values") ?: return null
-                if (name.length !in 1..18 || values.length() !in 1..100) return null
-                for (valueIndex in 0 until values.length()) {
-                    val value = values.opt(valueIndex) as? String ?: return null
-                    if (value.length !in 1..24 || value.any { it.isWhitespace() }) return null
+                if (name.length !in 1..18 || !readSymbolCategoryLayout(row, cleaned, 100)) return null
+                cleaned.put("name", name)
+                if (row.has("original")) {
+                    val original = row.optJSONObject("original") ?: return null
+                    val layout = JSONObject()
+                    if (!readSymbolCategoryLayout(original, layout, 100)) return null
+                    cleaned.put("original", layout)
                 }
-                cleaned.put("name", name).put("values", values)
+            } else if (id in EDITABLE_SYMBOL_CATEGORIES && row.has("values")) {
+                if (!readSymbolCategoryLayout(row, cleaned, 200)) return null
+            } else if (id == "quote" && row.has("variants")) {
+                val variants = row.optJSONObject("variants") ?: return null
+                val lengths = if (row.has("variantRowLengths")) {
+                    row.optJSONObject("variantRowLengths") ?: return null
+                } else null
+                val layouts = JSONObject()
+                val rowLengths = JSONObject()
+                for (variant in listOf("zh", "en")) {
+                    val values = symbolCategoryValues(variants.optJSONArray(variant), 200) ?: return null
+                    layouts.put(variant, values)
+                    if (lengths != null) {
+                        val sizes = lengths.optJSONArray(variant) ?: return null
+                        if (!validSymbolRowLengths(sizes, values.length())) return null
+                        rowLengths.put(variant, sizes)
+                    }
+                }
+                cleaned.put("variants", layouts)
+                if (lengths != null) cleaned.put("variantRowLengths", rowLengths)
             }
             result.put(cleaned)
         }
         return result
+    }
+
+    private fun readSymbolCategoryLayout(source: JSONObject, layout: JSONObject, limit: Int): Boolean {
+        val values = symbolCategoryValues(source.optJSONArray("values"), limit) ?: return false
+        layout.put("values", values)
+        if (source.has("rowLengths")) {
+            val lengths = source.optJSONArray("rowLengths") ?: return false
+            if (!validSymbolRowLengths(lengths, values.length())) return false
+            layout.put("rowLengths", lengths)
+        }
+        return true
+    }
+
+    private fun validSymbolRowLengths(lengths: JSONArray, keyCount: Int): Boolean {
+        if (lengths.length() !in 1..keyCount) return false
+        var total = 0
+        for (index in 0 until lengths.length()) {
+            val length = lengths.opt(index) as? Int ?: return false
+            if (length !in 1..10) return false
+            total += length
+        }
+        return total == keyCount
+    }
+
+    private fun symbolCategoryValues(values: JSONArray?, limit: Int): JSONArray? {
+        if (values == null || values.length() !in 1..limit) return null
+        for (index in 0 until values.length()) {
+            val value = values.opt(index) as? String ?: return null
+            if (value.length !in 1..24 || value.any { it.isWhitespace() }) return null
+        }
+        return values
     }
 
     /** 未写过 pref 的存储必须视为启用（codex 评审 P1）：§15 之前版本的
@@ -6185,6 +6250,9 @@ class CustomKeysStore internal constructor(private val prefs: SharedPreferences)
         const val KEY_JSON = "json"
         const val KEY_ENABLED = "enabled"
         const val KEY_SYMBOL_CATEGORIES = "symbol_categories"
+        private val EDITABLE_SYMBOL_CATEGORIES = setOf(
+            "money", "math", "special", "boxdraw", "arrows", "num", "pinyin", "hira", "kata", "greek",
+        )
         val SYMBOL_CATEGORY_ID = Regex("[a-z]{2,20}|user-[a-z0-9]{1,24}")
     }
 }

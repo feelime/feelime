@@ -463,6 +463,7 @@ class AsrEngine(
         var previousRawPartial: String? = null
         var previousDisplayedPartial = ""
         var previousFinal = ""
+        val compactLetters = AsrSettings.compactSingleLetters(context)
         var chunks = 0
         var lastAudioLogMs = 0L
         val utterance = FloatSampleBuffer(MAX_UTTERANCE_SAMPLES)
@@ -471,7 +472,7 @@ class AsrEngine(
             // Keep the stored segment unprefixed: each partial/final callback
             // is derived from the recognizer's current raw segment, so a
             // correction cannot accumulate another separator.
-            listener.onFinal(AsrSegmentSpacing.forNext(previousFinal, text))
+            listener.onFinal(AsrSegmentSpacing.forNext(previousFinal, text, compactLetters))
             previousFinal = text
         }
         try {
@@ -510,7 +511,7 @@ class AsrEngine(
                         else checkNotNull(postProcessor).partial(rawPartial)
                     previousRawPartial = rawPartial
                 }
-                val displayed = AsrSegmentSpacing.forNext(previousFinal, currentPartial)
+                val displayed = AsrSegmentSpacing.forNext(previousFinal, currentPartial, compactLetters)
                 if (displayed != previousDisplayedPartial) {
                     transcriptLog(currentPartial.length) { "partial=[$currentPartial]" }
                     listener.onPartial(displayed)
@@ -691,12 +692,13 @@ class AsrEngine(
         var captureThread: Thread? = null
         val utterances = AsrFinalOnlyBuffer(SAMPLE_RATE)
         var previousFinal = ""
+        val compactLetters = AsrSettings.compactSingleLetters(context)
         fun emit(samples: FloatArray) {
             if (samples.isEmpty() || released.get() || cancelRequested.get()) return
             val text = activePostProcessor.final(checkNotNull(runFinalPass(samples, hotwords, required = true)),
                 punctuated = loadedEngine.intrinsicPunctuation, keepCase = loadedEngine.intrinsicPunctuation)
             if (text.isNotBlank() && !released.get() && !cancelRequested.get()) {
-                listener.onFinal(AsrSegmentSpacing.forNext(previousFinal, text))
+                listener.onFinal(AsrSegmentSpacing.forNext(previousFinal, text, compactLetters))
                 previousFinal = text
             }
         }

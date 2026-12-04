@@ -3500,10 +3500,8 @@ body[data-floating="on"] .t9-group.t9-cjk { font-size: 13px; }
 .panel-edit, button.panel-remove { flex: none; width: 28px; height: 28px; padding: 4px;
     border: 0; border-radius: 50%; background: transparent; color: var(--muted); }
 .panel-edit { display: flex; align-items: center; justify-content: center; }
-.panel-remove-compact { display: none; }
-body.panel-small-icons .panel-remove svg { display: none; }
-body.panel-small-icons .panel-remove-compact { display: inline; }
-body.panel-small-icons .panel-edit svg { width: 12px; height: 12px; }
+body.panel-small-icons .panel-edit svg,
+body.panel-small-icons .panel-remove svg { width: 10px; height: 10px; }
 .panel-edit:active, button.panel-remove:active { background: var(--pressed); }
 #panelUndoDelete { margin-left: auto; }
 #panelUndoDelete:not([hidden]) + #panelClear { margin-left: 0; }

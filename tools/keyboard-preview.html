@@ -523,6 +523,10 @@ function makeBridge() {
             log('pasteText', esc(text));
             hostCommit(text);
         },
+        editorAction(action) {
+            log('editorAction', action);
+            if (action === 'paste') hostCommit('meeting 3pm, room 402');
+        },
         commitText(text) {
             log('commitText', esc(text));
             hostCommit(text);
@@ -611,7 +615,7 @@ function pushHello() {
         ...previewPrefs,
         symbolCategories: new URLSearchParams(location.search).get('act') === 'symbol-categories'
             ? [
-                { id: 'user-letters', name: '字母', values: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('') },
+                { id: 'user-letters', name: '字母', values: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split(''), rowLengths: [6, 10, 10], default: true },
                 { id: 'user-scripts', name: '序号', values: ['¹', '²', '³', '₁', '₂', '₃'] },
                 { id: 'money', hidden: true },
             ] : [],
@@ -1055,6 +1059,8 @@ build();
                 const selector = act === 'clipedit' ? '.panel-edit' : act === 'clipundo' ? '.panel-remove' : null;
                 if (selector) win.document.querySelector(selector)?.click();
             }, 250);
+        } else if (act === 'toolbar-paste') {
+            win.Feelime.toolbarAdd('paste', 'right');
         } else if (act === 'cliphint') {
             const copy = { id: 'cliphint', text: '周五下午三点在 402 会议室碰面，记得带上键盘设计稿和讨论记录。开会前先整理一下待确认的问题。', time: Date.now() };
             win.Feelime.onClipboard({ items: [copy, ...panelClip], suggestion: copy });
