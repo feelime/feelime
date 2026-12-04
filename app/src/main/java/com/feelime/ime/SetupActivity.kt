@@ -80,6 +80,8 @@ class SetupActivity : AppCompatActivity() {
     /** Debug-only editor fixtures; visible only under
      * [EXTRA_SHOW_FIXTURES] (null on release builds). */
     private var debugFixtures: LinearLayout? = null
+    private val debugFixtureViews = mutableMapOf<String, android.view.View>()
+    private var debugFixtureReceiver: android.content.BroadcastReceiver? = null
 
     /** #fixtures-collapse：收起后的细条恢复入口（同 fixtures 仅 debug
      *  且 intent 带 extra 时可见）。自动化每次带 extra 重拉即复位展示，
@@ -513,6 +515,7 @@ class SetupActivity : AppCompatActivity() {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
             ))
             applyFixturesVisibility(intent)
+            registerDebugFixtureReceiver()
         }
         setContentView(rootLayout)
         updateSetupLaunchMarker(intent)
@@ -640,6 +643,10 @@ class SetupActivity : AppCompatActivity() {
         // Set this before releasing the bridge so a queued host callback sees
         // the destroyed state even if it runs between the two operations.
         destroyed = true
+        debugFixtureReceiver?.let {
+            runCatching { unregisterReceiver(it) }
+            debugFixtureReceiver = null
+        }
         imeInsetRunnable?.let { imeInsetHandler.removeCallbacks(it) }
         contentResolver.unregisterContentObserver(defaultImeObserver)
         UiLanguage.preferences(this)
@@ -1126,14 +1133,16 @@ class SetupActivity : AppCompatActivity() {
      */
     private fun addDebugEditorFixtures(parent: LinearLayout) {
         fun fixture(description: String, configure: EditText.() -> Unit) {
-            parent.addView(EditText(this).apply {
+            val view = EditText(this).apply {
                 contentDescription = description
                 setTextColor(Color.WHITE)
                 setHintTextColor(0xff77778f.toInt())
                 setBackgroundColor(0xff1e1e30.toInt())
                 setPadding(dp(14), dp(10), dp(14), dp(10))
                 configure()
-            }, matchWidth(top = 8))
+            }
+            debugFixtureViews[description] = view
+            parent.addView(view, matchWidth(top = 8))
         }
 
         // §6: the release 输入测试 lives in the HTML page; gates need a
@@ -1170,6 +1179,7 @@ class SetupActivity : AppCompatActivity() {
             contentDescription = SEARCH_RESULT_IDLE_DESCRIPTION
             importantForAccessibility = android.view.View.IMPORTANT_FOR_ACCESSIBILITY_YES
         }
+        debugFixtureViews[SEARCH_RESULT_IDLE_DESCRIPTION] = searchResult
         fixture(SEARCH_INPUT_DESCRIPTION) {
             hint = "debug: search editor action"
             setSingleLine(true)
@@ -1193,13 +1203,92 @@ class SetupActivity : AppCompatActivity() {
 
     /** debug-only device fixture: seeds a real system clipboard entry. */
     private fun addClipboardSeed(parent: LinearLayout) {
-        parent.addView(button(t(this, "写入测试剪贴板", "Write test clipboard")) {
+        val seedBtn = button(t(this, "写入测试剪贴板", "Write test clipboard")) {
             val seedId = android.os.SystemClock.elapsedRealtime()
             val text = "feelime-clip-$seedId"
             val manager = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
             manager.setPrimaryClip(android.content.ClipData.newPlainText("feelime", text))
             android.util.Log.d(TAG, "clipboardSeedId=$seedId")
-        }.apply { contentDescription = CLIPBOARD_SEED_DESCRIPTION }, matchWidth(top = 8))
+        }.apply { contentDescription = CLIPBOARD_SEED_DESCRIPTION }
+        debugFixtureViews[CLIPBOARD_SEED_DESCRIPTION] = seedBtn
+        parent.addView(seedBtn, matchWidth(top = 8))
+    }
+
+    /** Debug-only fast oracle for AVD gates: reads/clears/focuses the real native
+     *  EditText fixtures directly on the UI thread instead of invoking full-screen
+     *  uiautomator dumps (~50ms vs ~2500ms). Never registered in release builds. */
+    private fun registerDebugFixtureReceiver() {
+        if (!BuildConfig.DEBUG || debugFixtureReceiver != null) return
+        val action = "$packageName.DEBUG_FIXTURE"
+        val receiver = object : android.content.BroadcastReceiver() {
+            override fun onReceive(context: android.content.Context?, intent: Intent?) {
+                if (destroyed || intent == null) return
+                val op = intent.getStringExtra("op") ?: "read"
+                val desc = intent.getStringExtra("desc") ?: TEST_INPUT_DESCRIPTION
+                val resp = org.json.JSONObject()
+                if (op == "focus" || op == "expand") {
+                    fixturesCollapsed = false
+                    debugFixtures?.visibility = android.view.View.VISIBLE
+                    debugFixturesSliver?.visibility = android.view.View.GONE
+                }
+                val view = debugFixtureViews[desc]
+                if (view == null) {
+                    resp.put("ok", false).put("error", "unknown_desc")
+                } else {
+                    if (op == "clear" && view is EditText) {
+                        view.setText("")
+                        val imm = getSystemService(INPUT_METHOD_SERVICE)
+                            as? android.view.inputmethod.InputMethodManager
+                        imm?.restartInput(view)
+                    } else if (op == "set_text" && view is EditText) {
+                        val txt = intent.getStringExtra("text") ?: ""
+                        view.setText(txt)
+                        view.setSelection(txt.length)
+                        val imm = getSystemService(INPUT_METHOD_SERVICE)
+                            as? android.view.inputmethod.InputMethodManager
+                        imm?.restartInput(view)
+                    } else if (op == "focus") {
+                        view.requestFocus()
+                        val imm = getSystemService(INPUT_METHOD_SERVICE)
+                            as? android.view.inputmethod.InputMethodManager
+                        imm?.showSoftInput(view, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT)
+                    } else if (op == "seed_clipboard") {
+                        val custom = intent.getStringExtra("text")
+                        val text = if (!custom.isNullOrEmpty()) custom
+                            else "feelime-clip-${android.os.SystemClock.elapsedRealtime()}"
+                        val mgr = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                        mgr.setPrimaryClip(android.content.ClipData.newPlainText("feelime", text))
+                        resp.put("seeded", text)
+                    }
+                    val loc = IntArray(2)
+                    view.getLocationOnScreen(loc)
+                    val bounds = org.json.JSONArray()
+                        .put(loc[0]).put(loc[1])
+                        .put(loc[0] + view.width).put(loc[1] + view.height)
+                    resp.put("ok", true)
+                        .put("bounds", bounds)
+                        .put("visible", view.isShown && view.width > 0 && view.height > 0)
+                        .put("focused", view.hasFocus())
+                        .put("desc", view.contentDescription?.toString() ?: "")
+                    if (view is EditText) {
+                        resp.put("text", view.text?.toString() ?: "")
+                    }
+                }
+                val b64 = android.util.Base64.encodeToString(
+                    resp.toString().toByteArray(Charsets.UTF_8),
+                    android.util.Base64.NO_WRAP,
+                )
+                resultCode = android.app.Activity.RESULT_OK
+                resultData = b64
+            }
+        }
+        androidx.core.content.ContextCompat.registerReceiver(
+            this,
+            receiver,
+            android.content.IntentFilter(action),
+            androidx.core.content.ContextCompat.RECEIVER_EXPORTED,
+        )
+        debugFixtureReceiver = receiver
     }
 
     private fun button(label: String, action: () -> Unit) = android.widget.Button(this).apply {

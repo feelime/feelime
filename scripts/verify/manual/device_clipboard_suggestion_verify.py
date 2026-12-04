@@ -5,6 +5,7 @@ Run on a resettable debug emulator; this writes generated system clipboard data.
 """
 import sys,os,time,json,html,re
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
+import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))))
 import device_verify as d
 from device_panel_verify import setup_tap_desc
 E=d.devtools_eval

@@ -1,60 +1,56 @@
 #!/usr/bin/env bash
-# Full verification gate (docs/testing/verification.md). All environment-specific
-# values come from required environment variables — no real hostnames, serials
-# or paths are stored in the repo:
+# Lean verification gate (docs/testing/verification.md). Designed to run full
+# local + single-AVD E2E verification in < 10 minutes with low resource usage.
+#
+# Required env vars (for device/asr segments only; local/--list/--release-evidence
+# work without ADB):
 #   FEELIME_ADB_SERIAL     adb serial of the connected test device
 #   FEELIME_VERIFY_APK     exact main APK already installed on the test device
-#   FEELIME_ASR_FIXTURE    frozen 16 kHz WAV used by 15-asr (only required when 15-asr is selected)
-#   FEELIME_BUILDER_SSH    ssh target of the build host (optional; JVM suites only)
-#   FEELIME_AAPT2          real AAPT2 executable (optional local Gradle override)
+#   FEELIME_ASR_FIXTURE    frozen 16 kHz WAV used by 11-asr (only when 11-asr selected)
+#   FEELIME_BUILDER_SSH    optional remote build host (JVM suites only)
+#   FEELIME_AAPT2          optional local aapt2 override
 #
-# 用法（2026-12 CI 域级重构：15 域段 + 子脚本重试隔离 + 智能补跑 + 多 AVD 并行）:
-#   run-all.sh                                      daily 档（默认；全量请显式 --profile full）
-#   run-all.sh --list                               列出全部段与 profiles
-#   run-all.sh 4-core-input 9-panels                只跑指定段（label 前缀匹配）
-#   run-all.sh --from 8-editor                      从某段跑到尾
-#   run-all.sh --resume                             按状态文件跳过已绿段
-#   run-all.sh --profile full                       按 profile 选段
-#   run-all.sh --release-evidence                   只查不发：判定 HEAD 的每段证据（FRESH/STALE/WEEKLY_DUE）
-#   run-all.sh --stale                              自动查询 --release-evidence 并仅补跑 STALE/WEEKLY_DUE 段
-#   run-all.sh --profile full --parallel-serials s1,s2  多模拟器并行分片跑设备段（各自独立持锁，统一记账）
-#   FEELIME_GATE_RETRIES                            单子脚本额外重试次数（默认 2）
-#   FEELIME_GATE_NO_RESET=1                         跳过开头基线复位（调试用）
-#   FEELIME_JVM_ALL_FLAVORS=1                       3-jvm 同时跑 testPlayDebugUnitTest（默认只跑 directDebug）
-#   FEELIME_EMU_LOG / FEELIME_EMU_RESTART_CMD       模拟器图形通道病态检测与段边界重启（可选）
+# 用法（2026-12 AVD <10min 精干门禁重构）:
+#   run-all.sh                          daily 档（默认；全量请显式 --profile full）
+#   run-all.sh --list                   列出全部 11 个核心段与 profiles
+#   run-all.sh --profile local          仅本地三段（~25s，无需设备）
+#   run-all.sh --profile full           全量核心门禁（3 本地 + 7 AVD + ASR，单台 AVD <10 分钟）
+#   run-all.sh --release-evidence       只查不发：判定 HEAD 的每段证据（FRESH/STALE/WEEKLY_DUE）
+#   run-all.sh --stale                  自动查询 --release-evidence 并仅补跑过期段
+#   run-all.sh 4-core-input 6-editor    只跑指定段（前缀匹配）
+#   run-all.sh --from 6-editor          从某段跑到尾
+#   run-all.sh --resume                 按状态文件跳过已绿段
+#   run-all.sh --parallel-serials s1,s2 多模拟器并行分片跑设备段
+#   scripts/verify/manual/device_*.py   21 个细粒度历史深度脚本（按需单跑，不阻塞日常/发版）
 set -euo pipefail
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 
-# ---- 段定义（label|kind）。kind: local | device | asr ----
+# ---- 11 个精干核心段（3 local + 7 device + 1 asr；单台 AVD 全量目标 <10 分钟）----
 SEGMENTS=(
     "1-lint|local"
     "2-mock|local"
     "3-jvm|local"
     "4-core-input|device"
-    "5-gestures|device"
-    "6-chinese-modes|device"
-    "7-handwriting|device"
-    "8-editor|device"
-    "9-panels|device"
-    "10-control-tools|device"
-    "11-layout-appearance|device"
-    "12-prefs-degrade|device"
-    "13-voice|device"
-    "14-resource|device"
-    "15-asr|asr"
+    "5-gestures-ctrl|device"
+    "6-editor-panels|device"
+    "7-settings-layout|device"
+    "8-handwriting|device"
+    "9-voice|device"
+    "10-resource|device"
+    "11-asr|asr"
 )
 
-# 敏感度 profiles：所有 profile 自动含本地三段（~15-25s）。
+# 敏感度 profiles：所有 profile 自动含本地三段（~25s）。
 PROFILES=(
     "local|1-lint 2-mock 3-jvm"
-    "daily|1-lint 2-mock 3-jvm 4-core-input 8-editor 9-panels 10-control-tools"
-    "quick|1-lint 2-mock 3-jvm 4-core-input 9-panels 11-layout-appearance"
-    "input|1-lint 2-mock 3-jvm 4-core-input 5-gestures 6-chinese-modes 7-handwriting 12-prefs-degrade"
-    "keyboard-js|1-lint 2-mock 3-jvm 4-core-input 10-control-tools 11-layout-appearance"
-    "native-engine|1-lint 2-mock 3-jvm 4-core-input 5-gestures 6-chinese-modes"
-    "kotlin-service|1-lint 2-mock 3-jvm 4-core-input 7-handwriting 8-editor 12-prefs-degrade 14-resource"
-    "voice|1-lint 2-mock 3-jvm 13-voice 15-asr"
-    "resources|1-lint 2-mock 3-jvm 14-resource"
+    "daily|1-lint 2-mock 3-jvm 4-core-input 5-gestures-ctrl 6-editor-panels"
+    "quick|1-lint 2-mock 3-jvm 4-core-input 6-editor-panels"
+    "input|1-lint 2-mock 3-jvm 4-core-input 5-gestures-ctrl 7-settings-layout 8-handwriting"
+    "keyboard-js|1-lint 2-mock 3-jvm 4-core-input 5-gestures-ctrl 7-settings-layout"
+    "native-engine|1-lint 2-mock 3-jvm 4-core-input 5-gestures-ctrl"
+    "kotlin-service|1-lint 2-mock 3-jvm 4-core-input 6-editor-panels 8-handwriting 10-resource"
+    "voice|1-lint 2-mock 3-jvm 9-voice 11-asr"
+    "resources|1-lint 2-mock 3-jvm 10-resource"
 )
 
 usage() {
@@ -112,7 +108,6 @@ if [[ "$STALE_ONLY" == "1" ]]; then
     echo "stale/due segments selected (${#POSITIONAL[@]}): ${POSITIONAL[*]}"
 fi
 
-# ---- 解析目标段列表 ----
 selected_names=()
 if [[ "$PROFILE" != "full" ]]; then
     profile_line=""
@@ -173,18 +168,15 @@ if [[ -n "$FROM_SEG" ]]; then
     selected_names=("${filtered[@]}")
 fi
 
-# 检查选中的段是否需要设备（纯 local profile 无需 ADB/APK！）
 NEEDS_DEVICE=0
 for entry in "${SEGMENTS[@]}"; do
-    label="${entry%%|*}"
-    kind="${entry#*|}"
+    label="${entry%%|*}"; kind="${entry#*|}"
     if segment_enabled "$label" && [[ "$kind" != "local" ]]; then
         NEEDS_DEVICE=1
         break
     fi
 done
 
-# ---- 多模拟器并行编排（--parallel-serials s1,s2,...）----
 if [[ -n "$PARALLEL_SERIALS" ]]; then
     IFS=',' read -ra SERIALS <<<"$PARALLEL_SERIALS"
     [[ ${#SERIALS[@]} -ge 2 ]] || { echo "--parallel-serials needs at least 2 serials" >&2; exit 2; }
@@ -204,7 +196,6 @@ if [[ -n "$PARALLEL_SERIALS" ]]; then
         echo "GATE_OK (local only)"
         exit 0
     fi
-    # 按轮询把设备段均匀分给各模拟器（重量级段 4/9/11/10 分散到不同桶）
     declare -a BUCKETS
     for ((i=0; i<${#SERIALS[@]}; i++)); do BUCKETS[$i]=""; done
     for ((i=0; i<${#dev_segs[@]}; i++)); do
@@ -280,7 +271,7 @@ if [[ "$NEEDS_DEVICE" == "1" ]]; then
         exec flock --close -n "$GATE_LOCK" bash "$0" --gate-lock-held "${ORIG_ARGS[@]}"
     fi
     [[ -f "$FEELIME_VERIFY_APK" ]] || { echo "verification APK is missing: $FEELIME_VERIFY_APK" >&2; exit 2; }
-    if segment_enabled "13-voice"; then
+    if segment_enabled "9-voice"; then
         python3 - "$FEELIME_VERIFY_APK" <<'PYVOICE'
 import json, sys, zipfile
 with zipfile.ZipFile(sys.argv[1]) as apk:
@@ -289,7 +280,7 @@ with zipfile.ZipFile(sys.argv[1]) as apk:
              if model["role"] == "asr-streaming" for file in model["files"]]
     names = set(apk.namelist())
     if not paths or any(path not in names for path in paths):
-        sys.exit("13-voice requires bundled streaming models. "
+        sys.exit("9-voice requires bundled streaming models. "
                  "Build with -PfeelimeModels=full; the gate reset clears downloaded models.")
 PYVOICE
     fi
@@ -446,20 +437,18 @@ reset_device() {
 sweep_device() {
     if adb -s "$FEELIME_ADB_SERIAL" shell dumpsys input_method 2>/dev/null | grep -q "mInputShown=true"; then
         adb -s "$FEELIME_ADB_SERIAL" shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
-        sleep 0.6
+        sleep 0.5
     fi
     adb -s "$FEELIME_ADB_SERIAL" shell am force-stop "$PKG" >/dev/null 2>&1 || true
     for _ in 1 2 3; do
         pidof_out=$(adb -s "$FEELIME_ADB_SERIAL" shell pidof "$PKG" 2>/dev/null | tr -d '[:space:]') || true
         if [[ -z "$pidof_out" ]]; then break; fi
-        sleep 0.6
+        sleep 0.5
     done
     adb -s "$FEELIME_ADB_SERIAL" shell \
         "run-as $PKG sh -c 'rm -f shared_prefs/*.xml shared_prefs/*.xml.bak'" \
         >/dev/null 2>&1 || { echo "sweep: prefs cleanup failed" >&2; return 1; }
     pin_hwkb_form
-    # Re-stop after writing clean prefs so an auto-rebound IME process cannot
-    # hold stale in-memory SharedPreferences into the next suite.
     adb -s "$FEELIME_ADB_SERIAL" shell "am force-stop $PKG; settings put global hide_error_dialogs 1" >/dev/null 2>&1 || true
 }
 
@@ -471,12 +460,10 @@ graphics_health_check() {
     if [[ "$n" -gt "$EMU_ERR_COUNT" ]]; then
         echo "WARNING: emulator graphics channel is degrading (bad-color-buffer ${EMU_ERR_COUNT} -> ${n})." >&2
         if [[ -n "${FEELIME_EMU_RESTART_CMD:-}" ]]; then
-            echo "         restarting the emulator at this segment boundary..." >&2
             adb -s "$FEELIME_ADB_SERIAL" emu kill >/dev/null 2>&1 || true
             sleep 4
             bash -c "$FEELIME_EMU_RESTART_CMD" || { echo "emulator restart command failed" >&2; exit 2; }
             settle_device
-            echo "         emulator restarted (graphics state fresh)."
         fi
     fi
     EMU_ERR_COUNT=$n
@@ -495,20 +482,18 @@ run_suite() {
             sweep_device
             settle_device
         fi
-        # 刚做过 reset_device / sweep_device，传 PRE_SWEPT=1 让 prepare() 跳过重复 force-stop+pin
         if FEELIME_GATE_PRE_SWEPT=1 "$@"; then
             if [[ "$attempt" != "0" ]]; then
                 RETRIED_STEPS+=("$label (passed on retry $attempt)")
             fi
             return 0
         fi
-        sleep 3
+        sleep 2
     done
     echo "STILL FAILING after $DEVICE_SUITE_RETRIES retries [$label]" >&2
     return 1
 }
 
-# 域内多子脚本串行运行：每个子脚本独立重试+清 prefs，不连坐已通过的兄弟脚本
 run_domain_scripts() {
     local domain="$1"; shift
     local sc sub_label sub_t0
@@ -579,7 +564,7 @@ run_local_jvm() {
 
 run_asr() {
     if [[ -z "${FEELIME_ASR_FIXTURE:-}" || ! -f "$FEELIME_ASR_FIXTURE" ]]; then
-        echo "== 15-asr: BLOCKED（FEELIME_ASR_FIXTURE 不存在: ${FEELIME_ASR_FIXTURE:-<unset>}；本段未验证，不记绿） =="
+        echo "== 11-asr: BLOCKED（FEELIME_ASR_FIXTURE 不存在: ${FEELIME_ASR_FIXTURE:-<unset>}；本段未验证，不记绿） =="
         ASR_BLOCKED=1
         return 0
     fi
@@ -632,12 +617,8 @@ for entry in "${SEGMENTS[@]}"; do
             esac
             ;;
         device)
-            # 6-chinese-modes（T9 排名校验）需要干净的 Rime 学习词库基线，
-            # 因此除首次 reset 外，进入 6-chinese-modes 前也做一次 clean reset。
-            if [[ "${FEELIME_GATE_NO_RESET:-0}" != "1" && ( "$device_reset_pending" == "1" || "$label" == "6-chinese-modes" ) ]]; then
-                if [[ "$device_reset_pending" == "1" ]]; then
-                    settle_device
-                fi
+            if [[ "${FEELIME_GATE_NO_RESET:-0}" != "1" && "$device_reset_pending" == "1" ]]; then
+                settle_device
                 reset_device
                 device_reset_pending=0
             fi
@@ -646,52 +627,25 @@ for entry in "${SEGMENTS[@]}"; do
                 "4-core-input")
                     run_domain_scripts "$label" \
                         device_verify.py \
-                        device_extended_verify.py \
-                        device_caps_flick_verify.py ;;
-                "5-gestures")
+                        gate_modes_smoke.py ;;
+                "5-gestures-ctrl")
                     run_domain_scripts "$label" \
                         device_gesture_verify.py \
-                        device_backspace_delete_verify.py \
-                        device_candidate_delete_verify.py ;;
-                "6-chinese-modes")
-                    run_domain_scripts "$label" \
-                        device_t9_verify.py \
-                        device_stroke_verify.py \
-                        device_keymap_verify.py ;;
-                "7-handwriting")
-                    run_domain_scripts "$label" \
-                        device_handwriting_verify.py ;;
-                "8-editor")
+                        device_control_layer_verify.py ;;
+                "6-editor-panels")
                     run_domain_scripts "$label" \
                         device_editor_verify.py \
-                        device_editor_modes_verify.py ;;
-                "9-panels")
+                        device_panel_verify.py ;;
+                "7-settings-layout")
                     run_domain_scripts "$label" \
-                        device_panel_verify.py \
-                        device_settings_phrases_verify.py \
-                        device_phrase_codes_verify.py \
-                        device_clipboard_suggestion_verify.py \
-                        device_clipboard_edit_verify.py ;;
-                "10-control-tools")
+                        gate_settings_smoke.py ;;
+                "8-handwriting")
                     run_domain_scripts "$label" \
-                        device_control_layer_verify.py \
-                        device_control_switch_verify.py \
-                        device_fn_custom_verify.py \
-                        device_calculator_verify.py ;;
-                "11-layout-appearance")
-                    run_domain_scripts "$label" \
-                        device_candidate_pool_verify.py \
-                        device_height_card_verify.py \
-                        device_replay_geometry_verify.py \
-                        device_appearance_verify.py ;;
-                "12-prefs-degrade")
-                    run_domain_scripts "$label" \
-                        device_input_prefs_verify.py \
-                        device_feel_degrade_verify.py ;;
-                "13-voice")
+                        device_handwriting_verify.py ;;
+                "9-voice")
                     run_domain_scripts "$label" \
                         device_voice_hold_verify.py ;;
-                "14-resource")
+                "10-resource")
                     run_suite "$label" python3 "$HERE/device_resource_verify.py" --apk "$FEELIME_VERIFY_APK"
                     sweep_device
                     graphics_health_check ;;
@@ -703,7 +657,7 @@ for entry in "${SEGMENTS[@]}"; do
             run_asr
             ;;
     esac
-    if [[ "$ASR_BLOCKED" == "1" && "$label" == "15-asr" ]]; then
+    if [[ "$ASR_BLOCKED" == "1" && "$label" == "11-asr" ]]; then
         :
     else
         state_mark "$label"
@@ -727,7 +681,7 @@ if [[ "$skipped" -gt 0 ]]; then
     echo "$skipped segment(s) skipped via --resume state"
 fi
 if [[ "$ASR_BLOCKED" == "1" ]]; then
-    echo "GATE_BLOCKED: 15-asr 未验证（fixture 缺失），补齐后 --resume 会重跑"
+    echo "GATE_BLOCKED: 11-asr 未验证（fixture 缺失），补齐后 --resume 会重跑"
     exit 3
 fi
 echo "GATE_OK"

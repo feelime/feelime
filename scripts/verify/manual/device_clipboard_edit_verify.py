@@ -7,6 +7,7 @@ import html
 import json
 import os
 import time
+import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))))
 import device_verify as d
 from device_clipboard_suggestion_verify import capture, check, wait
 

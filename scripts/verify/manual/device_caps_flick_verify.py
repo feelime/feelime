@@ -11,6 +11,7 @@ import os
 import sys
 import time
 
+import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))))
 import device_verify as d
 from fv_common import MODE_TITLES
 from PIL import Image

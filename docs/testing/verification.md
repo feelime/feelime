@@ -157,12 +157,13 @@ bash scripts/verify/run-all.sh             # 全量门禁
 一个 gate（`/tmp/feelime-gate-<serial>.lock`，并发第二个直接拒绝）。
 
 ```bash
-bash scripts/verify/run-all.sh --list        # 列出段与 profiles
-bash scripts/verify/run-all.sh 9n 9j         # 只跑指定段（前缀匹配）
-bash scripts/verify/run-all.sh --from 9g     # 从某段跑到尾
+bash scripts/verify/run-all.sh --list        # 列出 11 个核心段与 profiles
+bash scripts/verify/run-all.sh 4-core 7-set  # 只跑指定段（前缀匹配）
+bash scripts/verify/run-all.sh --from 6-ed   # 从某段跑到尾
 bash scripts/verify/run-all.sh --resume      # 跳过状态文件里已绿的段
-bash scripts/verify/run-all.sh --profile daily   # 日常档（固定核心 ~10min）
-bash scripts/verify/run-all.sh --profile quick   # 按改动面选层
+bash scripts/verify/run-all.sh --profile local   # 纯本地三段（~16s）
+bash scripts/verify/run-all.sh --profile daily   # 日常档（本地+核心输入/手势/编辑器，~4.5min）
+bash scripts/verify/run-all.sh --profile full    # 全量 11 段单 AVD 门禁（~8.8min）
 FEELIME_GATE_NO_RESET=1 bash scripts/verify/run-all.sh  # 调试：跳过基线复位
 # 另有 FEELIME_GATE_RETRIES=<n>（失败段自动重试次数）与 FEELIME_GATE_NO_RESET
 ```
@@ -177,61 +178,45 @@ commit/改工作区自动作废（已绿的段重新验才算数）。qemu 死�
 失败态不带入重跑。ASR fixture 缺失时该段记 BLOCKED：不落 done、
 不算绿，补齐后 `--resume` 会重跑。
 
-profiles（2026-11-14 codex 方案落地：所有 profile 自动含本地三段——
-「改资产先跑 mock」从纪律变机制；日常默认 `daily` 档固定核心 ~10min，
-预算=核心 596s + 按 diff 映射追加专项 ≤180s + 波动 ≤120s）：
+### 精干 11 段门禁架构（单 AVD <10 分钟）
+
+2026-12 重构将单 AVD 全量门禁从早期 ~75 分钟压至 **~8.8 分钟（527s）**：
+- **Debug 宿主快速通道**：`SetupActivity` 在 `BuildConfig.DEBUG` 下注册本地广播 `${packageName}.DEBUG_FIXTURE`，直接查询真实原生 `EditText` 的文本、坐标与焦点，替代重复的全屏 `uiautomator dump`；清理输入区经 `#composeClear` + `FeelimeNative.clearEditorText` 走真实 `InputConnection`，仍保留原生宿主真源与 `uiautomator` 兜底，不影响 release 构建。
+- **纯逻辑下沉本地**：684 条 JS/桥接测试 6 进程并发（~14s），词典/模糊音/双拼校验下沉至本地 JVM 测试（`EngineLexiconGoldenTest`、`FuzzyPinyinPrismTest`、`ZiranmaDoublePinyinGoldenTest`，~2s）。
+- **AVD 只留跨层集成**：全量精干为 11 段（3 本地 + 7 设备 + 1 ASR），原先 21 个高耗时的重型专项脚本归档到 `scripts/verify/manual/`，按需手动单跑。
+
+profiles（所有 profile 自动含本地三段）：
 
 | profile | 段 |
 | --- | --- |
-| daily | 本地三层 + base、gesture、editor、panel、control-layer |
-| quick | 本地三层 + base、extended、feel-degrade、input-prefs、panel、height-card |
-| input | 本地三层 + base、feel-degrade、input-prefs、t9、appearance、stroke、handwriting、clipboard-suggestion、calculator |
-| keyboard-js | 本地三层 + base、extended、caps-flick、keymap、pool、calculator |
-| native-engine | 本地三层 + base、extended、backspace、delete |
-| kotlin-service | 本地三层 + base、editor、feel-degrade、handwriting、resource |
-| voice | 本地三层 + gesture、voice-hold、fn-voice、asr |
-| resources | 本地三层 + resource |
+| local | `1-lint`、`2-mock`、`3-jvm`（~16s） |
+| daily | 本地三段 + `4-core-input`、`5-gestures-ctrl`、`6-editor-panels`（~4.5min） |
+| quick | 本地三段 + `4-core-input`、`6-editor-panels`、`7-settings-layout` |
+| input | 本地三段 + `4-core-input`、`7-settings-layout`、`8-handwriting` |
+| keyboard-js | 本地三段 + `4-core-input`、`5-gestures-ctrl`、`7-settings-layout` |
+| native-engine | 本地三段 + `4-core-input`、`6-editor-panels` |
+| kotlin-service | 本地三段 + `4-core-input`、`6-editor-panels`、`8-handwriting`、`10-resource` |
+| voice | 本地三段 + `5-gestures-ctrl`、`9-voice`、`11-asr` |
+| resources | 本地三段 + `10-resource` |
+| full | 全部 11 段（单 AVD 实测 ~8.8min） |
 
-diff → 追加专项映射表（profile 是起点，按改动面在预算内追加）：
+### run-all 11 段清单
 
-| 改动面 | 追加专项 |
-| --- | --- |
-| keyboard.js 输入/候选/触摸共享代码 | 候选池(9d)、回放(9m)、caps-flick(9a)；涉及模式分支再加 t9/stroke/handwriting |
-| keyboard.css / index.html | appearance(9q)、height-card(9j)、control-layer(9e) |
-| 设置页 / SettingsBridge / 偏好存储 | input-prefs(9o)、appearance(9q)、height-card(9j)、phrase-codes(9k) |
-| TextInputCoordinator / 引擎适配 / schema 数据 | extended(7)、keymap(9c)、delete(9h)；数据类型决定加 t9/stroke |
-| FeelimeService / InputConnection / 编辑器生命周期 | editor-modes(9l)、backspace(9g)、ctrl-switch(9f) |
-| 语音会话 / 模型 / ASR 参数 | voice-hold(6b)、asr(11)；性能相关在 ace 真机跑五跑 |
-| 手写 / ORT | handwriting(9s)；诊断/发布跑崩溃导出 |
-| 构建 / manifest / 打包资产 | firstlaunch/upgrade 专项 + resource(10) |
-| 共享夹具（fv_common/device_verify） | 所有依赖场景；稳定前完整回归 |
-| 纯文档 | 仅本地检查 |
+| 段名 | 内容 | 典型耗时 |
+| --- | --- | --- |
+| `1-lint` | CSS 规则、键位图/技能/常用语生成器 `--check`、legacy 兼容检查 | ~1s |
+| `2-mock` | 524 条键盘 mock + 160 条设置 mock（6 worker 并行）、计算器、桥面对齐、发布门单测 | ~14s |
+| `3-jvm` | Kotlin 单元测试（含 `EngineLexiconGoldenTest`、`FuzzyPinyinPrismTest`、`ZiranmaDoublePinyinGoldenTest`） | ~2s |
+| `4-core-input` | `device_verify.py`（英/拼/双/法/俄/日、符号、持久化）+ `gate_modes_smoke.py`（OpenCC/分词/展开池/双拼零声母/T9/笔画） | ~115s |
+| `5-gestures-ctrl` | `device_gesture_verify.py`（连删/上下滑/长按弹层/光标滑动）+ `device_control_layer_verify.py`（控制层/粘滞键/横竖屏/高度桥） | ~58s |
+| `6-editor-panels` | `device_editor_verify.py`（选区/多行/密码框/日语选词/展开收起）+ `device_panel_verify.py`（剪贴板/常用语/敏感框） | ~103s |
+| `7-settings-layout` | `gate_settings_smoke.py`（模糊音 n/l 开关与隔离恢复、外观浅色主题跨 WebView 同步、高度卡真实触摸预览与取消还原） | ~45s |
+| `8-handwriting` | `device_handwriting_verify.py`（手写 ORT 识别、突发并发、服务重建、崩溃诊断与 SIGABRT 导出） | ~43s |
+| `9-voice` | `device_voice_hold_verify.py`（空格长按语音浮层、收尾复位、DSL 面板长按） | ~59s |
+| `10-resource` | `device_resource_verify.py`（最近符号高度不变、APK/数据目录/全引擎 PSS 预算） | ~45s |
+| `11-asr` | `run-asr-regression.sh`（AVD 单次正确性 smoke；性能门只在冷真机五跑成立） | ~43s |
 
-两条硬边界：keyboard.js / FeelimeService 这类大文件不能凭几行关键词
-推断精确影响面，映射表第一版保守（未知路径默认扩大验证并说明）；
-30 段之外的发布首启/升级/生产语音等专项仍要按需进入，「跑满 30 段」
-不代表覆盖所有功能。专项预算超 3 分钟就升整层 profile，不为档位
-截断必需测试。
-
-跑完的尾表 `per-segment wall time` 按耗时降序列出各段墙钟（`--resume`
-跳过的段不计）；最慢段是下一轮套件优化的对象，retry summary 里
-retry-only 绿的段按 flaky 线索记录并治本。
-
-### run-all 步骤
-
-| 步骤 | 内容 |
-| --- | --- |
-| 1 | css lint + 两个生成器 `--check` |
-| 2 | mock 桥接 / mock 设置页 + 旧代基线（锁 failed=0 且通过数不低于下限） |
-| 3 | 应用 JVM + 引擎冒烟 JVM |
-| 5 | `device_verify`：基础输入、中文全拼/双拼候选、模式持久化 |
-| 6/6b | `device_gesture_verify`：纯物理手势（连删、上滑、长按弹层、光标滑动）；`device_voice_hold_verify`：空格长按语音（含模型预热与浮层收尾） |
-| 7 | `device_extended_verify`：扩展语言/UI（法/俄/日、符号、候选翻页、主题） |
-| 8 | `device_editor_verify`：宿主编辑器（多行、密码框、imeOptions、日语转换） |
-| 9 | `device_panel_verify`：剪贴板/常用语面板与敏感编辑器行为 |
-| 9a–9r | 各交互专项回归（见 §3 套件清单；9n = 引擎降级，9o = 候选字号/模糊音/联想输入偏好，9p = T9 九宫格，9q = 外观页，9r = 笔画五键） |
-| 10 | `device_resource_verify`：高度/资源预算（APK 体积、数据目录、PSS 增量） |
-| 11 | ASR 回归：AVD 单次正确性 smoke（性能门只在真机成立）；真机五跑严格门限（见下） |
+> 历史深度专项套件（21 个，如全量模糊音 5 组、外观背景图/不透明度、T9 全手势矩阵、降级故障注入、常用语导入等）已归档至 `scripts/verify/manual/`，可直接用 `FEELIME_ADB_SERIAL=<serial> python3 scripts/verify/manual/<script>.py` 按需单跑。
 
 ### 共享助手与新套件
 

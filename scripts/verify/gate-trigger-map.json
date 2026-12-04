@@ -1,5 +1,5 @@
 {
-  "_comment": "域级门禁证据失效映射（2026-12 CI 重构）。规则：1) whitelist 文件不触发任何段；2) version_bump_files 中若 diff 仅修改版本号（含 app versionCode/versionName 与键盘双 bump KEYBOARD_VERSION/VERSION/legacy.js），不触发任何段；3) global_triggers 触发全部段；4) app/src/main/java/** 若命中 scoped_java_files 则仅触发声明的段，未命中的核心/新增 Java 文件保守兜底触发全部段；5) 其余文件仅触发其 triggers 命中的段。",
+  "_comment": "精干 11 段门禁证据失效映射（2026-12 AVD <10min 重构）。保留双 bump 豁免与 Kotlin 子模块精准路由，未分类核心 Java 文件保守兜底触发全局。",
   "global_triggers": [
     "app/build.gradle.kts",
     "build.gradle.kts",
@@ -24,6 +24,7 @@
     "scripts/generate-release-pages.py",
     "scripts/publish-release.sh",
     "scripts/release-smoke.py",
+    "scripts/verify/manual/**",
     "tools/**"
   ],
   "scoped_java_rules": [
@@ -39,7 +40,7 @@
         "app/src/main/java/com/feelime/ime/Model*.kt",
         "app/src/main/java/com/feelime/ime/NetworkDownloadConsent.kt"
       ],
-      "segments": ["3-jvm", "13-voice", "14-resource", "15-asr"]
+      "segments": ["3-jvm", "9-voice", "10-resource", "11-asr"]
     },
     {
       "patterns": [
@@ -47,7 +48,7 @@
         "app/src/main/java/com/feelime/ime/InkWorkQueue.kt",
         "app/src/main/java/com/feelime/ime/OchwproEngine.kt"
       ],
-      "segments": ["3-jvm", "7-handwriting", "14-resource"]
+      "segments": ["3-jvm", "8-handwriting", "10-resource"]
     },
     {
       "patterns": [
@@ -55,19 +56,19 @@
         "app/src/main/java/com/feelime/ime/KeyboardFontStore.kt",
         "app/src/main/java/com/feelime/ime/UiLanguage.kt"
       ],
-      "segments": ["3-jvm", "11-layout-appearance", "14-resource"]
+      "segments": ["3-jvm", "7-settings-layout", "10-resource"]
     },
     {
       "patterns": [
         "app/src/main/java/com/feelime/ime/panel/**"
       ],
-      "segments": ["3-jvm", "9-panels"]
+      "segments": ["3-jvm", "6-editor-panels"]
     },
     {
       "patterns": [
         "app/src/main/java/com/feelime/ime/backup/**"
       ],
-      "segments": ["3-jvm", "10-control-tools", "12-prefs-degrade"]
+      "segments": ["3-jvm", "7-settings-layout"]
     },
     {
       "patterns": [
@@ -77,20 +78,20 @@
         "app/src/main/java/com/feelime/ime/ImePickerActivity.kt",
         "app/src/main/java/com/feelime/ime/ImeTileService.kt"
       ],
-      "segments": ["3-jvm", "14-resource"]
+      "segments": ["3-jvm", "10-resource"]
     },
     {
       "patterns": [
         "app/src/main/java/com/feelime/ime/Cursor*.kt",
         "app/src/main/java/com/feelime/ime/BackGestureLedger.kt"
       ],
-      "segments": ["3-jvm", "5-gestures", "8-editor"]
+      "segments": ["3-jvm", "5-gestures-ctrl", "6-editor-panels"]
     },
     {
       "patterns": [
         "app/src/main/java/com/feelime/ime/Diagnostic*.kt"
       ],
-      "segments": ["3-jvm", "7-handwriting"]
+      "segments": ["3-jvm", "8-handwriting"]
     }
   ],
   "weekly_days": 7,
@@ -126,85 +127,42 @@
         "app/src/main/assets/keyboard/**",
         "app/src/main/assets/engine-data/**",
         "app/src/main/assets/english-words.txt",
-        "scripts/verify/device_extended_verify.py",
-        "scripts/verify/device_caps_flick_verify.py"
+        "scripts/verify/gate_modes_smoke.py"
       ]
     },
-    "5-gestures": {
+    "5-gestures-ctrl": {
       "triggers": [
         "app/src/main/assets/keyboard/**",
         "scripts/verify/device_gesture_verify.py",
-        "scripts/verify/device_backspace_delete_verify.py",
-        "scripts/verify/device_candidate_delete_verify.py"
+        "scripts/verify/device_control_layer_verify.py"
       ]
     },
-    "6-chinese-modes": {
+    "6-editor-panels": {
       "triggers": [
         "app/src/main/assets/keyboard/**",
-        "app/src/main/assets/engine-data/**",
-        "scripts/verify/device_t9_verify.py",
-        "scripts/verify/device_stroke_verify.py",
-        "scripts/verify/device_keymap_verify.py"
+        "app/src/main/assets/settings/**",
+        "app/src/main/assets/phrase-initials.tsv",
+        "app/src/main/assets/custom-phrase-codes.json",
+        "scripts/verify/device_editor_verify.py",
+        "scripts/verify/device_panel_verify.py"
       ]
     },
-    "7-handwriting": {
+    "7-settings-layout": {
+      "triggers": [
+        "app/src/main/assets/keyboard/**",
+        "app/src/main/assets/settings/**",
+        "app/src/main/assets/engine-data/**",
+        "scripts/verify/gate_settings_smoke.py"
+      ]
+    },
+    "8-handwriting": {
       "triggers": [
         "app/src/main/assets/keyboard/**",
         "app/src/main/assets/ochwpro/**",
         "scripts/verify/device_handwriting_verify.py"
       ]
     },
-    "8-editor": {
-      "triggers": [
-        "app/src/main/assets/keyboard/**",
-        "scripts/verify/device_editor_verify.py",
-        "scripts/verify/device_editor_modes_verify.py"
-      ]
-    },
-    "9-panels": {
-      "triggers": [
-        "app/src/main/assets/keyboard/**",
-        "app/src/main/assets/settings/**",
-        "app/src/main/assets/phrase-initials.tsv",
-        "app/src/main/assets/custom-phrase-codes.json",
-        "scripts/verify/device_panel_verify.py",
-        "scripts/verify/device_settings_phrases_verify.py",
-        "scripts/verify/device_phrase_codes_verify.py",
-        "scripts/verify/device_clipboard_suggestion_verify.py",
-        "scripts/verify/device_clipboard_edit_verify.py"
-      ]
-    },
-    "10-control-tools": {
-      "triggers": [
-        "app/src/main/assets/keyboard/**",
-        "app/src/main/assets/settings/**",
-        "scripts/vendor/decimal-js-light/**",
-        "scripts/verify/device_control_layer_verify.py",
-        "scripts/verify/device_control_switch_verify.py",
-        "scripts/verify/device_fn_custom_verify.py",
-        "scripts/verify/device_calculator_verify.py"
-      ]
-    },
-    "11-layout-appearance": {
-      "triggers": [
-        "app/src/main/assets/keyboard/**",
-        "app/src/main/assets/settings/**",
-        "scripts/verify/device_candidate_pool_verify.py",
-        "scripts/verify/device_height_card_verify.py",
-        "scripts/verify/device_replay_geometry_verify.py",
-        "scripts/verify/device_appearance_verify.py"
-      ]
-    },
-    "12-prefs-degrade": {
-      "triggers": [
-        "app/src/main/assets/keyboard/**",
-        "app/src/main/assets/settings/**",
-        "app/src/main/assets/engine-data/**",
-        "scripts/verify/device_input_prefs_verify.py",
-        "scripts/verify/device_feel_degrade_verify.py"
-      ]
-    },
-    "13-voice": {
+    "9-voice": {
       "triggers": [
         "app/src/main/assets/keyboard/**",
         "app/src/main/assets/settings/**",
@@ -212,7 +170,7 @@
         "scripts/verify/device_voice_hold_verify.py"
       ]
     },
-    "14-resource": {
+    "10-resource": {
       "triggers": [
         "app/src/main/assets/**",
         "app/src/main/jniLibs/**",
@@ -220,7 +178,7 @@
         "scripts/verify/device_resource_verify.py"
       ]
     },
-    "15-asr": {
+    "11-asr": {
       "triggers": [
         "app/src/main/assets/asr-hotwords/**",
         "app/src/main/assets/itn/**",

@@ -22,6 +22,7 @@ from xml.etree import ElementTree
 
 sys.path.insert(0, __file__.rsplit("/", 1)[0])
 
+import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))))
 import device_verify as d
 import fv_common as shared
 import device_panel_verify as panel

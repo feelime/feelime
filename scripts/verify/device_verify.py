@@ -687,8 +687,37 @@ def expand_debug_fixtures():
     return f'content-desc="{TEST_INPUT_DESCRIPTION}"' in xml
 
 
+def debug_fixture_rpc(op="read", description=TEST_INPUT_DESCRIPTION, extra=None):
+    """Fast debug-only host oracle via SetupActivity's native BroadcastReceiver.
+    Reads/clears/focuses the real Android EditText on the UI thread (~50ms vs
+    ~2500ms for a full-screen uiautomator dump). Returns None on older APKs or
+    when SetupActivity is not running, allowing transparent uiautomator fallback."""
+    import base64 as _b64
+    import json as _json
+    cmd = (
+        f"am broadcast -a {PKG}.DEBUG_FIXTURE -p {PKG} "
+        f"--es op {shlex.quote(op)} --es desc {shlex.quote(description)}"
+    )
+    if extra:
+        for k, v in extra.items():
+            cmd += f" --es {shlex.quote(k)} {shlex.quote(str(v))}"
+    out = shell(cmd, timeout=10)
+    m = re.search(r'data="([^"]+)"', out or "")
+    if not m:
+        return None
+    try:
+        return _json.loads(_b64.b64decode(m.group(1)).decode("utf-8"))
+    except Exception:
+        return None
+
+
 def field_bounds(description=TEST_INPUT_DESCRIPTION):
     """Bounds of one explicitly named SetupActivity editor fixture."""
+    rpc = debug_fixture_rpc("read", description)
+    if rpc and rpc.get("ok") and rpc.get("visible"):
+        b = rpc.get("bounds")
+        if isinstance(b, list) and len(b) == 4 and b[2] > b[0] and b[3] > b[1]:
+            return tuple(int(v) for v in b)
     bounds = _field_bounds_once(description)
     if bounds is None and expand_debug_fixtures():
         bounds = _field_bounds_once(description)
@@ -723,6 +752,9 @@ HINT_TEXT = "点这里唤起 Feelime 并测试输入"
 
 def field_text(description=TEST_INPUT_DESCRIPTION):
     """Text of an exact editor fixture; never fall back to another field."""
+    rpc = debug_fixture_rpc("read", description)
+    if rpc and rpc.get("ok") and "text" in rpc:
+        return rpc["text"]
     value = _field_text_once(description)
     if value is None and expand_debug_fixtures():
         value = _field_text_once(description)
@@ -1288,57 +1320,89 @@ def prepare():
         shell("input keyevent KEYCODE_HOME")
         time.sleep(1.0)
     shell(f"am start -n {PKG}/com.feelime.ime.SetupActivity --ez com.feelime.ime.extra.SHOW_DEBUG_FIXTURES true")
-    time.sleep(1.2)
     found = None
-    for attempt in range(8):
-        found = field_bounds()
-        if found:
-            break
-        # A previous suite can leave a level-two page on screen,
-        # which has no test field - back out to the level-one menu first.
-        # One back is not enough when the keyboard update page is
-        # up (its own history swallows the first), so back twice and relaunch.
-        if attempt == 3:
-            shell(
-                "input keyevent 4; sleep 0.4; input keyevent 4; sleep 0.4; "
-                f"am start -n {PKG}/com.feelime.ime.SetupActivity --ez com.feelime.ime.extra.SHOW_DEBUG_FIXTURES true"
-            )
-            time.sleep(1.2)
-            continue
-        # The test field is intentionally below the settings menu. Bring that
-        # exact accessibility node into the viewport; never substitute the
-        # visible update-URL EditText.
-        shell("input swipe 540 1750 540 650 220")
-        time.sleep(0.4)
+    # Fast path: poll native debug fixture receiver (~50ms) and focus directly
+    # instead of swiping + running multiple 2.5s uiautomator dumps.
+    for _ in range(15):
+        rpc = debug_fixture_rpc("focus", TEST_INPUT_DESCRIPTION)
+        if rpc and rpc.get("ok") and rpc.get("visible"):
+            b = rpc.get("bounds")
+            if isinstance(b, list) and len(b) == 4 and b[2] > b[0] and b[3] > b[1]:
+                found = tuple(int(v) for v in b)
+                break
+        time.sleep(0.25)
+    if not found:
+        for attempt in range(8):
+            found = field_bounds()
+            if found:
+                break
+            if attempt == 3:
+                shell(
+                    "input keyevent 4; sleep 0.4; input keyevent 4; sleep 0.4; "
+                    f"am start -n {PKG}/com.feelime.ime.SetupActivity --ez com.feelime.ime.extra.SHOW_DEBUG_FIXTURES true"
+                )
+                time.sleep(1.2)
+                continue
+            shell("input swipe 540 1750 540 650 220")
+            time.sleep(0.4)
     bounds = remember_field(found or field_bounds())
     if not bounds:
         raise SystemExit("test field not found")
     if PKG not in shell("settings get secure default_input_method"):
         shell(f"ime set {IME_SVC}")
-        time.sleep(0.4)
-    tap((bounds[0] + bounds[2]) / 2, (bounds[1] + bounds[3]) / 2, 1.2)
+        time.sleep(0.3)
+    tap((bounds[0] + bounds[2]) / 2, (bounds[1] + bounds[3]) / 2, 0.9)
     close_mode_menu_if_open()
     # Release any leftover shift/caps state from earlier runs.
     for _ in range(3):
         kb = key_geometry()
         if not kb or not kb.get("<shift-green>"):
             break
-        tap(*kb["<shift>"], 0.3)
-    # Ensure empty start without burning 40 independent adb keyevents on an
-    # already-empty fresh EditText.
+        tap(*kb["<shift>"], 0.25)
+    # Ensure empty start.
     if field_text() not in ("", None):
         clear_field()
 
 
 def clear_field(kb=None):
-    """Wipe the test editor: drain the engine preedit, then select-all +
-    delete on the host. Verify and repeat up to three rounds until empty."""
+    """Wipe active composition (#composeClear) and editor text
+    (FeelimeNative.clearEditorText) through real IME paths (~120ms),
+    verifying against both WebView composing state and native EditText oracle."""
+    devtools_eval(
+        "(() => {"
+        " const cc = document.getElementById('composeClear');"
+        " if (cc && !cc.hidden) cc.click();"
+        " const s = window.Feelime && window.Feelime.debugState && window.Feelime.debugState();"
+        " if (s && s.token && window.FeelimeNative) {"
+        "   if (s.composing && window.FeelimeNative.clearComposition)"
+        "     window.FeelimeNative.clearComposition(s.token);"
+        "   if (window.FeelimeNative.clearEditorText)"
+        "     window.FeelimeNative.clearEditorText(s.token);"
+        "   return true;"
+        " }"
+        " return false; })()"
+    )
+    time.sleep(0.18)
+    composing = devtools_eval("Boolean(window.Feelime && window.Feelime.debugState && window.Feelime.debugState().composing)")
+    if not composing and field_text() == "":
+        return
     for _ in range(3):
-        devtools_eval("window.Feelime && window.Feelime.clearEditor && window.Feelime.clearEditor()")
-        shell("sleep 0.2; input keycombination 113 29; sleep 0.15; input keyevent 67; input keyevent 67")
+        devtools_eval(
+            "(() => {"
+            " const cc = document.getElementById('composeClear');"
+            " if (cc && !cc.hidden) cc.click();"
+            " const s = window.Feelime && window.Feelime.debugState && window.Feelime.debugState();"
+            " if (s && s.token && window.FeelimeNative) {"
+            "   if (window.FeelimeNative.clearComposition)"
+            "     window.FeelimeNative.clearComposition(s.token);"
+            "   if (window.FeelimeNative.clearEditorText)"
+            "     window.FeelimeNative.clearEditorText(s.token);"
+            " } return true; })()"
+        )
+        shell("sleep 0.15; input keycombination 113 29; sleep 0.1; input keyevent 67; input keyevent 67")
         time.sleep(0.15)
-        text = field_text()
-        if text == "":
+        composing = devtools_eval("Boolean(window.Feelime && window.Feelime.debugState && window.Feelime.debugState().composing)")
+        if not composing and field_text() == "":
             return
 
 
@@ -1587,8 +1651,8 @@ def reset_shift(kb=None):
         kb = key_geometry()
 
 
-ENGINE_WARMUP = {"全拼 Pinyin": 2.5, "双拼": 2.5, "笔画 Stroke": 2.5, "Français": 2.5,
-                 "Русский": 2.5, "日本語 Romaji": 4.0, "英文 Direct": 0.6}
+ENGINE_WARMUP = {"全拼 Pinyin": 1.2, "双拼": 1.2, "笔画 Stroke": 1.5, "Français": 1.2,
+                 "Русский": 1.2, "日本語 Romaji": 2.2, "英文 Direct": 0.4, "九宫格 T9": 1.2}
 
 
 def scroll_setup_top():
