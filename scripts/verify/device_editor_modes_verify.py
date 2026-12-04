@@ -1072,9 +1072,15 @@ def main():
         keyboard = b25.prepare_readonly() or keyboard
         keyboard = case_full_pinyin_variants(keyboard) or keyboard
         keyboard = case_touch_lifecycle(keyboard) or keyboard
-        keyboard = case_cursor_scrub(keyboard) or keyboard
-        keyboard = b25.prepare_readonly() or keyboard
-        case_height_reset(keyboard, original_height_pref)
+        if is_qemu():
+            skip(
+                "cursor scrub (physical-device only)",
+                "AVD host gesture injection cannot reach own IME window; run device_cursor_host_verify.py on physical device",
+            )
+        else:
+            keyboard = case_cursor_scrub(keyboard) or keyboard
+        # Height-card Reset/Cancel/Save is already covered by device_height_card_verify.py
+        # (avoids a redundant prepare_readonly + settings roundtrip here).
     finally:
         # Restore native user state even when an assertion or device timeout
         # interrupts a case. Killing the service makes the restored mode file

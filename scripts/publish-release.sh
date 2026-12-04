@@ -61,10 +61,15 @@ fi
 VER="${TAG#v}"
 
 # ---- toolchain（arm64 host 走 aapt2 兼容启动器，同 build-debug.sh）----
-FEELIME_SDK="${ANDROID_HOME:-/opt/android-sdk}"
+if [[ -f "$PROJECT_DIR/scripts/feelime-env.sh" ]]; then
+    # shellcheck disable=SC1091
+    . "$PROJECT_DIR/scripts/feelime-env.sh"
+fi
+FEELIME_SDK="${ANDROID_HOME:-${FEELIME_ANDROID_HOME:-/opt/android-sdk}}"
 BUILD_TOOLS_BIN="$(ls -d "$FEELIME_SDK"/build-tools/*/ 2>/dev/null | sort -V | tail -1)"
 AAPT2="${FEELIME_AAPT2:-${BUILD_TOOLS_BIN}aapt2}"
 APKSIGNER="${BUILD_TOOLS_BIN}apksigner"
+ZIPALIGN="${BUILD_TOOLS_BIN}zipalign"
 GRADLE_ARGS=(assembleDirectRelease)
 if [[ "$(uname -m)" == "aarch64" ]]; then
     if [[ ! -x "$AAPT2" ]]; then
@@ -106,24 +111,91 @@ verify_apk() {
     echo "OK $(basename "$apk")  id=$name ver=$ver  ${sig#*: }"
 }
 
+# 从已编译的 full APK 直接派生 thin APK（2026-12 CI 重构）：
+# full 与 thin 的 DEX/R8/Manifest/资源/手写模型/models/manifest.json 逐字节一致，
+# 唯一差异是 assets/ 下的非手写 ASR 模型目录。只编一次 full 再剥离模型 + zipalign +
+# 正式密钥签名，省去第二次完整 Gradle/R8/打包（~3s 完成）。
+derive_thin_from_full() {
+    local tmpdir raw_apk aligned_apk
+    tmpdir="$(mktemp -d)"
+    raw_apk="$tmpdir/thin-unsigned.apk"
+    aligned_apk="$tmpdir/thin-aligned.apk"
+    python3 - "$FULL" "$raw_apk" <<'PYTHIN'
+import json, sys, zipfile
+
+full_path, out_path = sys.argv[1], sys.argv[2]
+with zipfile.ZipFile(full_path, "r") as zin:
+    manifest = json.loads(zin.read("assets/models/manifest.json"))
+    strip_paths = {
+        "assets/" + f["path"]
+        for m in manifest.get("models", [])
+        if m.get("role") != "handwriting"
+        for f in m.get("files", [])
+    }
+    stripped = 0
+    with zipfile.ZipFile(out_path, "w") as zout:
+        for info in zin.infolist():
+            name = info.filename
+            if name.startswith("META-INF/"):
+                continue
+            if name in strip_paths:
+                stripped += 1
+                continue
+            data = zin.read(name)
+            zi = zipfile.ZipInfo(name, date_time=info.date_time)
+            zi.compress_type = info.compress_type
+            zi.external_attr = info.external_attr
+            zi.flag_bits = info.flag_bits & ~0x08
+            zout.writestr(zi, data, compress_type=info.compress_type)
+    if stripped == 0:
+        sys.exit("REJECT: derive_thin_from_full stripped 0 ASR model files from full APK")
+    print(f"derived thin payload: stripped {stripped} ASR model files")
+PYTHIN
+    "$ZIPALIGN" -f -p 4 "$raw_apk" "$aligned_apk"
+    FEELIME_RELEASE_STORE_PASSWORD="$FEELIME_RELEASE_STORE_PASSWORD" \
+    FEELIME_RELEASE_KEY_PASSWORD="$FEELIME_RELEASE_KEY_PASSWORD" \
+    "$APKSIGNER" sign \
+        --ks "$FEELIME_RELEASE_KEYSTORE" \
+        --ks-key-alias "$FEELIME_RELEASE_KEY_ALIAS" \
+        --ks-pass env:FEELIME_RELEASE_STORE_PASSWORD \
+        --key-pass env:FEELIME_RELEASE_KEY_PASSWORD \
+        --out "$THIN" "$aligned_apk"
+    rm -f "${THIN}.idsig"
+    rm -rf "$tmpdir"
+}
+
+can_derive_thin() {
+    [[ "${FEELIME_DERIVE_THIN_FROM_FULL:-auto}" != "0" ]] \
+        && [[ -x "$ZIPALIGN" ]] \
+        && [[ -n "${FEELIME_RELEASE_KEYSTORE:-}" && -f "$FEELIME_RELEASE_KEYSTORE" ]] \
+        && [[ -n "${FEELIME_RELEASE_KEY_ALIAS:-}" ]] \
+        && [[ -n "${FEELIME_RELEASE_STORE_PASSWORD:-}" ]] \
+        && [[ -n "${FEELIME_RELEASE_KEY_PASSWORD:-}" ]] \
+        && python3 -c 'import sys,zipfile; sys.exit(0 if zipfile.is_zipfile(sys.argv[1]) else 1)' "$FULL"
+}
+
 do_build() {
     cd "$PROJECT_DIR"
-    # ---- 构建：thin → cp → full → cp（顺序坑：同路径输出互相覆盖）----
-    # 耗时采集（发版 15 分钟改造）：三产物暖构建预算 ≤5.75min（codex 预算
-    # 表的硬条件），每步打印墙钟供对账；连续不达标先查这里再动 Gradle。
     local t0 t1
     t0=$(date +%s)
-    echo "== thin build =="
-    ./gradlew -q "${GRADLE_ARGS[@]}" -PfeelimeModels=thin
-    cp "$APK_SRC" "$THIN"
-    verify_apk "$THIN" "$VER"
-    t1=$(date +%s); echo "-- thin build+verify: $((t1 - t0))s"
-
     echo "== full build =="
     ./gradlew -q "${GRADLE_ARGS[@]}" -PfeelimeModels=full
     cp "$APK_SRC" "$FULL"
     verify_apk "$FULL" "$VER"
-    echo "-- full build+verify: $(( $(date +%s) - t1 ))s (thin+full total: $(( $(date +%s) - t0 ))s)"
+    t1=$(date +%s); echo "-- full build+verify: $((t1 - t0))s"
+
+    if can_derive_thin; then
+        echo "== thin derive (reusing full R8/DEX/resources) =="
+        derive_thin_from_full
+        verify_apk "$THIN" "$VER"
+        echo "-- thin derive+verify: $(( $(date +%s) - t1 ))s (full+thin total: $(( $(date +%s) - t0 ))s)"
+    else
+        echo "== thin build (gradle fallback) =="
+        ./gradlew -q "${GRADLE_ARGS[@]}" -PfeelimeModels=thin
+        cp "$APK_SRC" "$THIN"
+        verify_apk "$THIN" "$VER"
+        echo "-- thin build+verify: $(( $(date +%s) - t1 ))s (full+thin total: $(( $(date +%s) - t0 ))s)"
+    fi
 
     echo "== sha256 =="
     ( cd "$DIST" && sha256sum "$(basename "$THIN")" "$(basename "$FULL")" )

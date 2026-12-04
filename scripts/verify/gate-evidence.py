@@ -1,28 +1,28 @@
 #!/usr/bin/env python3
-"""段级验证证据账本：record（run-all.sh 每段跑绿后追加）+ check（发版入口判定）。
+"""域级验证证据账本：record（run-all.sh 每段跑绿后追加）+ check（发版入口判定）。
 
-为什么存在（发版 15 分钟改造，codex 方案 2026-11-15）：旧 STATE_FILE 绑定
-apk/git/tree 指纹、跨 commit 即作废——只服务中断续跑。发版决策需要的是
-跨 commit 的段级证据：「段 X 最近一次 PASS 在 commit C0，C0..HEAD 的 diff
-是否还让它算数」。本脚本把证据持久化到 repo 外（~/.config/feelime/
-gate-evidence.jsonl），按 gate-trigger-map.json 的触发面判定有效性：
-
+按 gate-trigger-map.json 的触发面判定每段证据对目标 commit 是否仍有效：
   FRESH       存在祖先 PASS 记录且 C0..C 的 diff 不触发该段失效面
   STALE       diff 触发失效面（或没有祖先 PASS）→ 发版前必须补跑
   WEEKLY_DUE  设备段距上次 PASS 超 weekly_days → 周回归逾期，发版前补跑
 
+关键特性（2026-12 CI 重构）：
+  1. 双 bump 豁免：发版 commit 只修改 app/build.gradle.kts（versionCode/versionName）、
+     assets/keyboard/VERSION、keyboard.js / keyboard.legacy.js 的 KEYBOARD_VERSION 行时，
+     不再烧毁已有门禁证据。
+  2. Kotlin 模块精细路由：scoped_java_rules 命中的独立子模块仅失效对应域段；
+     未命中的核心/新增 app/src/main/java/** 文件自动保守兜底为全局失效。
+  3. 并发安全记账：record 写入加 fcntl.flock，支持多模拟器并行跑全量。
+
 用法：
-  gate-evidence.py record --label "5/11 base" --result PASS \
-      --git-sha <sha> [--apk-sha <sha>] [--dur 202]
+  gate-evidence.py record --label "4-core-input" --result PASS \
+      --git-sha <sha> [--apk-sha <sha>] [--dur 180]
   gate-evidence.py check [--for-ref HEAD] [--json]
       退出码：0=READY（全部段 FRESH）；4=NOT-READY（stdout 列出须补跑段）
-
-判定保守性（codex 复用规则）：段未在 trigger map 列出 → 任何非白名单 diff
-都算触发；git 历史读不出（浅仓/漂移）→ STALE。version bump-only 的
-app/build.gradle.kts diff 不触发（发版 bump 不烧证据）。
 """
 import argparse
 import datetime as dt
+import fcntl
 import fnmatch
 import json
 import os
@@ -38,8 +38,6 @@ LEDGER = pathlib.Path(os.environ.get(
     os.path.expanduser("~/.config/feelime/gate-evidence.jsonl")))
 TRIGGER_MAP = json.loads((HERE / "gate-trigger-map.json").read_text())
 
-# Read the runner's canonical registry: a newly added gate must also appear
-# in release-evidence checks without maintaining a second list by hand.
 _registry = re.search(r"^SEGMENTS=\(\n(.*?)^\)",
                       (HERE / "run-all.sh").read_text(), re.M | re.S)
 if _registry is None:
@@ -85,17 +83,17 @@ def cmd_record(args):
         rec["apk_sha"] = args.apk_sha
     if args.dur is not None:
         rec["dur"] = args.dur
-    with LEDGER.open("a") as f:
-        f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+    line = json.dumps(rec, ensure_ascii=False) + "\n"
+    with LEDGER.open("a", encoding="utf-8") as f:
+        fcntl.flock(f.fileno(), fcntl.LOCK_EX)
+        try:
+            f.write(line)
+            f.flush()
+        finally:
+            fcntl.flock(f.fileno(), fcntl.LOCK_UN)
 
 
 def is_ancestor(old, new):
-    """old 是 new 的祖先（或相同）。git 不可用/sha 不在历史 → None（按 STALE 处理）。
-
-    squash/rebase 合并会把记账 commit 挤出新历史——内容相同的续命规则：
-    祖先判定失败时比较 tree id（git rev-parse <sha>^{tree}），tree 一致
-    视为同一代码（2026-11-15 squash 合并后 8 段 FRESH 被误作废的实录）。
-    """
     if old == new:
         return True
     r = git("merge-base", "--is-ancestor", old, new)
@@ -108,7 +106,7 @@ def is_ancestor(old, new):
                 and t_old.stdout.strip() == t_new.stdout.strip()):
             return True
         return False
-    return None  # 仓库异常（sha 漂移/gc 掉了）
+    return None
 
 
 def diff_files(old, new):
@@ -118,22 +116,34 @@ def diff_files(old, new):
     return [l for l in r.stdout.splitlines() if l]
 
 
-def diff_is_version_bump_only(old, new, path):
-    """指定文件的 diff 是否只动 versionCode/versionName 行。只看 +/- 内容行，
-    跳过 git 元数据（diff/index/@@ 等）——首版漏了 index 行，bump 豁免被它
-    误判成普通改动（2026-11-15 实测 STALE 定罪）。"""
+_VER_RE = re.compile(r"^\d+\.\d+\.\d+$")
+_KB_VER_LINE_RE = re.compile(
+    r"^(?:const|var|let)\s+KEYBOARD_VERSION\s*=\s*['\"]\d+\.\d+\.\d+['\"];?$"
+)
+
+
+def diff_is_bump_only(old, new, path, kind):
+    """检查指定文件的 diff 是否仅包含允许的版本号 bump 行。"""
     r = git("diff", "-U0", old, new, "--", path)
     if r.returncode != 0:
         return False
+    changed = []
     for line in r.stdout.splitlines():
         if not line.startswith(("+", "-")) or line.startswith(("+++", "---")):
             continue
         body = line[1:].strip()
         if not body:
             continue
-        if not (body.startswith("versionCode") or body.startswith("versionName")):
-            return False
-    return True
+        changed.append(body)
+    if not changed:
+        return True
+    if kind == "gradle_version":
+        return all(b.startswith(("versionCode", "versionName")) for b in changed)
+    if kind == "version_line":
+        return all(bool(_VER_RE.match(b)) for b in changed)
+    if kind == "keyboard_version_const":
+        return all(bool(_KB_VER_LINE_RE.match(b)) for b in changed)
+    return False
 
 
 def match_any(path, patterns):
@@ -143,40 +153,55 @@ def match_any(path, patterns):
     return False
 
 
+def scoped_java_segments(path):
+    """返回独立 Kotlin 子模块对应的受影响段集合；None 表示非独立子模块（走保守全局触发）。"""
+    for rule in TRIGGER_MAP.get("scoped_java_rules", []):
+        if match_any(path, rule["patterns"]):
+            return set(rule["segments"])
+    return None
+
+
 def triggers_invalidate(label, files, old_sha, new_sha):
-    """files（C0..C 的 diff 列表）是否让段 label 的旧证据失效。"""
     seg_cfg = TRIGGER_MAP["segments"].get(label)
-    whitelist = TRIGGER_MAP["whitelist"]
-    global_triggers = TRIGGER_MAP["global_triggers"]
-    bump_file = TRIGGER_MAP["version_bump_only_file"]
+    whitelist = TRIGGER_MAP.get("whitelist", [])
+    global_triggers = TRIGGER_MAP.get("global_triggers", [])
+    bump_files = TRIGGER_MAP.get("version_bump_files", {})
+    # 向后兼容旧字段
+    legacy_bump = TRIGGER_MAP.get("version_bump_only_file")
+    if legacy_bump and legacy_bump not in bump_files:
+        bump_files = {**bump_files, legacy_bump: "gradle_version"}
+
     for f in files:
         if match_any(f, whitelist):
             continue
-        if f == bump_file:
-            continue  # 该文件的触发与否由 version-bump-only 判定统一处理
+        if f in bump_files:
+            if diff_is_bump_only(old_sha, new_sha, f, bump_files[f]):
+                continue
+            # bump 文件夹带了非版本号改动：继续按正常触发规则判定
         if match_any(f, global_triggers):
             return True
-        # 段未配置 → 保守：任何剩余代码/资产文件都触发
+        if f.startswith("app/src/main/java/"):
+            scoped = scoped_java_segments(f)
+            if scoped is None:
+                return True  # 未分类核心/新增 Kotlin 文件：保守触发全局
+            if label in scoped:
+                return True
+            continue
         if seg_cfg is None:
             return True
         if match_any(f, seg_cfg["triggers"]):
             return True
-    # bump 文件单独判定：只动版本行 → 不触发（发版 bump 不烧毁证据）
-    if bump_file in files \
-            and not diff_is_version_bump_only(old_sha, new_sha, bump_file):
-        return True
     return False
 
 
 def latest_valid_pass(label, ref, ledger):
-    """找 label 在 ref 上仍有效的最近 PASS 记录；返回 (rec, why)。"""
     recs = [r for r in ledger if r.get("label") == label
             and r.get("result") == "PASS" and r.get("git_sha")]
     recs.sort(key=lambda r: r.get("ts", ""), reverse=True)
     for rec in recs:
         anc = is_ancestor(rec["git_sha"], ref)
         if anc is False:
-            continue  # 记录不在目标历史里（分支合并前的旧记录）——看下一条
+            continue
         if anc is None:
             return None, f"git history unreadable for {rec['git_sha'][:8]}"
         files = diff_files(rec["git_sha"], ref)

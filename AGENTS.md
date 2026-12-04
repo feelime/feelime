@@ -167,9 +167,13 @@ bash scripts/verify/run-all.sh --release-evidence
    --finalize-edit <id>`。上传与 ace 冒烟并行。
 3. 材料一份录入多处生成：`generate-release-pages.py --json release.json`
    （内网 index + googleplay 四处 + notes；锚点失配 fail loud）。
-4. 周回归：设备段每 7 天至少一次全覆盖（`--profile full` 或分两轮），证据
-   账本自动判 WEEKLY_DUE；9l 在 AVD 是已定罪环境缺陷（KNOWN-ENV-SKIP，
-   不记绿），其验证归属真机。
+4. 周回归：设备段每 7 天至少一次全覆盖（`--profile full`，支持
+   `--parallel-serials s1,s2` 多模拟器并行），证据账本自动判 WEEKLY_DUE；
+   双 bump 版本 commit（仅改 `app/build.gradle.kts` 版本行、`VERSION`、
+   `keyboard.js`/`keyboard.legacy.js` 的 `KEYBOARD_VERSION`）不再作废证据；
+   发版前可用 `run-all.sh --stale` 一键只补跑 STALE/WEEKLY_DUE 段。
+   `8-editor` 在 AVD 上自动跳过依赖物理触摸的光标滑动（真机用
+   `device_cursor_host_verify.py` 单独覆盖），其余 30+ 条用例在 AVD 正常通过。
 
 **键盘新增视图/浮层（互斥收口，2026-09-29 定案）**：
 
@@ -274,8 +278,7 @@ FEELIME_SIGNING_KEY=app/src/test/resources/keyboard-update-roundtrip-test-ed2551
 
 约定：**先模拟器收敛、再真机终验**；改可见语义先 grep
 `scripts/verify/` 里的字形字面量与元素 id，级联更新套件；发布前对将
-发布的 APK 本身跑覆盖安装（`device_upgrade_verify.py`）与首启
-（`device_firstlaunch_verify.py`）冒烟。
+发布的 APK 本身跑真机冒烟（`scripts/release-smoke.py`）。
 
 模拟器环境注意：API 36（Android 16）google_apis x86_64 镜像在
 DevTools 合成 TouchEvent 切到符号层（`<123>`）时会触发 qemu **静默退出**

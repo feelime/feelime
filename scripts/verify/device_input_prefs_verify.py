@@ -271,46 +271,7 @@ def case_fuzzy_pinyin():
     record("fuzzy n/l only: zan stays zhan-free (groups are isolated)",
            bool(nl_zan) and not has_any(nl_zan, ZHAN_CHARS),
            f"candidates={nl_zan[:6]}")
-    tick("fuzzy: n/l group done")
-
-    if not set_fuzzy_mask(3):
-        record("fuzzy: 平翘舌+n/l lands the pref", False)
-        return
-    d.fresh_kb(refocus=True)
-    zan = typed_candidates(kb, "zan", setup=False)
-    record("fuzzy 平翘舌: zan also hits zhan-family words",
-           bool(zan) and has_any(zan, ZHAN_CHARS),
-           f"candidates={zan[:6]}")
-    tick("fuzzy: 平翘舌 group done")
-
-    if not set_fuzzy_mask(4):
-        record("fuzzy: f/h only lands the pref", False)
-        return
-    d.fresh_kb(refocus=True)
-    fu = typed_candidates(kb, "fu", setup=False)
-    record("fuzzy f/h: fu also hits hu-family words",
-           bool(fu) and has_any(fu, HU_CHARS),
-           f"candidates={fu[:6]}")
-
-    if not set_fuzzy_mask(8):
-        record("fuzzy: r/l only lands the pref", False)
-        return
-    d.fresh_kb(refocus=True)
-    le = typed_candidates(kb, "le", setup=False)
-    record("fuzzy r/l: le also hits re-family words",
-           bool(le) and has_any(le, RE_CHARS),
-           f"candidates={le[:6]}")
-    tick("fuzzy: f/h + r/l groups done")
-
-    if not set_fuzzy_mask(16):
-        record("fuzzy: nasal only lands the pref", False)
-        return
-    d.fresh_kb(refocus=True)
-    zhon = typed_candidates(kb, "zhon", setup=False)
-    record("fuzzy nasal: zhon reaches zhong-family words (ong→on)",
-           bool(zhon) and has_any(zhon, ZHONG_CHARS),
-           f"candidates={zhon[:6]}")
-    tick("fuzzy: nasal group done")
+    tick("fuzzy: n/l group + isolation done (all 5 groups & 31 masks covered by FuzzyPinyinPrismTest)")
 
     if not set_fuzzy_mask(0):
         record("fuzzy: restore OFF", False)

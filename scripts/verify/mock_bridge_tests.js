@@ -7,8 +7,21 @@
 const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');
-const { KeyboardWorld, KEYBOARD_VERSION } = require('./mock_bridge_harness');
-require('./check_legacy_web'); // #90 legacy WebView 产物一致性 gate
+const { KeyboardWorld, KEYBOARD_VERSION, parseShard, maybeRunSharded } = require('./mock_bridge_harness');
+if (!process.env.FEELIME_SKIP_LEGACY_CHECK) {
+    require('./check_legacy_web'); // #90 legacy WebView 产物一致性 gate
+}
+if (maybeRunSharded(
+    __filename,
+    /^== mock-bridge suite: (\d+) passed, (\d+) failed(?:, (\d+) skipped \(era-gated\))?/,
+    (p, f, s, w) => `\n== mock-bridge suite: ${p} passed, ${f} failed` +
+        (s ? `, ${s} skipped (era-gated)` : '') +
+        ` [keyboard ${KEYBOARD_VERSION}, ${w} workers] ==`,
+)) {
+    return;
+}
+const SHARD = parseShard();
+let testSeq = 0;
 
 /** 读 zip 里的单个文本条目（layout/manifest）。测试直接吃随包产物，
  *  避免手写 fixture 与生成器漂移。 */
@@ -97,6 +110,8 @@ function verAtLeast(v, floor) {
 }
 
 function test(name, bodyOrOpts, maybeBody) {
+    const seq = testSeq++;
+    if (SHARD && (seq % SHARD.total) !== SHARD.index) return;
     const opts = typeof bodyOrOpts === 'object' ? bodyOrOpts : null;
     const body = opts ? maybeBody : bodyOrOpts;
     if (opts) {
@@ -196,7 +211,7 @@ test('letter taps send one scalar each', () => {
     equal(keys, 'hello', 'typed letters');
 });
 
-test('key press feedback fires once per touchstart with the token', {since: '3.59.0'}, () => {
+test('key press feedback fires once per touchstart with the token', () => {
     const world = fresh();
     const token = world.native.of('keyboardReady')[0].args[3];
     const key = world.key('h');
@@ -250,7 +265,7 @@ test('long-press 350ms locks caps', () => {
     equal(world.native.of('key').slice(-1)[0].args[0], 'a', 'unlock gives lowercase');
 });
 
-test('double-tap shift within 300ms locks caps (#63)', {since: '3.73.44'}, () => {
+test('double-tap shift within 300ms locks caps (#63)', () => {
     const world = fresh();
     const shift = world.document.querySelector('.shift');
     world.tap(shift);
@@ -265,7 +280,7 @@ test('double-tap shift within 300ms locks caps (#63)', {since: '3.73.44'}, () =>
     equal(world.native.of('key').slice(-1)[0].args[0], 'a', 'tap unlocks after double-tap lock');
 });
 
-test('two taps beyond the 300ms window toggle shift instead of locking (#63)', {since: '3.73.44'}, () => {
+test('two taps beyond the 300ms window toggle shift instead of locking (#63)', () => {
     const world = fresh();
     const shift = world.document.querySelector('.shift');
     world.tap(shift);
@@ -275,7 +290,7 @@ test('two taps beyond the 300ms window toggle shift instead of locking (#63)', {
     assert(shift.classList.contains('active') === false, 'second tap cancels shift');
 });
 
-test('double-tap lock disabled falls back to plain toggling (#63)', {since: '3.73.44'}, () => {
+test('double-tap lock disabled falls back to plain toggling (#63)', () => {
     const world = fresh({ doubleShiftLock: false });
     const shift = world.document.querySelector('.shift');
     world.tap(shift);
@@ -310,7 +325,7 @@ function bsKey(world) {
     );
 }
 
-test('delete gesture: left swipe two steps batches backspaceN and closes the session', {since: '3.73.40'}, () => {
+test('delete gesture: left swipe two steps batches backspaceN and closes the session', () => {
     const world = fresh();
     const bs = bsKey(world);
     world.touchDown(bs, 100, 20);
@@ -324,7 +339,7 @@ test('delete gesture: left swipe two steps batches backspaceN and closes the ses
     equal(world.native.of('backspace').length, 0, 'swipe suppresses the tap click');
 });
 
-test('delete gesture: swipe back right restores one unit at a time', {since: '3.73.40'}, () => {
+test('delete gesture: swipe back right restores one unit at a time', () => {
     const world = fresh();
     const bs = bsKey(world);
     world.touchDown(bs, 100, 20);
@@ -342,7 +357,7 @@ test('delete gesture: swipe back right restores one unit at a time', {since: '3.
     equal(world.native.of('backspaceRestoreOne').length, 2, 'restore capped at deleted count');
 });
 
-test('delete gesture: down swipe releases Ctrl+Z keyEvent', {since: '3.68.0'}, () => {
+test('delete gesture: down swipe releases Ctrl+Z keyEvent', () => {
     const world = fresh();
     // 3.73.77 起下滑优先原生快照恢复；本用例保留旧壳（无该桥）的
     // Ctrl+Z 回落断言（新链路见 3.73.77 组）。
@@ -362,7 +377,7 @@ test('delete gesture: down swipe releases Ctrl+Z keyEvent', {since: '3.68.0'}, (
 // codex 评审 P1-3：上滑改走独立桥 clearEditorText（先作废词撤销再全选
 // 再 DEL），不再复用带语言编辑语义的 backspace；旧壳（无该桥）回落
 // selectAll+backspace——mock 里桥存在，走新路径。
-test('delete gesture: up swipe deletes text before the cursor (#85)', {since: '3.73.74'}, () => {
+test('delete gesture: up swipe deletes text before the cursor (#85)', () => {
     const world = fresh();
     const bs = bsKey(world);
     world.touchDown(bs, 100, 20);
@@ -375,7 +390,7 @@ test('delete gesture: up swipe deletes text before the cursor (#85)', {since: '3
     equal(world.native.of('backspace').length, 0, 'no plain backspace (fr/ru word reopen)');
 });
 
-test('delete gesture: up swipe on shells without the new bridge falls back to clearEditorText (#85)', {since: '3.73.74'}, () => {
+test('delete gesture: up swipe on shells without the new bridge falls back to clearEditorText (#85)', () => {
     const world = fresh();
     world.native.deleteBeforeCursor = undefined;
     const bs = bsKey(world);
@@ -389,7 +404,7 @@ test('delete gesture: up swipe on shells without the new bridge falls back to cl
 // codex 评审 P1-1 回执协议：restoreOne 返回 false（无账可弹/基线未结算/
 // 编辑器已换）时，delNet 不推进——净删除仍是位置的诚实函数；后续事件
 // 的重算是幂等重试，不补发删除。
-test('delete gesture: refused restores do not advance the net-delete position', {since: '3.73.40'}, () => {
+test('delete gesture: refused restores do not advance the net-delete position', () => {
     const world = fresh();
     const bs = bsKey(world);
     world.native.restoreResult = false;
@@ -408,7 +423,7 @@ test('delete gesture: refused restores do not advance the net-delete position', 
 
 // codex 二轮 P2-3：恢复被拒后，同位置的后续事件（含松手前的最终结算）
 // 也要重试——基线在手指原地停顿时结算好后恢复能力即恢复。
-test('delete gesture: refused restore retries on same-position moves and final settle', {since: '3.73.40'}, () => {
+test('delete gesture: refused restore retries on same-position moves and final settle', () => {
     const world = fresh();
     const bs = bsKey(world);
     world.native.restoreResult = false;
@@ -424,7 +439,7 @@ test('delete gesture: refused restore retries on same-position moves and final s
         'refused + same-position retry + settle retry');
 });
 
-test('delete gesture: accepted restores keep draining the net position', {since: '3.73.40'}, () => {
+test('delete gesture: accepted restores keep draining the net position', () => {
     const world = fresh();
     const bs = bsKey(world);
     world.touchDown(bs, 100, 20);
@@ -438,7 +453,7 @@ test('delete gesture: accepted restores keep draining the net position', {since:
     equal(world.native.of('backspaceN').reduce((s, c) => s + c.args[0], 0), 2, 'deletes unchanged');
 });
 
-test('delete gesture: composing keeps swipes engine-side', {since: '3.68.0'}, () => {
+test('delete gesture: composing keeps swipes engine-side', () => {
     const world = fresh();
     world.engineState({ mode: 'pinyin', revision: 1, composing: 'ni', rawInput: 'ni',
         candidates: [{ id: 'c1', text: '你' }] });
@@ -459,7 +474,7 @@ test('delete gesture: composing keeps swipes engine-side', {since: '3.68.0'}, ()
     equal(world.native.of('editorAction').length, 0, 'no select-all while composing');
 });
 
-test('delete gesture: recognized swipe cancels the live repeat', {since: '3.68.0'}, () => {
+test('delete gesture: recognized swipe cancels the live repeat', () => {
     const world = fresh();
     const bs = bsKey(world);
     // 直证仲裁链路：mock 的 elementFromPoint 缺失会让 bindTouch 的
@@ -478,24 +493,8 @@ test('delete gesture: recognized swipe cancels the live repeat', {since: '3.68.0
     world.touchUp(bs, 60, 20);
 });
 
-test('delete gesture: layer backspaces (nine-pad) stay gesture-free', {since: '3.68.0', until: '3.73.103'}, () => {
-    const world = fresh({ mode: 'pinyin' });
-    const key123 = [...world.document.querySelectorAll('.kb-special')].find(
-        el => el.textContent === '123',
-    );
-    world.touchDown(key123);
-    world.clock.advance(360);
-    world.touchUp(key123);
-    assert(!world.$('numPadLayer').hidden, 'nine-pad open');
-    const bs = world.$('numPadLayer').querySelector('[data-role="backspace"]');
-    world.touchDown(bs, 100, 20);
-    world.move(bs, 60, 20);
-    world.touchUp(bs, 60, 20);
-    equal(world.native.of('backspaceGestureBegin').length, 0, 'layer backspace has no gestures');
-    equal(world.native.of('backspaceN').length, 0, 'no deletes either');
-});
 
-test('delete gesture: custom-row backspace stays gesture-free (draggable strip)', {since: '3.73.104'}, () => {
+test('delete gesture: custom-row backspace stays gesture-free (draggable strip)', () => {
     // 定制键行（sym-custom-row）可横向拖动浏览超宽行——从其退格起手
     // 的水平拖动是浏览意图，#102 统一时唯一保留的例外。
     const world = fresh({ mode: 'pinyin' });
@@ -513,7 +512,7 @@ test('delete gesture: custom-row backspace stays gesture-free (draggable strip)'
     equal(world.native.of('backspaceGestureBegin').length, 0, 'custom-row backspace keeps gestures off');
 });
 
-test('delete gesture: layer backspaces (nine-pad) join the four gestures', {since: '3.73.104'}, () => {
+test('delete gesture: layer backspaces (nine-pad) join the four gestures', () => {
     // #102 用户反馈统一：数字/符号面板的退格与主键盘同套手势。
     // （3.68.0~3.73.103 旧语义=层内退格无手势。）
     const world = fresh({ mode: 'pinyin' });
@@ -533,7 +532,7 @@ test('delete gesture: layer backspaces (nine-pad) join the four gestures', {sinc
         'dx=-40 crosses the 38px slop: one unit deleted (same as the main keyboard)');
 });
 
-test('delete gesture: sensitive editor disables the four gestures', {since: '3.68.0'}, () => {
+test('delete gesture: sensitive editor disables the four gestures', () => {
     const world = fresh();
     world.editorInfo({ sensitive: true });
     const bs = bsKey(world);
@@ -582,7 +581,7 @@ test('punct-key flicks stay on the engine path (never full-width direct)', () =>
         'punct flicks never bypass the engine');
 });
 
-test('composing punct uses the two-step flow (Android librime swallows mid-composition keys)', {since: '3.50.0'}, () => {
+test('composing punct uses the two-step flow (Android librime swallows mid-composition keys)', () => {
     // qwerty \u6807\u70b9\u69fd\u7ec4\u5408\u4e2d\u4e24\u6b65\u6d41\uff08\u00a79.6\uff09\uff1aAndroid \u6784\u5efa\u7684 librime \u7ec4\u5408\u4e2d
     // \u6807\u70b9\u8def\u5f84\u541e\u952e\uff08ni+',' \u65e0\u58f0\u4e22\u5f03\uff0c\u771f\u673a\u5b9e\u9524\uff09\u3002\u952e\u76d8\u4fa7\u5148\u6309 id \u786e\u8ba4\u6c60\u5934\uff0c
     // \u56de\u58f0\u6536\u6389\u7ec4\u5408\u540e commitText \u76f4\u53d1\u5168\u89d2\u2014\u2014\u4e0e stroke 8 \u952e\u540c\u4e00\u673a\u5236\u3002
@@ -646,7 +645,7 @@ test('composing space confirms the pool head, not the paged highlight', () => {
     equal(world.native.of('space').length, 1, 'idle space unchanged');
 });
 
-test('symbol custom phrases reorder to slot 3; CJK entries keep engine order (issue #17)', {since: '3.59.0'}, () => {
+test('symbol custom phrases reorder to slot 3; CJK entries keep engine order (issue #17)', () => {
     const world = fresh({ mode: 'pinyin' });
     const bar = () => JSON.stringify([...world.$('candidates').querySelectorAll('.candidate')]
         .map(node => node.textContent));
@@ -676,7 +675,7 @@ test('symbol custom phrases reorder to slot 3; CJK entries keep engine order (is
     equal(bar(), JSON.stringify(['你', '妮']), 'plain pools untouched');
 });
 
-test('symbol candidates climb with use counts (issue #81)', {since: '3.73.61'}, () => {
+test('symbol candidates climb with use counts (issue #81)', () => {
     const world = fresh({ mode: 'pinyin' });
     // #81 二轮：词频排序是总开关（默认关）——开着才有爬升行为。
     world.hello({ mode: 'pinyin', symbolFreqSort: true });
@@ -724,7 +723,7 @@ test('symbol candidates climb with use counts (issue #81)', {since: '3.73.61'}, 
     equal(cells().findIndex(node => node.textContent === '↑'), 3, 'unused symbol stays behind');
 });
 
-test('symbol ranks pin explicit slots; freq switch off keeps default order (issue #81)', {since: '3.73.63'}, () => {
+test('symbol ranks pin explicit slots; freq switch off keeps default order (issue #81)', () => {
     const world = fresh({ mode: 'pinyin' });
     const cells = () => [...world.$('candidates').querySelectorAll('.candidate')];
     const bar = () => JSON.stringify(cells().map(node => node.textContent));
@@ -768,7 +767,7 @@ test('symbol ranks pin explicit slots; freq switch off keeps default order (issu
         'ranked symbols hold their slots under freq sorting too');
 });
 
-test('symbol rank survives the English-candidate insertion (issue #81, AVD probe)', {since: '3.73.63'}, () => {
+test('symbol rank survives the English-candidate insertion (issue #81, AVD probe)', () => {
     // AVD 定罪场景：rank=3 的 ⊙ splice 进原始池 index 2 后，英文词 pan
     // 被 englishOrderedPool 插到显示序 index 2，把 ⊙ 挤到 1。钉位必须做
     // 在显示序裁决层（英文插完再回插），「第 3 位」就是用户看到的第 3 位。
@@ -785,7 +784,7 @@ test('symbol rank survives the English-candidate insertion (issue #81, AVD probe
         'ranked symbol keeps its visible slot; English yields');
 });
 
-test('pinned symbols do not leak their slot into the unpinned head (issue #81, review P2-2)', {since: '3.73.63'}, () => {
+test('pinned symbols do not leak their slot into the unpinned head (issue #81, review P2-2)', () => {
     // Node 复现形态：引擎池 [↑,↓,★,上,商,伤]，↑=8/↓=9 钉位。钉位符号
     // 不得占用「前两格保留」名额——否则被显示层抽走后，未指定的 ★ 顶到
     // 首位抢空格确认位（违反「未指定默认第 3 位」）。
@@ -802,7 +801,7 @@ test('pinned symbols do not leak their slot into the unpinned head (issue #81, r
         'unpinned symbol keeps slot 3; pinned ones ride the tail then pin 8/9');
 });
 
-test('declared-table words pin across all text kinds (issue #107)', {since: '3.73.107'}, () => {
+test('declared-table words pin across all text kinds (issue #107)', () => {
     // 列头声明（columns: [text, code, rank]）导入的汉字/字母词不受 #81
     // 纯符号门限制：带有效 rank 就参与钉位仲裁（slotted 分流）。
     const world = fresh({ mode: 'pinyin' });
@@ -819,7 +818,7 @@ test('declared-table words pin across all text kinds (issue #107)', {since: '3.7
         'declared hanzi/latin words pin their slots like symbols do');
 });
 
-test('declared-table word without a valid rank keeps engine order (issue #107)', {since: '3.73.107'}, () => {
+test('declared-table word without a valid rank keeps engine order (issue #107)', () => {
     // 漂移防御：词面在 rankAll 集合里但 symbolRanks 无有效值（手管保存
     // 路径 filter 掉了 rank 等）——不进仲裁，也不落「未指定符号默认钉 3」
     // （那是符号词的折中，不外溢到普通词）。
@@ -836,7 +835,7 @@ test('declared-table word without a valid rank keeps engine order (issue #107)',
         'rankless declared word neither pins nor falls into the symbol default');
 });
 
-test('declared-table rank never overrides the favorite overlay rank (issue #107, codex P2)', {since: '3.73.110'}, () => {
+test('declared-table rank never overrides the favorite overlay rank (issue #107, codex P2)', () => {
     // 同词面双来源：声明表（symbolRanks=3, rankAll 含词面）与常用语
     // fav:（自带 rank=1 的 exact splice）。fav 的位次必须由 fav 自己的
     // rank 决定——englishOrderedPool 的 pinOf 放宽只认引擎候选。
@@ -854,7 +853,7 @@ test('declared-table rank never overrides the favorite overlay rank (issue #107,
         'favorite keeps its own rank-1 slot; symbolRanks does not override');
 });
 
-test('declared-table rank survives the English-candidate insertion (issue #107)', {since: '3.73.107'}, () => {
+test('declared-table rank survives the English-candidate insertion (issue #107)', () => {
     // 显示序裁决层（englishOrderedPool）的 pinOf 门同步放宽：声明表词
     // rank=3 与英文插入并存时，「第 3 位」是用户看到的第 3 位。
     const world = fresh({ mode: 'pinyin' });
@@ -870,7 +869,7 @@ test('declared-table rank survives the English-candidate insertion (issue #107)'
         'declared word keeps its visible slot; English yields');
 });
 
-test('symbol use counts survive dirty storage (issue #81, review P2)', {since: '3.73.61'}, () => {
+test('symbol use counts survive dirty storage (issue #81, review P2)', () => {
     // 数组/标量整体作废；逐项坏值（字符串/负数/小数/对象）按不存在处理
     // ——丢项会让符号从候选池消失、字符串会拼出 "41" 这类失真计数。
     for (const [name, seed] of [
@@ -900,7 +899,7 @@ test('symbol use counts survive dirty storage (issue #81, review P2)', {since: '
     }
 });
 
-test('space face text shows for non-voice hold actions', {since: '3.73.40'}, () => {
+test('space face text shows for non-voice hold actions', () => {
     const world = fresh();
     world.hello({ spaceHoldTap: 'dsl:[panel:clipboard]', spaceHoldText: '📋' });
     const space = world.$('spaceKey');
@@ -913,7 +912,7 @@ test('space face text shows for non-voice hold actions', {since: '3.73.40'}, () 
     equal(space2.querySelector('.space-face'), null, 'voice ignores the custom label');
 });
 
-test('space face text clears when the action turns voice', {since: '3.73.40'}, () => {
+test('space face text clears when the action turns voice', () => {
     const world = fresh();
     world.hello({ spaceHoldTap: 'none', spaceHoldText: '剪贴板' });
     equal(world.$('spaceKey').querySelector('.space-face').textContent, '剪贴板',
@@ -926,7 +925,7 @@ test('space face text clears when the action turns voice', {since: '3.73.40'}, (
 // #65：[panel:emoji] 直达数字键盘表情子视图；[panel:custom] 直达符号
 // 面板定制 tab（空表引导去设置）。两条都从长按空格触发——与定制键
 // [panel:x] 同一 runPanelStep 分发。
-test('space hold panel steps reach emoji view and custom tab (#65)', {since: '3.73.44'}, () => {
+test('space hold panel steps reach emoji view and custom tab (#65)', () => {
     const world = fresh();
     world.hello({ spaceHoldTap: 'dsl:[panel:emoji]' });
     const space = world.$('spaceKey');
@@ -1275,29 +1274,8 @@ test('bottom row: toggle flips the quick keyboard pair', () => {
         verAtLeast(KEYBOARD_VERSION, '3.73.55') ? 'french toggles straight to English' : 'french falls back to pair end (pre-3.73.55)');
 });
 
-test('cn-en composing guard is opt-in (#89): default keeps composing switch, guard blocks it', {since: '3.73.83', until: '3.73.105'}, () => {
-    // 默认关（存量行为）：组词中单击照常切换——不给其他用户改行为
-    const stock = fresh();
-    stock.engineState({ phase: 'READY', revision: 1, mode: 'pinyin', composing: 'nihao', candidates: ['你好'] });
-    stock.tap(stock.$('modeToggle'));
-    equal(stock.native.of('selectMode').length, 1,
-        'guard OFF (default): composing tap still switches (1.4.5 behavior)');
 
-    // 开启守卫：组词中单击被拦 + toast 说明；组合清空后恢复
-    const world = fresh();
-    world.hello({ cnEnComposingGuard: true });
-    world.engineState({ phase: 'READY', revision: 1, mode: 'pinyin', composing: 'nihao', candidates: ['你好'] });
-    world.tap(world.$('modeToggle'));
-    equal(world.native.of('selectMode').length, 0,
-        'guard ON: composing tap does not switch (misclick would destroy the composition)');
-    equal(world.$('toast').textContent, '拼音组合中，先上屏再切换',
-        'guard explains itself instead of looking dead');
-    world.engineState({ phase: 'READY', revision: 2, mode: 'pinyin', composing: '', candidates: [] });
-    world.tap(world.$('modeToggle'));
-    equal(world.native.of('selectMode').length, 1, 'guard ON, idle tap still toggles');
-});
-
-test('cn-en composing guard stays silent on block (#105): user-opened switch needs no toast', {since: '3.73.106'}, () => {
+test('cn-en composing guard stays silent on block (#105): user-opened switch needs no toast', () => {
     const world = fresh();
     world.hello({ cnEnComposingGuard: true });
     world.engineState({ phase: 'READY', revision: 1, mode: 'pinyin', composing: 'nihao', candidates: ['你好'] });
@@ -1313,7 +1291,7 @@ test('cn-en composing guard stays silent on block (#105): user-opened switch nee
     equal(world.native.of('selectMode').length, 1, 'guard ON, idle tap still toggles');
 });
 
-test('voice ready haptic: buzz only on loading→listening transition (NULL, 3.73.88)', {since: '3.73.88'}, () => {
+test('voice ready haptic: buzz only on loading→listening transition (NULL, 3.73.88)', () => {
     const drive = (world, state) =>
         world.context.window.Feelime.onNativeState({ state });
     // 开关关（默认）：转换也不震
@@ -1337,7 +1315,7 @@ test('voice ready haptic: buzz only on loading→listening transition (NULL, 3.7
         'loading→listening transition buzzes exactly once');
 });
 
-test('floating toolbar fit: continuous shrink + prune survives audit (narrow-card, 3.73.88)', {since: '3.73.88'}, () => {
+test('floating toolbar fit: continuous shrink + prune survives audit (narrow-card, 3.73.88)', () => {
     // #55 窄卡溢出返工（用户三报 icon 从没变过+被吞）：
     // 1) fit 需求从配置数组推（DOM 可见数被上一轮 prune 裁过，
     //    fit→prune→fit 循环引用锁死 26px）
@@ -1394,7 +1372,7 @@ test('floating toolbar fit: continuous shrink + prune survives audit (narrow-car
     equal(!st.getPropertyValue('--ftool-s'), true, 'docking clears the size var');
 });
 
-test('floating keyboard: toggle enters canvas mode, rect reports, dock exits (#55 spike)', {since: '3.73.85'}, () => {
+test('floating keyboard: toggle enters canvas mode, rect reports, dock exits (#55 spike)', () => {
     const world = fresh();
     // 悬浮画布铺满后的窗口（真实链路 setFloating→native 扩窗→resize；
     // mock 先撑高，空间门按全屏高度放行）。
@@ -1420,7 +1398,7 @@ test('floating keyboard: toggle enters canvas mode, rect reports, dock exits (#5
     equal(world.document.body.dataset.floating, 'off', 'canvas data-state off');
 });
 
-test('keycap waterlines keep T:G:B proportional across row heights (#55 polish)', {since: '3.73.86'}, () => {
+test('keycap waterlines keep T:G:B proportional across row heights (#55 polish)', () => {
     const world = fresh();
     const root = world.document.documentElement.style;
     const Feelime = world.context.window.Feelime;
@@ -1448,7 +1426,7 @@ test('keycap waterlines keep T:G:B proportional across row heights (#55 polish)'
     equal(world.document.body.dataset.capSingle, 'on', 'sub-24px rows collapse to single-line caps');
 });
 
-test('floating memory: per-orientation state+geometry survive rebuild and flips (#55, 3.73.93)', {since: '3.73.93'}, () => {
+test('floating memory: per-orientation state+geometry survive rebuild and flips (#55, 3.73.93)', () => {
     // 用户实测：横悬浮→竖悬浮→回横屏唤起变停靠（旋转触发 IMS 重建
     // 输入视图，native 复位悬浮态）。按方向独立记忆 {on,x,y,w,h}，
     // hello 重建与 applyOrientation 翻转两处恢复。
@@ -1488,7 +1466,7 @@ test('floating memory: per-orientation state+geometry survive rebuild and flips 
     equal(geo, true, 'memory geometry absent (auto) or fully numeric (user-tuned)');
 });
 
-test('qs floating tile: page-1 toggle, panel yields on enter only (3.73.103)', {since: '3.73.103'}, () => {
+test('qs floating tile: page-1 toggle, panel yields on enter only (3.73.103)', () => {
     // 第一页重排（用户诉求）：悬浮键盘快开+单手模式上第一页，
     // 快捷切换/长按菜单（低频深链）挪第二页。进悬浮时面板让位
     // （缩卡上方盖面板层吞触摸，AVD 实录），出悬浮面板保持打开。
@@ -1514,7 +1492,7 @@ test('qs floating tile: page-1 toggle, panel yields on enter only (3.73.103)', {
     equal(panel.classList.contains('open'), true, 'panel stays open on dock');
 });
 
-test('backspace vertical gestures: down after up restores via native snapshot (3.73.77)', {since: '3.73.77'}, () => {
+test('backspace vertical gestures: down after up restores via native snapshot (3.73.77)', () => {
     const world = fresh();
     const bs = bsKey(world);
     // 上滑：删光标前（桥 deleteBeforeCursor）
@@ -1531,7 +1509,7 @@ test('backspace vertical gestures: down after up restores via native snapshot (3
         'no raw Ctrl+Z when native undo exists');
 });
 
-test('backspace vertical gestures: old shell falls back to Ctrl+Z (pre-3.73.77)', {since: '3.73.77'}, () => {
+test('backspace vertical gestures: old shell falls back to Ctrl+Z (pre-3.73.77)', () => {
     const world = fresh();
     world.native.undoDeleteBeforeCursor = undefined;
     const bs = bsKey(world);
@@ -1541,7 +1519,7 @@ test('backspace vertical gestures: old shell falls back to Ctrl+Z (pre-3.73.77)'
     equal(world.native.of('keyEvent').length, 1, 'old shell keeps the Ctrl+Z fallback');
 });
 
-test('quick switch: factory default is fixed pair (2026-11-05 用户裁定)', {since: '3.73.76'}, () => {
+test('quick switch: factory default is fixed pair (2026-11-05 用户裁定)', () => {
     const world = fresh();
     world.engineState({phase: 'READY', revision: 1, mode: 'french', composing: '', candidates: []});
     world.tap(world.$('modeToggle'));
@@ -1549,7 +1527,7 @@ test('quick switch: factory default is fixed pair (2026-11-05 用户裁定)', {s
         'out-of-pair mode flips to pair[0] under the fixed default');
 });
 
-test('quick switch: follow returns to the last keyboard from English', {since: '3.73.55'}, () => {
+test('quick switch: follow returns to the last keyboard from English', () => {
     // follow 策略：英文侧回 quickReturnMode（native 真相源快照，随 hello
     // 下发）。双拼 → En → 双拼往返不经过全拼。
     const world = fresh({ mode: 'double-pinyin', quickSwitchPolicy: 'follow', quickReturnMode: 'double-pinyin' });
@@ -1562,7 +1540,7 @@ test('quick switch: follow returns to the last keyboard from English', {since: '
         'English returns to the remembered keyboard, not pinyin');
 });
 
-test('quick switch: unready return mode falls back (#95)', {since: '3.73.101'}, () => {
+test('quick switch: unready return mode falls back (#95)', () => {
     // 大词库跳编 T9 后 quickReturnMode 可能钉在 t9（跳编前用过）——
     // 切换键不得指向永远切不过去的目标，回退第一个可用中文模式。
     const world = fresh({
@@ -1600,7 +1578,7 @@ test('quick switch: unready return mode falls back (#95)', {since: '3.73.101'}, 
         'fallback skips non-Chinese modes even when ordered first');
 });
 
-test('hello readiness change closes stale menu and refreshes toggle label (#95)', {since: '3.73.101'}, () => {
+test('hello readiness change closes stale menu and refreshes toggle label (#95)', () => {
     // codex P2：MODELS_CHANGED/换库广播重推 hello 时就绪集可能翻转——
     // 已开菜单不能留着按旧集渲染的可点 T9；软键角标（cn-sub）也不能
     // 指着一个实际切不过去的目标。
@@ -1615,7 +1593,7 @@ test('hello readiness change closes stale menu and refreshes toggle label (#95)'
         'stale menu closed on readiness change');
 });
 
-test('quick switch: no switch toast (removed, issue #82)', {since: '3.73.62'}, () => {
+test('quick switch: no switch toast (removed, issue #82)', () => {
     // #82 定案删除「已切换：xxx」toast：软键盘切换键走同一 quickSwitch
     // 通道，键帽状态本身就是反馈，toast 只遮挡第一排字母（硬件键盘形态
     // 有候选条上的模式标签 hwModeTag 提供反馈）。负断言锁定不再回弹。
@@ -1632,7 +1610,7 @@ test('quick switch: no switch toast (removed, issue #82)', {since: '3.73.62'}, (
         'toast element stays empty');
 });
 
-test('quick switch: addon keyboard ids join the pair after the catalog arrives', {since: '3.73.137'}, () => {
+test('quick switch: addon keyboard ids join the pair after the catalog arrives', () => {
     const w = fresh({ mode: 'pinyin' });
     const addonId = 'addon:' + ADDON_P.id;
     w.hello({
@@ -1652,7 +1630,7 @@ test('quick switch: addon keyboard ids join the pair after the catalog arrives',
         'pair[0] is the addon keyboard (not silently dropped by MODES)');
 });
 
-test('quick switch: fixed keeps the pair semantics', {since: '3.73.55'}, () => {
+test('quick switch: fixed keeps the pair semantics', () => {
     // fixed：存量固定配对语义原样保留（ace 用户配置的双拼/En 对）。
     const world = fresh({ mode: 'double-pinyin', quickSwitchPolicy: 'fixed' });
     world.context.window.Feelime.onStoresRestored({ feelime_quick_pair: JSON.stringify(['double-pinyin', 'direct']) });
@@ -1664,41 +1642,6 @@ test('quick switch: fixed keeps the pair semantics', {since: '3.73.55'}, () => {
     equal(world.native.of('selectMode').slice(-1)[0].args[0], 'double-pinyin', 'pair[1] flips back');
 });
 
-test('toggle returns to the last user-selected mode', {
-    since: '3.21.2', until: '3.23.0'
-}, () => {
-    const pickMode = (world, title) => {
-        const toggle = world.$('modeToggle');
-        world.touchDown(toggle);
-        world.clock.advance(360);
-        world.touchUp(toggle);
-        const item = [...world.document.querySelectorAll('#modeMenu button')]
-            .find(b => (b.textContent || '').includes(title));
-        assert(item, `mode menu has ${title}`);
-        item.click();
-    };
-    const world = fresh();
-    const toggle = world.$('modeToggle');
-    // 双拼 -> 法语 -> toggle lands back on 双拼 (mode-menu picks feed the
-    // last-mode memory), and a second tap round-trips back.
-    pickMode(world, 'Français');
-    world.engineState({ phase: 'READY', revision: 3, mode: 'french', composing: '', candidates: [] });
-    pickMode(world, '双拼');
-    world.engineState({ phase: 'READY', revision: 4, mode: 'double-pinyin', composing: '', candidates: [] });
-    world.tap(toggle);
-    equal(world.native.of('selectMode').slice(-1)[0].args[0], 'french',
-        'toggle returns to the last user-selected mode (french)');
-    world.engineState({ phase: 'READY', revision: 5, mode: 'french', composing: '', candidates: [] });
-    world.tap(toggle);
-    equal(world.native.of('selectMode').slice(-1)[0].args[0], 'double-pinyin',
-        'round trip back (A->B->A)');
-    // No explicit switch recorded: pair logic still applies.
-    const seeded = fresh();
-    seeded.engineState({ phase: 'READY', revision: 2, mode: 'french', composing: '', candidates: [] });
-    seeded.tap(seeded.$('modeToggle'));
-    equal(seeded.native.of('selectMode').slice(-1)[0].args[0], 'pinyin',
-        'engine-seeded french (no user switch) still falls back to pair end');
-});
 
 test('quick toggle ignores temporary mode-menu choices', () => {
     const world = fresh();
@@ -1732,7 +1675,7 @@ test('toggle long-press opens the full mode menu (no native switch call)', () =>
 
 // #39-5 面板互斥：层切换收掉长按菜单浮层——旧版菜单锚在 IME 键上
 // 不随层走，「功能菜单 + 数字面板」两层同开（用户实录截图）。
-test('switching key layers closes the open mode menu (#39-5)', {since: '3.69.19'}, () => {
+test('switching key layers closes the open mode menu (#39-5)', () => {
     const world = fresh();
     const toggle = world.$('modeToggle');
     world.touchDown(toggle);
@@ -1810,7 +1753,7 @@ test('chinese engines show uppercase glyphs and 。punct', () => {
 
 // ---------------------------------------------------------------- gestures
 
-test('long-press 350ms opens popup, drag selects, release commits', {since: '3.59.0'}, () => {
+test('long-press 350ms opens popup, drag selects, release commits', () => {
     const world = fresh();
     const eKey = world.key('e');
     world.touchDown(eKey);
@@ -1843,7 +1786,7 @@ test('popup cancel commits nothing', () => {
 // #114（2026-11-17）：英文键盘点/逗号键长按松手提交逗号（主字符 .
 // 单击就有，长按松手再落 . 等于白按）；其他键「松手=取消回主字符」
 // 的语义不变（对照用例钉住）。
-test('english dot key long-press release commits comma (#114)', {since: '3.73.124'}, () => {
+test('english dot key long-press release commits comma (#114)', () => {
     const world = fresh();
     const dotKey = world.key('.');
     world.touchDown(dotKey);
@@ -1858,7 +1801,7 @@ test('english dot key long-press release commits comma (#114)', {since: '3.73.12
     equal(keys[0].args[0], ',', 'release with no drag commits comma');
 });
 
-test('letter popup release-without-drag still commits the key char', {since: '3.73.124'}, () => {
+test('letter popup release-without-drag still commits the key char', () => {
     const world = fresh();
     const eKey = world.key('e');
     world.touchDown(eKey);
@@ -1876,7 +1819,7 @@ test('letter popup release-without-drag still commits the key char', {since: '3.
 // 引擎对纯声母组合返回该声母候选——点击=重写待完成段开头为声母，
 // 不推进确认边界（codex review：直接复用 t9PickSyllable 会把声母当
 // 已确认音节，后续 b26 枚举错位）。
-test('t9 initial cell click rewrites the pending segment to that initial (#117)', {since: '3.73.124'}, () => {
+test('t9 initial cell click rewrites the pending segment to that initial (#117)', () => {
     const world = fresh();
     world.engineState({ mode: 't9', revision: 1, candidates: [], composing: '' });
     const geo = world.key('2');
@@ -1898,7 +1841,7 @@ test('t9 initial cell click rewrites the pending segment to that initial (#117)'
     equal(comps[0].args[0], 'b', 'pending segment rewritten to the initial');
 });
 
-test('t9 initial click keeps the confirmed boundary (#117)', {since: '3.73.124'}, () => {
+test('t9 initial click keeps the confirmed boundary (#117)', () => {
     const world = fresh();
     world.engineState({ mode: 't9', revision: 1, candidates: [], composing: '' });
     // 回声链路（codex review P2 2026-11-19：守卫式断言在 harness 无
@@ -1952,7 +1895,7 @@ test('t9 initial click keeps the confirmed boundary (#117)', {since: '3.73.124'}
         'c stays in the pending segment (ca enumerable after +2): ' + labels);
 });
 
-test('t9 initial click eats digits by initial length: ch/zh/sh and repeats (#117)', {since: '3.73.125'}, () => {
+test('t9 initial click eats digits by initial length: ch/zh/sh and repeats (#117)', () => {
     const world = fresh();
     world.engineState({ mode: 't9', revision: 1, candidates: [], composing: '' });
     // P1 回归（codex review 2026-11-19）：slice(1) 给双字母声母多留
@@ -1992,7 +1935,7 @@ test('t9 initial click eats digits by initial length: ch/zh/sh and repeats (#117
 // 上滑被当点按落小写、长按弹层一动就「松手撤销」。
 const touchPoint = (id, x, y) => ({ identifier: id, clientX: x, clientY: y });
 
-test('second finger keeps its flick after the first lifts', {since: '3.73.21'}, () => {
+test('second finger keeps its flick after the first lifts', () => {
     const world = fresh();
     const q = world.key('q');
     const a = world.key('a');
@@ -2016,7 +1959,7 @@ test('second finger keeps its flick after the first lifts', {since: '3.73.21'}, 
         "second finger's up-flick sends the alt char, not the tap char");
 });
 
-test('long-press popup follows the pressing finger while a co-touch holds', {since: '3.73.21'}, () => {
+test('long-press popup follows the pressing finger while a co-touch holds', () => {
     const world = fresh();
     const q = world.key('q');
     const e = world.key('e');
@@ -2061,7 +2004,7 @@ function touchWorld(overrides) {
     world.hello(overrides);
     return world;
 }
-test('missing key end is reconciled before its pending hold can open a ghost popup', {since: '3.73.40'}, () => {
+test('missing key end is reconciled before its pending hold can open a ghost popup', () => {
     for (const boundary of ['touchstart', 'touchmove', 'touchend']) {
         const world = touchWorld();
         const kb = world.context.testKeyboard;
@@ -2094,7 +2037,7 @@ test('missing key end is reconciled before its pending hold can open a ghost pop
     }
 });
 
-test('allUp remediation guard: epoch mismatch skips, match clears (#residue remediate)', {since: '3.73.43'}, () => {
+test('allUp remediation guard: epoch mismatch skips, match clears (#residue remediate)', () => {
     const world = touchWorld(), kb = world.context.testKeyboard;
     const q = world.key('q');
     const a = touchPoint(77, 20, 20);
@@ -2112,7 +2055,7 @@ test('allUp remediation guard: epoch mismatch skips, match clears (#residue reme
     equal(F.cancelTouchesEpochGuard(999999), 'skipped', 'future epoch also skips');
 });
 
-test('touch trace records ownership and faults without key or editor contents', {since: '3.73.40'}, () => {
+test('touch trace records ownership and faults without key or editor contents', () => {
     const world = touchWorld({ touchDiagnostics: true }), kb = world.context.testKeyboard;
     const q = world.key('q'), e = world.key('e');
     const a = touchPoint(1, 20, 20), b = touchPoint(2, 100, 20);
@@ -2132,7 +2075,7 @@ test('touch trace records ownership and faults without key or editor contents', 
     equal(off.native.of('diagEvent').length, 0, 'detailed trace is off by default');
 });
 
-test('heartbeat actually crosses the native diagnostic length gate', {since: '3.73.40'}, () => {
+test('heartbeat actually crosses the native diagnostic length gate', () => {
     const world = touchWorld({ touchDiagnostics: true });
     world.context.__diagErr = 'TypeError: popup state finalization failed';
     world.clock.advance(2500);
@@ -2141,7 +2084,7 @@ test('heartbeat actually crosses the native diagnostic length gate', {since: '3.
     assert(line.length <= 1024 && line.includes('pop=0') && line.includes('popup state'), 'complete diagnostic fits new budget');
 });
 
-test('normal crossed touches leave no residue or false incident across 240 sequences', {since: '3.73.40'}, () => {
+test('normal crossed touches leave no residue or false incident across 240 sequences', () => {
     const world = touchWorld({ touchDiagnostics: true }), kb = world.context.testKeyboard;
     const q = world.key('q'), e = world.key('e');
     for (let n = 0; n < 240; n++) {
@@ -2165,7 +2108,7 @@ test('normal crossed touches leave no residue or false incident across 240 seque
         'complete normal event streams never report a fault');
 });
 
-test('cancelled stale same-key contact preserves the remaining legitimate hold', {since: '3.73.40'}, () => {
+test('cancelled stale same-key contact preserves the remaining legitimate hold', () => {
     const world = touchWorld(), kb = world.context.testKeyboard;
     const q = world.key('q');
     const a = touchPoint(1, 20, 20), b = touchPoint(2, 24, 20);
@@ -2179,7 +2122,7 @@ test('cancelled stale same-key contact preserves the remaining legitimate hold',
     assert(!kb.popup, 'B ends normally');
 });
 
-test('reused contact id cannot attach an old key timer to a new key', {since: '3.73.40'}, () => {
+test('reused contact id cannot attach an old key timer to a new key', () => {
     const world = touchWorld(), kb = world.context.testKeyboard;
     const q = world.key('q'), e = world.key('e'), h = world.key('h');
     const a = touchPoint(1, 20, 20), b = touchPoint(2, 100, 20);
@@ -2198,7 +2141,7 @@ test('reused contact id cannot attach an old key timer to a new key', {since: '3
     assert(!kb.popup, 'no late popup after release');
 });
 
-test('disconnected popup owner retracts on any later touchstart snapshot', {since: '3.73.38'}, () => {
+test('disconnected popup owner retracts on any later touchstart snapshot', () => {
     const world = fresh();
     const v = world.key('v');
     const k = world.key('k');
@@ -2218,7 +2161,7 @@ test('disconnected popup owner retracts on any later touchstart snapshot', {sinc
     world.dispatch(k, 'touchend', 110, 30, { changedTouches: [touchPoint(3,110,30)], touches: [] });
 });
 
-test('disconnected popup owner retracts on a later touchmove snapshot', {since: '3.73.38'}, () => {
+test('disconnected popup owner retracts on a later touchmove snapshot', () => {
     const world = fresh();
     const v = world.key('v');
     const k = world.key('k');
@@ -2232,7 +2175,7 @@ test('disconnected popup owner retracts on a later touchmove snapshot', {since: 
         'disconnected owner retracted by the move reconciliation');
 });
 
-test('popup stall watchdog retracts after 5s without owner movement', {since: '3.73.38'}, () => {
+test('popup stall watchdog retracts after 5s without owner movement', () => {
     const world = fresh();
     const v = world.key('v');
     world.dispatch(v, 'touchstart', 20, 20, { changedTouches: [touchPoint(1,20,20)], touches: [touchPoint(1,20,20)] });
@@ -2256,7 +2199,7 @@ test('popup stall watchdog retracts after 5s without owner movement', {since: '3
     assert(world.$('keyPopup').classList.contains('open'), 'intermittent owner drags keep the popup (watchdog reset)');
 });
 
-test('a moving co-finger must not keep a stalled owner alive', {since: '3.73.38'}, () => {
+test('a moving co-finger must not keep a stalled owner alive', () => {
     const world = fresh();
     const v = world.key('v');
     const k = world.key('k');
@@ -2279,7 +2222,7 @@ test('a moving co-finger must not keep a stalled owner alive', {since: '3.73.38'
         'co-finger moves do not reset the stalled owner watchdog (6s total)');
 });
 
-test('split popups never arm the stall watchdog', {since: '3.73.38'}, () => {
+test('split popups never arm the stall watchdog', () => {
     const world = new KeyboardWorld();
     world.js = world.js.replace('const keyboard = new FeelimeKeyboard();',
         'const keyboard = window.testKeyboard = new FeelimeKeyboard();');
@@ -2296,7 +2239,7 @@ test('split popups never arm the stall watchdog', {since: '3.73.38'}, () => {
     kb.popup = null;
 });
 
-test('renderLetters and resetToHome cancel a lingering popup session', {since: '3.73.38'}, () => {
+test('renderLetters and resetToHome cancel a lingering popup session', () => {
     const world = new KeyboardWorld();
     world.js = world.js.replace('const keyboard = new FeelimeKeyboard();',
         'const keyboard = window.testKeyboard = new FeelimeKeyboard();');
@@ -2316,7 +2259,7 @@ test('renderLetters and resetToHome cancel a lingering popup session', {since: '
     assert(!world.$('keyPopup').classList.contains('open'), 'resetToHome retracts the popup');
 });
 
-test('long-press popup origin survives the co-touch lifting first', {since: '3.73.21'}, () => {
+test('long-press popup origin survives the co-touch lifting first', () => {
     const world = fresh();
     const q = world.key('q');
     const e = world.key('e');
@@ -2347,7 +2290,7 @@ test('long-press popup origin survives the co-touch lifting first', {since: '3.7
     equal(keys[1].args[0], items[1].textContent, 'selection anchored at the pressing finger');
 });
 
-test("co-touch lifting mid-drag must not close the pressing finger's popup", {since: '3.73.21'}, () => {
+test("co-touch lifting mid-drag must not close the pressing finger's popup", () => {
     const world = fresh();
     const q = world.key('q');
     const e = world.key('e');
@@ -2372,7 +2315,7 @@ test("co-touch lifting mid-drag must not close the pressing finger's popup", {si
     equal(keys[1].args[0], 'E', 'popup still commits its preselect for B');
 });
 
-test('same-key staggered presses leave no orphaned long-press popup', {since: '3.73.24'}, () => {
+test('same-key staggered presses leave no orphaned long-press popup', () => {
     for (const ending of ['touchend', 'touchcancel', 'hide']) {
         for (const held of [100, 360]) {
             const world = fresh();
@@ -2398,7 +2341,7 @@ test('same-key staggered presses leave no orphaned long-press popup', {since: '3
     }
 });
 
-test('custom key note popup dismisses on release (2026-10-04)', {since: '3.73.25'}, () => {
+test('custom key note popup dismisses on release (2026-10-04)', () => {
     const world = fresh();
     world.context.window.Feelime.saveCustomJson(JSON.stringify({
         version: 1,
@@ -2427,7 +2370,7 @@ test('custom key note popup dismisses on release (2026-10-04)', {since: '3.73.25
     assert(!world.document.getElementById('keyNote'), 'cancel dismisses the note');
 });
 
-test('same-key second finger lifting first must not orphan the popup (1.3.4 regression)', {since: '3.73.22'}, () => {
+test('same-key second finger lifting first must not orphan the popup (1.3.4 regression)', () => {
     const world = fresh();
     const e = world.key('e');
     // 同键双指：A(1) 先按下（touchOrigin owner，长按弹层属于 A），B(2)
@@ -2454,7 +2397,7 @@ test('same-key second finger lifting first must not orphan the popup (1.3.4 regr
     equal(keys[0].args[0], 'E', 'popup preselect commits for A');
 });
 
-test('same-key second finger: system cancel keeps the owner path alive', {since: '3.73.22'}, () => {
+test('same-key second finger: system cancel keeps the owner path alive', () => {
     const world = fresh();
     const e = world.key('e');
     world.dispatch(e, 'touchstart', 100, 20,
@@ -2476,7 +2419,7 @@ test('same-key second finger: system cancel keeps the owner path alive', {since:
     equal(world.native.of('key').length, 1, 'one commit total');
 });
 
-test('page cancel ends only the popup owner, including pointercancel', {since: '3.73.34'}, () => {
+test('page cancel ends only the popup owner, including pointercancel', () => {
     for (const type of ['touchcancel', 'pointercancel']) {
         const world = new KeyboardWorld();
         world.js = world.js.replace('const keyboard = new FeelimeKeyboard();',
@@ -2520,7 +2463,7 @@ test('page cancel ends only the popup owner, including pointercancel', {since: '
     }
 });
 
-test('new tap works after page-level popup cancel', {since: '3.73.34'}, () => {
+test('new tap works after page-level popup cancel', () => {
     const world = fresh();
     const e = world.key('e');
     const a = touchPoint(1, 100, 20);
@@ -2534,7 +2477,7 @@ test('new tap works after page-level popup cancel', {since: '3.73.34'}, () => {
     equal(world.native.of('key')[0].args[0], 'e', 'new tap is not swallowed');
 });
 
-test('owner cancel preserves the other finger and its next flick', {since: '3.73.34'}, () => {
+test('owner cancel preserves the other finger and its next flick', () => {
     const world = fresh();
     const e = world.key('e');
     const q = world.key('q');
@@ -2557,7 +2500,7 @@ test('owner cancel preserves the other finger and its next flick', {since: '3.73
     equal(world.native.of('key')[0].args[0], '1', 'remaining finger inherits flick ownership');
 });
 
-test('page cancel clears a live bubble and pending long press', {since: '3.73.34'}, () => {
+test('page cancel clears a live bubble and pending long press', () => {
     const world = fresh({ keyBubble: true });
     const e = world.key('e');
     const a = touchPoint(1, 100, 20);
@@ -2571,7 +2514,7 @@ test('page cancel clears a live bubble and pending long press', {since: '3.73.34
     equal(world.native.of('key').length, 0, 'cancel commits nothing');
 });
 
-test('same-key both fingers end in one event: the owner has the final say', {since: '3.73.22'}, () => {
+test('same-key both fingers end in one event: the owner has the final say', () => {
     const world = fresh();
     const e = world.key('e');
     world.dispatch(e, 'touchstart', 100, 20,
@@ -2591,7 +2534,7 @@ test('same-key both fingers end in one event: the owner has the final say', {sin
     equal(keys[0].args[0], 'E', 'owner coordinate wins the final say');
 });
 
-test('hide chain collapses every exclusive layer and pending toolbar hold', {since: '3.73.22'}, () => {
+test('hide chain collapses every exclusive layer and pending toolbar hold', () => {
     // 原生 onFinishInputView 的合并 evaluate（cancelTouches→resetToHome）
     // 的 JS 半段契约：模式菜单/快捷设置/长按弹层一次收干净，未到期的
     // 工具栏长按计时被掐掉（收起后到点拉起编辑态的旧缺口）。
@@ -2632,7 +2575,7 @@ test('hide chain collapses every exclusive layer and pending toolbar hold', {sin
     assert(world.native.of('key').length > 0, 'next tap still types');
 });
 
-test('second finger flicks entirely while the first still holds', {since: '3.73.21'}, () => {
+test('second finger flicks entirely while the first still holds', () => {
     const world = fresh();
     const q = world.key('q');
     const a = world.key('a');
@@ -2656,7 +2599,7 @@ test('second finger flicks entirely while the first still holds', {since: '3.73.
         "A's held tap still lands after B's flick");
 });
 
-test('long-press popup drags to a different cell with real displacement', {since: '3.73.21'}, () => {
+test('long-press popup drags to a different cell with real displacement', () => {
     const world = fresh();
     world.$('keyPopup').getBoundingClientRect = () => ({left:108, top:94, right:152, bottom:138, width:44, height:44});
     const q = world.key('q');
@@ -2685,7 +2628,7 @@ test('long-press popup drags to a different cell with real displacement', {since
 // #115-3（2026-11-17 用户报告）：最左/最右按键的弹层里，靠边格相对
 // 锚点的位移超出卡片——手指滑到屏幕物理边缘仍够不着。贴边时把虚拟
 // 光标水平钳进卡片选最近格；普通出界撤销（上条 3.73.21 用例）不变。
-test('edge-key popup: finger at the physical screen edge clamps to card and selects the edge cell (#115-3)', {since: '3.73.124'}, () => {
+test('edge-key popup: finger at the physical screen edge clamps to card and selects the edge cell (#115-3)', () => {
     const world = fresh();
     const q = world.key('q');
     world.touchDown(q, 20, 20);
@@ -2706,7 +2649,7 @@ test('edge-key popup: finger at the physical screen edge clamps to card and sele
     equal(keys[0].args[0], selEl.textContent, 'the selected cell committed');
 });
 
-test('edge-key popup: threshold values, right edge, vertical cancel (#115-3)', {since: '3.73.125'}, () => {
+test('edge-key popup: threshold values, right edge, vertical cancel (#115-3)', () => {
     const world = fresh();
     const q = world.key('q');
     world.touchDown(q, 20, 20);
@@ -2741,7 +2684,7 @@ test('edge-key popup: threshold values, right edge, vertical cancel (#115-3)', {
     equal(world.native.of('key').length, 0, 'cancelled popup commits nothing');
 });
 
-test('long-press popup dragged out of the card cancels with zero commit', {since: '3.73.21'}, () => {
+test('long-press popup dragged out of the card cancels with zero commit', () => {
     const world = fresh();
     const e = world.key('e');
     // 单指长按后大幅左拖：虚拟光标出卡片 → 淡出 +「松手撤销」，松手
@@ -2780,7 +2723,7 @@ test('flick up sends the small alt char, flick down uppercases', () => {
 });
 
 // ---- 上下滑方向互换（issue #29-2，默认关） ----
-test('flick directions swap when hello carries flickSwap; hint CSS follows', {since: '3.60.0'}, () => {
+test('flick directions swap when hello carries flickSwap; hint CSS follows', () => {
     const world = fresh();
     equal(world.document.body.classList.contains('flick-swap'), false, 'default: no swap class');
     world.hello({flickSwap: true});
@@ -2800,7 +2743,7 @@ test('flick directions swap when hello carries flickSwap; hint CSS follows', {si
     equal(world.native.of('key').slice(-1)[0].args[0], '1', 'swapped: down gives the alt char');
 });
 
-test('flick swap leaves T9/stroke gestures alone; default stays classic', {since: '3.60.0'}, () => {
+test('flick swap leaves T9/stroke gestures alone; default stays classic', () => {
     const world = fresh();
     // 默认（无 flickSwap 字段）：原行为不动。
     const q = world.key('q');
@@ -2815,7 +2758,7 @@ test('flick swap leaves T9/stroke gestures alone; default stays classic', {since
 const FLYPY_READY = { pinyin: true, 'double-pinyin': true, t9: true, stroke: true,
     flypy: true, japanese: true, french: true, russian: true };
 
-test('flypy keys render uppercase like pinyin; alt hints match CN_ALTS', {since: '3.71.0'}, () => {
+test('flypy keys render uppercase like pinyin; alt hints match CN_ALTS', () => {
     const world = fresh({ mode: 'flypy', engineDataReady: FLYPY_READY });
     equal(world.key('q').querySelector('.kb-main').textContent, 'Q',
         '#39-7 uppercase key face matches pinyin');
@@ -2826,7 +2769,7 @@ test('flypy keys render uppercase like pinyin; alt hints match CN_ALTS', {since:
     assert(world.document.querySelector('.shift'), 'row-3 left key stays Shift');
 });
 
-test('flypy flicks commit literally - never feed the shape engine', {since: '3.71.0'}, () => {
+test('flypy flicks commit literally - never feed the shape engine', () => {
     const world = fresh({ mode: 'flypy', engineDataReady: FLYPY_READY });
     const engineCalls = world.native.of('key').length;
     const g = world.key('g');
@@ -2872,7 +2815,7 @@ test('horizontal swipe scrubs from a fixed threshold crossing', () => {
     equal(world.native.of('moveCursor').length, before, 'release stops the scrub');
 });
 
-test('fast scrub keeps all steps beyond the old 40-step cap', {since: '3.22.0'}, () => {
+test('fast scrub keeps all steps beyond the old 40-step cap', () => {
     const world = fresh();
     const g = world.key('g');
     world.touchDown(g, 20, 20);
@@ -2884,7 +2827,7 @@ test('fast scrub keeps all steps beyond the old 40-step cap', {since: '3.22.0'},
     assert(moves.length < 5, 'bounded batch avoids single-step call flood');
 });
 
-test('preedit scrub: composing space swipe moves the pinyin caret, gesture-locked; manual off keeps legacy (#103)', {since: '3.73.107'}, () => {
+test('preedit scrub: composing space swipe moves the pinyin caret, gesture-locked; manual off keeps legacy (#103)', () => {
     // 默认开（#103 验收后，2026-11-13）；这里测的是用户手动关掉的
     // 分支——组合中空格横滑不启动（存量语义：组合中宿主光标属于组合
     // span，动了会被 setComposingText 弹回）。
@@ -2920,7 +2863,7 @@ test('preedit scrub: composing space swipe moves the pinyin caret, gesture-locke
     equal(on.native.of('space').length, 0, 'scrubbed space never commits');
 });
 
-test('preedit scrub optimistic caret: renders before any echo, endpoints included (#103 v2.1)', {since: '3.73.109'}, () => {
+test('preedit scrub optimistic caret: renders before any echo, endpoints included (#103 v2.1)', () => {
     // AVD 定罪：回声经 evaluateJavascript 在 touchmove 风暴期间整批
     // 排队到手势结束——没有本地乐观渲染就完全没有跟手感（松手瞬移）。
     // localCaret 镜像：跨步立即渲染（不等回声），端点（串首 0/回尾）
@@ -2987,7 +2930,7 @@ test('preedit scrub optimistic caret: renders before any echo, endpoints include
     anyKey.touchUp(nKey, -40, 0);
 });
 
-test('qwerty space borrows the scrub channel; vertical stays inert', {since: '3.73.36'}, () => {
+test('qwerty space borrows the scrub channel; vertical stays inert', () => {
     const world = fresh();
     const space = world.$('spaceKey');
     // 26 键空格挂 data-key 借横滑 scrub（值 ' '：bubbleGlyph 免气泡）。
@@ -3031,7 +2974,7 @@ test('qwerty space borrows the scrub channel; vertical stays inert', {since: '3.
     world.touchUp(space, 20, 20);
 });
 
-test('handwriting space still scrubs after the shared spaceKey guard', {since: '3.73.36'}, () => {
+test('handwriting space still scrubs after the shared spaceKey guard', () => {
     const world = fresh({ mode: 'handwriting' });
     const space = world.$('spaceKey');
     equal(space.dataset.key, '0', 'ink space keeps its data-key 0');
@@ -3042,7 +2985,7 @@ test('handwriting space still scrubs after the shared spaceKey guard', {since: '
     equal(world.native.of('commitText').length, 0, 'ink space flick sends no literal');
 });
 
-test('123 opens on 常用: digits row 1, zh rows for Chinese', {since: '3.73.50'}, () => {
+test('123 opens on 常用: digits row 1, zh rows for Chinese', () => {
     const world = fresh({ mode: 'pinyin' });
     const key123 = [...world.document.querySelectorAll('.kb-special')].find(
         el => el.textContent === '123',
@@ -3076,7 +3019,7 @@ test('123 opens on 常用: digits row 1, zh rows for Chinese', {since: '3.73.50'
         'symbol inserts literally');
 });
 
-test('long-press 123 opens the nine-pad; tap keeps the symbol layer', {since: '3.27.0'}, () => {
+test('long-press 123 opens the nine-pad; tap keeps the symbol layer', () => {
     const world = fresh();
     const key123 = [...world.document.querySelectorAll('.kb-special')].find(
         el => el.textContent === '123',
@@ -3093,7 +3036,7 @@ test('long-press 123 opens the nine-pad; tap keeps the symbol layer', {since: '3
     assert(world.$('symbolLayer').hidden, 'symbol layer hidden');
 });
 
-test('nine-pad commits literally; fn column rides the native bridges', {since: '3.27.0'}, () => {
+test('nine-pad commits literally; fn column rides the native bridges', () => {
     const world = fresh({ mode: 'pinyin' });
     const key123 = [...world.document.querySelectorAll('.kb-special')].find(
         el => el.textContent === '123',
@@ -3123,7 +3066,7 @@ test('nine-pad commits literally; fn column rides the native bridges', {since: '
     assert(!world.$('qwertyLayer').hidden, 'back returns to letters');
 });
 
-test('emoji sub-view commits and remembers; 123 tab returns', {since: '3.27.0'}, () => {
+test('emoji sub-view commits and remembers; 123 tab returns', () => {
     const world = fresh();
     const key123 = [...world.document.querySelectorAll('.kb-special')].find(
         el => el.textContent === '123',
@@ -3164,7 +3107,7 @@ test('emoji sub-view commits and remembers; 123 tab returns', {since: '3.27.0'},
 
 // ---- #H 硬件键盘（design hardware-keyboard.md）：hwKey 注入走软键盘
 // 同一批 action；native 侧决策表（onKeyDown）在设备段验证。 ----
-test('hwKey: idle punctuation rides hwKeyChar with the session gen (#H)', {since: '3.73.53'}, () => {
+test('hwKey: idle punctuation rides hwKeyChar with the session gen (#H)', () => {
     const world = fresh({ mode: 'pinyin', hwGen: 3 });
     // 空闲态逗号：hw 路径走 hwKeyChar（gen 终检 + consumed=false 原子
     // 补交），不再是无身份的 sendText→Native.key（codex 复审 P1-1）。
@@ -3175,7 +3118,7 @@ test('hwKey: idle punctuation rides hwKeyChar with the session gen (#H)', {since
     equal(calls[0].args[2], 3, 'bridge carries the session gen');
 });
 
-test('hwKey: the two-step punct second step commits via hwCommit with gen (#H)', {since: '3.73.53'}, () => {
+test('hwKey: the two-step punct second step commits via hwCommit with gen (#H)', () => {
     const world = fresh({ mode: 'pinyin', hwGen: 4 });
     world.engineState({ mode: 'pinyin', revision: 1, composing: 'ni', rawInput: 'ni',
         candidates: [{ id: 'c1', text: '你' }], hasNextPage: false });
@@ -3189,7 +3132,7 @@ test('hwKey: the two-step punct second step commits via hwCommit with gen (#H)',
     equal(commits[0].args[1], 4, 'hwCommit carries the session gen (native terminal check)');
 });
 
-test('hwSessionReset drops queued actions and hw-origin punctuation (#H)', {since: '3.73.53'}, () => {
+test('hwSessionReset drops queued actions and hw-origin punctuation (#H)', () => {
     const world = fresh({ mode: 'pinyin', hwGen: 5 });
     // 排队中的空格 + 挂起的两步标点：换代通知一到全部作废。
     world.engineState({ mode: 'pinyin', revision: 1, composing: 'ni', rawInput: 'ni',
@@ -3206,7 +3149,7 @@ test('hwSessionReset drops queued actions and hw-origin punctuation (#H)', {sinc
         'hw-origin pending punctuation cancelled (no commit into the next editor)');
 });
 
-test('hwKey: physical comma rides the same two-step flow as the soft keycap (#H)', {since: '3.73.49'}, () => {
+test('hwKey: physical comma rides the same two-step flow as the soft keycap (#H)', () => {
     const world = fresh({ mode: 'pinyin' });
     world.engineState({ mode: 'pinyin', revision: 1, composing: 'ni', rawInput: 'ni',
         candidates: [{ id: 'c1', text: '你' }, { id: 'c2', text: '拟' }], hasNextPage: false });
@@ -3226,14 +3169,14 @@ test('hwKey: physical comma rides the same two-step flow as the soft keycap (#H)
         'the full-width comma lands once the echo ends the composition');
 });
 
-test('hwKey: physical letters keep their own case, no soft shift rewriting (#H)', {since: '3.73.49'}, () => {
+test('hwKey: physical letters keep their own case, no soft shift rewriting (#H)', () => {
     const world = fresh({ mode: 'pinyin' });
     world.context.window.Feelime.hwKey('char', 'N'.codePointAt(0));
     const keys = world.native.of('hwKeyChar').map(c => c.args[0]);
     equal(keys[0], 'N', 'physical Shift+N lands as-is via the hw bridge');
 });
 
-test('hwKey: state-dependent actions wait for the hwDoneSeq watermark (#H)', {since: '3.73.49'}, () => {
+test('hwKey: state-dependent actions wait for the hwDoneSeq watermark (#H)', () => {
     const world = fresh({ mode: 'pinyin' });
     world.context.window.Feelime.hwKey('char', 'i'.codePointAt(0));
     equal(world.native.of('hwKeyChar').length, 1, 'letter dispatches immediately (letters carry no state barrier)');
@@ -3248,7 +3191,7 @@ test('hwKey: state-dependent actions wait for the hwDoneSeq watermark (#H)', {si
         'space released once the watermark advances');
 });
 
-test('hwKey: letters queue behind a pending two-step punctuation (#H)', {since: '3.73.49'}, () => {
+test('hwKey: letters queue behind a pending two-step punctuation (#H)', () => {
     const world = fresh({ mode: 'pinyin' });
     world.engineState({ mode: 'pinyin', revision: 1, composing: 'ni', rawInput: 'ni',
         candidates: [{ id: 'c1', text: '你' }], hasNextPage: false });
@@ -3267,24 +3210,8 @@ test('hwKey: letters queue behind a pending two-step punctuation (#H)', {since: 
     assert(commaAt >= 0 && hAt > commaAt, 'the full-width comma landed before the letter');
 });
 
-test('hwkb form: candidates form collapses the key layers to the bar (#H)', {since: '3.73.50', until: '3.73.104'}, () => {
-    const world = fresh({ mode: 'pinyin', hardwareKeyboard: true, hwkbForm: 'candidates' });
-    const body = world.document.body;
-    equal(body.classList.contains('hwkb'), true, 'hwkb class on with a hard keyboard in an engine mode');
-    // 形态只对引擎文本模式生效：切 direct 收回。
-    world.engineState({ mode: 'direct', revision: 2, composing: '', rawInput: '', candidates: [], hasNextPage: false });
-    equal(body.classList.contains('hwkb'), false, 'direct drops the form (full keyboard needed)');
-    world.engineState({ mode: 'pinyin', revision: 3, composing: '', rawInput: '', candidates: [], hasNextPage: false });
-    equal(body.classList.contains('hwkb'), true, 'back to pinyin re-arms the form');
-    // full 档：硬键盘在也不收键区。
-    const full = fresh({ mode: 'pinyin', hardwareKeyboard: true, hwkbForm: 'full' });
-    equal(full.document.body.classList.contains('hwkb'), false, 'full form keeps the keyboard');
-    // 无硬键盘：恒不收。
-    const none = fresh({ mode: 'pinyin' });
-    equal(none.document.body.classList.contains('hwkb'), false, 'no hard keyboard, no form');
-});
 
-test('hwkb form: direct keeps the candidates band, degrade falls back to the full keyboard (#104)', {since: '3.73.105'}, () => {
+test('hwkb form: direct keeps the candidates band, degrade falls back to the full keyboard (#104)', () => {
     const world = fresh({ mode: 'pinyin', hardwareKeyboard: true, hwkbForm: 'candidates' });
     const body = world.document.body;
     equal(body.classList.contains('hwkb'), true, 'hwkb class on with a hard keyboard in an engine mode');
@@ -3328,14 +3255,14 @@ test('hwkb form: direct keeps the candidates band, degrade falls back to the ful
     equal(none.document.body.classList.contains('hwkb'), false, 'no hard keyboard, no form');
 });
 
-test('quickPairToggle export rides toggleChineseEnglish (#H)', {since: '3.73.49'}, () => {
+test('quickPairToggle export rides toggleChineseEnglish (#H)', () => {
     const world = fresh({ mode: 'pinyin' });
     world.context.window.Feelime.quickPairToggle();
     const modes = world.native.of('selectMode').map(c => c.args[0]);
     equal(modes[modes.length - 1], 'direct', 'the export flips the quick pair to direct');
 });
 
-test('hw capability report rides the first engine state (#H)', {since: '3.73.51'}, () => {
+test('hw capability report rides the first engine state (#H)', () => {
     const world = fresh({ mode: 'pinyin' });
     // codex 评审 P1-8：ready 后、首条 state 前——不报。接管时池/组合
     // 必须非空（native 的 keyboardReady 状态快照重推走同一条通道）。
@@ -3356,7 +3283,7 @@ test('hw capability report rides the first engine state (#H)', {since: '3.73.51'
     equal(world.native.of('reportHwKeys').length, 2, 're-handshake re-reports immediately');
 });
 
-test('hwKey: Chinese comma waits for the watermark like a state action (#H)', {since: '3.73.51'}, () => {
+test('hwKey: Chinese comma waits for the watermark like a state action (#H)', () => {
     const world = fresh({ mode: 'pinyin' });
     world.context.window.Feelime.hwKey('char', 'i'.codePointAt(0));
     // codex 评审 P1-6：中文 `,`/`.` 读组合与候选池——字母回声未到不得
@@ -3371,7 +3298,7 @@ test('hwKey: Chinese comma waits for the watermark like a state action (#H)', {s
         'comma proceeds on fresh state (two-step flow via hwChoose)');
 });
 
-test('hwKey: session gen rides the queue and every hw bridge call (#H)', {since: '3.73.51'}, () => {
+test('hwKey: session gen rides the queue and every hw bridge call (#H)', () => {
     const world = fresh({ mode: 'pinyin', hwGen: 5 });
     world.context.window.Feelime.hwKey('char', 'a'.codePointAt(0), 5);
     const calls = world.native.of('hwKeyChar');
@@ -3392,7 +3319,7 @@ test('hwKey: session gen rides the queue and every hw bridge call (#H)', {since:
         'the new job carries the new gen');
 });
 
-test('hwKey: hello hwSeqBase lifts the seq counter across page reloads (#H)', {since: '3.73.51'}, () => {
+test('hwKey: hello hwSeqBase lifts the seq counter across page reloads (#H)', () => {
     // codex 评审 P1-7：native hwDoneSeq 跨页只增不减——新页计数器必须
     // 从快照起点续跑，否则旧水位伪解除屏障（前 N 条命令白放行）。
     const world = fresh({ mode: 'pinyin', hwGen: 2, hwSeqBase: 100 });
@@ -3401,7 +3328,7 @@ test('hwKey: hello hwSeqBase lifts the seq counter across page reloads (#H)', {s
     assert(seq > 100, `seq starts above the native watermark base (got ${seq})`);
 });
 
-test('hwkb form: editor-strip and toolbar-edit entries reach full height (#H)', {since: '3.73.54'}, () => {
+test('hwkb form: editor-strip and toolbar-edit entries reach full height (#H)', () => {
     const world = touchWorld({ mode: 'pinyin', hardwareKeyboard: true, hwkbForm: 'candidates' });
     const kb = world.context.testKeyboard;
     const states = () => world.native.of('hwPanelHeight').map(c => c.args[0]);
@@ -3426,7 +3353,7 @@ test('hwkb form: editor-strip and toolbar-edit entries reach full height (#H)', 
     equal(states()[states().length - 1], 'candidates', 'editing teardown falls back');
 });
 
-test('hwkb form: panel openings drive the hwPanelHeight states (#H)', {since: '3.73.51'}, () => {
+test('hwkb form: panel openings drive the hwPanelHeight states (#H)', () => {
     const world = touchWorld({ mode: 'pinyin', hardwareKeyboard: true, hwkbForm: 'candidates' });
     const kb = world.context.testKeyboard;
     const states = () => world.native.of('hwPanelHeight').map(c => c.args[0]);
@@ -3444,7 +3371,7 @@ test('hwkb form: panel openings drive the hwPanelHeight states (#H)', {since: '3
     equal(states()[states().length - 1], 'candidates', 'control view off falls back');
 });
 
-test('kaomoji renders as its own form: head chips row + full grid (#67)', {since: '3.73.47'}, () => {
+test('kaomoji renders as its own form: head chips row + full grid (#67)', () => {
     const world = touchWorld();
     world.context.testKeyboard.runPanelStep('kaomoji');
     assert(!world.$('panelLayer').hidden, 'deep link opens the panel');
@@ -3475,7 +3402,7 @@ test('kaomoji renders as its own form: head chips row + full grid (#67)', {since
         'data-kaomoji removed when leaving the kaomoji form');
 });
 
-test('kaomoji category switch persists across reopen (#67)', {since: '3.73.47'}, () => {
+test('kaomoji category switch persists across reopen (#67)', () => {
     const world = touchWorld();
     world.context.testKeyboard.runPanelStep('kaomoji');
     const chips = world.$('kaomojiTabs').querySelectorAll('.kaomoji-chip');
@@ -3488,14 +3415,14 @@ test('kaomoji category switch persists across reopen (#67)', {since: '3.73.47'},
     assert(active && active.textContent === want, 'category remembered across reopen');
 });
 
-test('panel:kaomoji deep link opens the tab (#67)', {since: '3.73.46'}, () => {
+test('panel:kaomoji deep link opens the tab (#67)', () => {
     const world = touchWorld();
     world.context.testKeyboard.runPanelStep('kaomoji');
     assert(!world.$('panelLayer').hidden, 'deep link opens panel');
     assert(world.$('panelList').querySelectorAll('.kaomoji-cell').length > 0, 'grid rendered');
 });
 
-test('panel replaces the nine-pad instead of stacking (#39-5)', {since: '3.69.19'}, () => {
+test('panel replaces the nine-pad instead of stacking (#39-5)', () => {
     const world = fresh();
     const key123 = [...world.document.querySelectorAll('.kb-special')].find(
         el => el.textContent === '123',
@@ -3514,7 +3441,7 @@ test('panel replaces the nine-pad instead of stacking (#39-5)', {since: '3.69.19
     assert(world.$('panelLayer').hidden, 'panel closed');
 });
 
-test('rotation keeps the pinned 常用 variant; mode switch resets it', {since: '3.27.0'}, () => {
+test('rotation keeps the pinned 常用 variant; mode switch resets it', () => {
     const world = fresh({ mode: 'pinyin' });
     world.tap([...world.document.querySelectorAll('.kb-special')].find(
         el => el.textContent === '123',
@@ -3536,7 +3463,7 @@ test('rotation keeps the pinned 常用 variant; mode switch resets it', {since: 
 
 // #39-4 定稿（用户验收 2026-09-27 二轮）：面板头不携带任何工具栏图标
 // ——tab 是唯一切换器，右侧只有一颗 ×（panelClose）回主键盘。
-test('panel head carries no toolbar icons; a single X closes (#39-4)', {since: '3.69.24'}, () => {
+test('panel head carries no toolbar icons; a single X closes (#39-4)', () => {
     const world = fresh();
     world.hello({});
     world.tap(world.$('clipboardButton'));
@@ -3567,7 +3494,7 @@ test('panel head carries no toolbar icons; a single X closes (#39-4)', {since: '
 // codex P2 回归（#39-4 二轮后语义）：编辑卡接管期间 panelOpen 归零
 // （hello 的 toolbar audit 不被早退挡）；面板开着若有层切换入口，
 // 层切换收掉面板层（防御位，常规入口已随工具栏隐藏不可达）。
-test('editor card zeroes panelOpen; a layer switch still closes an open panel', {since: '3.69.24'}, () => {
+test('editor card zeroes panelOpen; a layer switch still closes an open panel', () => {
     const world = fresh();
     world.hello({});
     // 面板开 → ＋添加 进编辑卡：面板隐藏、工具栏复现。
@@ -3595,7 +3522,7 @@ test('editor card zeroes panelOpen; a layer switch still closes an open panel', 
     assert(!world.$('numPadLayer').hidden, 'numpad visible alone');
 });
 
-test('panel editor card flow lands on letters after close (#39-5)', {since: '3.69.19'}, () => {
+test('panel editor card flow lands on letters after close (#39-5)', () => {
     const world = fresh();
     const key123 = [...world.document.querySelectorAll('.kb-special')].find(
         el => el.textContent === '123',
@@ -3613,7 +3540,7 @@ test('panel editor card flow lands on letters after close (#39-5)', {since: '3.6
     assert(!world.$('qwertyLayer').hidden, 'back to letters, not the nine-pad (#39-5)');
 });
 
-test('nine-pad enter label follows composition; locale re-renders the pad', {since: '3.27.0'}, () => {
+test('nine-pad enter label follows composition; locale re-renders the pad', () => {
     const world = fresh();
     world.engineState({ mode: 'direct', composing: true, rawInput: 'ni', revision: 2, candidates: [] });
     const key123 = [...world.document.querySelectorAll('.kb-special')].find(
@@ -3632,7 +3559,7 @@ test('nine-pad enter label follows composition; locale re-renders the pad', {sin
         'emoji', 'emoji entry label stays language-neutral');
 });
 
-test('方向 category commits directional text', {since: '3.28.0'}, () => {
+test('方向 category commits directional text', () => {
     const world = fresh();
     world.tap([...world.document.querySelectorAll('.kb-special')].find(
         el => el.textContent === '123',
@@ -3652,7 +3579,7 @@ test('方向 category commits directional text', {since: '3.28.0'}, () => {
     equal(world.native.of('key').length, 0, 'no engine traffic');
 });
 
-test('方向 second row: white/hook/turning arrows, no tab cell', {since: '3.73.53'}, () => {
+test('方向 second row: white/hook/turning arrows, no tab cell', () => {
     const world = fresh();
     world.tap([...world.document.querySelectorAll('.kb-special')].find(
         el => el.textContent === '123',
@@ -3671,7 +3598,7 @@ test('方向 second row: white/hook/turning arrows, no tab cell', {since: '3.73.
         'white arrow commits literally');
 });
 
-test('quote tab toggles zh/en; en side supplies ascii brackets', {since: '3.28.0'}, () => {
+test('quote tab toggles zh/en; en side supplies ascii brackets', () => {
     const world = fresh();
     world.tap([...world.document.querySelectorAll('.kb-special')].find(
         el => el.textContent === '123',
@@ -3704,7 +3631,7 @@ test('quote tab toggles zh/en; en side supplies ascii brackets', {since: '3.28.0
         'common tab unaffected by the quote pin');
 });
 
-test('second tap on the active 常用 tab flips the zh/en table', {since: '3.28.0'}, () => {
+test('second tap on the active 常用 tab flips the zh/en table', () => {
     const world = fresh({ mode: 'pinyin' });
     const key123 = [...world.document.querySelectorAll('.kb-special')].find(
         el => el.textContent === '123',
@@ -3738,7 +3665,7 @@ test('second tap on the active 常用 tab flips the zh/en table', {since: '3.28.
     );
 });
 
-test('I1b symbol-grid digits insert literally in Chinese modes', {since: '3.73.50'}, () => {
+test('I1b symbol-grid digits insert literally in Chinese modes', () => {
     // Regression: sendText routed through key(); in pinyin mode the engine
     // consumes digits as candidate selectors, so nothing ever landed.
     const world = fresh({ mode: 'pinyin' });
@@ -3755,7 +3682,7 @@ test('I1b symbol-grid digits insert literally in Chinese modes', {since: '3.73.5
     equal(world.native.of('key').length, 0, 'no engine key() traffic from symbol grid');
 });
 
-test('symbol category strip lists all batches with stable keys', {since: '3.28.0'}, () => {
+test('symbol category strip lists all batches with stable keys', () => {
     const world = fresh();
     const key123 = [...world.document.querySelectorAll('.kb-special')].find(
         el => el.textContent === '123',
@@ -3820,7 +3747,7 @@ test('every 123 entry resets to the 常用 category', () => {
     equal(firstCell().textContent, '1', 'reset to 常用');
 });
 
-test('recent fills full even rows, remembers order', {since: '3.73.52'}, () => {
+test('recent fills full even rows, remembers order', () => {
     const world = fresh({ mode: 'pinyin' });
     const key123 = [...world.document.querySelectorAll('.kb-special')].find(
         el => el.textContent === '123',
@@ -3849,7 +3776,7 @@ test('recent fills full even rows, remembers order', {since: '3.73.52'}, () => {
         'recent grid carries no extra backspace');
 });
 
-test('scrollable categories render all rows; cells stay click-only', {since: '3.73.50'}, () => {
+test('scrollable categories render all rows; cells stay click-only', () => {
     const world = fresh({ mode: 'pinyin' });
     world.tap([...world.document.querySelectorAll('.kb-special')].find(
         el => el.textContent === '123',
@@ -3877,7 +3804,7 @@ test('scrollable categories render all rows; cells stay click-only', {since: '3.
         'common appended rows ride at the end');
 });
 
-test('boxdraw tab: new category between 特殊 and 方向, commits literally', {since: '3.73.50'}, () => {
+test('boxdraw tab: new category between 特殊 and 方向, commits literally', () => {
     const world = fresh();
     world.tap([...world.document.querySelectorAll('.kb-special')].find(
         el => el.textContent === '123',
@@ -3896,7 +3823,7 @@ test('boxdraw tab: new category between 特殊 and 方向, commits literally', {
         'box glyph commits literally');
 });
 
-test('bar backspace (enter slot) deletes once and repeats while held', {since: '3.73.52'}, () => {
+test('bar backspace (enter slot) deletes once and repeats while held', () => {
     const world = fresh();
     world.tap([...world.document.querySelectorAll('.kb-special')].find(
         el => el.textContent === '123',
@@ -3913,7 +3840,7 @@ test('bar backspace (enter slot) deletes once and repeats while held', {since: '
         `long-press repeats (${world.native.of('backspace').length})`);
 });
 
-test('every symbol category renders single-codepoint non-combining cells', {since: '3.73.50'}, () => {
+test('every symbol category renders single-codepoint non-combining cells', () => {
     const world = fresh();
     world.tap([...world.document.querySelectorAll('.kb-special')].find(
         el => el.textContent === '123',
@@ -4027,7 +3954,7 @@ test('empty composing echo keeps the variant anchor (requirement 9)', () => {
     assert(count() === 0, 'a complete input offers no variants (column hidden)');
 });
 
-test('mode order from storage drives the long-press menu (requirement 12)', {since: '3.59.0'}, () => {
+test('mode order from storage drives the long-press menu (requirement 12)', () => {
     const world = fresh();
     // round-6：默认勾选集（En/拼/双/九/笔）下，菜单序=保存序 ∩ 默认集。
     world.context.window.localStorage.setItem('feelime_mode_order',
@@ -4045,7 +3972,7 @@ test('mode order from storage drives the long-press menu (requirement 12)', {sin
 
 // ---------------------------------------------------------------- 
 
-test('Chinese-mode popup pick lands literally (requirement 7)', {since: '3.59.0'}, () => {
+test('Chinese-mode popup pick lands literally (requirement 7)', () => {
     const world = fresh({ mode: 'double-pinyin' });
     // \u76f8\u5bf9\u8ddf\u624b\u7684\u53d6\u6d88\u5224\u5b9a\u770b\u300c\u865a\u62df\u5149\u6807\u662f\u5426\u6ed1\u51fa\u6d6e\u5c42\u5361\u7247\u300d\uff1afake DOM \u6ca1\u6709\u771f\u5b9e
     // \u5e03\u5c40\uff0c\u628a\u5361\u7247\u77e9\u5f62\u9489\u5230\u8986\u76d6\u6240\u6709\u683c\u5b50\u5047\u77e9\u5f62\u7684\u4f4d\u7f6e\u518d\u5f00\u5c42\u3002
@@ -4084,37 +4011,8 @@ test('Chinese-mode popup pick lands literally (requirement 7)', {since: '3.59.0'
     equal(commits2[commits2.length - 1], 'K', 'popup letter lands literally in Chinese mode');
 });
 
-test('settings sub-pages: nav, key map, back (requirements 1+6)', {since: '3.33.0', until: '3.59.6'}, () => {
-    const world = fresh();
-    world.tap(world.$('setupButton'));
-    // Sub-page chrome rides the toolbar - title on the
-    // left, close on the right; back returns home.
-    world.tap(world.tile('快捷切换'));
-    assert(world.document.body.classList.contains('settings-page'),
-        'settings-page hides the regular tools');
-    // pair sub-page: still six keyboards, tick BEFORE the name .
-    equal(world.document.querySelectorAll('#pairEditor .pair-row').length, 9, 'pair page rows (t9+stroke+handwriting)');
-    const pairRow = world.document.querySelector('#pairEditor .pair-row');
-    assert(pairRow.children[0].classList.contains('pair-tick'),
-        'pair tick precedes the name');
-    assert(!pairRow.querySelector('.pair-drag'), 'pair page has no drag handle');
-    // harness DOM: structural queries only - back is child 0, close is child 2.
-    world.tap(world.$('settingsPageBar').children[0]);
-    equal(world.document.querySelectorAll('#pairEditor').length, 0, 'back returns home');
-    // menu sub-page: tick + name + drag handle LAST.
-    world.tap(world.tile('长按菜单'));
-    equal(world.document.querySelectorAll('#menuEditor .pair-row').length, 9, 'menu page rows (t9+stroke+handwriting)');
-    const menuRow = world.document.querySelector('#menuEditor .pair-row');
-    assert(menuRow.children[0].classList.contains('pair-tick'), 'menu tick first');
-    assert(menuRow.children[menuRow.children.length - 1].classList.contains('pair-drag'),
-        'menu drag handle last');
-    world.tap(world.$('settingsPageBar').children[2]);
-    assert(!world.$('settingsPanel').classList.contains('open'), 'close icon closes the panel');
-    // No favorites entry in quick settings any more.
-    assert(!world.tileNames().includes('常用语'), 'favorites entry removed from quick settings');
-});
 
-test('custom keys: empty table routes to settings; saveCustomJson persists (#39-12 tab)', {since: '3.21.0'}, () => {
+test('custom keys: empty table routes to settings; saveCustomJson persists (#39-12 tab)', () => {
     const world = fresh();
     // #39-12 定稿：工具栏按钮直达符号面板的定制 tab（与数字/表情同
     // 模式）；空表时按钮指路设置页，tab 也只在有表后出现。
@@ -4159,7 +4057,7 @@ test('custom keys: empty table routes to settings; saveCustomJson persists (#39-
     equal(JSON.parse(mirrored.args[0]).rows[0][0].tap, '[esc]', 'mirror carries the table');
 });
 
-test('mutex gate: every key-area layer/drawer is registered in EXCLUSIVE_VIEWS (#39-12)', {since: '3.73.9'}, () => {
+test('mutex gate: every key-area layer/drawer is registered in EXCLUSIVE_VIEWS (#39-12)', () => {
     // 收口守门：新加键区替换层/整屏浮层必须登记 EXCLUSIVE_VIEWS。
     // 统计浮层、定制面板两轮同款叠层事故都源于「新视图忘了关所有
     // 人」——登记后 closeOtherViews 自动互斥；这里枚举 DOM 比对，
@@ -4189,7 +4087,7 @@ test('mutex gate: every key-area layer/drawer is registered in EXCLUSIVE_VIEWS (
     });
 });
 
-test('mutex gate: registry pairs are mutually exclusive in BOTH directions (#39-12)', {since: '3.73.9'}, () => {
+test('mutex gate: registry pairs are mutually exclusive in BOTH directions (#39-12)', () => {
     // 全对全矩阵（从注册表自动生成——新视图登记后自动进矩阵，不用手写
     // case）。每个方向：A 开着 → 开 B → A 必须已关；再验证 B 真开了。
     const w = fresh();
@@ -4229,7 +4127,7 @@ test('mutex gate: registry pairs are mutually exclusive in BOTH directions (#39-
     });
 });
 
-test('toolbar numpad toggle only fires while the pad is really visible (#39-12 lock-state)', {since: '3.73.10'}, () => {
+test('toolbar numpad toggle only fires while the pad is really visible (#39-12 lock-state)', () => {
     // 用户实录：123 进数字键盘 → 点定制按键进 tab → 再点 123 应重新
     // 进数字键盘（锁定态在离开数字键盘时就解除）。病灶是键区替换
     // 视图开着时 keyLayer 还挂着旧值——四个视图开时置自己的名字。
@@ -4252,7 +4150,7 @@ test('toolbar numpad toggle only fires while the pad is really visible (#39-12 l
         '123 enters the numpad from the stats overlay');
 });
 
-test('custom keys: backspace is table data; span/color fields (#39-12)', {since: '3.73.13'}, () => {
+test('custom keys: backspace is table data; span/color fields (#39-12)', () => {
     const world = fresh();
     const save = text => world.context.window.Feelime.saveCustomJson(text);
     // 校验器：非法 span/color 指名报错。
@@ -4296,7 +4194,7 @@ test('custom keys: backspace is table data; span/color fields (#39-12)', {since:
     // [backspace] cell → 特殊退格键渲染已覆盖模板同款数据形态。
 });
 
-test('custom JSON validation: limits and DSL errors name the problem', {since: '3.21.0'}, () => {
+test('custom JSON validation: limits and DSL errors name the problem', () => {
     const world = fresh();
     const save = text => world.context.window.Feelime.saveCustomJson(text);
     save('not json');
@@ -4313,7 +4211,7 @@ test('custom JSON validation: limits and DSL errors name the problem', {since: '
     assert(world.$('toast').textContent.includes('已保存 1 个键'), 'valid save confirms');
 });
 
-test('custom keys: settings practical template passes keyboard-side validation', {since: '3.73.22'}, () => {
+test('custom keys: settings practical template passes keyboard-side validation', () => {
     // 设置侧套件只断言模板文本结构；键盘 hello 采纳时 parseCustomKeys
     // 整表拒收=全部定制键静默消失（评审 P3-3）。这里从 settings.js 源码
     // 抓出三处常量喂真实键盘校验器，并锁住支付宝 scheme 三处同源——
@@ -4346,7 +4244,7 @@ test('custom keys: settings practical template passes keyboard-side validation',
     }
 });
 
-test('custom keys: row alignment rides on a cell field (2026-10-03)', {since: '3.73.22'}, () => {
+test('custom keys: row alignment rides on a cell field (2026-10-03)', () => {
     const world = fresh();
     const save = text => world.context.window.Feelime.saveCustomJson(text);
     save(JSON.stringify({ version: 1, rows: [[
@@ -4365,7 +4263,7 @@ test('custom keys: row alignment rides on a cell field (2026-10-03)', {since: '3
     equal(strip.dataset.align, undefined, 'no align field = default left');
 });
 
-test('custom keys: overwide keyboard rows scale to fit (2026-10-04)', {since: '3.73.23'}, () => {
+test('custom keys: overwide keyboard rows scale to fit (2026-10-04)', () => {
     const world = fresh();
     const save = text => world.context.window.Feelime.saveCustomJson(text);
     save(JSON.stringify({ version: 1, rows: [[
@@ -4403,47 +4301,8 @@ test('custom keys: overwide keyboard rows scale to fit (2026-10-04)', {since: '3
     equal(el.style.fontSize, '', 'fitting rows keep the natural size');
 });
 
-test('custom keys: settings-page JSON editor round-trip (3.20.0 form)', {until: '3.20.0'}, () => {
-    // 3.20.0 has no Felime.saveCustomJson hook - the whole flow lives behind
-    // the settings page (paste-JSON textarea in the editor strip).
-    const world = fresh();
-    world.tap(world.$('setupButton'));
-    const nav = [...world.$('settingsPanel').querySelectorAll('.set-row')]
-        .find(row => row.querySelector('.set-label').textContent === '定制键盘')
-        .querySelector('.set-nav');
-    world.tap(nav);
-    const page = () => world.$('settingsPanel');
-    assert(page().textContent.includes('未定制'), 'status shows 未定制');
-    // 粘贴 JSON › opens the shared editor strip in TEXTAREA form.
-    const edit = [...page().querySelectorAll('button')]
-        .find(b => b.textContent === '粘贴 JSON ›');
-    world.tap(edit);
-    assert(!world.$('panelEditor').hidden, 'editor strip open');
-    assert(world.$('panelEditorInput').hidden, 'single-line input hidden (textarea form)');
-    assert(!world.$('panelEditorArea').hidden, 'textarea visible');
-    assert(world.document.body.classList.contains('editing'), 'editing on');
-    equal(JSON.parse(world.$('panelEditorArea').value).version, 1,
-        'prefilled with the current (empty) table');
-    // Paste a valid table and save: storage persists, the toast names the
-    // count, the strip closes back onto the custom sub-page.
-    world.$('panelEditorArea').value = JSON.stringify({
-        version: 1,
-        rows: [[
-            { t: 'Esc', tap: '[esc]' },
-            { t: ':w', tap: ':w[enter]', note: 'Vim 保存' },
-        ], [], []],
-    });
-    world.tap(world.document.getElementById('panelEditorSave'));
-    assert(world.storage.get('felime_custom_keys_v2'), 'table persisted to storage');
-    assert(world.$('toast').textContent.includes('已保存 2 个键'),
-        'toast names the saved count');
-    assert(world.$('panelEditor').hidden, 'strip closed after save');
-    assert(page().classList.contains('open') &&
-        page().textContent.includes('已定制 2 个键'),
-        'back on the custom sub-page, status updated');
-});
 
-test('custom [open:URI] steps: validate, execute, and mix with text', {since: '3.73.22'}, () => {
+test('custom [open:URI] steps: validate, execute, and mix with text', () => {
     const world = fresh();
     const save = text => world.context.window.Feelime.saveCustomJson(text);
     // 合法：http(s) 与应用自定义 scheme；大小写保留（路径里的 Caps 不许洗）。
@@ -4508,7 +4367,7 @@ test('custom [open:URI] steps: validate, execute, and mix with text', {since: '3
     delete world.context.window.FeelimeNative.openLink;
 });
 
-test('custom keys: [panel:x] opens keyboard panels (issue #50 rework)', {since: '3.73.35'}, () => {
+test('custom keys: [panel:x] opens keyboard panels (issue #50 rework)', () => {
     const world = fresh();
     const save = text => world.context.window.Feelime.saveCustomJson(text);
     // 合法面板目标落表；点按走 runPanelStep 分发（与长按空格同域）。
@@ -4528,7 +4387,7 @@ test('custom keys: [panel:x] opens keyboard panels (issue #50 rework)', {since: 
     assert(world.$('toast').textContent.includes('面板'), 'unknown panel rejected');
 });
 
-test('custom keys: [setting:id] opens a settings anchor (issue #51)', {since: '3.73.34'}, () => {
+test('custom keys: [setting:id] opens a settings anchor (issue #51)', () => {
     const world = fresh();
     const save = text => world.context.window.Feelime.saveCustomJson(text);
     // 合法锚 id 落表；点按走 openSetupPage（与键盘 tile 深链同通道）。
@@ -4561,39 +4420,8 @@ test('custom keys: [setting:id] opens a settings anchor (issue #51)', {since: '3
     delete world.context.window.FeelimeNative.openSetupPage;
 });
 
-test('custom JSON validation: errors name the problem (3.20.0 form)', {until: '3.20.0'}, () => {
-    const world = fresh();
-    world.tap(world.$('setupButton'));
-    const nav = [...world.$('settingsPanel').querySelectorAll('.set-row')]
-        .find(row => row.querySelector('.set-label').textContent === '定制键盘')
-        .querySelector('.set-nav');
-    world.tap(nav);
-    world.tap([...world.$('settingsPanel').querySelectorAll('button')]
-        .find(b => b.textContent === '粘贴 JSON ›'));
-    const area = world.$('panelEditorArea');
-    const save = () => world.tap(world.document.getElementById('panelEditorSave'));
-    // Errors keep the editor open and name the first problem - nothing is
-    // truncated silently .
-    area.value = 'not json';
-    save();
-    assert(world.$('toast').textContent.includes('JSON 解析失败'), 'parse error surfaced');
-    assert(!world.$('panelEditor').hidden, 'editor stays open on error');
-    area.value = JSON.stringify({ version: 2, rows: [] });
-    save();
-    assert(world.$('toast').textContent.includes('version 必须是 1'), 'wrong version rejected');
-    area.value = JSON.stringify({ version: 1, rows: [[{ t: 'A' }]] });
-    save();
-    assert(world.$('toast').textContent.includes('缺少 tap'), 'missing tap rejected');
-    area.value = JSON.stringify({ version: 1, rows: [[], [], [], []] });
-    save();
-    assert(world.$('toast').textContent.includes('3 行'), 'four rows rejected');
-    assert(!world.storage.has('felime_custom_keys_v2'), 'nothing persisted');
-    area.value = JSON.stringify({ version: 1, rows: [[{ t: '√', tap: '√' }]] });
-    save();
-    assert(world.$('toast').textContent.includes('已保存 1 个键'), 'valid save confirms');
-});
 
-test('favorite codes join the candidate pool; picks commit the phrase directly', {since: '3.21.0'}, () => {
+test('favorite codes join the candidate pool; picks commit the phrase directly', () => {
     const world = fresh();
     world.hello();
     world.favorites([
@@ -4636,7 +4464,7 @@ test('favorite codes join the candidate pool; picks commit the phrase directly',
     equal(commits[commits.length - 1].args[0], '祝福', 'space picks the favorite head');
 });
 
-test('rank slots: exact favorites splice into their 1-based candidate slot', {since: '3.25.0'}, () => {
+test('rank slots: exact favorites splice into their 1-based candidate slot', () => {
     const world = fresh();
     world.hello();
     world.favorites([
@@ -4669,7 +4497,7 @@ test('rank slots: exact favorites splice into their 1-based candidate slot', {si
         'rank 1 keeps the head; oversized ranks clamp to the tail');
 });
 
-test('symbol reorder stays stable under favorite overlays (issue #17, review P1)', {since: '3.59.0'}, () => {
+test('symbol reorder stays stable under favorite overlays (issue #17, review P1)', () => {
     const world = fresh({ mode: 'pinyin' });
     world.hello();
     const bar = () => JSON.stringify([...world.$('candidates').querySelectorAll('.candidate')]
@@ -4697,7 +4525,7 @@ test('symbol reorder stays stable under favorite overlays (issue #17, review P1)
 // （用户实录：双拼 ui=shi 有中文候选，英文 ui 却按全拼音节表判「无冲突」
 // 占了第一位）。双拼各方案映射不同，音节表预判永远追不平——引擎真值
 // 天然适配全拼/双拼/模糊音/自造词。
-test('english auto position yields to any chinese candidate (double-pinyin ui)', {since: '3.69.25'}, () => {
+test('english auto position yields to any chinese candidate (double-pinyin ui)', () => {
     const world = fresh({ mode: 'double-pinyin', englishPos: -1 });
     world.engineState({ mode: 'double-pinyin', revision: 1, composing: 'ui', rawInput: 'ui',
         candidates: [
@@ -4716,7 +4544,7 @@ test('english auto position yields to any chinese candidate (double-pinyin ui)',
         'english-only pool keeps the word first');
 });
 
-test('english word position is consistent across bar, space, expand append and punct (codex P1)', {since: '3.69.18'}, () => {
+test('english word position is consistent across bar, space, expand append and punct (codex P1)', () => {
     // englishPos=1（固定第 1 位）：英文候选的重排必须对所有消费面一致
     // ——候选条、空格确认、展开区（增量追加与前缀重排的全量重绘两条
     // 路径分开钉）、标点两步流确认。历史缺陷：追加/标点读原始池；前缀
@@ -4778,7 +4606,7 @@ test('english word position is consistent across bar, space, expand append and p
         'no ASCII comma enters the engine mid-composition');
 });
 
-test('symbol reorder keeps the expanded grid in sync across pages (issue #17, review P1)', {since: '3.59.0'}, () => {
+test('symbol reorder keeps the expanded grid in sync across pages (issue #17, review P1)', () => {
     const world = fresh({ mode: 'pinyin' });
     world.hello();
     // 第一页全是符号：重排后前缀稳定（符号占满前三格）。追加页带来普通
@@ -4809,7 +4637,7 @@ test('symbol reorder keeps the expanded grid in sync across pages (issue #17, re
     world.clock.advance(2);
 });
 
-test('dynamic date/time candidates ride the overlay pool (issue #22)', {since: '3.51.0'}, () => {
+test('dynamic date/time candidates ride the overlay pool (issue #22)', () => {
     const world = fresh();
     world.hello();
     const bar = () => [...world.$('candidates').querySelectorAll('.candidate')]
@@ -4860,7 +4688,7 @@ test('dynamic date/time candidates ride the overlay pool (issue #22)', {since: '
     assert(!bar().some(text => /^\d{4}-\d{2}-\d{2}$/.test(text)), 'stroke never injects');
 });
 
-test('dynamic date/time candidates respect the settings toggle', {since: '3.54.0'}, () => {
+test('dynamic date/time candidates respect the settings toggle', () => {
     // 设置开关（验收反馈）：hello 带 dynamicDateTimeOn=false 时拉丁码与
     // 拼音码通道整体停；缺字段（旧 APK hello）按默认开。
     const world = fresh();
@@ -4879,7 +4707,7 @@ test('dynamic date/time candidates respect the settings toggle', {since: '3.54.0
     assert(/^\d{4}-\d{2}-\d{2}$/.test(bar()[0]), 'missing field falls back to on');
 });
 
-test('phrase card edits the rank with +/- steppers', {since: '3.25.0'}, () => {
+test('phrase card edits the rank with +/- steppers', () => {
     const world = fresh();
     world.hello();
     world.favorites([{ id: 'a1', time: 1, text: '你好', code: 'nh', rank: 2 }]);
@@ -4910,7 +4738,7 @@ test('phrase card edits the rank with +/- steppers', {since: '3.25.0'}, () => {
         'save carries id/text/code/rank');
 });
 
-test('custom keys: settings-page table adopts on hello; bad tables ignored (§15)', {since: '3.21.0'}, () => {
+test('custom keys: settings-page table adopts on hello; bad tables ignored (§15)', () => {
     const world = fresh();
     world.native.customKeysPayload = JSON.stringify({
         version: 1,
@@ -4926,7 +4754,7 @@ test('custom keys: settings-page table adopts on hello; bad tables ignored (§15
     equal(kept.rows[0][0].tap, '好的', 'bad table ignored, prior table kept');
 });
 
-test('pool recompute survives mid-composition favorite edits', {since: '3.21.0'}, () => {
+test('pool recompute survives mid-composition favorite edits', () => {
     const world = fresh();
     world.hello();
     world.favorites([{ id: 'f1', time: 1, text: '祝福', code: 'zf' }]);
@@ -4948,7 +4776,7 @@ test('pool recompute survives mid-composition favorite edits', {since: '3.21.0'}
         'deleted favorite leaves the pool at once');
 });
 
-test('custom keys switch OFF clears the keyboard mirror', {since: '3.21.0'}, () => {
+test('custom keys switch OFF clears the keyboard mirror', () => {
     const world = fresh();
     world.native.customKeysPayload = JSON.stringify({
         version: 1,
@@ -4964,7 +4792,7 @@ test('custom keys switch OFF clears the keyboard mirror', {since: '3.21.0'}, () 
         'mirror dropped, the custom layer falls back to stock');
 });
 
-test('custom keys migrate UP to native when native is unset', {since: '3.21.0'}, () => {
+test('custom keys migrate UP to native when native is unset', () => {
     const world = fresh();
     const localTable = JSON.stringify({
         version: 1,
@@ -5021,7 +4849,7 @@ test('custom key taps: DSL executes text, keys and combos', () => {
 // #48（omt vim 退不出）：xterm 宿主里 commitText 的落地是异步
 // composition 流，紧跟其后的 keyEvent 会把它掐死。文本步后面跟键步
 // 时垫 300ms 台阶（方向实测：键→文本 0ms 安全，文本→键 0ms 致死）。
-test('custom key macro: a key step after text waits out the xterm settle', { since: '3.73.29' }, () => {
+test('custom key macro: a key step after text waits out the xterm settle', () => {
     const world = fresh();
     world.storage.set('feelime_custom_keys_v2', JSON.stringify({
         version: 1,
@@ -5050,7 +4878,7 @@ test('custom key macro: a key step after text waits out the xterm settle', { sin
 // codex 评审 P1×2（#48 续）：双击定制键不得让第二条宏插进第一条的
 // 300ms 台阶窗口（其首个键步会把第一条的文本掐死）；编辑器换代/收起
 // 时在途宏链整体作废，延迟键步不发进新输入框。
-test('custom key macro: a second tap queues behind the in-flight macro', { since: '3.73.29' }, () => {
+test('custom key macro: a second tap queues behind the in-flight macro', () => {
     const world = fresh();
     world.storage.set('feelime_custom_keys_v2', JSON.stringify({
         version: 1,
@@ -5090,7 +4918,7 @@ test('custom key macro: a second tap queues behind the in-flight macro', { since
         'queued macro enter fires after its own settle');
 });
 
-test('custom key macro: editor switch aborts the pending settle step', { since: '3.73.29' }, () => {
+test('custom key macro: editor switch aborts the pending settle step', () => {
     const world = fresh();
     world.storage.set('feelime_custom_keys_v2', JSON.stringify({
         version: 1,
@@ -5186,7 +5014,7 @@ test('resetToHome lands on the letters with every layer closed ',  ()=> {
     assert(!world.$('modeMenu').classList.contains('open'), 'mode menu closed');
 });
 
-test('resetToHome cancels toolbar edit (hide-path rollback, nothing saved)', {since: '3.59.0'}, () => {
+test('resetToHome cancels toolbar edit (hide-path rollback, nothing saved)', () => {
     const w = fresh();
     w.hello({});
     const state = w.context.window.Feelime.debugState;
@@ -5277,7 +5105,7 @@ test('combo card anchors to its trigger; shrink/side fallbacks keep it in-window
         're-open recomputes the cell size');
 });
 
-test('long-press menu filters to the enabled keyboards', {since: '3.59.0'}, () => {
+test('long-press menu filters to the enabled keyboards', () => {
     const world = fresh();
     world.context.window.localStorage.setItem('feelime_menu_modes',
         JSON.stringify(['direct', 'handwriting', 't9']));
@@ -5293,7 +5121,7 @@ test('long-press menu filters to the enabled keyboards', {since: '3.59.0'}, () =
 });
 
 
-test('phrase editor strip + item menu hit the bridge', {since: '3.21.0'},  ()=> {
+test('phrase editor strip + item menu hit the bridge',  ()=> {
     const world = fresh();
     world.favorites([
         { id: 'a1', time: 1, text: '你好' },
@@ -5352,59 +5180,6 @@ test('phrase editor strip + item menu hit the bridge', {since: '3.21.0'},  ()=> 
     equal(world.native.of('removeFavorite').slice(-1)[0].args[0], 'a1', 'menu delete removes');
 });
 
-test('panel editor strip + item menu hit the bridge (3.20.0 form)', {until: '3.20.0'},  ()=> {
-    const world = fresh();
-    world.favorites([
-        { id: 'a1', time: 1, text: '你好' },
-        { id: 'b2', time: 2, text: '在吗' },
-    ]);
-    world.tap(world.$('favoritesButton'));
-    const rows = () => [...world.document.querySelectorAll('.panel-item')];
-    equal(rows().length, 2, 'two phrases listed');
-    // ＋添加 opens the editor STRIP over the keyboard (panel hides, 
-    // #4 keeps the candidate bar under it, body.editing compresses keys).
-    world.tap(world.document.getElementById('panelManage'));
-    assert(!world.$('panelEditor').hidden, 'editor strip open');
-    assert(world.$('panelLayer').hidden, 'panel list hidden while editing');
-    assert(!world.$('candidateBar').hidden, 'candidate bar stays under the strip ');
-    assert(world.$('qwertyLayer').hidden === false, 'keyboard visible under the strip');
-    assert(world.document.body.classList.contains('editing'), 'body.editing compresses key height');
-    equal(world.document.getElementById('panelEditorInput').value, '', 'add starts empty');
-    // typing lands in the strip input via the redirect callback
-    world.document.activeElement = world.document.getElementById('panelEditorInput');
-    world.context.window.Felime.onPanelCommit({ text: '收到' });
-    equal(world.document.getElementById('panelEditorInput').value, '收到',
-        'commit lands in the strip input');
-    world.tap(world.document.getElementById('panelEditorSave'));
-    equal(world.native.of('favoritesAdd').slice(-1)[0].args[0], '收到', 'add hits the bridge');
-    assert(world.$('panelEditor').hidden, 'editor closes after save');
-    assert(!world.$('panelLayer').hidden, 'panel list restored');
-    // ⋯ opens the row menu; 编辑 prefills; 置顶/删除 act (same menu as 3.21.0,
-    // but favoritesUpdate carries two payload args + token).
-    const more = rows()[0].querySelector('.panel-more');
-    world.tap(more);
-    const menu = world.document.getElementById('itemMenu');
-    assert(menu.classList.contains('open'), 'item menu opens');
-    const [pin, edit, del] = [...menu.querySelectorAll('button')];
-    assert(pin.textContent === '置顶' && edit.textContent === '编辑' && del.textContent === '删除',
-        'menu offers pin/edit/delete');
-    world.tap(edit);
-    assert(world.document.getElementById('panelEditorInput').value === '你好',
-        'edit prefills the item text');
-    world.document.activeElement = world.document.getElementById('panelEditorInput');
-    world.document.getElementById('panelEditorInput').value = '你好呀';
-    world.tap(world.document.getElementById('panelEditorSave'));
-    const updates = world.native.of('favoritesUpdate').map(c => c.args.slice(0, 2));
-    equal(JSON.stringify(updates[updates.length - 1]), JSON.stringify(['a1', '你好呀']),
-        'update targets the row id (two payload args + token)');
-    world.tap(rows()[1].querySelector('.panel-more'));
-    world.tap([...world.document.getElementById('itemMenu').querySelectorAll('button')][0]);
-    const moves = world.native.of('favoritesMove').map(c => [c.args[0], c.args[1]]);
-    equal(JSON.stringify(moves[moves.length - 1]), JSON.stringify(['b2', 0]), 'pin moves to top');
-    world.tap(rows()[0].querySelector('.panel-more'));
-    world.tap([...world.document.getElementById('itemMenu').querySelectorAll('button')][2]);
-    equal(world.native.of('removeFavorite').slice(-1)[0].args[0], 'a1', 'menu delete removes');
-});
 
 test('candidate bar mirrors the full pool and survives collapse', () => {
     const world = fresh({ mode: 'pinyin' });
@@ -5451,84 +5226,9 @@ test('candidate bar stays swipeable (native touch, no scrub)', () => {
     equal(world.native.of('moveCursor').length, 0, 'bar drag never scrubs');
 });
 
-test('editor strip captures editor writes via the native redirect', {since: '3.21.0', until: '3.21.4'}, () => {
-    const world = fresh();
-    world.tap(world.$('favoritesButton'));
-    world.tap(world.document.getElementById('panelManage'));
-    const input = world.document.getElementById('panelEditorInput');
-    const fire = (el, type) => {
-        const l = el.listeners.find(l => l.type === type);
-        if (l) l.handler({ target: el });
-    };
-    // Real focus drives the native redirect flag. Count the call (not just
-    // the last value) - the editor-open path already armed the redirect, so
-    // the value alone would stay green with the focus listener deleted.
-    world.document.activeElement = input;
-    const armed = world.native.of('panelInput').length;
-    fire(input, 'focus');
-    equal(world.native.of('panelInput').length, armed + 1,
-        'focus listener arms the native redirect');
-    equal(world.native.of('panelInput').slice(-1)[0].args[0], true,
-        'focus tells native to redirect editor writes');
-    // Native-side commit/delete come back through the callbacks.
-    world.context.window.Feelime.onPanelCommit({ text: '收到' });
-    world.context.window.Feelime.onPanelCommit({ text: '了' });
-    equal(input.value, '收到了', 'panel commit lands in the focused input');
-    world.context.window.Feelime.onPanelDelete({ count: 1 });
-    equal(input.value, '收到', 'panel delete removes one code point');
-    equal(world.native.of('key').length, 0, 'host editor untouched');
-    // Review P1: a candidate-pick mousedown blurs the input BEFORE
-    // the click - inside the editor flow the redirect must stay armed or the
-    // chosen word lands in the host editor.
-    fire(input, 'blur');
-    world.document.activeElement = null;
-    equal(world.native.of('panelInput').slice(-1)[0].args[0], true,
-        'blur inside the editor flow keeps the redirect armed');
-    // The card, not the strip, hosts the favorites editor.
-    // With nothing focused, a late native commit is dropped, never misfiled.
-    world.context.window.Feelime.onPanelCommit({ text: 'X' });
-    equal(input.value, '收到', 'commit without a focused panel input is dropped');
-    // Leaving the editor releases the redirect (card buttons).
-    world.tap(world.document.getElementById('phraseCardCancel'));
-    equal(world.native.of('panelInput').slice(-1)[0].args[0], false,
-        'closing the editor releases the redirect');
-});
 
-test('editor strip captures editor writes via the native redirect (3.20.0 form)', {until: '3.20.0'}, () => {
-    const world = fresh();
-    world.tap(world.$('favoritesButton'));
-    world.tap(world.document.getElementById('panelManage'));
-    const input = world.document.getElementById('panelEditorInput');
-    assert(input && !input.hidden, 'strip input rendered');
-    const fire = (el, type) => {
-        const l = el.listeners.find(l => l.type === type);
-        if (l) l.handler({ target: el });
-    };
-    // Real focus drives the native redirect flag. Count the call (not just
-    // the last value) - the editor-open path already armed the redirect, so
-    // the value alone would stay green with the focus listener deleted.
-    world.document.activeElement = input;
-    const armed = world.native.of('panelInput').length;
-    fire(input, 'focus');
-    equal(world.native.of('panelInput').length, armed + 1,
-        'focus listener arms the native redirect');
-    equal(world.native.of('panelInput').slice(-1)[0].args[0], true,
-        'focus tells native to redirect editor writes');
-    world.context.window.Felime.onPanelCommit({ text: '收到' });
-    world.context.window.Felime.onPanelCommit({ text: '了' });
-    equal(input.value, '收到了', 'panel commit lands in the focused input');
-    world.context.window.Felime.onPanelDelete({ count: 1 });
-    equal(input.value, '收到', 'panel delete removes one code point');
-    equal(world.native.of('key').length, 0, 'host editor untouched');
-    // Leaving the editor releases the redirect (cancel closes the strip and
-    // reopens the favorites panel).
-    world.tap(world.document.getElementById('panelEditorCancel'));
-    equal(world.native.of('panelInput').slice(-1)[0].args[0], false,
-        'closing the strip releases the redirect');
-    assert(!world.$('panelLayer').hidden, 'panel restored after cancel');
-});
 
-test('settings round-trip inside the phrase editor keeps a keyboard', {since: '3.21.0'}, () => {
+test('settings round-trip inside the phrase editor keeps a keyboard', () => {
     const world = fresh();
     world.tap(world.$('favoritesButton'));
     world.tap(world.document.getElementById('panelManage'));
@@ -5548,40 +5248,9 @@ test('settings round-trip inside the phrase editor keeps a keyboard', {since: '3
         'redirect released');
 });
 
-test('settings round-trip inside the phrase editor keeps a keyboard (3.20.0 form)', {until: '3.20.0'}, () => {
-    const world = fresh();
-    world.tap(world.$('favoritesButton'));
-    world.tap(world.document.getElementById('panelManage'));
-    assert(!world.$('panelEditor').hidden, 'editor strip open');
-    world.context.window.Felime.toggleSettingsPanel();
-    assert(world.$('settingsPanel').classList.contains('open'), 'quick panel open');
-    assert(world.$('qwertyLayer').hidden, 'key layer hidden while panel open');
-    // Opening the panel over the strip tears the strip down (review
-    // P2) - no input riding on without a keyboard, redirect released.
-    assert(world.$('panelEditor').hidden, 'editor strip torn down');
-    assert(!world.document.body.classList.contains('editing'), 'editing class dropped');
-    assert(world.native.of('panelInput').slice(-1)[0].args[0] === false,
-        'redirect released');
-    world.context.window.Felime.toggleSettingsPanel();
-    assert(!world.$('settingsPanel').classList.contains('open'), 'quick panel closed');
-    assert(!world.$('qwertyLayer').hidden,
-        'qwerty restored, no empty key area');
-});
 
-test('leaving the strip clears the editing key height (3.20.0 form)', {until: '3.20.0'}, () => {
-    // In 3.20.0 the panel (and its tabs) is hidden while the strip is up, so
-    // the equivalent "leave the editor" path is the cancel button.
-    const world = fresh();
-    world.tap(world.$('favoritesButton'));
-    world.tap(world.document.getElementById('panelManage'));
-    assert(world.document.body.classList.contains('editing'), 'editing on');
-    world.tap(world.document.getElementById('panelEditorCancel'));
-    assert(!world.document.body.classList.contains('editing'),
-        'cancel drops the editing class');
-    assert(!world.$('panelLayer').hidden, 'panel restored');
-});
 
-test('panel tab switch keeps the editing card; closing it clears the editing state', {since: '3.21.0'}, () => {
+test('panel tab switch keeps the editing card; closing it clears the editing state', () => {
     const world = fresh();
     world.tap(world.$('favoritesButton'));
     world.tap(world.document.getElementById('panelManage'));
@@ -5598,14 +5267,14 @@ test('panel tab switch keeps the editing card; closing it clears the editing sta
         'editing class dropped when the card closes');
 });
 
-test('double-pinyin key map lives in the settings app now', {since: '3.29.0'}, () => {
+test('double-pinyin key map lives in the settings app now', () => {
     const world = fresh();
     world.tap(world.$('setupButton'));
     assert(!world.tileNames().includes('双拼键位'), 'schema nav removed from the quick panel');
     world.tap(world.$('setupButton'));
 });
 
-test('dp scheme switch: sep key and variant tables follow the hello', {since: '3.29.0'}, () => {
+test('dp scheme switch: sep key and variant tables follow the hello', () => {
     const world = fresh({ mode: 'double-pinyin' });
     const sepKey = () => world.document.querySelector('[data-role="sep"]');
     const sepLabel = () => (sepKey() ? sepKey().textContent : '');
@@ -5634,7 +5303,7 @@ test('dp scheme switch: sep key and variant tables follow the hello', {since: '3
 // 14 键不是开关：它是两块独立键盘包（全拼/双拼），由 hello 的
 // keyboards 目录 + keyboard 描述符驱动。键面只认会话真实的 keyboard
 // （native 仅在会话建在该外挂 schema 上时才带 rows）。
-test('addon keyboard: grouped key layout comes from the keyboard descriptor', {since: '3.73.135'}, () => {
+test('addon keyboard: grouped key layout comes from the keyboard descriptor', () => {
     const w = fresh({ mode: 'pinyin' });
     equal(w.document.querySelectorAll('#qwertyLayer .kb-group').length, 0,
         'built-in 26-key pinyin has no grouped keys');
@@ -5678,7 +5347,7 @@ test('addon keyboard: grouped key layout comes from the keyboard descriptor', {s
         'W has no separate touch target');
 });
 
-test('direct addon (v2): shared face mounts, host bottom row stays', {since: '3.74.7'}, () => {
+test('direct addon (v2): shared face mounts, host bottom row stays', () => {
     const w = new KeyboardWorld().build();
     let mounted = null;
     let destroyed = 0;
@@ -5742,7 +5411,7 @@ function parityAddon(overrides) {
     return w;
 }
 
-test('custom bottom row inherits alt flick and the standard space hold lifecycle', {since:'3.76.4'}, () => {
+test('custom bottom row inherits alt flick and the standard space hold lifecycle', () => {
     const w = parityAddon(keys => {
         const dot = keys.find(k => k.id === 'b_dot');
         dot.altText = '，';
@@ -5769,7 +5438,7 @@ test('custom bottom row inherits alt flick and the standard space hold lifecycle
     equal(w.native.of('space').length, 1, 'short tap still inserts space');
 });
 
-test('custom keys inherit continuous cursor drag and uppercase without tapping on release', {since:'3.76.0'}, () => {
+test('custom keys inherit continuous cursor drag and uppercase without tapping on release', () => {
     const w=parityAddon(keys=>{delete keys[0].down;});
     const a=w.document.querySelector('[data-key-id="k_a"]');
     w.touchDown(a,200,100);w.move(a,165,100);
@@ -5781,7 +5450,7 @@ test('custom keys inherit continuous cursor drag and uppercase without tapping o
     equal(w.native.of('commitText').slice(-1)[0].args[0],'A','default down swipe emits uppercase');
 });
 
-test('custom backspace inherits delete/restore and vertical actions, with explicit opt-out', {since:'3.76.0'}, () => {
+test('custom backspace inherits delete/restore and vertical actions, with explicit opt-out', () => {
     const w=parityAddon();const bs=w.document.querySelector('[data-key-id="k_backspace"]');
     w.touchDown(bs,100,100);w.move(bs,65,100);w.move(bs,25,100);w.move(bs,70,100);w.touchUp(bs,70,100);
     equal(w.native.of('backspaceGestureBegin').length,1,'one real native delete session');
@@ -5803,7 +5472,7 @@ test('custom backspace inherits delete/restore and vertical actions, with explic
     off.tap(plain);equal(off.native.of('backspace').length,1,'opt-out keeps ordinary tap');
 });
 
-test('custom key appearance and mode switch labels survive actual rendering', {since:'3.76.0'}, () => {
+test('custom key appearance and mode switch labels survive actual rendering', () => {
     const w=parityAddon(keys=>{keys.find(k=>k.id==='b_ime').style={fontSize:12,altFontSize:8,fontFamily:'monospace',color:{light:'#123456',dark:'#abcdef'},backgroundColor:'#123'};});
     const ime=w.document.querySelector('[data-key-id="b_ime"]');
     assert(ime.classList.contains('d2-ime'),'system switch has the standard two-part face');
@@ -5816,7 +5485,7 @@ test('custom key appearance and mode switch labels survive actual rendering', {s
     equal(w.$('modeMenu').classList.contains('open'),true,'default hold opens the real keyboard menu');
 });
 
-test('engine key options keep labels and override T9 horizontal selection', {since:'3.76.0'}, () => {
+test('engine key options keep labels and override T9 horizontal selection', () => {
     for (const mode of ['pinyin','t9']) {
         const desc=JSON.parse(JSON.stringify(ADDON_P));
         desc.inputMode=mode;
@@ -5839,7 +5508,7 @@ test('engine key options keep labels and override T9 horizontal selection', {sin
     }
 });
 
-test('four-row direct addon owns its bottom row; system keys dispatch', {since: '3.75.11'}, () => {
+test('four-row direct addon owns its bottom row; system keys dispatch', () => {
     const w = new KeyboardWorld().build();
     let mounted = null;
     w.context.window.FeelimeDirectLayout = {
@@ -5890,7 +5559,7 @@ test('four-row direct addon owns its bottom row; system keys dispatch', {since: 
         'unknown system actions never reach the bridge');
 });
 
-test('engine addon mixes direct keys and skips the host bottom row', {since: '3.75.11'}, () => {
+test('engine addon mixes direct keys and skips the host bottom row', () => {
     const w = new KeyboardWorld().build();
     const rows = [
         { keys: [...'qwertyuiop'] },
@@ -5951,7 +5620,7 @@ test('engine addon mixes direct keys and skips the host bottom row', {since: '3.
     equal(w.native.of('key').slice(-1)[0].args[0], 'q', 'letter groups still emit letters');
 });
 
-test('addon syllable picker: expanded column lists the code union and rewrites', {since: '3.74.3'}, () => {
+test('addon syllable picker: expanded column lists the code union and rewrites', () => {
     const w = fresh({ mode: 'pinyin' });
     w.hello({
         mode: 'pinyin',
@@ -5990,7 +5659,7 @@ test('addon syllable picker: expanded column lists the code union and rewrites',
         'the picked syllable is highlighted');
 });
 
-test('addon syllable picker: a spaced engine echo ends the replay wait at once', {since: '3.75.7'}, () => {
+test('addon syllable picker: a spaced engine echo ends the replay wait at once', () => {
     const w = fresh({ mode: 'pinyin' });
     const mixed = { ...ADDON_P, rows: [...ADDON_P.rows, { keys: [
         { id: 'space', label: '空格', tap: { type: 'text', text: ' ' } },
@@ -6037,7 +5706,7 @@ test('addon syllable picker: a spaced engine echo ends the replay wait at once',
 });
 
 
-test('addon syllable picker: a bare-code echo still splits into syllables', {since: '3.75.9'}, () => {
+test('addon syllable picker: a bare-code echo still splits into syllables', () => {
     // 默认英文表里的 bug → bug 会让引擎首选变成无音节跨度的英文词，
     // preedit 退化成裸码「bug」；左列不能把整串当一个段（那样只有
     // bign/nign 投影出的下一键 b），要按投影拼写补切回 bu|g。
@@ -6070,7 +5739,7 @@ test('addon syllable picker: a bare-code echo still splits into syllables', {sin
         'picking rewrites the first segment, pins the alias boundary, keeps g');
 });
 
-test('single-char tab keeps paging until a single character arrives', {since: '3.75.9'}, () => {
+test('single-char tab keeps paging until a single character arrives', () => {
     const w = fresh({ mode: 'pinyin' });
     w.engineState({
         mode: 'pinyin', revision: 1, composing: true, rawInput: 'bug',
@@ -6115,7 +5784,7 @@ test('single-char tab keeps paging until a single character arrives', {since: '3
         '暂无单字', 'the true empty state stays after pages are exhausted');
 });
 
-test('addon syllable picker: picking freezes the segment and advances to the next one', {since: '3.75.4'}, () => {
+test('addon syllable picker: picking freezes the segment and advances to the next one', () => {
     const w = fresh({ mode: 'pinyin' });
     w.hello({
         mode: 'pinyin',
@@ -6150,7 +5819,7 @@ test('addon syllable picker: picking freezes the segment and advances to the nex
         'only the next segment is labelled');
 });
 
-test('addon syllable picker: a committed-character prefix is committed before the next pick', {since: '3.75.4'}, () => {
+test('addon syllable picker: a committed-character prefix is committed before the next pick', () => {
     const w = fresh({ mode: 'pinyin' });
     w.hello({
         mode: 'pinyin',
@@ -6176,7 +5845,7 @@ test('addon syllable picker: a committed-character prefix is committed before th
     equal(call.args[1], 'Xyi', 'the remaining code is recomposed');
 });
 
-test('addon syllable picker: double pinyin uses the active scheme code table', {since: '3.74.3'}, () => {
+test('addon syllable picker: double pinyin uses the active scheme code table', () => {
     const w = fresh({ mode: 'double-pinyin' });
     w.hello({
         mode: 'double-pinyin', dpScheme: 'ziranma',
@@ -6214,7 +5883,7 @@ test('addon syllable picker: double pinyin uses the active scheme code table', {
         'the picked syllable is highlighted');
 });
 
-test('addon syllable picker: physical codes keep abbreviation edges and prefixes', {since: '3.74.3'}, () => {
+test('addon syllable picker: physical codes keep abbreviation edges and prefixes', () => {
     const w = fresh({ mode: 'double-pinyin' });
     w.hello({
         mode: 'double-pinyin', dpScheme: 'ziranma',
@@ -6262,7 +5931,7 @@ test('addon syllable picker: physical codes keep abbreviation edges and prefixes
         'next-key hint appends instead of replacing the segment');
 });
 
-test('addon picker: semicolon codes are key input, never a committed prefix', {since: '3.75.10'}, () => {
+test('addon picker: semicolon codes are key input, never a committed prefix', () => {
     // 搜狗/紫光的宽键发 `;`（b; → bing）。旧实现按「非小写字母」切
     // 已确认前缀，把 `b;` 当汉字前缀提交到编辑框，字面码就上屏了。
     const w = fresh({ mode: 'double-pinyin' });
@@ -6290,7 +5959,7 @@ test('addon picker: semicolon codes are key input, never a committed prefix', {s
         'the picked syllable replays as keys and keeps the tail');
 });
 
-test('addon picker: a displayed ü segment is still key input', {since: '3.75.10'}, () => {
+test('addon picker: a displayed ü segment is still key input', () => {
     // 全拼 preedit 会把 n/l 后的 v 显示成 ü（Xlü）；旧实现把它当已确认
     // 文本，点选后 commitCompositionPrefix(Xlü, …) 直接把标记写进编辑框。
     const w = fresh({ mode: 'pinyin' });
@@ -6317,7 +5986,7 @@ test('addon picker: a displayed ü segment is still key input', {since: '3.75.10
         'replaying uses the real spelling and keeps the tail');
 });
 
-test('addon picker: a v1 builtin keyboard without aliases keeps classic parsing', {since: '3.75.10'}, () => {
+test('addon picker: a v1 builtin keyboard without aliases keeps classic parsing', () => {
     // 26 键重排包引用随包原 schema，没有 vv/X 别名；旧 hello 统一发 vv
     // 会让左列把 vv 打进普通全拼（零候选）。没有 pickPrefix 时点选
     // 通道必须整个关闭，交给普通展开逻辑。
@@ -6340,7 +6009,7 @@ test('addon picker: a v1 builtin keyboard without aliases keeps classic parsing'
         'the syllable picker is not enabled without an alias channel');
 });
 
-test('addon picker: the preedit shows the marker-free display string', {since: '3.75.10'}, () => {
+test('addon picker: the preedit shows the marker-free display string', () => {
     // 原生随状态下发 displayComposing（已剥 X/vv）；键盘与自研编辑框
     // 用同一份，用户不该看到 Xni/Xhao 这类内部标记。
     const w = fresh({ mode: 'pinyin' });
@@ -6362,7 +6031,7 @@ test('addon picker: the preedit shows the marker-free display string', {since: '
         'the expanded preedit uses the display string');
 });
 
-test('addon picker: fuzzy mask expands the syllable edges', {since: '3.75.10'}, () => {
+test('addon picker: fuzzy mask expands the syllable edges', () => {
     // 模糊音开启时 v3 prism 按模糊 base 生成；左列若只查严格表，
     // 打 sha 就看不到容错音节 sa（平翘舌互通）。
     const run = mask => {
@@ -6388,7 +6057,7 @@ test('addon picker: fuzzy mask expands the syllable edges', {since: '3.75.10'}, 
     assert(run(1).includes('sa'), 'ping-qiao-she fuzzy adds the sa reading');
 });
 
-test('addon keyboard: only the matching input mode overrides the letter layer', {since: '3.73.135'}, () => {
+test('addon keyboard: only the matching input mode overrides the letter layer', () => {
     const w = fresh({ mode: 'pinyin' });
     const rowsFor = (mode, desc, catalog) => {
         w.hello({
@@ -6427,7 +6096,7 @@ test('addon keyboard: only the matching input mode overrides the letter layer', 
         'switching back to the built-in keyboard restores 26 keys');
 });
 
-test('addon keyboard: projected dynamic codes still hit', {since: '3.73.135'}, () => {
+test('addon keyboard: projected dynamic codes still hit', () => {
     const w = fresh({ mode: 'pinyin' });
     w.hello({
         mode: 'pinyin',
@@ -6444,7 +6113,7 @@ test('addon keyboard: projected dynamic codes still hit', {since: '3.73.135'}, (
         'projected time code still offers HH:mm');
 });
 
-test('typing stats: tile opens the keyboard-layer panel with the bridge data (issue #41)', {since: '3.73.4'}, () => {
+test('typing stats: tile opens the keyboard-layer panel with the bridge data (issue #41)', () => {
     const w = fresh({ mode: 'pinyin' });
     w.native._statsJson = JSON.stringify({
         today: 21, total: 1234, keystrokes: 5000, streak: 3,
@@ -6496,7 +6165,7 @@ test('typing stats: tile opens the keyboard-layer panel with the bridge data (is
         'stats toolbar bar hidden on close');
 });
 
-test('stats hero count-up completes to the real total under rAF (next ReferenceError regression)', {since: '3.73.36'}, () => {
+test('stats hero count-up completes to the real total under rAF (next ReferenceError regression)', () => {
     // 现场实录（2026-10-09）：真机 rAF 路径首帧抛 next is not defined，
     // 「累计输入」冻结在动画中间值，比今日字数还小。mock 环境无 rAF 走
     // 直落分支测不到——这里装一个手动帧泵逼出动画路径。
@@ -6530,7 +6199,7 @@ test('stats hero count-up completes to the real total under rAF (next ReferenceE
     }
 });
 
-test('french: shift cycles candidate case, pick commits the cased text', {since: '3.73.6'}, () => {
+test('french: shift cycles candidate case, pick commits the cased text', () => {
     const w = fresh({ mode: 'french' });
     // 组合态 + 引擎候选（c'était 等）。
     // 3.73.33 起重音快捷条只在单字符组合注入（用户反馈：长组合无意义），
@@ -6566,7 +6235,7 @@ test('french: shift cycles candidate case, pick commits the cased text', {since:
         'bar empties with the composition');
 });
 
-test('addon names render as text, never as markup', {since: '3.73.138'}, () => {
+test('addon names render as text, never as markup', () => {
     const w = fresh({ mode: 'direct' });
     const evil = 'x<img src=x onerror="window.__pwn=1">';
     w.hello({
@@ -6592,7 +6261,7 @@ test('addon names render as text, never as markup', {since: '3.73.138'}, () => {
     assert(text.includes(evil), 'the name is shown literally');
 });
 
-test('keyboard as identity: no 14-key toggle tile or kb_layout quick pref', {since: '3.73.135'}, () => {
+test('keyboard as identity: no 14-key toggle tile or kb_layout quick pref', () => {
     const w = fresh({ mode: 'double-pinyin' });
     w.tap(w.$('setupButton'));
     // 14 键是独立键盘（键盘菜单/设置页切换），不是快捷设置里的开关。
@@ -6601,7 +6270,7 @@ test('keyboard as identity: no 14-key toggle tile or kb_layout quick pref', {sin
         'nothing writes kbLayout from the keyboard surface');
 });
 
-test('dp scheme switch: single-key expansion uses the active scheme table', {since: '3.29.0'}, () => {
+test('dp scheme switch: single-key expansion uses the active scheme table', () => {
     // Sogou carries ing on ';', so first-key x expands with x+; (xing);
     // 自然码 has no ';' final. The expansion must follow the hello's scheme.
     const world = fresh({ mode: 'double-pinyin' });
@@ -6630,7 +6299,7 @@ test('dp scheme switch: single-key expansion uses the active scheme table', {sin
 
 // ---------------------------------------------------------------- modes
 
-test('t9 renders the five-column grid and selects via the menu', {since: '3.35.0'}, () => {
+test('t9 renders the five-column grid and selects via the menu', () => {
     const world = fresh();
     world.engineState({ mode: 't9', revision: 1, candidates: [], composing: '' });
     const keys = [...world.document.querySelectorAll('#qwertyLayer .kb-key')]
@@ -6678,7 +6347,7 @@ test('t9 renders the five-column grid and selects via the menu', {since: '3.35.0
     equal(world2.native.of('selectMode').slice(-1)[0].args[0], 't9', 't9 selected');
 });
 
-test('mode menu lists all modes; selecting emits selectMode', {since: '3.33.0'}, () => {
+test('mode menu lists all modes; selecting emits selectMode', () => {
     const world = fresh();
     const toggle = world.$('modeToggle');
     world.touchDown(toggle);
@@ -6700,7 +6369,7 @@ test('mode menu lists all modes; selecting emits selectMode', {since: '3.33.0'},
     equal(world.native.of('selectMode').slice(-1)[0].args[0], 'double-pinyin', 'double pinyin selected');
 });
 
-test('the full-settings gear no longer auto-rides the panel (#33-1)', {since: '3.59.4'}, () => {
+test('the full-settings gear no longer auto-rides the panel (#33-1)', () => {
     const world = fresh();
     const full = world.$('fullSetupButton');
     // #33-1：齿轮不再随快开面板自动插栏（会把用户摆好的图标顶右移
@@ -6713,7 +6382,7 @@ test('the full-settings gear no longer auto-rides the panel (#33-1)', {since: '3
     assert(inPool(), 'closing the panel leaves the gear in the pool');
 });
 
-test('setup button opens the quick settings panel; full settings entry calls openSetup', {since: '3.21.0'}, () => {
+test('setup button opens the quick settings panel; full settings entry calls openSetup', () => {
     const world = fresh();
     const setup = world.document.querySelectorAll('[data-role="setup"]')[0];
     assert(setup, 'setupButton exists');
@@ -6764,59 +6433,9 @@ test('setup button opens the quick settings panel; full settings entry calls ope
     assert(!panel.classList.contains('open'), 'panel closed after opening full settings');
 });
 
-test('setup button opens the quick settings panel (3.20.0 form)', {until: '3.20.0'}, () => {
-    const world = fresh();
-    const setup = world.document.querySelectorAll('[data-role="setup"]')[0];
-    assert(setup, 'setupButton exists');
-    world.tap(setup);
-    const panel = world.$('settingsPanel');
-    assert(panel.classList.contains('open'), 'settings panel open');
-    // Home rows as shipped in 3.20.0: Added the custom-keys row;
-    // Kept favorites out (the panel toolbar icon is the entry).
-    const rows = [...panel.querySelectorAll('.set-label')].map(el => el.textContent);
-    equal(JSON.stringify(rows),
-        JSON.stringify(['色彩模式', (verAtLeast(KEYBOARD_VERSION, '3.22.0') ? '光标移动速度' : '滑动跟手'), '双拼键位', '快捷切换', '长按菜单', '定制键盘', '键盘高度']),
-        'settings rows (7 rows; 定制键盘 lived here until )');
-    equal(world.native.of('openSetup').length, 0, 'no openSetup until the full-settings entry');
-    const full = world.$('fullSetupButton');
-    assert(full && full.hidden === false, 'fullSetupButton visible while panel open');
-    world.tap(full);
-    equal(world.native.of('openSetup').length, 1, 'openSetup called from toolbar');
-    assert(!panel.classList.contains('open'), 'panel closed after opening full settings');
-    assert(world.$('fullSetupButton').hidden === true, 'gear hides again on close');
-});
 
-test('scrub speed setting changes the caret step unit', {until: '3.29.0'}, () => {
-    const world = fresh();
-    const fixedThresholdAnchor = verAtLeast(KEYBOARD_VERSION, '3.23.0');
-    world.tap(world.$('setupButton'));
-    const speedRow = [...world.$('settingsPanel').querySelectorAll('.set-row')]
-        .find(row => row.querySelector('.set-label').textContent === (verAtLeast(KEYBOARD_VERSION, '3.22.0') ? '光标移动速度' : '滑动跟手'));
-    world.tap([...speedRow.querySelectorAll('.set-opt')].find(b => b.textContent === '5x'));
-    // the panel re-renders after a pick - re-query the fresh nodes
-    const freshRow = [...world.$('settingsPanel').querySelectorAll('.set-row')]
-        .find(row => row.querySelector('.set-label').textContent === (verAtLeast(KEYBOARD_VERSION, '3.22.0') ? '光标移动速度' : '滑动跟手'));
-    assert([...freshRow.querySelectorAll('.set-opt')].find(b => b.textContent === '5x')
-        .classList.contains('active'), '5x selected');
-    equal(world.storage.get('feelime_scrub_speed'), '5', 'speed persisted');
-    // close panel, scrub on g at 5x: 36/5 = 7.2px per step, engage = 1 step
-    world.tap(world.$('setupButton'));
-    const g = world.key('g');
-    world.touchDown(g, 20, 20);
-    world.move(g, -20, 0);
-    // At exactly -1 unit, the sampled 3.20.0 anchor is subject to floating
-    // point truncation and emits on the next sample; current fixed-anchor
-    // code emits the initial step at engagement.
-    equal(world.native.of('moveCursor').length, fixedThresholdAnchor ? 1 : 0,
-        fixedThresholdAnchor ? 'engage steps once at 5x too' : 'legacy engage waits for the next sample');
-    world.move(g, -34.4, 0); // +14.4px = exactly 2 more steps
-    equal(world.native.of('moveCursor').reduce((sum, c) => sum + Math.abs(c.args[0]), 0),
-        fixedThresholdAnchor ? 3 : 2,
-        fixedThresholdAnchor ? '5x scrubs per 7.2px' : 'legacy 5x sampled anchor');
-    world.touchUp(g, -34.4, 0);
-});
 
-test('scrub speed arrives through hello and changes the caret step unit', {since: '3.30.0'}, () => {
+test('scrub speed arrives through hello and changes the caret step unit', () => {
     // 光标移动速度 moved to the full settings app; the keyboard only
     // adopts the native pref value that rides hello (mode-fallback §4).
     const world = fresh();
@@ -6832,7 +6451,7 @@ test('scrub speed arrives through hello and changes the caret step unit', {since
     world.touchUp(g, -34.4, 0);
 });
 
-test('degrade fallback announces once, badges the toggle, and recovery clears', {since: '3.30.0'}, () => {
+test('degrade fallback announces once, badges the toggle, and recovery clears', () => {
     const world = fresh();
     // Start on a NON-direct mode so the degrade event's mode change really
     // runs renderMode() - that re-render used to wipe the badge (device
@@ -6866,7 +6485,7 @@ test('degrade fallback announces once, badges the toggle, and recovery clears', 
     assert(!world.$('modeToggle').classList.contains('degraded'), 'stays cleared');
 });
 
-test('hello snapshot on a rebuilt page restores the badge silently and never re-toasts', {since: '3.30.0'}, () => {
+test('hello snapshot on a rebuilt page restores the badge silently and never re-toasts', () => {
     // A FRESH world (WebView rebuild): the failure predates the page, the
     // hello seq was never "seen" here — the snapshot must still be silent
     // (codex P2: seq alone cannot tell snapshot from notification).
@@ -6889,7 +6508,7 @@ test('hello snapshot on a rebuilt page restores the badge silently and never re-
     assert(!world.$('candidates').hidden, 'candidate bar back after recovery');
 });
 
-test('degraded short-press retries the failed mode instead of the pair', {since: '3.30.0'}, () => {
+test('degraded short-press retries the failed mode instead of the pair', () => {
     // follow 显式注入（默认已改 fixed，本测试钉降级恢复后的 follow 行为）
     const world = fresh({ quickSwitchPolicy: 'follow' });
     world.engineState({phase: 'READY', revision: 1, mode: 'direct', composing: '',
@@ -6907,7 +6526,7 @@ test('degraded short-press retries the failed mode instead of the pair', {since:
         'healthy toggle follows current-keyboard-to-English');
 });
 
-test('warming strip waits out the sub-second flicker, then shows until ready (#82 acceptance)', {since: '3.73.64'}, () => {
+test('warming strip waits out the sub-second flicker, then shows until ready (#82 acceptance)', () => {
     // 模式切换触发的 warming 亚秒即过，状态条跟着闪没有信息量——800ms
     // 内不显示；首装/换基底词库的真编译（持续数秒）照常给解释。
     const world = fresh();
@@ -6932,7 +6551,7 @@ test('warming strip waits out the sub-second flicker, then shows until ready (#8
     assert(!world2.$('candidates').hidden, 'quick warmup never collapses the slot');
 });
 
-test('bottom pad rides hello into the CSS budget and is excluded from content', {since: '3.30.0'}, () => {
+test('bottom pad rides hello into the CSS budget and is excluded from content', () => {
     const world = fresh();
     world.hello({});
     const rowsBefore = world.document.documentElement.style['--kb-row-h'];
@@ -6947,7 +6566,7 @@ test('bottom pad rides hello into the CSS budget and is excluded from content', 
     equal(before - after, 6, 'row budget excludes exactly the pad');
 });
 
-test('candidate font scale rides hello into the CSS variable (issue #42)', {since: '3.30.0'}, () => {
+test('candidate font scale rides hello into the CSS variable (issue #42)', () => {
     const world = fresh();
     world.hello({});
     equal(world.document.body.dataset.candFont, 'normal', 'default normal');
@@ -6966,7 +6585,7 @@ test('candidate font scale rides hello into the CSS variable (issue #42)', {sinc
     equal(world.document.body.style['--cand-font-scale'], '1.35', 'off-range ignored (keeps last)');
 });
 
-test('keycap font scale rides hello into the CSS variable (issue #70)', {since: '3.73.47'}, () => {
+test('keycap font scale rides hello into the CSS variable (issue #70)', () => {
     const world = fresh();
     world.hello({});
     equal(world.document.body.dataset.keycapFont, 'normal', 'default normal');
@@ -6984,7 +6603,7 @@ test('keycap font scale rides hello into the CSS variable (issue #70)', {since: 
     equal(world.document.body.style['--keycap-font-scale'], '0.5', 'off-range ignored (keeps last)');
 });
 
-test('user font rides hello into a same-origin stylesheet link (issue #70)', {since: '3.73.47'}, () => {
+test('user font rides hello into a same-origin stylesheet link (issue #70)', () => {
     const world = fresh();
     // fake DOM 的属性选择器只认 dataset，用标签选择器 + href 过滤断言。
     const faceLinks = () => [...world.document.querySelectorAll('link')]
@@ -7008,7 +6627,7 @@ test('user font rides hello into a same-origin stylesheet link (issue #70)', {si
     equal(world.document.body.style['--kb-font'], 'system-ui', 'back to system stack');
 });
 
-test('one-handed mode rides hello into the side pad (issue #15)', {since: '3.43.0'}, () => {
+test('one-handed mode rides hello into the side pad (issue #15)', () => {
     const world = fresh();
     world.hello({});
     equal(world.document.body.dataset.oneHand, 'off', 'default off');
@@ -7034,7 +6653,7 @@ test('one-handed mode rides hello into the side pad (issue #15)', {since: '3.43.
 
 // #39 横屏三项：hello（安全区开关/挖孔 insets/不透明度）驱动 CSS 变量，
 // 键区让位与整层透明都只在 body.landscape 选择器下生效。
-test('landscape safe-side and opacity ride hello into CSS vars', {since: '3.73.31'}, () => {
+test('landscape safe-side and opacity ride hello into CSS vars', () => {
     const world = fresh();
     const v = name => world.document.documentElement.style.getPropertyValue(name);
     world.hello({});
@@ -7050,7 +6669,7 @@ test('landscape safe-side and opacity ride hello into CSS vars', {since: '3.73.3
     equal(v('--kb-landscape-opacity'), '0.4', 'out-of-range opacity is rejected at intake, keeps the last value');
 });
 
-test('one-handed pad percent drives --side-pad-w (shrink tiers)', {since: '3.45.3'}, () => {
+test('one-handed pad percent drives --side-pad-w (shrink tiers)', () => {
     const world = fresh();
     const padVar = () =>
         world.document.documentElement.style.getPropertyValue('--side-pad-w');
@@ -7070,7 +6689,7 @@ test('one-handed pad percent drives --side-pad-w (shrink tiers)', {since: '3.45.
 // ---- toast 停留时长（设置页外观页滑杆 300-10000ms，默认 1600） ----
 // 只断言 DOM 行为（open 的存活窗口），不拿键盘实例——testKeyboard 是
 // 各用例自己 eval 注入的，fresh() 拿不到；触发走真实的错误 toast 路径。
-test('toast window follows toastMs instead of the old hardcoded 1600', {since: '3.73.113'}, () => {
+test('toast window follows toastMs instead of the old hardcoded 1600', () => {
     const fire = world => {
         world.nativeState({ state: 'error', message: 'boom' });
         assert(world.$('toast').classList.contains('open'), 'toast opens');
@@ -7100,7 +6719,7 @@ test('toast window follows toastMs instead of the old hardcoded 1600', {since: '
 });
 
 // ---- 按键气泡（issue #30-1，外观开关默认关） ----
-test('key bubble stays off by default; hello arms it per press', {since: '3.60.0'}, () => {
+test('key bubble stays off by default; hello arms it per press', () => {
     const world = fresh();
     const bubble = world.$('keyBubble');
     const key = world.key('h');
@@ -7124,7 +6743,7 @@ test('key bubble stays off by default; hello arms it per press', {since: '3.60.0
     equal(bubble.hidden, true, 'linger 0 hides instantly on release');
 });
 
-test('key bubble never outlives the keyboard-hide chain (2026-10-04)', {since: '3.73.26'}, () => {
+test('key bubble never outlives the keyboard-hide chain (2026-10-04)', () => {
     const world = fresh();
     const bubble = world.$('keyBubble');
     const key = world.key('h');
@@ -7145,7 +6764,7 @@ test('key bubble never outlives the keyboard-hide chain (2026-10-04)', {since: '
     equal(bubble.hidden, true, 'late touchend keeps the bubble hidden');
 });
 
-test('key bubble yields to the long-press popup; space never bubbles', {since: '3.60.0'}, () => {
+test('key bubble yields to the long-press popup; space never bubbles', () => {
     const world = fresh();
     const bubble = world.$('keyBubble');
     world.hello({keyBubble: true});
@@ -7163,7 +6782,7 @@ test('key bubble yields to the long-press popup; space never bubbles', {since: '
     world.touchUp(space);
 });
 
-test('key opacity: --key-alpha is a 0..1 fraction floored at 5%', {since: '3.45.1'}, () => {
+test('key opacity: --key-alpha is a 0..1 fraction floored at 5%', () => {
     const alpha = world => world.document.documentElement.style.getPropertyValue('--key-alpha');
     const world = fresh();
     equal(alpha(world), '1', 'default (no hello field) stays fully opaque');
@@ -7182,7 +6801,7 @@ test('key opacity: --key-alpha is a 0..1 fraction floored at 5%', {since: '3.45.
     equal(alpha(world), '0.6', 'negative ignored, keeps previous');
 });
 
-test('background images: light and dark groups render per theme', {since: '3.45.0'}, () => {
+test('background images: light and dark groups render per theme', () => {
     const world = fresh();
     world.hello({});
     world.document.documentElement.className = 'theme-light';
@@ -7231,7 +6850,7 @@ test('background images: light and dark groups render per theme', {since: '3.45.
         'cycling to auto (no light img) clears the layer');
 });
 
-test('share action: dsl token, key path and toolbar tool all reach shareSelectedText (#93)', {since: '3.73.100'}, () => {
+test('share action: dsl token, key path and toolbar tool all reach shareSelectedText (#93)', () => {
     // touchWorld：键盘实例挂 window.testKeyboard（runEditStep/parseTapDsl
     // 非 public hook，直接驱动实例）。
     const world = touchWorld();
@@ -7281,7 +6900,7 @@ test('share action: dsl token, key path and toolbar tool all reach shareSelected
         'public hook drives the toast ui');
 });
 
-test('share routes to the panel field while the embedded editor holds focus (#93)', {since: '3.73.100'}, () => {
+test('share routes to the panel field while the embedded editor holds focus (#93)', () => {
     // codex 评审 P1-1：面板输入框激活（桥层改道）时 Android 的
     // InputConnection 仍指宿主——分享必须读面板字段选区走 shareText，
     // 绝不能读宿主旧选区。
@@ -7310,7 +6929,7 @@ test('share routes to the panel field while the embedded editor holds focus (#93
 const extraToolbarTools = 13 + Number(verAtLeast(KEYBOARD_VERSION, '3.74.3'))
     + Number(verAtLeast(KEYBOARD_VERSION, '3.76.13'));
 
-test('toolbar edit mode: long-press enters, × removes to pool, tap adds back, done saves (issue #15)', {since: '3.44.0'}, () => {
+test('toolbar edit mode: long-press enters, × removes to pool, tap adds back, done saves (issue #15)', () => {
     const w = fresh();
     w.hello({});
     const kb = () => w.context.window.Feelime.debugState();
@@ -7487,7 +7106,7 @@ test('toolbar edit mode: long-press enters, × removes to pool, tap adds back, d
     w.tap(w.$('toolbarEditCancel'));
 });
 
-test('toolbar edit: capacity rejection toast fires at the real cap (issue #47)', {since: '3.73.17'}, () => {
+test('toolbar edit: capacity rejection toast fires at the real cap (issue #47)', () => {
     const w = fresh();
     w.hello({});
     const kb = () => w.context.window.Feelime.debugState();
@@ -7512,7 +7131,7 @@ test('toolbar edit: capacity rejection toast fires at the real cap (issue #47)',
         'rejection toast fires at the physical cap');
 });
 
-test('toolbar audit: a lost tool is forced back into the pool (issue #15)', {since: '3.59.0'}, () => {
+test('toolbar audit: a lost tool is forced back into the pool (issue #15)', () => {
     const w = fresh();
     w.hello({});
     const kb = w.context.window.Feelime;
@@ -7550,7 +7169,7 @@ test('toolbar audit: a lost tool is forced back into the pool (issue #15)', {sin
     equal(lost.length, 0, 'no tool is unreachable after audit: ' + lost.join(','));
 });
 
-test('numpad/emoji toolbar tools jump straight to the key view (issue #38)', {since: '3.53.0'}, () => {
+test('numpad/emoji toolbar tools jump straight to the key view (issue #38)', () => {
     const w = fresh();
     w.hello({ toolbarLayout: JSON.stringify(
         { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites', 'numpad'] }) });
@@ -7579,7 +7198,7 @@ test('numpad/emoji toolbar tools jump straight to the key view (issue #38)', {si
 // 搜狗「文字编辑」形态：工具栏可选控件，替换键区。方向键走 editorCursor
 // （终端 cursor 语义同源），扩选/行首行尾走组合层（SHIFT+Arrow/Home/End），
 // 全选/复制/剪切/粘贴走 editorAction，删除走 backspace——全部现有通道。
-test('edit toolbar tool: panel swaps the key area, every action rides existing bridges (issue #39-10)', {since: '3.72.0'}, () => {
+test('edit toolbar tool: panel swaps the key area, every action rides existing bridges (issue #39-10)', () => {
     const w = fresh({ toolbarLayout: JSON.stringify(
         { left: ['ctrl', 'ime'], right: ['edit', 'favorites', 'mic'] }) });
     assert(w.$('editTool'), 'edit tool created');
@@ -7657,12 +7276,12 @@ test('edit toolbar tool: panel swaps the key area, every action rides existing b
     equal(w.$('qwertyLayer').hidden, false, 'reset lands on letters');
 });
 
-test('edit toolbar tool waits in the pool by default (issue #39-10)', {since: '3.72.0'}, () => {
+test('edit toolbar tool waits in the pool by default (issue #39-10)', () => {
     const w = fresh();
     assert(w.$('editTool').closest('#toolbarEditorGrid'), 'edit tool waits in the pool');
 });
 
-test('added toolbar tools hide while composing in every mode (issue #15)', {since: '3.59.0'}, () => {
+test('added toolbar tools hide while composing in every mode (issue #15)', () => {
     // 全拼/双拼/T9/日语/法语/俄语：隐藏逻辑在共用的 updateComposing 里，
     // 每种模式的 composing 都必须点亮；mic 是语音 stop 入口，必须保留。
     const modes = ['pinyin', 'double-pinyin', 't9', 'japanese', 'french', 'russian'];
@@ -7689,35 +7308,8 @@ test('added toolbar tools hide while composing in every mode (issue #15)', {sinc
     });
 });
 
-test('quick-pair editor: tick 双拼 relabels the toggle and flips the pair', {until: '3.59.6'}, () => {
-    const world = fresh();
-    world.tap(world.$('setupButton'));
-    if (verAtLeast(KEYBOARD_VERSION, '3.38.0')) {
-        world.tap(world.tile('快捷切换')); // opens the pair editor
-    } else {
-        const pairRow = [...world.$('settingsPanel').querySelectorAll('.set-row')]
-            .find(row => row.querySelector('.set-label').textContent === '快捷切换');
-        world.tap(pairRow.querySelector('.set-opt')); // opens the pair editor
-    }
-    const editor = world.$('pairEditor');
-    assert(editor, 'pair editor opens');
-    const shuangRow = [...editor.querySelectorAll('.pair-row')]
-        .find(row => row.dataset.mode === 'double-pinyin');
-    world.tap(shuangRow.querySelector('.pair-tick'));
-    const toggle = world.$('modeToggle');
-    equal(toggle.querySelector('.cn-main').textContent, 'En', 'current shorthand unchanged');
-    equal(toggle.querySelector('.cn-sub').textContent, '双', 'partner shorthand now 双');
-    // Default pair was 拼/En; ticking 双拼 pushes out the OLDEST member (拼),
-    // leaving En/双 - En stays a member so the toggle flips straight to 双.
-    equal(JSON.parse(world.storage.get('feelime_quick_pair')).join('/'),
-        'direct/double-pinyin', 'pair persisted (two ticks, oldest dropped)');
-    world.tap(world.$('setupButton')); // close
-    world.tap(toggle); // En is a pair member: flips to its partner 双
-    equal(world.native.of('selectMode').slice(-1)[0].args[0], 'double-pinyin',
-        'toggle flips inside the configured pair');
-});
 
-test('unready engine mode is hidden from the menu (#95: data-less modes are removed, not "preparing")', {since: '3.73.101'}, () => {
+test('unready engine mode is hidden from the menu (#95: data-less modes are removed, not "preparing")', () => {
     const world = fresh({ engineDataReady: { pinyin: false, 'double-pinyin': false, japanese: false, french: false, russian: false } });
     const toggle = world.$('modeToggle');
     world.touchDown(toggle);
@@ -7762,7 +7354,7 @@ test('french layout is QWERTY with design accent alts', () => {
     world.touchCancel(e);
 });
 
-test('a and o carry the full French accent set', {since: '3.21.2'}, () => {
+test('a and o carry the full French accent set', () => {
     const world = fresh({ mode: 'french' });
     // ä/ö were missing - "some variants never showed" user report.
     const probe = key => {
@@ -7781,42 +7373,10 @@ test('a and o carry the full French accent set', {since: '3.21.2'}, () => {
     }
 });
 
-test('accent variants ride the candidate pool after the engine head', {since: '3.21.2', until: '3.73.32'}, () => {
-    const world = fresh({ mode: 'french' });
-    world.hello();
-    // Composition "ete": the engine echoes candidates; the overlay must add
-    // the accented alts of the FIRST character after the engine's first
-    // candidate - never at the head (space confirms expandCandidates[0],
-    // "a"+space must stay "a").
-    world.engineState({ mode: 'french', revision: 1, composing: 'ete', rawInput: 'ete',
-        candidates: [{ id: 'c0', text: 'ete' }, { id: 'c1', text: 'été' }], hasNextPage: false });
-    const bar = [...world.$('candidates').querySelectorAll('.candidate')].map(b => b.textContent);
-    equal(bar[0], 'ete', 'engine candidate still heads the pool');
-    for (const accent of ['é', 'è', 'ê', 'ë']) {
-        assert(bar.includes(accent), `variant ${accent} injected`);
-    }
-    equal(bar[1], 'é', 'variants sit right after the engine head');
-    // Picking a variant swaps the first character and keeps composing
-    // (atomic setComposition), never a bare commit.
-    const variantButton = [...world.$('candidates').querySelectorAll('.candidate')]
-        .find(b => b.textContent === 'ê');
-    variantButton.click();
-    const setCalls = world.native.of('setComposition');
-    equal(setCalls.length, 1, 'one atomic setComposition');
-    equal(setCalls[0].args[0], 'ête', 'first char swapped, rest kept');
-    equal(world.native.of('commitText').length, 0, 'no bare commit path');
-    // Space still confirms the ENGINE head, not a variant ("a"+space stays
-    // "a" - a regression pin).
-    world.engineState({ mode: 'french', revision: 2, composing: 'a', rawInput: 'a',
-        candidates: [{ id: 'c0', text: 'a' }], hasNextPage: false });
-    world.tap(world.$('spaceKey'));
-    const pick = world.native.of('chooseCandidate').slice(-1)[0];
-    equal(pick && pick.args[1], 'c0', 'space confirms the ENGINE entry, not a variant');
-});
 
 // 3.73.33 起（用户 2026-10-07）：重音快捷条只在单字符组合注入——
 // 长组合时引擎折叠/前缀候选已覆盖选拼需求，快捷条只剩挤占词格。
-test('accent shortcut bar only injects for a single-char composition', {since: '3.73.33'}, () => {
+test('accent shortcut bar only injects for a single-char composition', () => {
     const world = fresh({ mode: 'french' });
     world.hello();
     // 单字符：注入 + 选择仍走 setComposition 换首字符。
@@ -7843,7 +7403,7 @@ test('accent shortcut bar only injects for a single-char composition', {since: '
     equal(bar.join('|'), 'éclate|éclaté', 'engine pool renders bare');
 });
 
-test('accent selection preserves collapsed and expanded candidate views', {since: '3.22.0'}, () => {
+test('accent selection preserves collapsed and expanded candidate views', () => {
     for (const expanded of [false, true]) {
         const world = fresh({mode: 'french'});
         world.engineState({mode: 'french', revision: 1, composing: 'e', rawInput: 'e',
@@ -7858,7 +7418,7 @@ test('accent selection preserves collapsed and expanded candidate views', {since
     }
 });
 
-test('space commits unknown French word when pool contains only accents', {since: '3.22.0'}, () => {
+test('space commits unknown French word when pool contains only accents', () => {
     const world = fresh({mode: 'french'});
     world.engineState({mode: 'french', revision: 1, composing: 'a', rawInput: 'a',
         candidates: [], hasNextPage: false});
@@ -7996,7 +7556,7 @@ test('theme switches auto/light/dark from the settings panel', () => {
         equal(doc.documentElement.className, 'theme-light', 'auto back (system light)');
     }
 });
-test('quick tiles: toggles write setQuickPref, hello echo re-reads state', {since: '3.38.0'}, () => {
+test('quick tiles: toggles write setQuickPref, hello echo re-reads state', () => {
     const world = fresh();
     world.hello({ associationOn: true, keySound: false, keyHaptic: false });
     world.tap(world.$('setupButton'));
@@ -8021,7 +7581,7 @@ test('quick tiles: toggles write setQuickPref, hello echo re-reads state', {sinc
 
 // #38 单手直达切换：开关键不再「关→左→右」三档循环——单击 = 开
 // （上次用的侧，无记忆默认右手）/关；侧的选择留在设置行。
-test('one-hand toggle goes direct: off → last-used side → off, no cycling (#38)', {since: '3.69.19'}, () => {
+test('one-hand toggle goes direct: off → last-used side → off, no cycling (#38)', () => {
     const world = fresh();
     world.hello({});
     const lastPref = () => {
@@ -8052,7 +7612,7 @@ test('one-hand toggle goes direct: off → last-used side → off, no cycling (#
 // P2-3：侧记忆 native 化。设置页选侧时键盘 WebView 可能没创建，
 // localStorage 永远不更新——hello 下发的 native 侧必须压过本地旧值；
 // tile 激活某侧时也要把最新侧上推 native（备份/设置页以 native 为准）。
-test('one-hand side memory comes from native and pushes back up (#38 P2-3)', {since: '3.69.21'}, () => {
+test('one-hand side memory comes from native and pushes back up (#38 P2-3)', () => {
     const world = fresh();
     // localStorage 里是陈旧的右手，native 记忆是左手：直达必须开左手。
     world.storage.set('feelime_onehand_side', '2');
@@ -8082,7 +7642,7 @@ test('one-hand side memory comes from native and pushes back up (#38 P2-3)', {si
     equal(last.args[1], '2', 'side memory survives a field-less hello');
 });
 
-test('theme tile writes theme_mode pref; in-flight intent survives stale hello', {since: '3.45.1'}, () => {
+test('theme tile writes theme_mode pref; in-flight intent survives stale hello', () => {
     const world = fresh();
     world.hello({ themeMode: 'auto' });
     world.tap(world.$('setupButton'));
@@ -8110,7 +7670,7 @@ test('theme tile writes theme_mode pref; in-flight intent survives stale hello',
         'after confirm, native push applies again');
 });
 
-test('quick tiles: cycle tiles rotate steps and apply locally', {since: '3.38.0'}, () => {
+test('quick tiles: cycle tiles rotate steps and apply locally', () => {
     const world = fresh();
     world.hello({ candidateFont: 100, holdMs: 350, popupSnap: 1, bottomPad: 0, dpScheme: 'ziranma' });
     world.tap(world.$('setupButton'));
@@ -8151,7 +7711,7 @@ test('quick tiles: cycle tiles rotate steps and apply locally', {since: '3.38.0'
     }
 });
 
-test('quick tiles: small swipe flips a page (touchend threshold)', {since: '3.45.3'}, () => {
+test('quick tiles: small swipe flips a page (touchend threshold)', () => {
     const world = fresh();
     world.hello();
     world.tap(world.$('setupButton'));
@@ -8186,7 +7746,7 @@ test('quick tiles: small swipe flips a page (touchend threshold)', {since: '3.45
     equal(strip.scrollLeft, pw, '2% jiggle does not flip');
 });
 
-test('quick tiles: re-render keeps the current page (no jump to page 1)', {since: '3.38.0'}, () => {
+test('quick tiles: re-render keeps the current page (no jump to page 1)', () => {
     const world = fresh();
     world.hello();
     world.tap(world.$('setupButton'));
@@ -8220,7 +7780,7 @@ test('quick tiles: re-render keeps the current page (no jump to page 1)', {since
     assert(dots[1] && dots[1].classList.contains('cur'), 'second dot active');
 });
 
-test('quick tiles: the three route-out tiles anchor their own setting row', {since: '3.62.0'}, () => {
+test('quick tiles: the three route-out tiles anchor their own setting row', () => {
     const world = fresh();
     world.hello();
     world.tap(world.$('setupButton'));
@@ -8235,7 +7795,7 @@ test('quick tiles: the three route-out tiles anchor their own setting row', {sin
     assert(!world.$('settingsPanel').classList.contains('open'), 'panel closes on route-out');
 });
 
-test('quick tiles grid is strictly 2x4 (no third row, ever)', {since: '3.44.0'}, () => {
+test('quick tiles grid is strictly 2x4 (no third row, ever)', () => {
     const world = fresh();
     world.hello();
     world.tap(world.$('setupButton'));
@@ -8254,7 +7814,7 @@ test('quick tiles grid is strictly 2x4 (no third row, ever)', {since: '3.44.0'},
         'overflow spills to a new page, never a new row');
 });
 
-test('quick tiles: gear tile opens full settings; old APKs never fake state', {since: '3.38.0'}, () => {
+test('quick tiles: gear tile opens full settings; old APKs never fake state', () => {
     const world = fresh();
     world.hello({ keySound: false });
     world.tap(world.$('setupButton'));
@@ -8281,7 +7841,7 @@ test('first paint: never guess a system theme before the bridge speaks', () => {
     equal(warm.document.documentElement.className, 'theme-dark', 'persisted system theme paints on load');
 });
 
-test('auto theme follows system payload; themeMode from the shell wins', {since: '3.59.0'}, () => {
+test('auto theme follows system payload; themeMode from the shell wins', () => {
     const dark = new KeyboardWorld().build();
     dark.hello({ theme: 'dark' });
     equal(dark.document.documentElement.className, 'theme-dark', 'auto adopts system dark');
@@ -8297,7 +7857,7 @@ test('auto theme follows system payload; themeMode from the shell wins', {since:
     equal(again.document.documentElement.className, 'theme-light', 'config change repushes theme');
 });
 
-test('theme comes from the shell; legacy localStorage migrates once', {since: '3.59.0'}, () => {
+test('theme comes from the shell; legacy localStorage migrates once', () => {
     // 重载后主题由壳 hello 重放（localStorage 不再是真相源）。
     const second = new KeyboardWorld().build();
     equal(second.document.documentElement.className, '', 'pre-hello paint stays on the CSS fallback');
@@ -8322,7 +7882,7 @@ test('theme comes from the shell; legacy localStorage migrates once', {since: '3
 
 // ------------------------------------------------- userdata stores mirror
 
-test('stores mirror: hello pushes localStorage settings to native; onStoresRestored applies them', {since: '3.28.0'}, () => {
+test('stores mirror: hello pushes localStorage settings to native; onStoresRestored applies them', () => {
     const world = new KeyboardWorld().build();
     world.storage.set('feelime_theme', 'dark');
     world.storage.set('feelime_scrub_speed', '5');
@@ -8342,7 +7902,7 @@ test('stores mirror: hello pushes localStorage settings to native; onStoresResto
     equal(world.storage.get('feelime_theme'), undefined, 'restored theme stays out of storage');
 });
 
-test('stores rev: a newer native mirror (settings import) wins the next hello', {since: '3.28.0'}, () => {
+test('stores rev: a newer native mirror (settings import) wins the next hello', () => {
     const world = new KeyboardWorld().build();
     world.storage.set('feelime_theme', 'dark');
     world.storage.set('feelime_scrub_speed', '3');
@@ -8363,7 +7923,7 @@ test('stores rev: a newer native mirror (settings import) wins the next hello', 
         '5', 'the follow-up push carries the restored values, not the stale ones');
 });
 
-test('stores restore is authoritative: keys absent from the backup are removed locally', {since: '3.28.0'}, () => {
+test('stores restore is authoritative: keys absent from the backup are removed locally', () => {
     const world = new KeyboardWorld().build();
     world.storage.set('feelime_ui_locale', 'en');
     world.storage.set('feelime_scrub_speed', '5');
@@ -8387,7 +7947,7 @@ test('stores restore is authoritative: keys absent from the backup are removed l
     equal(followUp.feelime_quick_pair, undefined, 'push does not resurrect quick-pair');
 });
 
-test('hello locale change defers its push until after the pull (restore survives)', {since: '3.28.0'}, () => {
+test('hello locale change defers its push until after the pull (restore survives)', () => {
     const world = new KeyboardWorld().build();
     world.storage.set('feelime_theme', 'dark');
     world.hello();
@@ -8402,7 +7962,7 @@ test('hello locale change defers its push until after the pull (restore survives
         'the post-hello push carries no resurrected theme');
 });
 
-test('stores pull ignores malformed mirror payloads', {since: '3.28.0'}, () => {
+test('stores pull ignores malformed mirror payloads', () => {
     const world = new KeyboardWorld().build();
     world.storage.set('feelime_scrub_speed', '3');
     world.hello();
@@ -8417,7 +7977,7 @@ test('stores pull ignores malformed mirror payloads', {since: '3.28.0'}, () => {
 // ——曾经的 remoteRev > localRev 门槛一旦倒挂永久卡死，设置页的键盘
 // 选择从此到不了键盘（AVD 实测 5>1）。修复后 native 是唯一真相源：
 // 握手无条件 adopt，rev 只取 max 记录。
-test('stores pull: rev inversion (mirror below local) still adopts; uninitialized mirror keeps local', {since: '3.71.0'}, () => {
+test('stores pull: rev inversion (mirror below local) still adopts; uninitialized mirror keeps local', () => {
     const world = new KeyboardWorld().build();
     world.storage.set('feelime_scrub_speed', '3');
     world.hello();
@@ -8441,7 +8001,7 @@ test('stores pull: rev inversion (mirror below local) still adopts; uninitialize
         'uninitialized mirror (no values key) does not wipe local keys');
 });
 
-test('restoring a backup without the locale key falls back to the default language', {since: '3.28.1'}, () => {
+test('restoring a backup without the locale key falls back to the default language', () => {
     const world = new KeyboardWorld().build();
     world.storage.set('feelime_ui_locale', 'en');
     world.hello({ uiLocale: 'en' });
@@ -8696,7 +8256,7 @@ test('russian е popup offers both ё and Ё', () => {
     world.touchCancel(eKey);
 });
 
-test('shift applies to accented popup selection (é → É)', {since: '3.59.0'}, () => {
+test('shift applies to accented popup selection (é → É)', () => {
     const world = fresh({ mode: 'french' });
     // 相对跟手：把卡片矩形钉到覆盖所有格子假矩形的位置（取消边界用）。
     world.document.getElementById('keyPopup').getBoundingClientRect =
@@ -8785,7 +8345,7 @@ test('remove and clear clipboard hit the bridge with hex ids', () => {
     equal(world.native.of('clearClipboard').length, 1, 'clearClipboard called');
 });
 
-test('empty panel collapses the list block instead of a blank slab', {since: '3.55.0'}, () => {
+test('empty panel collapses the list block instead of a blank slab', () => {
     const world = fresh();
     world.clipboard([]);
     world.tap(world.$('clipboardButton'));
@@ -8796,7 +8356,7 @@ test('empty panel collapses the list block instead of a blank slab', {since: '3.
     equal(world.$('panelLayer').dataset.empty, undefined, 'content clears the mark');
 });
 
-test('phrase card stays open while the panel picks content (验收反馈)', {since: '3.55.0'}, () => {
+test('phrase card stays open while the panel picks content (验收反馈)', () => {
     const world = fresh();
     world.tap(world.$('favoritesButton'));
     world.tap(world.document.getElementById('panelManage'));
@@ -8924,7 +8484,7 @@ test('no native traffic from unknown buttons before hello', () => {
     equal(world.native.of('getFavorites').length, 0, 'favorites gated by readiness');
 });
 
-test('keyboard declares the three new capabilities', {since: '3.21.0'}, () => {
+test('keyboard declares the three new capabilities', () => {
     const world = fresh();
     const ready = world.native.of('keyboardReady')[0];
     const caps = JSON.parse(ready.args[2]);
@@ -8949,7 +8509,7 @@ test('toolbar gains the control + IME-switch tools; globe opens the picker', () 
 // 在按钮上但发生了移动）不得合成 click——齿轮的 openSetup 会拉起设置
 // 页顶掉键盘。静止点按不受影响。齿轮（setup 工具）默认收在编辑仓库，
 // hello 带 toolbarLayout 才上栏（复现用户配置）。
-test('toolbar buttons ignore writing swipes but honor still taps', {since: '3.71.1'}, () => {
+test('toolbar buttons ignore writing swipes but honor still taps', () => {
     const world = fresh({ toolbarLayout: '{"left":["ctrl","ime"],"right":["setup","clipboard","favorites","mic"]}' });
     const gear = world.$('fullSetupButton');
     assert(gear.closest('#candidateBar'), 'gear rides the toolbar via layout');
@@ -9015,7 +8575,7 @@ test('sticky modifiers arm the next key into a combo', () => {
     equal(phys[1].args[1], 0x10000, 'META_META');
 });
 
-test('armed qwerty shift joins control keys and sticky modifiers', {since: '3.27.0'}, () => {
+test('armed qwerty shift joins control keys and sticky modifiers', () => {
     const world = fresh();
     world.tap(world.$('ctrlTool'));
     const shift = world.document.querySelector('.shift');
@@ -9103,7 +8663,7 @@ test('Fn sticky turns twelve letters into F-keys; long-press opens the comb grid
     equal(cells.length, 9, 'nine comb cells');
 });
 
-test('first Fn tap after a long press without synthetic click still toggles', {since: '3.24.0'}, () => {
+test('first Fn tap after a long press without synthetic click still toggles', () => {
     const world = fresh();
     world.tap(world.$('ctrlTool'));
     const fn = world.document.querySelector('[data-ctrl="sticky-fn"]');
@@ -9247,25 +8807,8 @@ test('a second tap on an armed sticky modifier fires the bare key', () => {
     equal(phys3[phys3.length - 1].args[1], 0x1000, 'META_CTRL rides the combo');
 });
 
-test('landscape lifts the rows above the gesture-nav strip (3.20.0 form)', {until: '3.20.0'}, () => {
-    const noSafe = new KeyboardWorld().build();
-    noSafe.hello({ orientation: 'landscape' });
-    const withSafe = new KeyboardWorld().build();
-    withSafe.hello({ orientation: 'landscape', safeBottom: 24 });
-    // 3.20.0 shrank the rows to make room for the landscape inset. Portrait
-    // lived above the navigation bar and therefore ignored the inset.
-    const readVar = (w, name) => w.document.documentElement.style[name];
-    equal(readVar(noSafe, '--safe-bottom'), '0px', 'no inset: zero padding');
-    equal(readVar(withSafe, '--safe-bottom'), '24px', 'inset applied as padding');
-    const rowH = w => readVar(w, '--kb-row-h');
-    const shorter = parseInt(rowH(withSafe), 10) < parseInt(rowH(noSafe), 10);
-    assert(shorter, 'rows shrink so the keys clear the strip');
-    const portrait = fresh({ orientation: 'portrait', safeBottom: 24 });
-    portrait.engineState({ mode: 'pinyin', revision: 1, composing: '', candidates: [] });
-    equal(readVar(portrait, '--safe-bottom'), '0px', 'portrait ignores the inset');
-});
 
-test('landscape lifts the rows above the gesture-nav strip', {since: '3.22.1'}, () => {
+test('landscape lifts the rows above the gesture-nav strip', () => {
     const noSafe = new KeyboardWorld().build();
     noSafe.$('softKeyboard').clientHeight = 272;
     noSafe.hello({ orientation: 'landscape' });
@@ -9286,7 +8829,7 @@ test('landscape lifts the rows above the gesture-nav strip', {since: '3.22.1'}, 
     equal(readVar(portrait, '--safe-bottom'), '24px', 'portrait carries the inset');
 });
 
-test('safe area keeps portrait key content height stable', {since: '3.22.1'}, () => {
+test('safe area keeps portrait key content height stable', () => {
     const noSafe = new KeyboardWorld().build();
     noSafe.$('softKeyboard').clientHeight = 272;
     noSafe.hello({ orientation: 'portrait' });
@@ -9300,7 +8843,7 @@ test('safe area keeps portrait key content height stable', {since: '3.22.1'}, ()
         'portrait safe area is exposed to CSS');
 });
 
-test('short landscape keeps all four rows above the system area', {since: '3.22.2'}, () => {
+test('short landscape keeps all four rows above the system area', () => {
     const world = new KeyboardWorld().build();
     world.$('softKeyboard').clientHeight = 212;
     world.hello({ orientation: 'landscape', safeBottom: 32 });
@@ -9308,7 +8851,7 @@ test('short landscape keeps all four rows above the system area', {since: '3.22.
     assert(row > 0 && 78 + 4 * row <= 180, 'four rows fit the native half-screen content budget');
 });
 
-test('height drag previews live; save persists and cancel restores (round-6)', {since: '3.59.0'}, () => {
+test('height drag previews live; save persists and cancel restores (round-6)', () => {
     const world = fresh();
     world.hello({});
     world.context.window.Feelime.enterHeightEdit();
@@ -9330,7 +8873,7 @@ test('height drag previews live; save persists and cancel restores (round-6)', {
 });
 
 
-test('height-card range follows the hello-pushed screen ceiling', {since: '3.21.0'}, () => {
+test('height-card range follows the hello-pushed screen ceiling', () => {
     // Root cause: window.innerHeight rides the keyboard itself (band+keys),
     // so the old innerHeight-floatBand ceiling tracked the CURRENT height and
     // the thumb opened pinned at an end (landscape: below min, hard left).
@@ -9359,7 +8902,7 @@ test('height-card range follows the hello-pushed screen ceiling', {since: '3.21.
         'track dims at the ceiling');
 });
 
-test('unchanged height saves send stable content height', {since: '3.22.1'}, () => {
+test('unchanged height saves send stable content height', () => {
     const world = new KeyboardWorld().build();
     world.$('softKeyboard').clientHeight = 304;
     world.hello({ orientation: 'portrait', safeBottom: 32, heightFloor: 210, heightCeil: 320 });
@@ -9380,7 +8923,7 @@ test('unchanged height saves send stable content height', {since: '3.22.1'}, () 
         'native bridge is the only persistence channel (no reset noise)');
 });
 
-test('landscape +/- and cancel keep safe area out of bridge height', {since: '3.22.1'}, () => {
+test('landscape +/- and cancel keep safe area out of bridge height', () => {
     const world = new KeyboardWorld().build();
     world.$('softKeyboard').clientHeight = 248;
     world.hello({ orientation: 'landscape', safeBottom: 32, heightFloor: 170, heightCeil: 240 });
@@ -9400,38 +8943,6 @@ test('landscape +/- and cancel keep safe area out of bridge height', {since: '3.
         'fallback view height is content plus one safe area');
 });
 
-test('height drag applies LIVE (rAF-coalesced); save persists to storage only (3.20.0 form)', {until: '3.20.0'}, () => {
-    const world = fresh();
-    world.tap(world.$('setupButton'));
-    const heightNav = [...world.document.querySelectorAll('.set-nav')]
-        .find(el => el.textContent === '调节 ›');
-    world.tap(heightNav);
-    assert(!world.$('heightHandle').hidden, 'drag handle shown');
-    const applied = () => world.native.of('setKeyboardHeight').length;
-    const before = applied();
-    // As shipped in 3.20.0: dragging applies the height LIVE through the
-    // bridge, coalesced to one apply per frame). This is the
-    // opposite of 3.21.0's "preview only, apply on release".
-    const handle = world.$('heightHandle');
-    world.touchDown(handle, 60, 40);
-    world.move(handle, 60, 20);
-    world.clock.advance(32); // flush the rAF (setTimeout-16 fallback) frame
-    world.move(handle, 60, 4);
-    world.clock.advance(32);
-    world.touchUp(handle);
-    assert(applied() > before, 'drag applies the height live (rAF-coalesced)');
-    // Save writes localStorage (per orientation) and adds NO bridge call -
-    // the height reverts on reload. As-is defect; fixed in later keyboard versions.
-    const savedCalls = applied();
-    world.tap(world.document.getElementById('heightSave'));
-    equal(applied(), savedCalls, 'save adds no bridge call (storage-only persist)');
-    assert(world.$('toast').textContent.includes('键盘高度已保存'), 'save toasts');
-    assert(world.$('heightHandle').hidden, 'handle hidden after save');
-    assert(world.$('settingsPanel').classList.contains('open'),
-        'save reopens the quick panel (3.20.0 behavior)');
-    const keys = [...world.storage.keys()].filter(k => k.startsWith('felime_kb_height'));
-    assert(keys.length === 1, 'height persisted to storage for this orientation');
-});
 
 test('resize trusts the hello orientation (no portrait-drag flip)', () => {
     const world = fresh({ orientation: 'portrait' });
@@ -9449,7 +8960,7 @@ test('resize trusts the hello orientation (no portrait-drag flip)', () => {
         'no hello: viewport ratio decides');
 });
 
-test('quick settings height row opens the drag handle', {since: '3.21.0'}, () => {
+test('quick settings height row opens the drag handle', () => {
     const world = fresh();
     world.tap(world.$('setupButton'));
     assert(world.tile('键盘高度'), 'height tile present');
@@ -9460,29 +8971,6 @@ test('quick settings height row opens the drag handle', {since: '3.21.0'}, () =>
     assert(world.$('heightCard').hidden, 'card hidden after cancel');
 });
 
-test('quick settings height row opens the drag handle (3.20.0 form)', {until: '3.20.0'}, () => {
-    const world = fresh();
-    world.tap(world.$('setupButton'));
-    const heightNav = [...world.document.querySelectorAll('.set-nav')]
-        .find(el => el.textContent === '调节 ›');
-    assert(heightNav, 'height row present');
-    world.tap(heightNav);
-    assert(!world.$('heightHandle').hidden, 'drag handle shown');
-    assert(world.document.body.classList.contains('height-editing'), 'height-editing on');
-    assert(!world.$('settingsPanel').classList.contains('open'),
-        'the edit mode closes the quick panel');
-    // Cancel restores the pre-edit height and reopens the panel. The restore
-    // goes through the bridge (save vs cancel: persist-to-storage vs
-    // live-restore - the as-is distinction this baseline pins).
-    const cancelApplied = world.native.of('setKeyboardHeight').length;
-    world.tap(world.document.getElementById('heightCancel'));
-    equal(world.native.of('setKeyboardHeight').length, cancelApplied + 1,
-        'cancel re-applies the height once');
-    equal(world.native.of('setKeyboardHeight').slice(-1)[0].args[0], 272,
-        'cancel restores the pre-edit height');
-    assert(world.$('heightHandle').hidden, 'handle hidden after cancel');
-    assert(world.$('settingsPanel').classList.contains('open'), 'panel reopened after cancel');
-});
 
 // ------------------------------------------------- 
 
@@ -9530,7 +9018,7 @@ test('panels borrow the bar from the ctrl view and hand it back', () => {
     assert(!world.$('ctrlLayer').hidden, 'rows restored after quick settings');
 });
 
-test('height card owns the top edge: no overlay on keys, ctrl view waits', {since: '3.21.0'}, () => {
+test('height card owns the top edge: no overlay on keys, ctrl view waits', () => {
     const world = fresh();
     world.tap(world.$('setupButton'));
     world.tap(world.tile('键盘高度'));
@@ -9561,26 +9049,6 @@ test('height card owns the top edge: no overlay on keys, ctrl view waits', {sinc
     assert(world.$('candidateBar').hidden, 'bar stays with the ctrl view');
 });
 
-test('height edit borrows the bar from the ctrl view (3.20.0 form)', {until: '3.20.0'}, () => {
-    const world = fresh();
-    world.tap(world.$('ctrlTool'));
-    assert(world.document.body.classList.contains('ctrl-view'), 'ctrl view on');
-    world.tap(world.$('setupButton'));
-    assert(world.$('ctrlLayer').hidden, 'rows suspended under quick settings');
-    const nav = [...world.document.querySelectorAll('.set-nav')]
-        .find(el => el.textContent === '调节 ›');
-    world.tap(nav);
-    assert(!world.$('heightHandle').hidden, 'height edit on');
-    // Save reopens the quick panel (3.20.0 behavior); the rows stay
-    // suspended under it and come back once it closes (borrow,
-    // not switch off).
-    world.tap(world.document.getElementById('heightSave'));
-    assert(world.$('settingsPanel').classList.contains('open'),
-        'save reopens the quick panel');
-    assert(world.$('ctrlLayer').hidden, 'rows suspended under the reopened panel');
-    world.tap(world.$('setupButton'));
-    assert(!world.$('ctrlLayer').hidden, 'rows restored after closing the panel');
-});
 
 test('outside taps dismiss the mode menu and the combo grid', () => {
     const world = fresh();
@@ -9881,7 +9349,7 @@ test('DP_INITIAL_FINALS equals the prism spelling-pair derivation', () => {
 
 // Changing the interface language must not translate user input or
 // reset a composition. The same native hello can arrive during editing.
-test('English UI preserves Chinese composition and switches back', {since: '3.22.0'}, () => {
+test('English UI preserves Chinese composition and switches back', () => {
     const world = fresh({mode: 'pinyin'});
     world.engineState({mode: 'pinyin', revision: 1, composing: 'nihao', rawInput: 'nihao',
         candidates: [{id: 'c0', text: '你好'}], hasNextPage: false});
@@ -9897,7 +9365,7 @@ test('English UI preserves Chinese composition and switches back', {since: '3.22
     assert(world.tileNames().includes('快捷切换'), 'open subview stays translated');
 });
 
-test('panel composition replaces spans and saves only after native flush', {since: '3.22.0'}, () => {
+test('panel composition replaces spans and saves only after native flush', () => {
     const world = fresh();
     world.tap(world.$('favoritesButton'));
     world.tap(world.$('panelManage'));
@@ -9935,7 +9403,7 @@ test('panel composition replaces spans and saves only after native flush', {sinc
     equal(input.value, '', 'old card callbacks cannot write the reopened card');
 });
 
-test('panel own composing and commit callbacks do not report an external selection', {since: '3.22.0'}, () => {
+test('panel own composing and commit callbacks do not report an external selection', () => {
     const world = fresh();
     world.tap(world.$('favoritesButton'));
     world.tap(world.$('panelManage'));
@@ -9964,7 +9432,7 @@ test('panel own composing and commit callbacks do not report an external selecti
     equal(world.native.of('panelSelection').length, before + 1, 'a real caret edit still reaches native');
 });
 
-test('panel candidate undo keeps punctuation outside the replay span', {since: '3.22.0'}, () => {
+test('panel candidate undo keeps punctuation outside the replay span', () => {
     const world = fresh();
     world.tap(world.$('favoritesButton'));
     world.tap(world.$('panelManage'));
@@ -9985,7 +9453,7 @@ test('panel candidate undo keeps punctuation outside the replay span', {since: '
     equal(input.value, 'bonjour,', 'punctuation follows the reopened word once');
 });
 
-test('failed panel reopen retires the stale session', {since: '3.22.0'}, () => {
+test('failed panel reopen retires the stale session', () => {
     const world = fresh();
     world.tap(world.$('favoritesButton'));
     world.tap(world.$('panelManage'));
@@ -10005,7 +9473,7 @@ test('failed panel reopen retires the stale session', {since: '3.22.0'}, () => {
     equal(input.value, 'bonjour!', 'new session remains writable');
 });
 
-test('panel input codes receive writes and old field commits stay in their field', {since: '3.22.0'}, () => {
+test('panel input codes receive writes and old field commits stay in their field', () => {
     const world = fresh();
     world.tap(world.$('favoritesButton')); world.tap(world.$('panelManage'));
     const input = world.$('phraseCardInput');
@@ -10030,7 +9498,7 @@ test('panel input codes receive writes and old field commits stay in their field
     equal(code.value, 'nh', 'delete never leaves half of an emoji');
 });
 
-test('mode restriction messages remain visible while voice is idle', {since: '3.23.0'}, () => {
+test('mode restriction messages remain visible while voice is idle', () => {
     const world = fresh();
     for (const message of [
         'Password fields only support English Direct',
@@ -10044,7 +9512,7 @@ test('mode restriction messages remain visible while voice is idle', {since: '3.
     }
 });
 
-test('restore default stays pending until Save and Cancel preserves the height', {since: '3.23.0'}, () => {
+test('restore default stays pending until Save and Cancel preserves the height', () => {
     const world = fresh({heightDefault: 272});
     const open = () => {
         world.tap(world.$('setupButton'));
@@ -10070,7 +9538,7 @@ test('restore default stays pending until Save and Cancel preserves the height',
     assert(world.$('heightCard').hidden, 'save closes card');
 });
 
-test('full pinyin pins the spelling list and swaps only its candidate pool', {since: '3.23.0'}, () => {
+test('full pinyin pins the spelling list and swaps only its candidate pool', () => {
     const world = fresh({ mode: 'pinyin' });
     world.engineState({mode: 'pinyin', composing: true, rawInput: 'x an', revision: 1,
         candidates: [{id: 'old', text: '西安'}], hasNextPage: false});
@@ -10090,7 +9558,7 @@ test('full pinyin pins the spelling list and swaps only its candidate pool', {si
     equal(world.native.of('chooseCandidate').slice(-1)[0].args[1], 'new', 'selection uses new candidate id');
 });
 
-test('complete and multiply abbreviated pinyin keep only the current spelling', {since: '3.23.0'}, () => {
+test('complete and multiply abbreviated pinyin keep only the current spelling', () => {
     for (const rawInput of ["xi'an", "x'zh", 'xyz an']) {
         const world = fresh({mode: 'pinyin'});
         world.engineState({mode: 'pinyin', composing: true, rawInput, revision: 1,
@@ -10104,7 +9572,7 @@ test('complete and multiply abbreviated pinyin keep only the current spelling', 
     }
 });
 
-test('hiding a pressed keyboard releases feedback, repeats and late touch input', {since: '3.23.0'}, () => {
+test('hiding a pressed keyboard releases feedback, repeats and late touch input', () => {
     const world = fresh();
     const key = world.key('a');
     world.touchDown(key);
@@ -10122,7 +9590,7 @@ test('hiding a pressed keyboard releases feedback, repeats and late touch input'
     equal(world.native.of('key').length, 1, 'next ordinary tap still works');
 });
 
-test('interrupted touch sequence cannot leave an earlier key pressed', {since: '3.23.0'}, () => {
+test('interrupted touch sequence cannot leave an earlier key pressed', () => {
     const world = fresh();
     const a = world.key('a');
     world.touchDown(a);
@@ -10132,7 +9600,7 @@ test('interrupted touch sequence cannot leave an earlier key pressed', {since: '
     equal(world.native.of('key').map(c => c.args[0]).join(''), 'b', 'only current sequence types');
 });
 
-test('scrub reaches the same endpoint with slow/fast samples and final touchend', {since: '3.23.0'}, () => {
+test('scrub reaches the same endpoint with slow/fast samples and final touchend', () => {
     const run = (samples, finalX) => {
         const world = fresh();
         const g = world.key('g');
@@ -10153,7 +9621,7 @@ test('scrub reaches the same endpoint with slow/fast samples and final touchend'
     equal(fast.afterEnd, slow.afterEnd, 'same endpoint is independent of sample count');
 });
 
-test('scrub touchcancel does not apply the final changed position', {since: '3.23.0'}, () => {
+test('scrub touchcancel does not apply the final changed position', () => {
     const world = fresh();
     const g = world.key('g');
     world.touchDown(g, 20, 20);
@@ -10166,7 +9634,7 @@ test('scrub touchcancel does not apply the final changed position', {since: '3.2
     equal(afterCancel, beforeCancel, 'cancel does not move to the changed position');
 });
 
-test('another finger ending cannot terminate an ongoing cursor scrub', {since: '3.23.0'}, () => {
+test('another finger ending cannot terminate an ongoing cursor scrub', () => {
     const world = fresh();
     const a = world.key('a'), b = world.key('b');
     const finger = (identifier, clientX) => ({identifier, clientX, clientY: 20});
@@ -10183,7 +9651,7 @@ test('another finger ending cannot terminate an ongoing cursor scrub', {since: '
     equal(world.native.of('key').length, 0, 'scrub never emits letter taps');
 });
 
-test('assoc click routes through the real bridge (FeelimeNative)', {since: '3.33.0'}, () => {
+test('assoc click routes through the real bridge (FeelimeNative)', () => {
     const world = fresh({ mode: 'pinyin' });
     world.engineState({ phase: 'READY', mode: 'pinyin', revision: 3, composing: '', rawInput: '',
         candidates: [], hasNextPage: false });
@@ -10205,7 +9673,7 @@ test('assoc click routes through the real bridge (FeelimeNative)', {since: '3.33
     assert(!world.$('mic').hidden, 'mic restored after assoc pick');
 });
 
-test('assoc backspace: off by default, on = clears assoc like × (issue #46)', {since: '3.73.18'}, () => {
+test('assoc backspace: off by default, on = clears assoc like × (issue #46)', () => {
     // 默认关：联想让位态退格照旧删字符（原生 backspace）。
     const w1 = fresh({ mode: 'pinyin' });
     w1.hello({});
@@ -10238,7 +9706,7 @@ test('assoc backspace: off by default, on = clears assoc like × (issue #46)', {
     equal(w2.native.of('backspace').length, 1, 'composing: backspace deletes as usual');
 });
 
-test('wx slash: off commits literally, on routes / into the engine (issue #45)', {since: '3.73.19'}, () => {
+test('wx slash: off commits literally, on routes / into the engine (issue #45)', () => {
     // 默认关：pinyin 下 s 键上滑 '/' 直发上屏（sendSymbol → commitText），
     // 引擎收不到键——万象 /sj /ri 功能引导无法触发的用户实测根因。
     const w1 = fresh({ mode: 'pinyin' });
@@ -10282,7 +9750,7 @@ test('wx slash: off commits literally, on routes / into the engine (issue #45)',
         't9: unaffected, still literal');
 });
 
-test('mode switch clears assoc words', {since: '3.33.0'}, () => {
+test('mode switch clears assoc words', () => {
     const world = fresh({ mode: 'pinyin' });
     world.engineState({ phase: 'READY', mode: 'pinyin', revision: 3, composing: '', rawInput: '',
         candidates: [], hasNextPage: false });
@@ -10295,146 +9763,8 @@ test('mode switch clears assoc words', {since: '3.33.0'}, () => {
     equal(assocCount(), 0, 'mode change clears the assoc bar');
 });
 
-test('t9 long-press popup: letters/symbols land literally, digit feeds the engine', {since: '3.35.0', until: '3.73.41'}, () => {
-    const world = fresh({ mode: 't9' });
-    world.engineState({ phase: 'READY', mode: 't9', revision: 1, composing: '', rawInput: '',
-        candidates: [], hasNextPage: false });
-    equal(world.key('2').querySelector('.t9-group').textContent, 'ABC',
-        'keycap shows the letter group');
-    equal(world.key('2').querySelector('.t9-hint').textContent, '—&',
-        'keycap hints the two long-press symbols (issue #9)');
-    // 三行弹层的取消判定看「滑出浮层卡片边界」：fake DOM 没有真实布局，
-    // 把卡片矩形钉到覆盖所有格子假矩形的位置再开层。
-    const pinCard = w => {
-        w.document.getElementById('keyPopup').getBoundingClientRect =
-            () => ({ left: 0, top: 0, right: 500, bottom: 400, width: 500, height: 400 });
-    };
-    pinCard(world);
-    // 长按三行弹层（issue #9）：小写 / 左符号·数字·右符号 / 大写。
-    const two = world.key('2');
-    world.touchDown(two);
-    world.clock.advance(360);
-    const items = [...world.document.querySelectorAll('.kp-item')];
-    equal(items.map(i => i.textContent).join(','), 'a,b,c,—,2,&,A,B,C',
-        'popup offers lowercase / symbol-digit-symbol / uppercase');
-    const rows = [...world.document.querySelectorAll('#keyPopupInner .kp-row')];
-    equal(rows.length, 3, 'three rows in the grid popup');
-    // 相对跟手：高亮 = 数字格锚点 + 手指位移。手往下滑 → 高亮往下滑
-    // （到下一行），往左下滑 34/46px（一格）正好落在 A。
-    world.move(two, 20 - 34, 20 + 46);
-    assert(items[6].classList.contains('sel'), 'highlight moves with the finger delta');
-    // 收尾坐标 = 最后移动位置（真实触摸的 changedTouches 语义）。
-    world.touchUp(two, 20 - 34, 20 + 46);
-    // 大写格 = literal 直上屏，大小写原样落（用户定稿：弹层选字母就是打
-    // 这个字母，不参与拼音组合）；引擎通道收不到任何字母键。
-    const commitsA = world.native.of('commitText').map(c => c.args[0]);
-    equal(commitsA[commitsA.length - 1], 'A', 'uppercase cell lands literally');
-    equal(world.native.of('key').filter(c => c.args[0] === 'A' || c.args[0] === 'a').length, 0,
-        'popup letter never enters the engine');
-    // 选符号格 → commitText 直上屏（进引擎会被拼音组合吃掉）。
-    const worldSym = fresh({ mode: 't9' });
-    worldSym.engineState({ phase: 'READY', mode: 't9', revision: 1, composing: '', rawInput: '',
-        candidates: [], hasNextPage: false });
-    pinCard(worldSym);
-    const five = worldSym.key('5');
-    worldSym.touchDown(five);
-    worldSym.clock.advance(360);
-    const symItems = [...worldSym.document.querySelectorAll('.kp-item')];
-    equal(symItems.map(i => i.textContent).join(','), 'j,k,l,、,5,：,J,K,L',
-        '5-key popup carries 、 and ： around the digit');
-    // 手往左滑 → 高亮滑到数字左边的符号（用户定稿的方向语义）。
-    worldSym.move(five, 20 - 40, 20);
-    assert(symItems[3].classList.contains('sel'), 'left slide picks the left symbol');
-    worldSym.touchUp(five, 20 - 40, 20);
-    const commits = worldSym.native.of('commitText').map(c => c.args[0]);
-    equal(commits[commits.length - 1], '、', 'symbol cell lands literally');
-    equal(worldSym.native.of('key').filter(c => c.args[0] === '、').length, 0,
-        'symbol never enters the engine');
-    // 拖出取消圈：浮层缩小变淡 + 「松手取消」提示，松手不落字。
-    const worldOut = fresh({ mode: 't9' });
-    worldOut.engineState({ phase: 'READY', mode: 't9', revision: 1, composing: '', rawInput: '',
-        candidates: [], hasNextPage: false });
-    pinCard(worldOut);
-    const nine = worldOut.key('9');
-    worldOut.touchDown(nine);
-    worldOut.clock.advance(360);
-    const outItems = [...worldOut.document.querySelectorAll('.kp-item')];
-    // 下滑一格半（虚拟光标到 W）→ 高亮往下走。
-    worldOut.move(nine, 20 - 34, 20 + 92);
-    assert(outItems[7].classList.contains('sel'), 'down slide walks the highlight down');
-    // 继续同方向滑，虚拟光标越过卡片底边（400）才取消：
-    // 浮层淡出 + 「松手撤销」toast 固定在浮层上方（不跟手）。
-    worldOut.move(nine, 20 - 34, 20 + 352);
-    const tip = worldOut.$('keyPopupCancelTip');
-    assert(tip.classList.contains('show'), 'cancel tip shows once the cursor leaves the card');
-    const inner = worldOut.document.getElementById('keyPopupInner');
-    equal(inner.style.opacity, '0.5', 'popup fades while cancelled');
-    const tipLeft = parseInt(tip.style.left, 10);
-    worldOut.move(nine, 20 - 34, 20 + 400);
-    equal(parseInt(tip.style.left, 10), tipLeft, 'cancel tip stays put (does not follow the finger)');
-    // 往回滑（虚拟光标回卡片内）自动恢复。
-    worldOut.move(nine, 20 - 34, 20);
-    assert(!tip.classList.contains('show'), 'sliding back restores selection');
-    equal(inner.style.opacity, '', 'popup solid again');
-    assert(outItems[4].classList.contains('sel'), 'middle row re-highlighted on the way back');
-    worldOut.move(nine, 20 - 34, 20 + 352);
-    assert(tip.classList.contains('show'), 'exiting again re-arms the cancel state');
-    // 收尾在卡片外：松手仍是撤销态，不落字（codex P2 的回归断言）。
-    worldOut.touchUp(nine, 20 - 34, 20 + 352);
-    equal(worldOut.native.of('key').length, 0, 'cancelled release lands nothing');
-    equal(worldOut.native.of('commitText').length, 0, 'cancelled release commits nothing');
-    assert(!worldOut.$('keyPopupCancelTip').classList.contains('show'),
-        'cancel tip hides on close');
-    // 手指没进过卡片、只在小范围内蹭（触发键附近）：不取消，松手落预选数字。
-    const worldNear = fresh({ mode: 't9' });
-    worldNear.engineState({ phase: 'READY', mode: 't9', revision: 1, composing: '', rawInput: '',
-        candidates: [], hasNextPage: false });
-    pinCard(worldNear);
-    const three = worldNear.key('3');
-    worldNear.touchDown(three, 20, 450);
-    worldNear.clock.advance(360);
-    const nearItems = [...worldNear.document.querySelectorAll('.kp-item')];
-    // 按点 12px 内的微动：高亮保持数字格（吃手指抖动）。
-    worldNear.move(three, 30, 450);
-    assert(nearItems[4].classList.contains('sel'), 'micro-drift keeps the digit highlighted');
-    assert(!worldNear.$('keyPopupCancelTip').classList.contains('show'),
-        'micro-drift does not cancel');
-    // 相对跟手：手指全程不碰浮层，高亮也跟着位移走——往左滑一格就是
-    // 数字左边的符号（用户定稿）。
-    worldNear.move(three, 20 - 34, 450);
-    assert(nearItems[3].classList.contains('sel'), 'left slide lands on the left symbol');
-    worldNear.touchUp(three, 20 - 34, 450);
-    const commits3 = worldNear.native.of('commitText').map(c => c.args[0]);
-    equal(commits3[commits3.length - 1], '（', 'tracked symbol cell lands literally');
-    // 快速甩出：最后一次 move 在卡内，收尾坐标已远处 → 撤销，不落字。
-    const worldFling = fresh({ mode: 't9' });
-    worldFling.engineState({ phase: 'READY', mode: 't9', revision: 1, composing: '', rawInput: '',
-        candidates: [], hasNextPage: false });
-    pinCard(worldFling);
-    const four = worldFling.key('4');
-    worldFling.touchDown(four, 20, 20);
-    worldFling.clock.advance(360);
-    const flingItems = [...worldFling.document.querySelectorAll('.kp-item')];
-    // 相对模型：向上位移一格（46px）→ 高亮到 e（虚拟光标落在 e 上）。
-    worldFling.move(four, 20, 20 - 46);
-    assert(flingItems[1].classList.contains('sel'), 'in-card pick before the fling');
-    worldFling.touchUp(four, 460, 700);
-    equal(worldFling.native.of('key').length, 0, 'fling-out release lands nothing');
-    equal(worldFling.native.of('commitText').length, 0, 'fling-out release commits nothing');
-    // 旧规则（≤3.73.41）：不拖松手 = 预选数字格，与点按同义（通配数字
-    // 进引擎）。新规则（#62，3.73.42 起数字字面落）由下方的专测覆盖。
-    const world2 = fresh({ mode: 't9' });
-    world2.engineState({ phase: 'READY', mode: 't9', revision: 1, composing: '', rawInput: '',
-        candidates: [], hasNextPage: false });
-    const two2 = world2.key('2');
-    world2.touchDown(two2);
-    world2.clock.advance(360);
-    world2.touchUp(two2);
-    const keys2 = world2.native.of('key');
-    equal(keys2[keys2.length - 1].args[0], '2', 'release on the digit cell feeds the wildcard');
-});
 
-test('t9 long-press digit lands literally with composing + slide-back (#62)', {since: '3.73.42'}, () => {
+test('t9 long-press digit lands literally with composing + slide-back (#62)', () => {
     // 新规则专测：不拖松手 = 预选数字格，字面落 editor（#62 用户裁定：
     // 旧规则「与点按同义、通配进引擎」让长按选数字形同直接按键）。
     const world2 = fresh({ mode: 't9' });
@@ -10482,7 +9812,7 @@ test('t9 long-press digit lands literally with composing + slide-back (#62)', {s
     equal(commitsB[commitsB.length - 1], '7', 'slide-out-and-back digit lands literally');
 });
 
-test('t9 popup letters land literally with case preserved (3.40.0)', {since: '3.39.0'}, () => {
+test('t9 popup letters land literally with case preserved (3.40.0)', () => {
     // 用户定稿：长按弹层选字母 = 直接打这个字母（大写落大写、小写落
     // 小写），不参与拼音组合；拼音确认字母由滑动手势承担。
     const world = fresh({ mode: 't9' });
@@ -10516,7 +9846,7 @@ test('t9 popup letters land literally with case preserved (3.40.0)', {since: '3.
         'popup letters never enter the engine');
 });
 
-test('t9 letter-key flicks: literal digit up, engine letters down/left/right', {since: '3.35.0'}, () => {
+test('t9 letter-key flicks: literal digit up, engine letters down/left/right', () => {
     const world = fresh({ mode: 't9' });
     world.engineState({ phase: 'READY', mode: 't9', revision: 1, composing: '', rawInput: '',
         candidates: [], hasNextPage: false });
@@ -10550,7 +9880,7 @@ test('t9 letter-key flicks: literal digit up, engine letters down/left/right', {
     equal(world.native.of('key').slice(-1)[0].args[0], '4', 'tap feeds the wildcard digit');
 });
 
-test('t9 mic key: literal 0 up, horizontal scrub, tap space', {since: '3.35.0'}, () => {
+test('t9 mic key: literal 0 up, horizontal scrub, tap space', () => {
     const world = fresh({ mode: 't9' });
     world.engineState({ phase: 'READY', mode: 't9', revision: 1, composing: '', rawInput: '',
         candidates: [], hasNextPage: false });
@@ -10573,7 +9903,7 @@ test('t9 mic key: literal 0 up, horizontal scrub, tap space', {since: '3.35.0'},
     equal(world.native.of('space').slice(-1).length, 1, 'mic tap sends space');
 });
 
-test('t9 syllable strip: freq order, confirmed boundary, reading echo', {since: '3.35.0'}, () => {
+test('t9 syllable strip: freq order, confirmed boundary, reading echo', () => {
     const world = fresh({ mode: 't9' });
     // 64426 首字未确认：左列只出首字读法、按词典词频全局降序（64 的 ni
     // 压过 6 的 o/mi），第二字的 ga/ha/gan/gao 绝不提前出现——引擎回显的
@@ -10688,7 +10018,7 @@ test('t9 syllable strip: freq order, confirmed boundary, reading echo', {since: 
         .map(c => c.textContent)[0], 'le', 'scientific-notation weights: 53 lists le first');
 });
 
-test('t9 mic scrub cancels the pending voice hold timer', {since: '3.35.0'}, () => {
+test('t9 mic scrub cancels the pending voice hold timer', () => {
     const world = fresh({ mode: 't9' });
     world.engineState({ phase: 'READY', mode: 't9', revision: 1, composing: '', rawInput: '',
         candidates: [], hasNextPage: false });
@@ -10703,7 +10033,7 @@ test('t9 mic scrub cancels the pending voice hold timer', {since: '3.35.0'}, () 
     world.clock.advance(2);
 });
 
-test('t9 function keys: confirm/重输/1/123/emoji', {since: '3.35.0'}, () => {
+test('t9 function keys: confirm/重输/1/123/emoji', () => {
     const world = fresh({ mode: 't9' });
     world.engineState({ phase: 'READY', mode: 't9', revision: 7, composing: 'ni', rawInput: 'ni',
         candidates: [{ id: 'c1', text: '你' }, { id: 'c2', text: '呢' }], hasNextPage: false });
@@ -10739,7 +10069,7 @@ test('t9 function keys: confirm/重输/1/123/emoji', {since: '3.35.0'}, () => {
     assert(world.document.querySelector('.emoji-area'), 'emoji view is showing');
 });
 
-test('t9 1-key chrome: tap yields toolbar, pick/× restores, up-flick commits 1', {since: '3.36.0'}, () => {
+test('t9 1-key chrome: tap yields toolbar, pick/× restores, up-flick commits 1', () => {
     const world = fresh({ mode: 't9' });
     world.engineState({ phase: 'READY', mode: 't9', revision: 1, composing: '', rawInput: '',
         candidates: [], hasNextPage: false });
@@ -10795,7 +10125,7 @@ test('t9 1-key chrome: tap yields toolbar, pick/× restores, up-flick commits 1'
 // 旧守卫把组合态静默吞掉；(b) 1 键单击要可定制；(c) 九宫格键的上滑/
 // 下滑可定制并覆盖原语义（1 键上滑默认=字面 1，2-9 默认=字面数字/
 // 中间字母/7·9 拆分）。
-test('t9 keys: mid-composition 1-tap, custom tap and flick overrides (#119)', {since: '3.73.130'}, () => {
+test('t9 keys: mid-composition 1-tap, custom tap and flick overrides (#119)', () => {
     const world = fresh({ mode: 't9' });
     world.engineState({ phase: 'READY', mode: 't9', revision: 1, composing: 'ni', rawInput: 'ni',
         candidates: [{ id: 'c1', text: '你' }], hasNextPage: false });
@@ -10878,7 +10208,7 @@ test('t9 keys: mid-composition 1-tap, custom tap and flick overrides (#119)', {s
         'key 1 custom down-flick runs the DSL');
 });
 
-test('t9 langKeys schema: 1-9 keys, tap only on 1, syms only on 2-9 (#119)', {since: '3.73.130'}, () => {
+test('t9 langKeys schema: 1-9 keys, tap only on 1, syms only on 2-9 (#119)', () => {
     const world = fresh({ mode: 't9' });
     // 合法面：1 键 tap + 2 键只定制滑动（syms 缺省走内置表）。
     world.native.customKeysPayload = JSON.stringify({
@@ -10913,7 +10243,7 @@ test('t9 langKeys schema: 1-9 keys, tap only on 1, syms only on 2-9 (#119)', {si
 // 可见性行插回联想候选行（updateComposing 的 mic 行只懂 composing/
 // recording，盖掉先前让位对账）。让位必须在 mic 行之后最后复核；
 // 语音中（recording）mic 仍为 overlay 外的兜底入口不藏。
-test('assoc yield survives a voice session ending (mic stays out of the bar)', {since: '3.73.114'}, () => {
+test('assoc yield survives a voice session ending (mic stays out of the bar)', () => {
     const world = fresh({ mode: 'pinyin' });
     world.assoc(['天气', '气候']);
     assert(world.$('setupButton').hidden, 'assoc yields the toolbar');
@@ -10939,7 +10269,7 @@ test('assoc yield survives a voice session ending (mic stays out of the bar)', {
 // 剪贴板·常用语）：互斥是运行时不变量而非约定——守卫在渲染前的
 // 微任务里强制执行，未来任何新代码把按钮写回候选行都会被自动
 // 纠正（绕过一切对账路径直改 DOM 模拟手滑），纠正计数可观测。
-test('toolbar exclusion guard auto-reverts stray tool buttons (runtime invariant)', {since: '3.73.115'}, () => {
+test('toolbar exclusion guard auto-reverts stray tool buttons (runtime invariant)', () => {
     const world = fresh({ mode: 'pinyin' });
     world.assoc(['天气']);
     assert(world.$('mic').hidden, 'assoc yields mic');
@@ -10974,7 +10304,7 @@ test('toolbar exclusion guard auto-reverts stray tool buttons (runtime invariant
         'recording exception records no fix');
 });
 
-test('height refresh keeps composing tools hidden at the source (#109 root cause)', {since: '3.73.116'}, () => {
+test('height refresh keeps composing tools hidden at the source (#109 root cause)', () => {
     const world = fresh({ mode: 'double-pinyin' });
     // #109 实况：组合打字中一次高度刷新（resize/应用切回/键盘收起再
     // 弹），applyHeight→audit 按 composing 藏→fit→prune 的尾步曾把
@@ -10997,7 +10327,7 @@ test('height refresh keeps composing tools hidden at the source (#109 root cause
         'guard had nothing to fix: no stray un-hide during composing');
 });
 
-test('× during a variant replay unfreezes the composing UI instead of stranding it (#109 escape)', {since: '3.73.116'}, () => {
+test('× during a variant replay unfreezes the composing UI instead of stranding it (#109 escape)', () => {
     const world = fresh({ mode: 'double-pinyin' });
     world.engineState({
         mode: 'double-pinyin', composing: true, rawInput: "x'an", revision: 5,
@@ -11035,7 +10365,7 @@ test('× during a variant replay unfreezes the composing UI instead of stranding
     equal(world.$('clipboardButton').hidden, false, 'toolbar stays restored');
 });
 
-test('t9 7/9 down-swipe opens the split popup (下左/下右)', {since: '3.35.0'}, () => {
+test('t9 7/9 down-swipe opens the split popup (下左/下右)', () => {
     const world = fresh({ mode: 't9' });
     world.engineState({ phase: 'READY', mode: 't9', revision: 1, composing: '', rawInput: '',
         candidates: [], hasNextPage: false });
@@ -11060,7 +10390,7 @@ test('t9 7/9 down-swipe opens the split popup (下左/下右)', {since: '3.35.0'
 
 // ------------------------------------------------ stroke (issue #18)
 
-test('stroke renders the T9 skeleton with stroke keycaps', {since: '3.48.0'}, () => {
+test('stroke renders the T9 skeleton with stroke keycaps', () => {
     const world = fresh({ mode: 'stroke' });
     const caps = [...world.document.querySelectorAll('.t9-grid .t9-key[data-key]')]
         .map(k => [k.dataset.key, k.querySelector('.t9-group').textContent]);
@@ -11085,7 +10415,7 @@ test('stroke renders the T9 skeleton with stroke keycaps', {since: '3.48.0'}, ()
     equal(side(), idle, 'composing does not swap the stroke side strip');
 });
 
-test('stroke taps feed stroke codes; 7 opens the symbol bar', {since: '3.48.0'}, () => {
+test('stroke taps feed stroke codes; 7 opens the symbol bar', () => {
     const world = fresh({ mode: 'stroke' });
     world.engineState({ phase: 'READY', mode: 'stroke', revision: 1, composing: '', rawInput: '',
         candidates: [], hasNextPage: false });
@@ -11110,7 +10440,7 @@ test('stroke taps feed stroke codes; 7 opens the symbol bar', {since: '3.48.0'},
     assert(!world.$('setupButton').hidden, 'toolbar restores after the pick');
 });
 
-test('stroke flicks: up commits the literal digit, other directions dead', {since: '3.48.0'}, () => {
+test('stroke flicks: up commits the literal digit, other directions dead', () => {
     const world = fresh({ mode: 'stroke' });
     world.engineState({ phase: 'READY', mode: 'stroke', revision: 1, composing: '', rawInput: '',
         candidates: [], hasNextPage: false });
@@ -11140,7 +10470,7 @@ test('stroke flicks: up commits the literal digit, other directions dead', {sinc
     equal(world.native.of('commitText').slice(-1)[0].args[0], '0', 'mic up-flick commits literal 0');
 });
 
-test('stroke long-press popup: T9-style three rows, middle preselected', {since: '3.48.0'}, () => {
+test('stroke long-press popup: T9-style three rows, middle preselected', () => {
     const world = fresh({ mode: 'stroke' });
     world.engineState({ phase: 'READY', mode: 'stroke', revision: 1, composing: '', rawInput: '',
         candidates: [], hasNextPage: false });
@@ -11198,7 +10528,7 @@ test('stroke long-press popup: T9-style three rows, middle preselected', {since:
         'key 1 (no letter group) falls back to a single row');
 });
 
-test('stroke guards survive the long-press popup path (codex P1)', {since: '3.48.0'}, () => {
+test('stroke guards survive the long-press popup path (codex P1)', () => {
     const world = fresh({ mode: 'stroke' });
     world.engineState({ phase: 'READY', mode: 'stroke', revision: 1, composing: '一*',
         rawInput: '一*', candidates: [], hasNextPage: false });
@@ -11232,7 +10562,7 @@ test('stroke guards survive the long-press popup path (codex P1)', {since: '3.48
         'popup release confirms the head candidate instead');
 });
 
-test('stroke pending comma dies on clear/retype and wildcards serialize', {since: '3.48.0'}, () => {
+test('stroke pending comma dies on clear/retype and wildcards serialize', () => {
     const world = fresh({ mode: 'stroke' });
     world.engineState({ phase: 'READY', mode: 'stroke', revision: 1, composing: '一丨',
         rawInput: '一丨',
@@ -11261,7 +10591,7 @@ test('stroke pending comma dies on clear/retype and wildcards serialize', {since
         'the echoed wildcard keeps the guard active');
 });
 
-test('stroke sentence push-back keeps the expanded grid consistent across pages (codex P1)', {since: '3.48.0'}, () => {
+test('stroke sentence push-back keeps the expanded grid consistent across pages (codex P1)', () => {
     const world = fresh({ mode: 'stroke' });
     // 首页：句子「才丿」被压到末尾；翻页追加新候选时，已渲染前缀的
     // 顺序必须稳定——签名只看前 3 项发现不了池中部重排。
@@ -11292,7 +10622,7 @@ test('stroke sentence push-back keeps the expanded grid consistent across pages 
         'mid-pool insertion triggers a full repaint (no missing/duplicated cells)');
 });
 
-test('stroke blocks the second wildcard in one composition', {since: '3.48.0'}, () => {
+test('stroke blocks the second wildcard in one composition', () => {
     const world = fresh({ mode: 'stroke' });
     world.engineState({ phase: 'READY', mode: 'stroke', revision: 1, composing: '一*',
         rawInput: '一*', candidates: [], hasNextPage: false });
@@ -11311,7 +10641,7 @@ test('stroke blocks the second wildcard in one composition', {since: '3.48.0'}, 
         '* works again once the echo drops it');
 });
 
-test('stroke pushes sentence candidates back; space/enter confirm by id', {since: '3.48.0'}, () => {
+test('stroke pushes sentence candidates back; space/enter confirm by id', () => {
     const world = fresh({ mode: 'stroke' });
     // probe 实测形态：hspp 的首格被 enable_sentence 造的句子（☯）占据。
     world.engineState({ phase: 'READY', mode: 'stroke', revision: 1, composing: '一丨丿 丿',
@@ -11335,7 +10665,7 @@ test('stroke pushes sentence candidates back; space/enter confirm by id', {since
     equal(world.native.of('enter').length, 0, 'raw enter never fires while composing');
 });
 
-test('stroke: no auto page-fetch on old shells while composing', {since: '3.50.0'}, () => {
+test('stroke: no auto page-fetch on old shells while composing', () => {
     // 旧壳（无 rime-read-only-paging-v1 能力）的追页要发 PAGE_DOWN——
     // librime 的 Next 耗尽 MakeSentence 翻译流后还会挪 selector 高亮，
     // composition 塌成分段坏态（那'个 →「乙hhpzs'p」，2026-09-20 实锤）。
@@ -11363,7 +10693,7 @@ test('stroke: no auto page-fetch on old shells while composing', {since: '3.50.0
         'old-shell pinyin composing still pre-fetches when the bar is short');
 });
 
-test('voice error state does not swallow compose controls (#75)', {since: '3.73.59'}, () => {
+test('voice error state does not swallow compose controls (#75)', () => {
     // 拒绝麦克风权限后 VoiceState 卡 ERROR（无回 idle 事件）：renderCandidates
     // 的 voiceBusy 曾用 `voiceState !== 'idle'`（含 error），把组合中的
     // composeExpand/composeClear 藏掉——用户看到「下拉按钮消失」，授权
@@ -11385,7 +10715,7 @@ test('voice error state does not swallow compose controls (#75)', {since: '3.73.
         'a live session still yields the compose controls');
 });
 
-test('stroke: explicit split keeps engine order, sentence leads (2026-10-27)', {since: '3.73.58'}, () => {
+test('stroke: explicit split keeps engine order, sentence leads (2026-10-27)', () => {
     // 笔画分词报障：你的笔画 + 分词(') + 好的笔画——引擎把整句「你好」
     // 排首位（sentence [0,14)），后随各长度前缀字（你/化/仍/亻/丿）。
     // 无分词的多字压后规则（issue #18）只该作用于造句兜底；显式分词时
@@ -11408,7 +10738,7 @@ test('stroke: explicit split keeps engine order, sentence leads (2026-10-27)', {
         'space confirms the sentence head by id');
 });
 
-test('stroke: read-only paging shells may auto-fetch while composing', {since: '3.73.57'}, () => {
+test('stroke: read-only paging shells may auto-fetch while composing', () => {
     // #72 nihlk 第 5 帧定罪的同一颗雷：旧壳预加载翻页拖 selector 高亮
     // → stable-seg hint 取到深页候选的残缺 spans → 双拼中间帧丢锚
     // （ni h lk「你好老」）。新壳（rime-read-only-paging-v1）翻页改
@@ -11422,7 +10752,7 @@ test('stroke: read-only paging shells may auto-fetch while composing', {since: '
         'read-only shell stroke composing pre-fetches without engine side effects');
 });
 
-test('stroke comma: idle feeds the engine, composing confirms head then lands ，', {since: '3.48.0'}, () => {
+test('stroke comma: idle feeds the engine, composing confirms head then lands ，', () => {
     const world = fresh({ mode: 'stroke' });
     world.engineState({ phase: 'READY', mode: 'stroke', revision: 1, composing: '一丨',
         rawInput: '一丨',
@@ -11459,7 +10789,7 @@ test('stroke comma: idle feeds the engine, composing confirms head then lands �
         'idle comma still feeds the engine punctuator');
 });
 
-test('stroke menu item requires an explicit ready=true from hello', {since: '3.48.0'}, () => {
+test('stroke menu item requires an explicit ready=true from hello', () => {
     // 旧 APK：engineDataReady 不含 stroke 字段——strictReady 把缺失当
     // 不可用（宽松的 !== false 会给出可点却无效的入口）。
     const oldApk = fresh({});
@@ -11499,19 +10829,8 @@ function inkStroke(world, points) {
     world.touchUp(pad, points[points.length - 1][0], points[points.length - 1][1]);
 }
 
-test('delete gesture: handwriting backspace keeps ink semantics, no gestures', {since: '3.68.0', until: '3.73.103'}, () => {
-    const world = handwritingWorld();
-    const bs = bsKey(world);
-    assert(bs.classList.contains('ink-key'), 'handwriting backspace is the ink key');
-    inkStroke(world, [[20, 20], [40, 24], [60, 30]]); // 书写区留有笔迹的真实场景
-    world.touchDown(bs, 100, 20);
-    world.move(bs, 60, 20); // 左滑不转成删编辑器文本
-    world.touchUp(bs, 60, 20);
-    equal(world.native.of('backspaceGestureBegin').length, 0, 'no session on ink key');
-    equal(world.native.of('backspaceN').length, 0, 'no editor deletes');
-});
 
-test('delete gesture: handwriting backspace gates gestures on live ink', {since: '3.73.104'}, () => {
+test('delete gesture: handwriting backspace gates gestures on live ink', () => {
     // #102：有笔迹时清笔迹优先（滑动不接四件套，防误判）；无笔迹时
     // 与主键盘同套手势。（3.68.0~3.73.103 旧语义=ink 键恒无手势。）
     const world = handwritingWorld();
@@ -11534,7 +10853,7 @@ test('delete gesture: handwriting backspace gates gestures on live ink', {since:
         'one unit deleted, same as the main keyboard');
 });
 
-test('handwriting: menu entry gated by strictReady (missing field = no entry)', {since: '3.59.0'}, () => {
+test('handwriting: menu entry gated by strictReady (missing field = no entry)', () => {
     // round-6：手写默认不进菜单——先显式勾选（用户主动开启实验性能力）。
     const legacy = fresh();
     legacy.context.window.localStorage.setItem('feelime_menu_modes',
@@ -11557,7 +10876,7 @@ test('handwriting: menu entry gated by strictReady (missing field = no entry)', 
 });
 
 
-test('handwriting: pad renders canvas plus control row, no letter keys', {since: '3.59.0'}, () => {
+test('handwriting: pad renders canvas plus control row, no letter keys', () => {
     const world = handwritingWorld();
     assert(world.$('inkCanvas'), 'canvas present');
     assert(world.$('inkHint'), 'hint present');
@@ -11576,7 +10895,7 @@ test('handwriting: pad renders canvas plus control row, no letter keys', {since:
     equal(world.native.of('recognizeInk').length, 0, 'no ink traffic before writing');
 });
 
-test('handwriting: live tier sends one recognizeInk right at touchend with a valid payload', {since: '3.59.0'}, () => {
+test('handwriting: live tier sends one recognizeInk right at touchend with a valid payload', () => {
     // 模型 v2 后默认实时档（issue #32）：每笔 touchend 立即识别。
     const world = handwritingWorld();
     inkStroke(world, [[20, 20], [40, 24], [60, 30], [80, 40]]);
@@ -11599,7 +10918,7 @@ test('handwriting: live tier sends one recognizeInk right at touchend with a val
     equal(world.native.of('recognizeInk').length, 1, 'no duplicate request');
 });
 
-test('handwriting: every stroke fires its own request (reqId mismatch drops stale)', {since: '3.59.0'}, () => {
+test('handwriting: every stroke fires its own request (reqId mismatch drops stale)', () => {
     // 实时档：每笔 touchend 各发一次、reqId 递增；迟到结果按 reqId 丢弃。
     const world = handwritingWorld();
     inkStroke(world, [[20, 20], [40, 24], [60, 30]]);
@@ -11619,7 +10938,7 @@ test('handwriting: every stroke fires its own request (reqId mismatch drops stal
     equal(world.$('candidates').children[0].textContent, '新', 'current reqId rendered');
 });
 
-test('handwriting: pen-down yields the whole toolbar row including the dismiss chevron', {since: '3.73.16'}, () => {
+test('handwriting: pen-down yields the whole toolbar row including the dismiss chevron', () => {
     // #39-6 复发修复：让位提前到落笔——写字全程（笔迹进行中/已有
     // 笔迹/有候选）整行让位，收起键一并隐藏；短笔画窜进工具栏区
     // 无按钮可触发。行内只留「手写」标识与 ×。
@@ -11635,7 +10954,7 @@ test('handwriting: pen-down yields the whole toolbar row including the dismiss c
     equal(world.$('hide').hidden, true, 'yield holds while strokes remain');
 });
 
-test('handwriting: clearing strokes restores the toolbar with the dismiss chevron', {since: '3.73.16'}, () => {
+test('handwriting: clearing strokes restores the toolbar with the dismiss chevron', () => {
     const world = handwritingWorld();
     inkStroke(world, [[20, 20], [40, 24], [60, 30]]);
     world.$('composeClear').click(); // × = 清空返回工具栏（写字中同样成立）
@@ -11644,7 +10963,7 @@ test('handwriting: clearing strokes restores the toolbar with the dismiss chevro
     equal(world.$('inkTag').hidden, true, 'tag gone after clear');
 });
 
-test('handwriting: pen-down drops stale candidates and late echoes never revive them', {since: '3.73.16'}, () => {
+test('handwriting: pen-down drops stale candidates and late echoes never revive them', () => {
     // 下一笔是新字形：落笔撤旧候选（写字期间旧词不可误触），在途
     // 旧结果用 staleAfter 作废——迟到回声不复活。
     const world = handwritingWorld();
@@ -11671,7 +10990,7 @@ test('handwriting: pen-down drops stale candidates and late echoes never revive 
         'fresh glyph renders after the new request');
 });
 
-test('handwriting: candidates render into the bar; picking commits and clears', {since: '3.59.0'}, () => {
+test('handwriting: candidates render into the bar; picking commits and clears', () => {
     const world = handwritingWorld();
     inkStroke(world, [[20, 20], [40, 24], [60, 30]]);
     world.clock.advance(600);
@@ -11696,7 +11015,7 @@ test('handwriting: candidates render into the bar; picking commits and clears', 
     equal(world.context.window.Feelime.debugState().inkStrokes, 0, 'strokes cleared');
 });
 
-test('handwriting: engine noise does not wipe ink candidates; errors toast without blocking', {since: '3.59.0'}, () => {
+test('handwriting: engine noise does not wipe ink candidates; errors toast without blocking', () => {
     const world = handwritingWorld();
     inkStroke(world, [[20, 20], [40, 24], [60, 30]]);
     world.clock.advance(600);
@@ -11724,7 +11043,7 @@ test('handwriting: engine noise does not wipe ink candidates; errors toast witho
     equal(world.$('candidates').children.length, 0, 'empty result clears the bar');
 });
 
-test('handwriting: long-press on the pad clears strokes and candidates', {since: '3.59.0'}, () => {
+test('handwriting: long-press on the pad clears strokes and candidates', () => {
     const world = handwritingWorld();
     inkStroke(world, [[20, 20], [40, 24], [60, 30]]);
     world.clock.advance(600);
@@ -11742,7 +11061,7 @@ test('handwriting: long-press on the pad clears strokes and candidates', {since:
     equal(world.native.of('recognizeInk').length, 1, 'no new request from the hold');
 });
 
-test('handwriting: leaving the mode clears ink state', {since: '3.59.0'}, () => {
+test('handwriting: leaving the mode clears ink state', () => {
     const world = handwritingWorld();
     inkStroke(world, [[20, 20], [40, 24], [60, 30]]);
     world.clock.advance(600);
@@ -11762,7 +11081,7 @@ test('handwriting: leaving the mode clears ink state', {since: '3.59.0'}, () => 
 
 // ---- round-2（issue #28 二轮）：平滑 / 延时档 / 候选整行互斥 / 模式高度 ----
 
-test('handwriting smoother: damps jitter, evens spacing, keeps corners', {since: '3.59.0'}, () => {
+test('handwriting smoother: damps jitter, evens spacing, keeps corners', () => {
     const world = handwritingWorld();
     const smooth = world.context.window.Feelime.inkSmooth;
     assert(typeof smooth === 'function', 'suite hook present');
@@ -11798,7 +11117,7 @@ test('handwriting smoother: damps jitter, evens spacing, keeps corners', {since:
     equal(smooth(short), short, 'short stroke untouched');
 });
 
-test('handwriting: the recognizeInk payload carries the smoothed stroke', {since: '3.59.0'}, () => {
+test('handwriting: the recognizeInk payload carries the smoothed stroke', () => {
     const world = handwritingWorld();
     // 首尾压在线上（锚点原样保留），内部点 ±4 抖动。
     const pts = Array.from({ length: 20 }, (_, i) =>
@@ -11816,7 +11135,7 @@ test('handwriting: the recognizeInk payload carries the smoothed stroke', {since
 });
 
 
-test('handwriting: candidates take the whole bar while the toolbar yields (wetype mutex)', {since: '3.59.0'}, () => {
+test('handwriting: candidates take the whole bar while the toolbar yields (wetype mutex)', () => {
     const world = handwritingWorld();
     const tools = ['setupButton', 'ctrlTool', 'imeSwitchButton', 'clipboardButton',
         'favoritesButton', 'mic'];
@@ -11845,7 +11164,7 @@ test('handwriting: candidates take the whole bar while the toolbar yields (wetyp
     equal(world.context.window.Feelime.debugState().inkStrokes, 0, 'strokes cleared');
 });
 
-test('handwriting: the mode rides the unified height and leaving keeps it (round-5 feedback 5)', {since: '3.59.0'}, () => {
+test('handwriting: the mode rides the unified height and leaving keeps it (round-5 feedback 5)', () => {
     const world = fresh();
     world.context.window.innerHeight = 900; // 放开钳制，量目标值
     world.hello({});
@@ -11876,7 +11195,7 @@ test('handwriting: the mode rides the unified height and leaving keeps it (round
 // ---- round-3（issue #28 三轮）：wetype 布局（右窄列+底行）、标点上滑
 // 弹层、空格确认 top1、手写联想（onAssoc 不再被手写分支吞掉）
 
-test('handwriting round-6: side column is backspace + scrolling symbol list, bottom row ends with the mode switch', {since: '3.59.0'}, () => {
+test('handwriting round-6: side column is backspace + scrolling symbol list, bottom row ends with the mode switch', () => {
     const world = handwritingWorld();
     const layer = world.$('qwertyLayer');
     const side = layer.querySelector('.ink-side');
@@ -11892,7 +11211,7 @@ test('handwriting round-6: side column is backspace + scrolling symbol list, bot
 });
 
 
-test('handwriting round-4: bottom row entries reuse the symbol/numpad channels', {since: '3.59.0'}, () => {
+test('handwriting round-4: bottom row entries reuse the symbol/numpad channels', () => {
     const world = handwritingWorld();
     const bottom = world.document.querySelector('.ink-bottom');
     world.tap(bottom.children[0]);
@@ -11909,7 +11228,7 @@ test('handwriting round-4: bottom row entries reuse the symbol/numpad channels',
         'the system IME picker is not wired to the bottom row any more');
 });
 
-test('handwriting round-5: the bottom-row key is the standard quick-pair toggle (tap) + mode menu (hold)', {since: '3.59.0'}, () => {
+test('handwriting round-5: the bottom-row key is the standard quick-pair toggle (tap) + mode menu (hold)', () => {
     const world = handwritingWorld({ quickSwitchPolicy: 'follow' });
     const modeKey = world.$('modeToggle');
     assert(modeKey && modeKey.dataset.lp === 'mode-menu', 'standard toggle key rendered');
@@ -11944,7 +11263,7 @@ test('handwriting round-5: the bottom-row key is the standard quick-pair toggle 
 
 
 
-test('handwriting round-5: entering handwriting no longer rewrites the pair (3.73.55)', {since: '3.59.0'}, () => {
+test('handwriting round-5: entering handwriting no longer rewrites the pair (3.73.55)', () => {
     const world = fresh({ quickSwitchPolicy: 'follow' });
     world.hello({ mode: 'pinyin' });
     equal(world.storage.get('feelime_last_kb_mode'), 'pinyin', 'last keyboard still tracked');
@@ -11966,7 +11285,7 @@ test('handwriting round-5: entering handwriting no longer rewrites the pair (3.7
         'direct/double-pinyin', 'customized pair untouched');
 });
 
-test('handwriting round-4: horizontal drag on the space bar scrubs the cursor', {since: '3.59.0'}, () => {
+test('handwriting round-4: horizontal drag on the space bar scrubs the cursor', () => {
     const world = handwritingWorld();
     const space = world.$('spaceKey');
     equal(space.dataset.key, '0', 'data-key lets the gesture layer claim the space');
@@ -11991,7 +11310,7 @@ test('handwriting round-4: horizontal drag on the space bar scrubs the cursor', 
     assert(all.some(step => step < 0), 'left drag moves the caret back');
 });
 
-test('handwriting round-4: vertical drags on the space bar input nothing', {since: '3.59.0'}, () => {
+test('handwriting round-4: vertical drags on the space bar input nothing', () => {
     const world = handwritingWorld();
     const space = world.$('spaceKey');
     // 上滑不落字面 0（T9 语义不进手写），也不拉起语音。
@@ -12013,7 +11332,7 @@ test('handwriting round-4: vertical drags on the space bar input nothing', {sinc
 
 
 
-test('handwriting round-3: space confirms the top ink candidate', {since: '3.59.0'}, () => {
+test('handwriting round-3: space confirms the top ink candidate', () => {
     const world = handwritingWorld();
     inkStroke(world, [[20, 20], [40, 24], [60, 30]]);
     world.context.window.Feelime.onInkCandidates({
@@ -12041,7 +11360,7 @@ test('handwriting round-3: space without candidates stays a plain space', () => 
     equal(world.native.of('space').length, 2, 'still a plain space');
 });
 
-test('handwriting round-3: assoc words land in the bar after an ink pick', {since: '3.59.0'}, () => {
+test('handwriting round-3: assoc words land in the bar after an ink pick', () => {
     const world = handwritingWorld();
     inkStroke(world, [[20, 20], [40, 24], [60, 30]]);
     world.context.window.Feelime.onInkCandidates({
@@ -12074,7 +11393,7 @@ test('handwriting round-3: assoc words land in the bar after an ink pick', {sinc
     assert(!world.$('setupButton').hidden, 'toolbar restored after ×');
 });
 
-test('handwriting round-3: a new recognition displaces assoc words (mutex intact)', {since: '3.59.0'}, () => {
+test('handwriting round-3: a new recognition displaces assoc words (mutex intact)', () => {
     const world = handwritingWorld();
     world.assoc(['国', '文']);
     equal(world.$('candidates').children.length, 2, 'assoc words showing');
@@ -12091,7 +11410,7 @@ test('handwriting round-3: a new recognition displaces assoc words (mutex intact
     equal(world.$('inkTag').hidden, false, 'mode tag back with ink candidates');
 });
 
-test('handwriting round-3: landscape merges the bottom row into a 2x4 rail (no globe cell)', {since: '3.59.0'}, () => {
+test('handwriting round-3: landscape merges the bottom row into a 2x4 rail (no globe cell)', () => {
     const world = handwritingWorld({ orientation: 'landscape' });
     assert(world.document.body.classList.contains('landscape'), 'landscape body class');
     const rail = world.document.querySelector('.ink-rail');
@@ -12106,7 +11425,7 @@ test('handwriting round-3: landscape merges the bottom row into a 2x4 rail (no g
     assert(!world.document.querySelector('.ink-side'), 'side column folded into the rail');
 });
 
-test('handwriting round-3: the write-and-pick flow never arms the panel input redirect', {since: '3.59.0'}, () => {
+test('handwriting round-3: the write-and-pick flow never arms the panel input redirect', () => {
     // 排查记录（round-3）：native commitAssoc 在 panelInputActive 时
     // 静默丢弃（panel add/edit 输入框的重定向）。手写流不碰
     // Native.panelInput——重定向只由 常用语编辑卡/JSON 编辑条 的
@@ -12126,7 +11445,7 @@ test('handwriting round-3: the write-and-pick flow never arms the panel input re
 
 // ---- round-4（issue #28 四轮，用户实测反馈）
 
-test('handwriting round-4: backspace with ink clears the pad, not the editor', {since: '3.59.0'}, () => {
+test('handwriting round-4: backspace with ink clears the pad, not the editor', () => {
     const world = handwritingWorld();
     const bs = world.document.querySelector('.ink-side [data-role="backspace"]');
     inkStroke(world, [[20, 20], [40, 24], [60, 30]]);
@@ -12145,7 +11464,7 @@ test('handwriting round-4: backspace with ink clears the pad, not the editor', {
     equal(world.native.of('backspace').length, 1, 'plain delete on an empty pad');
 });
 
-test('handwriting round-4: holding backspace on ink clears once, then stops repeating', {since: '3.59.0'}, () => {
+test('handwriting round-4: holding backspace on ink clears once, then stops repeating', () => {
     const world = handwritingWorld();
     const bs = world.document.querySelector('.ink-side [data-role="backspace"]');
     inkStroke(world, [[20, 20], [40, 24], [60, 30]]);
@@ -12157,7 +11476,7 @@ test('handwriting round-4: holding backspace on ink clears once, then stops repe
     equal(world.native.of('backspace').length, 0, 'repeat never reaches the editor');
 });
 
-test('handwriting: the empty-pad hint is the softened bilingual copy (2026-11-01 弱化)', {since: '3.59.0'}, () => {
+test('handwriting: the empty-pad hint is the softened bilingual copy (2026-11-01 弱化)', () => {
     const zh = handwritingWorld();
     const lines = [...zh.$('inkHint').querySelectorAll('.ink-hint-line')]
         .map(line => line.textContent);
@@ -12173,7 +11492,7 @@ test('handwriting: the empty-pad hint is the softened bilingual copy (2026-11-01
 
 // ------------------------------------------------ issue #12 超长组合自动收束
 
-test('issue12: pinyin composition auto-commits the pool head at 40 letters', {since: '3.68.0'}, () => {
+test('issue12: pinyin composition auto-commits the pool head at 40 letters', () => {
     const world = fresh({ mode: 'pinyin' });
     // 39 字母（带音节空格的 rawInput）：不到阈值，不自动上屏。
     world.engineState({ mode: 'pinyin', revision: 1,
@@ -12189,7 +11508,7 @@ test('issue12: pinyin composition auto-commits the pool head at 40 letters', {si
     equal(picks[0].args[1], 'c1', 'it commits the pool head by id');
 });
 
-test('issue12: dead unparseable composition clears at 16 letters', {since: '3.68.0'}, () => {
+test('issue12: dead unparseable composition clears at 16 letters', () => {
     const world = fresh({ mode: 'pinyin' });
     world.engineState({ mode: 'pinyin', revision: 1,
         composing: 'v'.repeat(16), rawInput: 'v'.repeat(16),
@@ -12205,7 +11524,7 @@ test('issue12: dead unparseable composition clears at 16 letters', {since: '3.68
         'under the dead-string threshold nothing clears');
 });
 
-test('issue12: direct mode never auto-collects', {since: '3.68.0'}, () => {
+test('issue12: direct mode never auto-collects', () => {
     const world = fresh({ mode: 'direct' });
     world.engineState({ mode: 'direct', revision: 1,
         composing: 'a'.repeat(60), rawInput: 'a'.repeat(60),
@@ -12215,7 +11534,7 @@ test('issue12: direct mode never auto-collects', {since: '3.68.0'}, () => {
 });
 
 
-test('issue12: a prefix favorite must not mask the dead-string clear', {since: '3.68.0'}, () => {
+test('issue12: a prefix favorite must not mask the dead-string clear', () => {
     // codex P1：常用语前缀匹配在引擎候选已空时会顶上池首——死串判定
     // 若看展示池，会把 fav: id 送进 chooseCandidate 或干脆不恢复。
     const world = fresh({ mode: 'pinyin' });
@@ -12235,7 +11554,7 @@ test('issue12: a prefix favorite must not mask the dead-string clear', {since: '
         'a favorite pool head never becomes an auto-commit id at 40+');
 });
 
-test('issue12: one collapse per composition fingerprint, in-flight safe', {since: '3.68.0'}, () => {
+test('issue12: one collapse per composition fingerprint, in-flight safe', () => {
     // codex R2/R3 P1：在途保护——同一 raw 只收束一次；死串清空另设门
     // 闩，只认「组合结束回声」解除：迟到的高位回声（清空前已处理的
     // 旧键）不能再触发第二次清空（原生是无条件 Reset，第二次会打到
@@ -12255,7 +11574,7 @@ test('issue12: one collapse per composition fingerprint, in-flight safe', {since
         'the settle echo re-arms the dead-string clear');
 });
 
-test('issue12: new input after a dead clear survives late echoes', {since: '3.68.0'}, () => {
+test('issue12: new input after a dead clear survives late echoes', () => {
     // codex R3 P1 点名交错：清空 A 在途 → 迟到旧回声 17 → 新输入低位
     // 回声 2 → 完成回声。整个序列只允许一次清空。
     const world = fresh({ mode: 'pinyin' });
@@ -12271,7 +11590,7 @@ test('issue12: new input after a dead clear survives late echoes', {since: '3.68
         'interleaved late echoes fire exactly one clear');
 });
 
-test('issue12: partial selection progress re-collapses without new keys', {since: '3.68.0'}, () => {
+test('issue12: partial selection progress re-collapses without new keys', () => {
     // codex R2 P1 场景：40 字母触发选词后部分选词回声仍剩 44 字母（且
     // 有候选）——指纹已变，立即再次收束，不依赖用户再按键。
     const world = fresh({ mode: 'pinyin' });
@@ -12286,7 +11605,7 @@ test('issue12: partial selection progress re-collapses without new keys', {since
     equal(picks[1].args[1], 'c2', 'the new pool head rides the second choose');
 });
 
-test('issue12: the settle echo re-arms the fingerprint for a repeat offense', {since: '3.68.0'}, () => {
+test('issue12: the settle echo re-arms the fingerprint for a repeat offense', () => {
     // 清空回声（composing=false）清指纹：用户重打同一死串仍会被清。
     const world = fresh({ mode: 'pinyin' });
     const dead = 'v'.repeat(16);
@@ -12299,7 +11618,7 @@ test('issue12: the settle echo re-arms the fingerprint for a repeat offense', {s
         'clearing re-arms: the same dead string typed again still clears');
 });
 
-test('issue12: the settle echo and fresh input do not re-trigger', {since: '3.68.0'}, () => {
+test('issue12: the settle echo and fresh input do not re-trigger', () => {
     const world = fresh({ mode: 'pinyin' });
     const raw40 = 'a '.repeat(39) + 'a';
     world.engineState({ mode: 'pinyin', revision: 1, composing: raw40, rawInput: raw40,
@@ -12316,7 +11635,7 @@ test('issue12: the settle echo and fresh input do not re-trigger', {since: '3.68
     equal(world.native.of('clearComposing').length, 0, 'nothing clears on the happy path');
 });
 
-test('issue12: a variant replay must not strand the dead-clear latch', {since: '3.68.0'}, () => {
+test('issue12: a variant replay must not strand the dead-clear latch', () => {
     // codex R4 P2：清空在途时启动 variant 回放，回放期间的空回声全被
     // onEngineState 的 variantReplaying 早退吞掉——门闩若只在主体块解除
     // 会悬垂，之后 17/18 字符的死串不再被清。收尾记账必须在早退之前。
@@ -12338,7 +11657,7 @@ test('issue12: a variant replay must not strand the dead-clear latch', {since: '
         'a variant replay storm still re-arms the dead-clear latch');
 });
 
-test('issue12: double-pinyin auto-commits too', {since: '3.68.0'}, () => {
+test('issue12: double-pinyin auto-commits too', () => {
     const world = fresh({ mode: 'double-pinyin' });
     // 39 字母（未满阈值）不触发。
     const justUnder = 'ni '.repeat(19) + 'n';
@@ -12355,7 +11674,7 @@ test('issue12: double-pinyin auto-commits too', {since: '3.68.0'}, () => {
 
 
 // ---- 语言键盘定制（#60 定制按键升级：角标 + 上滑/下滑虚拟按键） ----
-test('shape key customizations preserve engine input and stay separate from Pinyin', {since: '3.76.11'}, () => {
+test('shape key customizations preserve engine input and stay separate from Pinyin', () => {
     const world = fresh();
     world.native.customKeysPayload = JSON.stringify({
         version: 1, rows: [],
@@ -12382,7 +11701,7 @@ test('shape key customizations preserve engine input and stay separate from Piny
     equal(world.key('q').querySelector('.kb-alt').textContent, '拼', 'Pinyin remains independent');
 });
 
-test('configured symbol tabs order, visibility, literal output and default fallback', {since: '3.76.11'}, () => {
+test('configured symbol tabs order, visibility, literal output and default fallback', () => {
     const world = fresh({
         symbolCategories: [
             { id: 'user-letters', name: '字母', values: ['Ａ', '🄰', '㊙️'],
@@ -12402,7 +11721,7 @@ test('configured symbol tabs order, visibility, literal output and default fallb
     equal(world.$('symCats').querySelector('[data-sym-cat]').dataset.symCat, 'common', 'reset restores stock order');
 });
 
-test('built-in symbol edits keep language variants and allow all tabs to be hidden', {since: '3.76.13'}, () => {
+test('built-in symbol edits keep language variants and allow all tabs to be hidden', () => {
     const world = fresh({
         symbolCategories: [
             { id: 'quote', variants: { zh: ['「'], en: ['['] },
@@ -12428,7 +11747,7 @@ test('built-in symbol edits keep language variants and allow all tabs to be hidd
     equal(keys().length, 0, 'no category is forced back into the grid');
 });
 
-test('symbol rows preserve authored breaks and the starting tab is independent of order', {since: '3.76.14'}, () => {
+test('symbol rows preserve authored breaks and the starting tab is independent of order', () => {
     const preferences = [
         { id: 'quote', variants: { zh: ['「', '」', '『'], en: ['[', ']'] },
             variantRowLengths: { zh: [2, 1], en: [1, 1] } },
@@ -12457,7 +11776,7 @@ test('symbol rows preserve authored breaks and the starting tab is independent o
     equal(active(), 'quote', 'hidden Common falls back to the first visible tab');
 });
 
-test('one-tap paste is an optional toolbar item using the system editor action', {since: '3.76.13'}, () => {
+test('one-tap paste is an optional toolbar item using the system editor action', () => {
     const world = fresh();
     const keyboard = world.context.Feelime.debugState();
     assert(!keyboard.toolbarLeft.includes('paste') && !keyboard.toolbarRight.includes('paste'),
@@ -12468,7 +11787,7 @@ test('one-tap paste is an optional toolbar item using the system editor action',
     equal(world.native.of('pasteText').length, 0, 'history entries do not power the shortcut');
 });
 
-test('lang keys: [edit:x] ops execute via editorAction / combo channel', {since: '3.73.41'}, () => {
+test('lang keys: [edit:x] ops execute via editorAction / combo channel', () => {
     const world = fresh();
     // 行为驱动：edit 步通过定制手势触发——copy 走 editorAction，undo
     // 走组合键事件（keyEventPhysical/keyEvent）。
@@ -12493,7 +11812,7 @@ test('lang keys: [edit:x] ops execute via editorAction / combo channel', {since:
     equal(phys.length + key.length >= 1, true, 'undo fires a combo key event');
 });
 
-test('lang keys: table adopts on hello and covers alt hint + flick gestures', {since: '3.73.41'}, () => {
+test('lang keys: table adopts on hello and covers alt hint + flick gestures', () => {
     const world = fresh();
     world.native.customKeysPayload = JSON.stringify({
         version: 1,
@@ -12529,7 +11848,7 @@ test('lang keys: table adopts on hello and covers alt hint + flick gestures', {s
     equal(/key|text|symbol/.test(names), false, 'empty-string slot swallows the gesture');
 });
 
-test('lang keys: bad tables rejected without touching the working copy', {since: '3.73.41'}, () => {
+test('lang keys: bad tables rejected without touching the working copy', () => {
     const world = fresh();
     // #118 起 t9 是合法布局，但只认 syms——alt 字段在此被拒（防设置
     // 页写错字段静默失效；旧断言「不支持布局」同为此拒绝形态）。
@@ -12555,7 +11874,7 @@ test('lang keys: bad tables rejected without touching the working copy', {since:
     equal(adopted.langKeys.pinyin.q.alt, '@', 'langKeys-only table adopts');
 });
 
-test('lang keys: layouts map modes (dp/direct) and t9 stays default', {since: '3.73.41'}, () => {
+test('lang keys: layouts map modes (dp/direct) and t9 stays default', () => {
     // 行为驱动：direct 模式读 english 段（定制生效）。#118 起 t9 开放
     // 的是 syms（键面/弹层符号），数字键手势仍走 T9 字母仲裁而非
     // 定制 DSL（up/down 对 t9 键不生效）。
@@ -12577,7 +11896,7 @@ test('lang keys: layouts map modes (dp/direct) and t9 stays default', {since: '3
 // #118（2026-11-18 用户报告）：九宫格用户要求按键定制。开放面 = 2-9
 // 八键的长按符号（langKeys.t9[key].syms，恰二元非空组；键面左上小字
 // 与长按弹层中行两处消费同源）。字母组/数字/手势仍走引擎与 T9 仲裁。
-test('t9 key symbols: syms override the key hint and hold popup (#118)', {since: '3.73.125'}, () => {
+test('t9 key symbols: syms override the key hint and hold popup (#118)', () => {
     const world = fresh({ mode: 't9' });
     world.native.customKeysPayload = JSON.stringify({
         version: 1, rows: [], langKeys: { t9: { '2': { syms: ['¥', '€'] } } },
@@ -12640,7 +11959,7 @@ test('t9 key symbols: syms override the key hint and hold popup (#118)', {since:
 // KEYBOARD_VERSION 常量（握手上报给 native，设置页显示用它）必须与
 // assets/keyboard/VERSION 文件（built-in 副本刷新判断用它）一致——
 // 两处漏一处 = 设备副本刷新了但版本显示滞后的隐性漂移。
-test('bright keycap lift flips the ink for readability (#61 review P1)', {since: '3.73.42'}, () => {
+test('bright keycap lift flips the ink for readability (#61 review P1)', () => {
     // 暗色模式：键面设计 l=37，偏移 +45 → 合成 82（>60）翻深墨；
     // +10 → 47（≤60）保持白墨（回落 --text）。
     const hot = fresh({ keyL: 45 });
@@ -12655,7 +11974,7 @@ test('bright keycap lift flips the ink for readability (#61 review P1)', {since:
         'light theme never overrides the ink');
 });
 
-test('skin source-color lift applies as --bg-lt/--key-lt (t) inline vars (#61 三轮)', {since: '3.73.42'}, () => {
+test('skin source-color lift applies as --bg-lt/--key-lt (t) inline vars (#61 三轮)', () => {
     const world = fresh({ themeHue: 200, themeSat: 80, themeL: 25, keyHue: 300, keySat: 60, keyL: -15 });
     const root = world.document.documentElement;
     equal(root.style.getPropertyValue('--bg-lt'), '0.5', 'theme lift 25 → t=0.5 on --bg-lt');
@@ -12670,7 +11989,7 @@ test('skin source-color lift applies as --bg-lt/--key-lt (t) inline vars (#61 �
         'zero lift clears the inline var');
 });
 
-test('custom key hex color renders directly with readable ink (#61)', {since: '3.73.42'}, () => {
+test('custom key hex color renders directly with readable ink (#61)', () => {
     const world = fresh();
     world.native.customKeysPayload = JSON.stringify({ version: 1, rows: [[
         { t: '亮', tap: '亮', color: '#FFE08A' },
@@ -12699,7 +12018,7 @@ test('KEYBOARD_VERSION constant matches the VERSION file (dual-bump discipline)'
         `KEYBOARD_VERSION constant (${m[1]}) must match the VERSION file (${KEYBOARD_VERSION}) - bump both or neither`);
 });
 
-test('performance: diagnostic probes stop completely and restart once', {since: '3.73.75'}, () => {
+test('performance: diagnostic probes stop completely and restart once', () => {
     const world = touchWorld(), kb = world.context.testKeyboard;
     let frames = 0;
     world.context.requestAnimationFrame = callback => world.clock.setTimeout(() => { frames++; callback(); }, 16);
@@ -12723,7 +12042,7 @@ test('performance: diagnostic probes stop completely and restart once', {since: 
     equal(world.native.of('diagEvent').filter(c => c.args[0].startsWith('heartbeat ')).length, 3, 'restart once');
 });
 
-test('performance: twenty candidate pages only create one hundred strip buttons', {since: '3.73.75'}, () => {
+test('performance: twenty candidate pages only create one hundred strip buttons', () => {
     const world = touchWorld({ mode: 'pinyin' });
     const bar = world.$('candidates');
     let buttons = 0;
@@ -12749,7 +12068,7 @@ test('performance: twenty candidate pages only create one hundred strip buttons'
     assert(bar.children[0] !== first, 'old node discarded');
 });
 
-test('performance: handwriting batches moves per frame and flushes reset state', {since: '3.73.75'}, () => {
+test('performance: handwriting batches moves per frame and flushes reset state', () => {
     const world = touchWorld({ mode: 'handwriting' }), kb = world.context.testKeyboard;
     world.context.requestAnimationFrame = callback => world.clock.setTimeout(callback, 16);
     world.context.cancelAnimationFrame = id => world.clock.clearTimeout(id);
@@ -12767,7 +12086,7 @@ test('performance: handwriting batches moves per frame and flushes reset state',
     assert(!world.$('inkPad').classList.contains('writing'), 'reset clears writing chrome');
 });
 
-test('performance: six dense handwriting strokes fit bridge budget', {since: '3.73.75'}, () => {
+test('performance: six dense handwriting strokes fit bridge budget', () => {
     const world = touchWorld({ mode: 'handwriting' }), kb = world.context.testKeyboard;
     kb.inkStrokes = Array.from({ length: 6 }, (_, s) =>
         Array.from({ length: 84 }, (_, i) => ({ x: i * 3, y: s * 15 })));
@@ -12783,7 +12102,7 @@ test('performance: six dense handwriting strokes fit bridge budget', {since: '3.
     equal(world.native.of('recognizeInk').length, before, 'oversized serialized payload is not sent');
 });
 
-test('performance: voice level changes only update the meter', {since: '3.73.75'}, () => {
+test('performance: voice level changes only update the meter', () => {
     const world = fresh();
     world.context.Feelime.onNativeState({ state: 'listening', partial: '你好', level: 0 });
     const partial = world.$('partialText').textContent;
@@ -12792,7 +12111,7 @@ test('performance: voice level changes only update the meter', {since: '3.73.75'
     equal(world.document.querySelector('#levelBar i').style.transform, 'scaleX(0.75)', 'meter updated');
 });
 
-test('performance: background URLs remain URLs across hello and theme changes', {since: '3.73.75'}, () => {
+test('performance: background URLs remain URLs across hello and theme changes', () => {
     const url = 'https://feelime.local/keyboard/background/dark/version.jpg';
     const world = fresh({ bgImageDark: url, themeMode: 'dark' });
     world.document.documentElement.className = 'theme-dark';
@@ -12800,7 +12119,7 @@ test('performance: background URLs remain URLs across hello and theme changes', 
     equal(world.$('bgImage').style.backgroundImage, `url("${url}")`, 'no base64 prefix');
 });
 
-test('performance: old native receives original handwriting points without reduction metadata', {since: '3.73.75'}, () => {
+test('performance: old native receives original handwriting points without reduction metadata', () => {
     const world = touchWorld({ mode: 'handwriting' }), kb = world.context.testKeyboard;
     const caps = [
         'candidate-revision-v1', 'clipboard-v1', 'commit-text-v1', 'compose-control-v1',
@@ -12821,7 +12140,7 @@ test('performance: old native receives original handwriting points without reduc
 
 // ------------------------------------------------- #85 面板手势 + 常用(En) |
 
-test('#85 panel-input swipe gestures run in-page: delete-all + restore', {since: '3.73.78'}, () => {
+test('#85 panel-input swipe gestures run in-page: delete-all + restore', () => {
     const world = fresh({ mode: 'pinyin' });
     world.tap(world.document.getElementById('panelManage'));
     const input = world.document.getElementById('panelEditorInput');
@@ -12871,7 +12190,7 @@ test('#85 panel-input swipe gestures run in-page: delete-all + restore', {since:
     equal(input.value, '45', 'restore refuses after the cursor moved');
 });
 
-test('#85 native input on a panel field invalidates the gesture snapshot', {since: '3.73.79'}, () => {
+test('#85 native input on a panel field invalidates the gesture snapshot', () => {
     // codex 复审 P1：不经 replacePanelRange 的原生编辑路径（浏览器侧
     // input）到达即作废快照——报告选区时顺手清，恢复不得拼出 123NEW。
     const world = fresh({ mode: 'pinyin' });
@@ -12893,7 +12212,7 @@ test('#85 native input on a panel field invalidates the gesture snapshot', {sinc
     equal(input.value, 'NEW', 'native edit invalidated the snapshot');
 });
 
-test('#85 async select echo after the gesture delete never kills the snapshot', {since: '3.73.79'}, () => {
+test('#85 async select echo after the gesture delete never kills the snapshot', () => {
     // codex 复审 P1（round 12 合并清单）：replacePanelRange 自身的
     // setSelectionRange 在真实浏览器里异步派发 select（当前同步块之后），
     // 回声进 reportPanelSelection 不得清掉刚存的恢复快照。fake 的
@@ -12920,7 +12239,7 @@ test('#85 async select echo after the gesture delete never kills the snapshot', 
     equal(input.selectionStart, 3, 'restore still lands the pre-delete cursor');
 });
 
-test('#85 late composing echo during the gesture never eats the tail', {since: '3.73.79'}, () => {
+test('#85 late composing echo during the gesture never eats the tail', () => {
     // codex 复审 P1：上滑方向锁定后、松手前到达的组合回声留下陈旧
     // span——删除后同 session 提交按旧 span 写入会吞掉尾部。
     const world = fresh({ mode: 'pinyin' });
@@ -12941,7 +12260,7 @@ test('#85 late composing echo during the gesture never eats the tail', {since: '
     equal(input.value, '你TAIL', 'commit appends at the cursor, tail intact');
 });
 
-test('#85 panel gesture snapshot dies with the edit session (no cross-form leak)', {since: '3.73.79'}, () => {
+test('#85 panel gesture snapshot dies with the edit session (no cross-form leak)', () => {
     const world = fresh({ mode: 'pinyin' });
     world.tap(world.document.getElementById('panelManage'));
     const input = world.document.getElementById('panelEditorInput');
@@ -12968,7 +12287,7 @@ test('#85 panel gesture snapshot dies with the edit session (no cross-form leak)
     equal(input2.value, '', 'stale snapshot never leaks into the reopened editor');
 });
 
-test('#85 reopening the add-form while the card stays open never restores the old prefix', {since: '3.73.79'}, () => {
+test('#85 reopening the add-form while the card stays open never restores the old prefix', () => {
     // codex round 13 P1：编辑卡保持打开时再点「＋添加」——openPanelEditor
     // 直接赋值清表单 + setPanelInput(true→true) 不走 changed 清理分支 +
     // 程序化赋值不触发 input，三条作废通道全不经过。Chromium 复现过
@@ -12994,7 +12313,7 @@ test('#85 reopening the add-form while the card stays open never restores the ol
     equal(input.selectionStart, 0, 'fresh form cursor untouched');
 });
 
-test('common-en: | and \\ take the &/# slots; & # lead row 4; nothing dropped (user 2026-11-05)', {since: '3.73.79'}, () => {
+test('common-en: | and \\ take the &/# slots; & # lead row 4; nothing dropped (user 2026-11-05)', () => {
     const world = fresh({ mode: 'pinyin' });
     world.tap([...world.document.querySelectorAll('.kb-special')].find(
         el => el.textContent === '123',
@@ -13019,7 +12338,7 @@ test('common-en: | and \\ take the &/# slots; & # lead row 4; nothing dropped (u
 // （汇总块原在此处——新增用例接在其后导致失败不退非零（codex review
 // P2 2026-11-19），移到文件尾。）
 
-test('bottom sym split: off keeps single 123 key, on splits symbols/123 (#113)', {since: '3.73.117'}, () => {
+test('bottom sym split: off keeps single 123 key, on splits symbols/123 (#113)', () => {
     // 默认关：底行左下一个 123 键（点=符号面板、长按=数字键盘）。
     const off = fresh({ mode: 'pinyin' });
     const offBottom = [...off.document.querySelectorAll('#qwertyLayer .kb-row')].pop();
@@ -13075,7 +12394,7 @@ test('bottom sym split: off keeps single 123 key, on splits symbols/123 (#113)',
     assert(!on.$('symbolLayer').hidden, 'round trip: nine-pad 符号 returns to the symbol layer');
 });
 
-test('t9 side strip customization: t9Strip list wins, bad/empty falls back, stroke stays stock (#112)', {since: '3.73.117'}, () => {
+test('t9 side strip customization: t9Strip list wins, bad/empty falls back, stroke stays stock (#112)', () => {
     // 默认：内置清单（首个是「，」）。
     const stock = fresh({ mode: 't9' });
     let labels = [...stock.document.querySelectorAll('#t9Strip .t9-side-cell')]
@@ -13122,7 +12441,7 @@ test('t9 side strip customization: t9Strip list wins, bad/empty falls back, stro
     equal(labels[0], '，', 'stroke strip stays stock despite t9 customization');
 });
 
-test('stroke and handwriting strips honor their own custom lists (#112 extension)', {since: '3.73.118'}, () => {
+test('stroke and handwriting strips honor their own custom lists (#112 extension)', () => {
     // strokeStrip 定制：笔画左列按定制序（不再钉内置）。
     const stroke = fresh({ mode: 'stroke' });
     stroke.storage.set('feelime_custom_keys_v2',
@@ -13166,7 +12485,7 @@ test('stroke and handwriting strips honor their own custom lists (#112 extension
 // #116（2026-11-18 用户报告）：数字九宫格（长按 123 进入）左列符号栏
 // 此前是写死的 NUM_PAD_SYMBOLS，无定制通道。接入 sideCharsList 第四路
 // （numpadStrip），与 t9/stroke/ink 同一存储、同一防呆。
-test('number pad strip honors numpadStrip customization (#116)', {since: '3.73.125'}, () => {
+test('number pad strip honors numpadStrip customization (#116)', () => {
     const openPad = world => {
         const key123 = [...world.document.querySelectorAll('.kb-special')].find(
             el => el.textContent === '123',
@@ -13232,7 +12551,7 @@ test('number pad strip honors numpadStrip customization (#116)', {since: '3.73.1
         'all-empty package restores the visible pad to stock');
 });
 
-test('paired symbols: hello gates literal openers and preserves shift reset', {since: '3.73.126'}, () => {
+test('paired symbols: hello gates literal openers and preserves shift reset', () => {
     const world = touchWorld();
     const kb = world.context.testKeyboard;
     const token = world.tokenValue;
@@ -13268,7 +12587,7 @@ test('paired symbols: hello gates literal openers and preserves shift reset', {s
     equal(kb.shift, false, 'literal path still resets one-shot shift');
 });
 
-test('paired symbols: per-group CSV narrows the gate and english sendText pairs', {since: '3.73.126'}, () => {
+test('paired symbols: per-group CSV narrows the gate and english sendText pairs', () => {
     const world = touchWorld({ pairedSymbols: true });
     const kb = world.context.testKeyboard;
     const token = world.tokenValue;
@@ -13296,7 +12615,7 @@ test('paired symbols: per-group CSV narrows the gate and english sendText pairs'
     equal(token.length > 0, true, 'token present');
 });
 
-test('paired symbols: macros, handwriting fallback and legacy shells stay literal', {since: '3.73.126'}, () => {
+test('paired symbols: macros, handwriting fallback and legacy shells stay literal', () => {
     const world = touchWorld({ pairedSymbols: true });
     const kb = world.context.testKeyboard;
     kb.runCustomStepsFrom([{ text: '(' }], 0);
@@ -13309,7 +12628,7 @@ test('paired symbols: macros, handwriting fallback and legacy shells stay litera
     equal(world.native.of('inputSymbol').length, 0, 'these sources do not request pairing');
 });
 
-test('common customization: native preferences, temporary flip, live updates and reset', {since: '3.73.132'}, () => {
+test('common customization: native preferences, temporary flip, live updates and reset', () => {
     const world = fresh({ mode: 'pinyin' });
     const open = () => world.tap(world.document.querySelector('[data-role="symbols"]'));
     const face = () => [...world.$('symGrid').querySelectorAll('.kb-key')].map(k => k.textContent).join('');
@@ -13346,7 +12665,7 @@ test('common customization: native preferences, temporary flip, live updates and
 });
 
 
-test('1.5 numeric tap: tap opens numpad, hold opens symbols, preference updates live', {since:'3.74.0'}, () => {
+test('1.5 numeric tap: tap opens numpad, hold opens symbols, preference updates live', () => {
     const w = touchWorld({ mode:'pinyin', numberFirst:true }); const kb = w.context.testKeyboard;
     w.tap(w.document.querySelector('[data-role="symbols"]'));
     assert(!w.$('numPadLayer').hidden, 'tap opens numeric panel');
@@ -13359,7 +12678,7 @@ test('1.5 numeric tap: tap opens numpad, hold opens symbols, preference updates 
     assert(!w.$('symbolLayer').hidden, 'turning preference off restores tap symbols');
 });
 
-test('1.5 edge long hold: L preselects l and release commits it immediately', {since:'3.74.0'}, () => {
+test('1.5 edge long hold: L preselects l and release commits it immediately', () => {
     const w = touchWorld({mode:'direct'}); const kb=w.context.testKeyboard;
     const key=w.key('l'); w.touchDown(key,20,20); w.clock.advance(360);
     equal(kb.popup.selected.char,'l','right edge preselection');
@@ -13367,7 +12686,7 @@ test('1.5 edge long hold: L preselects l and release commits it immediately', {s
     equal(w.native.of('key').slice(-1)[0].args[0],'l','no sideways motion needed');
 });
 
-test('1.5 T9 extras retain every letter and original symbols with numeric preselection', {since:'3.74.0'}, () => {
+test('1.5 T9 extras retain every letter and original symbols with numeric preselection', () => {
     const w=touchWorld({mode:'t9'}); const kb=w.context.testKeyboard;
     w.native.customKeysPayload=JSON.stringify({version:1,rows:[],langKeys:{t9:{'5':{syms:['、','：'],extraSyms:['$','%','+','=','*','/','~','@']}}}});
     w.hello({mode:'t9'}); w.engineState({mode:'t9',phase:'READY',composing:'',candidates:[]});
@@ -13380,7 +12699,7 @@ test('1.5 T9 extras retain every letter and original symbols with numeric presel
     equal(w.native.of('commitText').slice(-1)[0].args[0],'$','additional symbol commits literally');
 });
 
-test('1.5 custom separator can open numpad without changing letter gestures', {since:'3.74.0'}, () => {
+test('1.5 custom separator can open numpad without changing letter gestures', () => {
     const w=fresh({mode:'pinyin'});
     w.native.customKeysPayload=JSON.stringify({version:1,rows:[],langKeys:{pinyin:{"'":{t:'数字',tap:'[panel:numpad]'}}}});
     w.hello({mode:'pinyin'});
@@ -13388,7 +12707,7 @@ test('1.5 custom separator can open numpad without changing letter gestures', {s
     assert(!w.$('numPadLayer').hidden,'custom separator dispatches panel action');
 });
 
-test('1.5 clipboard hint pastes full long Unicode text and does not reappear on refresh', {since:'3.74.0'}, () => {
+test('1.5 clipboard hint pastes full long Unicode text and does not reappear on refresh', () => {
     const w=touchWorld({clipboardPasteLimit:100000,clipboardSuggestion:true}); const kb=w.context.testKeyboard;
     const text='汉😀'.repeat(2000), item={id:'capture',text,time:1};
     w.context.window.Feelime.onClipboard({items:[item],suggestion:item});
@@ -13418,7 +12737,7 @@ test('1.5 clipboard hint pastes full long Unicode text and does not reappear on 
     assert(w.$('clipboardHintBar').hidden, 'typing dismisses the hint before engine response');
 });
 
-test('clipboard notice previews a copy without pulling history until the panel opens', {since:'3.74.5'}, () => {
+test('clipboard notice previews a copy without pulling history until the panel opens', () => {
     const w=touchWorld({clipboardSuggestion:true}),kb=w.context.testKeyboard;
     let requestedId;
     w.context.window.FeelimeNative.pasteClipboardItem=id=>{requestedId=id;};
@@ -13436,7 +12755,7 @@ test('clipboard notice previews a copy without pulling history until the panel o
     equal(w.native.of('getClipboard').length,requested+1,'open clipboard panel requests a fresh list');
 });
 
-test('1.5 handwriting pinyin is a label and never part of committed text', {since:'3.74.0'}, () => {
+test('1.5 handwriting pinyin is a label and never part of committed text', () => {
     const w=handwritingWorld({inkPinyin:true}); inkStroke(w,[[20,20],[40,30],[60,40]]);
     w.context.window.Feelime.onInkCandidates({reqId:1,candidates:[{text:'中',pinyin:'zhong',score:1}],error:null});
     equal(w.$('candidates').querySelector('.ink-pinyin').textContent,'zhong','reading displayed');
@@ -13444,7 +12763,7 @@ test('1.5 handwriting pinyin is a label and never part of committed text', {sinc
     equal(w.native.of('commitAssoc').slice(-1)[0].args[0],'中','candidate commits only original character');
 });
 
-test('clipboard editor saves exact long draft without closing and pastes after releasing redirect', {since:'3.74.1'}, () => {
+test('clipboard editor saves exact long draft without closing and pastes after releasing redirect', () => {
     const w=touchWorld({clipboardPasteLimit:100000}), kb=w.context.testKeyboard;
     const item={id:'a1',text:'original',time:1};
     w.context.window.Feelime.onClipboard({items:[item]}); kb.openPanel('clipboard');
@@ -13467,7 +12786,7 @@ test('clipboard editor saves exact long draft without closing and pastes after r
     equal(w.native.of('updateClipboard').length,1,'paste does not silently save');
 });
 
-test('clipboard save failure retains draft; X discards edits without pasting', {since:'3.74.1'}, () => {
+test('clipboard save failure retains draft; X discards edits without pasting', () => {
     const w=touchWorld(), kb=w.context.testKeyboard;
     kb.openPanelEditor({id:'a1',text:'original',time:1},'clipboard');
     assert(!w.$('phraseCardClose').hidden, 'clipboard editor keeps its close button');
@@ -13479,7 +12798,7 @@ test('clipboard save failure retains draft; X discards edits without pasting', {
     equal(kb.panelTab,'clipboard','X returns to clipboard');
 });
 
-test('clipboard undo follows native availability and refresh preserves scroll, external entry resets', {since:'3.74.1'}, () => {
+test('clipboard undo follows native availability and refresh preserves scroll, external entry resets', () => {
     const w=touchWorld(), kb=w.context.testKeyboard;
     const items=Array.from({length:30},(_,n)=>({id:n.toString(16),text:'item '+n,time:n}));
     kb.onClipboard({items,canUndo:false});kb.openPanel('clipboard');
@@ -13494,7 +12813,7 @@ test('clipboard undo follows native availability and refresh preserves scroll, e
     kb.onClipboard({items,canUndo:false});assert(w.$('panelUndoDelete').hidden,'undo consumed');
 });
 
-test('clipboard action uses visible text without waiting for a native flush or stale save', {since:'3.74.2'}, () => {
+test('clipboard action uses visible text without waiting for a native flush or stale save', () => {
     const w=touchWorld({clipboardPasteLimit:100000}), kb=w.context.testKeyboard;
     kb.openPanelEditor({id:'a1',text:'original',time:1},'clipboard');
     const session=kb.panelSession;
@@ -13513,7 +12832,7 @@ test('clipboard action uses visible text without waiting for a native flush or s
     equal(w.$('clipboardCardInput').value,'','late commit cannot reopen or alter closed editor');
 });
 
-test('calculator opens from the optional toolbar tool and inserts either output form', {since:'3.74.3'}, () => {
+test('calculator opens from the optional toolbar tool and inserts either output form', () => {
     const w=touchWorld(), kb=w.context.testKeyboard;
     assert(w.$('toolCalculator').classList.contains('editor-pool'),'calculator is optional');
     w.context.Feelime.toolbarAdd('calculator');w.$('toolCalculator').click();
@@ -13539,7 +12858,7 @@ test('calculator opens from the optional toolbar tool and inserts either output 
     assert(!w.$('calculatorInsert').hidden && !w.$('calculatorInsertExpression').hidden,'both choices remain present after reopening');
 });
 
-test('long notices extend by line count but never beyond 50 percent', {since:'3.74.3'}, () => {
+test('long notices extend by line count but never beyond 50 percent', () => {
     const w=touchWorld({toastMs:1600}),kb=w.context.testKeyboard,toast=w.$('toast');
     w.context.getComputedStyle=()=>({lineHeight:'20px',paddingTop:'10px',paddingBottom:'10px'});
     for (const [lines,duration] of [[1,1600],[2,2000],[3,2400],[20,2400]]) {
@@ -13550,7 +12869,7 @@ test('long notices extend by line count but never beyond 50 percent', {since:'3.
     }
 });
 
-test('calculator live grid evaluates without equals and formats operators for display and insertion', {since:'3.74.4'}, () => {
+test('calculator live grid evaluates without equals and formats operators for display and insertion', () => {
     const w=touchWorld(),kb=w.context.testKeyboard;kb.toggleCalculator();
     const keys=[...w.document.querySelectorAll('.calc-key')];
     equal(keys.length,22,'five function keys, twelve numeric keys and five operator keys');
@@ -13569,7 +12888,7 @@ test('calculator live grid evaluates without equals and formats operators for di
     assert(w.$('calculatorLayer').hidden,'bottom-left return closes calculator');
 });
 
-test('calculator supplies a missing opening parenthesis when a closing parenthesis is entered', {since:'3.74.4'}, () => {
+test('calculator supplies a missing opening parenthesis when a closing parenthesis is entered', () => {
     const w=touchWorld(),kb=w.context.testKeyboard;kb.toggleCalculator();
     for(const key of '1+2)')kb.calculatorKey(key);
     equal(kb.calculatorExpr,'(1+2)','missing opener wraps the whole expression');
@@ -13586,7 +12905,7 @@ test('calculator supplies a missing opening parenthesis when a closing parenthes
     equal(kb.calculatorExpr,'1'.repeat(199),'character limit includes both automatic and typed brackets');
 });
 
-test('calculator caret follows swipes and edits the expression locally', {since:'3.74.4'}, () => {
+test('calculator caret follows swipes and edits the expression locally', () => {
     const w=touchWorld(),kb=w.context.testKeyboard;kb.toggleCalculator();kb.scrubSpeed=3;
     kb.setCalculatorExpression('123456',4);
     const button=w.document.querySelector('[data-calc="5"]');
@@ -13605,7 +12924,7 @@ test('calculator caret follows swipes and edits the expression locally', {since:
     equal(w.native.of('pasteText').length,0,'local edits never reach the host');
 });
 
-test('calculator sliding delete restores on reversal and cancels without losing text', {since:'3.74.4'}, () => {
+test('calculator sliding delete restores on reversal and cancels without losing text', () => {
     const w=touchWorld(),kb=w.context.testKeyboard;kb.toggleCalculator();kb.scrubSpeed=3;
     const button=w.$('calculatorDelete');
     const send=(type,x)=>w.dispatch(button,type,x,20,{
@@ -13626,7 +12945,7 @@ test('calculator sliding delete restores on reversal and cancels without losing 
     equal(kb.calculatorExpr,'456','next ordinary tap still deletes once');
 });
 
-test('calculator distinguishes overlapping taps, end-only swipes and keyboard activations', {since:'3.74.4'}, () => {
+test('calculator distinguishes overlapping taps, end-only swipes and keyboard activations', () => {
     const w=touchWorld(),kb=w.context.testKeyboard;kb.toggleCalculator();kb.scrubSpeed=3;
     const three=w.document.querySelector('[data-calc="3"]');
     const four=w.document.querySelector('[data-calc="4"]');
@@ -13651,7 +12970,7 @@ test('calculator distinguishes overlapping taps, end-only swipes and keyboard ac
     equal(kb.calculatorExpr,'334','keyboard activation still works after touch');
 });
 
-test('calculator keeps sensitive drafts out of history and emits a valid numeric result', {since:'3.74.4'}, () => {
+test('calculator keeps sensitive drafts out of history and emits a valid numeric result', () => {
     const w=touchWorld(),kb=w.context.testKeyboard;
     w.context.Feelime.onEditorInfo({sensitive:true});kb.toggleCalculator();
     kb.setCalculatorExpression('123456',6);kb.calculatorKey('C');
@@ -13669,7 +12988,7 @@ test('calculator keeps sensitive drafts out of history and emits a valid numeric
     equal(w.native.of('pasteText').slice(-1)[0].args[0],'1000000000000 × 1000000000000 = 1 e+24','expression output keeps visual spacing');
 });
 
-test('calculator history keeps twenty recent expressions, restores one locally and survives reload', {since:'3.74.4'}, () => {
+test('calculator history keeps twenty recent expressions, restores one locally and survives reload', () => {
     const w=touchWorld(),kb=w.context.testKeyboard;kb.toggleCalculator();
     w.$('calculatorHistoryToggle').click();
     equal(w.document.querySelector('.calc-history-empty').textContent,'暂无历史记录','empty history explains itself');

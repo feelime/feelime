@@ -1,55 +1,232 @@
 {
-  "_comment": "段级证据失效映射（发版 15 分钟改造，codex 方案 2026-11-15）。gate-evidence.py check 判定「段 X 在 commit C 的证据是否仍有效」：从最近一次 PASS 的 git_sha 到 C 的 diff 中，任一文件命中该段失效触发面即 STALE（发版前须补跑）。规则保守优先：段未列出=任何代码变化都失效。version_bump_only：app/build.gradle.kts 的 diff 若只动 versionCode/versionName 两行，视为无触发（发版 bump commit 不烧毁已有证据）。weekly_days：设备段距上次 PASS 超过该天数=WEEKLY_DUE（周回归逾期，发版前补跑），发版入口 --release-evidence 据此判定 READY。",
+  "_comment": "域级门禁证据失效映射（2026-12 CI 重构）。规则：1) whitelist 文件不触发任何段；2) version_bump_files 中若 diff 仅修改版本号（含 app versionCode/versionName 与键盘双 bump KEYBOARD_VERSION/VERSION/legacy.js），不触发任何段；3) global_triggers 触发全部段；4) app/src/main/java/** 若命中 scoped_java_files 则仅触发声明的段，未命中的核心/新增 Java 文件保守兜底触发全部段；5) 其余文件仅触发其 triggers 命中的段。",
   "global_triggers": [
-    "app/src/main/java/**",
-    "scripts/verify/**",
     "app/build.gradle.kts",
     "build.gradle.kts",
     "settings.gradle.kts",
     "gradle/**",
-    "test-fixtures/**"
+    "scripts/verify/run-all.sh",
+    "scripts/verify/device_verify.py",
+    "scripts/verify/fv_common.py",
+    "scripts/verify/gate-evidence.py",
+    "scripts/verify/gate-trigger-map.json"
   ],
-  "version_bump_only_file": "app/build.gradle.kts",
+  "version_bump_files": {
+    "app/build.gradle.kts": "gradle_version",
+    "app/src/main/assets/keyboard/VERSION": "version_line",
+    "app/src/main/assets/keyboard/keyboard.js": "keyboard_version_const",
+    "app/src/main/assets/keyboard/keyboard.legacy.js": "keyboard_version_const"
+  },
   "whitelist": [
     "docs/**",
     "**/*.md",
     ".github/**",
     "scripts/generate-release-pages.py",
-    "scripts/publish-release.sh"
+    "scripts/publish-release.sh",
+    "scripts/release-smoke.py",
+    "tools/**"
+  ],
+  "scoped_java_rules": [
+    {
+      "patterns": [
+        "app/src/main/java/com/feelime/ime/Asr*.kt",
+        "app/src/main/java/com/feelime/ime/FinalPassRecognizer.kt",
+        "app/src/main/java/com/feelime/ime/FloatSampleBuffer.kt",
+        "app/src/main/java/com/feelime/ime/TranscriptPostProcessor.kt",
+        "app/src/main/java/com/feelime/ime/VoicePermissionActivity.kt",
+        "app/src/main/java/com/feelime/ime/CancellableModelTransport.kt",
+        "app/src/main/java/com/feelime/ime/DefaultModelSet.kt",
+        "app/src/main/java/com/feelime/ime/Model*.kt",
+        "app/src/main/java/com/feelime/ime/NetworkDownloadConsent.kt"
+      ],
+      "segments": ["3-jvm", "13-voice", "14-resource", "15-asr"]
+    },
+    {
+      "patterns": [
+        "app/src/main/java/com/feelime/ime/HandwritingEngine.kt",
+        "app/src/main/java/com/feelime/ime/InkWorkQueue.kt",
+        "app/src/main/java/com/feelime/ime/OchwproEngine.kt"
+      ],
+      "segments": ["3-jvm", "7-handwriting", "14-resource"]
+    },
+    {
+      "patterns": [
+        "app/src/main/java/com/feelime/ime/BackgroundImage*.kt",
+        "app/src/main/java/com/feelime/ime/KeyboardFontStore.kt",
+        "app/src/main/java/com/feelime/ime/UiLanguage.kt"
+      ],
+      "segments": ["3-jvm", "11-layout-appearance", "14-resource"]
+    },
+    {
+      "patterns": [
+        "app/src/main/java/com/feelime/ime/panel/**"
+      ],
+      "segments": ["3-jvm", "9-panels"]
+    },
+    {
+      "patterns": [
+        "app/src/main/java/com/feelime/ime/backup/**"
+      ],
+      "segments": ["3-jvm", "10-control-tools", "12-prefs-degrade"]
+    },
+    {
+      "patterns": [
+        "app/src/main/java/com/feelime/ime/agent/**",
+        "app/src/main/java/com/feelime/ime/update/**",
+        "app/src/main/java/com/feelime/ime/InputStats.kt",
+        "app/src/main/java/com/feelime/ime/ImePickerActivity.kt",
+        "app/src/main/java/com/feelime/ime/ImeTileService.kt"
+      ],
+      "segments": ["3-jvm", "14-resource"]
+    },
+    {
+      "patterns": [
+        "app/src/main/java/com/feelime/ime/Cursor*.kt",
+        "app/src/main/java/com/feelime/ime/BackGestureLedger.kt"
+      ],
+      "segments": ["3-jvm", "5-gestures", "8-editor"]
+    },
+    {
+      "patterns": [
+        "app/src/main/java/com/feelime/ime/Diagnostic*.kt"
+      ],
+      "segments": ["3-jvm", "7-handwriting"]
+    }
   ],
   "weekly_days": 7,
   "segments": {
-    "5/11 base":          { "triggers": ["app/src/main/assets/keyboard/**"] },
-    "6/11 gesture":       { "triggers": ["app/src/main/assets/keyboard/**"] },
-    "6b/11 voice-hold":   { "triggers": ["app/src/main/assets/keyboard/**", "app/src/main/assets/settings/**"] },
-    "7/11 extended":      { "triggers": ["app/src/main/assets/keyboard/**"] },
-    "8/11 editor":        { "triggers": ["app/src/main/assets/keyboard/**"] },
-    "9/11 panel":         { "triggers": ["app/src/main/assets/keyboard/**", "app/src/main/assets/settings/**"] },
-    "9a caps-flick":      { "triggers": ["app/src/main/assets/keyboard/**"] },
-    "9b settings-phrases":{ "triggers": ["app/src/main/assets/keyboard/**", "app/src/main/assets/settings/**"] },
-    "9c keymap":          { "triggers": ["app/src/main/assets/keyboard/**"] },
-    "9d pool":            { "triggers": ["app/src/main/assets/keyboard/**"] },
-    "9e control-layer":   { "triggers": ["app/src/main/assets/keyboard/**"] },
-    "9f ctrl-switch":     { "triggers": ["app/src/main/assets/keyboard/**"] },
-    "9g backspace":       { "triggers": ["app/src/main/assets/keyboard/**"] },
-    "9h delete":          { "triggers": ["app/src/main/assets/keyboard/**", "app/src/main/assets/settings/**"] },
-    "9i fn-voice":        { "triggers": ["app/src/main/assets/keyboard/**", "app/src/main/assets/settings/**"] },
-    "9j height-card":     { "triggers": ["app/src/main/assets/keyboard/**", "app/src/main/assets/settings/**"] },
-    "9k phrase-codes":    { "triggers": ["app/src/main/assets/keyboard/**"] },
-    "9l editor-modes":    { "triggers": ["app/src/main/assets/keyboard/**"] },
-    "9m replay-geometry": { "triggers": ["app/src/main/assets/keyboard/**"] },
-    "9n feel-degrade":    { "triggers": ["app/src/main/assets/keyboard/**"] },
-    "9o input-prefs":     { "triggers": ["app/src/main/assets/keyboard/**", "app/src/main/assets/settings/**"] },
-    "9p t9":              { "triggers": ["app/src/main/assets/keyboard/**"] },
-    "9q appearance":      { "triggers": ["app/src/main/assets/keyboard/**", "app/src/main/assets/settings/**"] },
-    "9r stroke":          { "triggers": ["app/src/main/assets/keyboard/**"] },
-    "9s handwriting":     { "triggers": ["app/src/main/assets/keyboard/**"] },
-    "9u calculator": { "triggers": ["app/src/main/assets/keyboard/**", "app/src/main/java/com/feelime/ime/InputExperiencePrefs.kt", "app/src/main/java/com/feelime/ime/backup/**", "scripts/vendor/decimal-js-light/**"] },
-    "9t clipboard-suggestion": { "triggers": ["app/src/main/assets/keyboard/**", "app/src/main/assets/settings/**"] },
-    "10/11 resource":     { "triggers": ["app/src/main/assets/keyboard/**", "app/src/main/assets/**"] },
-    "11/11 asr":          { "triggers": ["app/src/main/assets/keyboard/**", "app/src/main/assets/settings/**"] },
-    "1/11 css-lint":      { "triggers": ["app/src/main/assets/**"] },
-    "2/11 mock-suites":   { "triggers": ["app/src/main/assets/**"] },
-    "3/11 jvm":           { "triggers": ["app/src/main/**"] }
+    "1-lint": {
+      "triggers": [
+        "app/src/main/assets/**",
+        "scripts/generate-*.py",
+        "scripts/generate-symbol-editor-defaults.js",
+        "scripts/verify/css_lint.js",
+        "scripts/verify/check_legacy_web.js"
+      ]
+    },
+    "2-mock": {
+      "triggers": [
+        "app/src/main/assets/**",
+        "scripts/verify/mock_*.js",
+        "scripts/verify/bridge_surface_check.js",
+        "scripts/verify/calculator_tests.js",
+        "scripts/verify/test_*.py",
+        "scripts/vendor/decimal-js-light/**"
+      ]
+    },
+    "3-jvm": {
+      "triggers": [
+        "app/src/main/**",
+        "app/src/test/**",
+        "third_party/**"
+      ]
+    },
+    "4-core-input": {
+      "triggers": [
+        "app/src/main/assets/keyboard/**",
+        "app/src/main/assets/engine-data/**",
+        "app/src/main/assets/english-words.txt",
+        "scripts/verify/device_extended_verify.py",
+        "scripts/verify/device_caps_flick_verify.py"
+      ]
+    },
+    "5-gestures": {
+      "triggers": [
+        "app/src/main/assets/keyboard/**",
+        "scripts/verify/device_gesture_verify.py",
+        "scripts/verify/device_backspace_delete_verify.py",
+        "scripts/verify/device_candidate_delete_verify.py"
+      ]
+    },
+    "6-chinese-modes": {
+      "triggers": [
+        "app/src/main/assets/keyboard/**",
+        "app/src/main/assets/engine-data/**",
+        "scripts/verify/device_t9_verify.py",
+        "scripts/verify/device_stroke_verify.py",
+        "scripts/verify/device_keymap_verify.py"
+      ]
+    },
+    "7-handwriting": {
+      "triggers": [
+        "app/src/main/assets/keyboard/**",
+        "app/src/main/assets/ochwpro/**",
+        "scripts/verify/device_handwriting_verify.py"
+      ]
+    },
+    "8-editor": {
+      "triggers": [
+        "app/src/main/assets/keyboard/**",
+        "scripts/verify/device_editor_verify.py",
+        "scripts/verify/device_editor_modes_verify.py"
+      ]
+    },
+    "9-panels": {
+      "triggers": [
+        "app/src/main/assets/keyboard/**",
+        "app/src/main/assets/settings/**",
+        "app/src/main/assets/phrase-initials.tsv",
+        "app/src/main/assets/custom-phrase-codes.json",
+        "scripts/verify/device_panel_verify.py",
+        "scripts/verify/device_settings_phrases_verify.py",
+        "scripts/verify/device_phrase_codes_verify.py",
+        "scripts/verify/device_clipboard_suggestion_verify.py",
+        "scripts/verify/device_clipboard_edit_verify.py"
+      ]
+    },
+    "10-control-tools": {
+      "triggers": [
+        "app/src/main/assets/keyboard/**",
+        "app/src/main/assets/settings/**",
+        "scripts/vendor/decimal-js-light/**",
+        "scripts/verify/device_control_layer_verify.py",
+        "scripts/verify/device_control_switch_verify.py",
+        "scripts/verify/device_fn_custom_verify.py",
+        "scripts/verify/device_calculator_verify.py"
+      ]
+    },
+    "11-layout-appearance": {
+      "triggers": [
+        "app/src/main/assets/keyboard/**",
+        "app/src/main/assets/settings/**",
+        "scripts/verify/device_candidate_pool_verify.py",
+        "scripts/verify/device_height_card_verify.py",
+        "scripts/verify/device_replay_geometry_verify.py",
+        "scripts/verify/device_appearance_verify.py"
+      ]
+    },
+    "12-prefs-degrade": {
+      "triggers": [
+        "app/src/main/assets/keyboard/**",
+        "app/src/main/assets/settings/**",
+        "app/src/main/assets/engine-data/**",
+        "scripts/verify/device_input_prefs_verify.py",
+        "scripts/verify/device_feel_degrade_verify.py"
+      ]
+    },
+    "13-voice": {
+      "triggers": [
+        "app/src/main/assets/keyboard/**",
+        "app/src/main/assets/settings/**",
+        "models/**",
+        "scripts/verify/device_voice_hold_verify.py"
+      ]
+    },
+    "14-resource": {
+      "triggers": [
+        "app/src/main/assets/**",
+        "app/src/main/jniLibs/**",
+        "models/**",
+        "scripts/verify/device_resource_verify.py"
+      ]
+    },
+    "15-asr": {
+      "triggers": [
+        "app/src/main/assets/asr-hotwords/**",
+        "app/src/main/assets/itn/**",
+        "models/**",
+        "scripts/research/run-asr-regression.sh"
+      ]
+    }
   }
 }

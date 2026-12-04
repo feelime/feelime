@@ -210,9 +210,16 @@ def main():
     record("C8 sentence candidate", any(
         item.startswith("今天的天气") for item in sentence), repr(sentence[:8]))
 
-    # Double pinyin zero-initial case from the frozen verification plan.
-    # The rebuilt prism maps aa->a directly (design §9.3), so the raw echo
-    # candidate is gone and a-syllable words lead the list.
+    # Review probes for the simplified-Chinese conversion path (stay in full
+    # Pinyin to avoid redundant mode switches between C8 and C9).
+    phrase = candidates_after(kb, "buliaojie")
+    record(
+        "C9 phrase t2s bu liao jie",
+        phrase[:1] == ["不了解"] or "不了解" in phrase[:4],
+        repr(phrase[:8]),
+    )
+
+    # Double pinyin zero-initial + t2s grouped in a single Double-Pinyin visit.
     kb = switch(kb, "双拼")
     zero = candidates_after(kb, "aa")
     record(
@@ -220,24 +227,6 @@ def main():
         zero[:2] == ["啊", "阿"],
         repr(zero[:8]),
     )
-
-    # Review probes for the simplified-Chinese conversion path.
-    # Phrase-level OpenCC dictionary (TSPhrases): 不了解 must win over the
-    # character-wise 不瞭解 decomposition.
-    d.switch_mode(kb, "全拼 Pinyin")
-    time.sleep(0.8)
-    phrase = candidates_after(kb, "buliaojie")
-    record(
-        "C9 phrase t2s bu liao jie",
-        phrase[:1] == ["不了解"] or "不了解" in phrase[:4],
-        repr(phrase[:8]),
-    )
-    # Double pinyin after t2s: output must be simplified (發→发, 裏→里), and
-    # traditional sources collapsing onto one form must be deduped by the
-    # uniquifier. Assert the conversion itself: the first pass flagged a
-    # dup-only check as PASS while every candidate was still traditional.
-    d.switch_mode(kb, "双拼")
-    time.sleep(0.8)
     fa = candidates_after(kb, "fa")
     li = candidates_after(kb, "li")
     trad = set("發髮罰裏裡離麗")

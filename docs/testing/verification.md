@@ -68,9 +68,9 @@ APK 内是否包含流式模型。只测设置或键盘时仍用瘦身包。
   几何与状态。
 - **失败即重跑该组**：任何 FAIL → 修复 → 该套件全部用例重跑；部分
   通过不算收敛。
-- **发布冒烟针对将发布的 APK 本身**：覆盖安装与真正首启两条路径都要
-  在发布字节上跑过（`device_upgrade_verify.py` /
-  `device_firstlaunch_verify.py`），且装机 SHA 与发布产物一致。
+- **发布冒烟针对将发布的 APK 本身**：在目标真机通过
+  `scripts/release-smoke.py` 验证 thin/full 安装、打字上屏与引擎初始化，
+  且装机 SHA 与发布产物一致。
 - **环境全部注入**：仓库内没有硬编码的设备序列号/主机名/路径；一次性
   诊断探针放 `scripts/verify/archive/check_*.py`，同样只读环境变量。
 
@@ -86,13 +86,10 @@ node scripts/verify/css_lint.js              # CSS 静态规则（R1-R3）
 python3 scripts/generate-agent-skills.py --check    # 随包 skill 目录、标准角标与 ABCD 示例
 python3 scripts/generate-keyboard-data.py --check    # 键位图与 schema 一致
 python3 scripts/generate-phrase-initials.py --check  # 常用语默认输入码表
-node scripts/verify/mock_bridge_tests.js     # 键盘桥接功能套件
-node scripts/verify/mock_settings_tests.js   # 设置页调用面
-bash scripts/verify/mock_baseline_tests.sh   # 仅修改测试框架兼容性时按需跑，不进日常门禁
+node scripts/verify/mock_bridge_tests.js     # 键盘桥接功能套件（预编译 + 多进程并行）
+node scripts/verify/mock_settings_tests.js   # 设置页调用面（预编译 + 多进程并行）
 node scripts/verify/bridge_surface_check.js  # 桥面契约：JS 点名的方法原生必须暴露
-ANDROID_HOME=… ./gradlew testDebugUnitTest   # 应用 JVM 套件（direct/play 两 flavor）
-./gradlew --settings-file spikes/native-engine-smoke/settings.gradle.kts \
-    --project-dir spikes/native-engine-smoke testDebugUnitTest   # 引擎冒烟 JVM
+ANDROID_HOME=… ./gradlew :app:testDirectDebugUnitTest  # 应用 JVM 套件（含 Ziranma/Fuzzy 引擎金标准）
 ```
 
 - **css_lint**（零依赖 node）：R1 `touch-action:none` 只允许键位网格，
@@ -288,7 +285,7 @@ import 其它套件当库（历史教训：height_card 曾被 6 个套件当库�
 | `device_feel_degrade` | 统一降级状态机：注入失败矩阵（超时/工厂/初始化）断言徽标、键入排队回放、重试与自动恢复（9n） |
 | `device_stroke_verify` | 笔画五键：键面/通配/分词造句/句子压后/空格确认/逗号两步/三行弹层/符号行（9r） |
 | `device_appearance_verify` | 外观页：主题/背景图/键帽不透明度/单手压缩等真实控件链路（9q） |
-| `device_upgrade_verify` / `device_firstlaunch_verify` | 发布冒烟：覆盖安装 / 真正首启 |
+| `release-smoke.py` | 发布冒烟：thin/full 真实装机、打字上屏、引擎初始化与 sha 清单 |
 | `device_cursor_host_verify` | 光标滑动宿主探针（需 cursor-host 探针 APK，按需单独跑） |
 | `device_models_verify` | 模型导入/下载面（需 models 探针 APK，按需单独跑） |
 | `device_punctuation_verify` | 标点探针（punctuation-probe 宿主，按需单独跑） |
@@ -503,8 +500,11 @@ commit 不触发。**代码与证据相同才复用**：日期相同不构成证
 绿过不等于 main 上绿过（记账记的是跑绿时的 git_sha，非祖先记录作废）。
 
 与 /tmp 中断续跑 state 的区别：state 绑 apk/git/tree 指纹、跨 commit 即
-作废，只服务断点续跑；证据账本才是发版决策依据。9l 在 AVD 是
-KNOWN-ENV-SKIP（不记绿），归属真机验证。
+作废，只服务断点续跑；证据账本才是发版决策依据。发版双 bump commit
+（仅修改 `app/build.gradle.kts` 版本行、`VERSION` 及 `keyboard.js`/
+`keyboard.legacy.js` 的 `KEYBOARD_VERSION`）不再烧毁已有证据；可用
+`run-all.sh --stale` 一键仅补跑过期段，并支持 `--parallel-serials s1,s2`
+多模拟器并行加速。
 
 ## 发布产物门闸（--verify-sha）
 

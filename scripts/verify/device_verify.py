@@ -1261,95 +1261,82 @@ def press_hold(keyboard, key, hold_s=0.55):
     time.sleep(0.3)
 
 
-def type_word(keyboard, word, wait=0.3):
+def type_word(keyboard, word, wait=0.12):
     for char in word:
         press(keyboard, char, wait)
 
 
 # ---------------------------------------------------------------- test cases
 def prepare():
-    # #H 形态夹具单跑兜底：run-all 的 reset/sweep 已 pin，但单段直跑
-    # （python3 device_xxx_verify.py）与 fresh install 后没有这层——
-    # AVD qemu 键盘在场时 hwkb 默认 candidates 收缩键区，套件在准备段
-    # 就假失败（#modeToggle not visible 实录，ace 与 AVD 同签名）。
-    # SharedPreferences 进程活着不重读文件，必须先 force-stop 再落盘；
-    # force-stop 切走默认 IME 的坑由下方 ime set 覆盖。
-    if os.environ.get("FEELIME_DEVICE_NO_APP_RESET") != "1":
+    # #H 形态夹具单跑兜底：run-all 的 reset/sweep 已 pin（传 FEELIME_GATE_PRE_SWEPT=1），
+    # 首次进入可直接跳过重复 force-stop + pin；脚本内二次调 prepare() 或单跑仍照常执行。
+    pre_swept = os.environ.pop("FEELIME_GATE_PRE_SWEPT", "") == "1"
+    if not pre_swept and os.environ.get("FEELIME_DEVICE_NO_APP_RESET") != "1":
         shell(f"am force-stop {PKG}")
-        time.sleep(0.5)
+        time.sleep(0.4)
         pin_hwkb_form()
-    shell("svc power stayon true")
-    shell("input keyevent KEYCODE_WAKEUP")
-    shell("wm dismiss-keyguard")
-    shell("input keyevent 82")
-    # 设备被拿去把玩后可能停在横屏（加速度旋转开着 + 平放）——设置页
-    # 的验证全程假设竖屏，先锁死再继续；已在前台的 activity 对旋转
-    # 设置不响应，回一次桌面让重进的窗口按新方向布局。
-    shell("settings put system accelerometer_rotation 0")
-    shell("settings put system user_rotation 0")
-    shell(f"ime set {IME_SVC}")
-    import re as _re
+    # 合并为单条 adb shell，避免 8 次独立进程往返。
+    shell(
+        "svc power stayon true; "
+        "input keyevent KEYCODE_WAKEUP; "
+        "wm dismiss-keyguard; "
+        "settings put system accelerometer_rotation 0; "
+        "settings put system user_rotation 0; "
+        f"ime set {IME_SVC}"
+    )
     if shell("dumpsys input | grep -m1 SurfaceOrientation").strip().endswith("1"):
         shell("input keyevent KEYCODE_HOME")
-        time.sleep(1.2)
+        time.sleep(1.0)
     shell(f"am start -n {PKG}/com.feelime.ime.SetupActivity --ez com.feelime.ime.extra.SHOW_DEBUG_FIXTURES true")
-    time.sleep(1.5)
+    time.sleep(1.2)
+    found = None
     for attempt in range(8):
-        if field_bounds():
+        found = field_bounds()
+        if found:
             break
         # A previous suite can leave a level-two page on screen,
         # which has no test field - back out to the level-one menu first.
         # One back is not enough when the keyboard update page is
         # up (its own history swallows the first), so back twice and relaunch.
         if attempt == 3:
-            shell("input keyevent 4")
-            time.sleep(0.6)
-            shell("input keyevent 4")
-            time.sleep(0.6)
-            shell(f"am start -n {PKG}/com.feelime.ime.SetupActivity --ez com.feelime.ime.extra.SHOW_DEBUG_FIXTURES true")
-            time.sleep(1.5)
+            shell(
+                "input keyevent 4; sleep 0.4; input keyevent 4; sleep 0.4; "
+                f"am start -n {PKG}/com.feelime.ime.SetupActivity --ez com.feelime.ime.extra.SHOW_DEBUG_FIXTURES true"
+            )
+            time.sleep(1.2)
+            continue
         # The test field is intentionally below the settings menu. Bring that
         # exact accessibility node into the viewport; never substitute the
         # visible update-URL EditText.
         shell("input swipe 540 1750 540 650 220")
-        time.sleep(0.5)
-    shell("settings get secure default_input_method")
-    bounds = remember_field(field_bounds())
+        time.sleep(0.4)
+    bounds = remember_field(found or field_bounds())
     if not bounds:
         raise SystemExit("test field not found")
     if PKG not in shell("settings get secure default_input_method"):
         shell(f"ime set {IME_SVC}")
-        time.sleep(0.5)
-    tap((bounds[0] + bounds[2]) / 2, (bounds[1] + bounds[3]) / 2, 1.5)
+        time.sleep(0.4)
+    tap((bounds[0] + bounds[2]) / 2, (bounds[1] + bounds[3]) / 2, 1.2)
     close_mode_menu_if_open()
     # Release any leftover shift/caps state from earlier runs.
     for _ in range(3):
         kb = key_geometry()
         if not kb or not kb.get("<shift-green>"):
             break
-        tap(*kb["<shift>"], 0.4)
-    # Ensure empty start.
-    for _ in range(40):
-        shell("input keyevent 67")
-    time.sleep(0.3)
+        tap(*kb["<shift>"], 0.3)
+    # Ensure empty start without burning 40 independent adb keyevents on an
+    # already-empty fresh EditText.
+    if field_text() not in ("", None):
+        clear_field()
 
 
 def clear_field(kb=None):
     """Wipe the test editor: drain the engine preedit, then select-all +
-    delete on the host. The select+delete occasionally races the IME's
-    composing span (AVD: one character of residue), so verify and
-    repeat up to three rounds until the fixture reads empty."""
+    delete on the host. Verify and repeat up to three rounds until empty."""
     for _ in range(3):
-        # The WebView can eat host keyevents entirely; the IME-side
-        # cascade (clearComposing + backspace burst) drains engine buffer and
-        # committed text without depending on the host key path.
         devtools_eval("window.Feelime && window.Feelime.clearEditor && window.Feelime.clearEditor()")
-        time.sleep(0.4)
-        shell("input keycombination 113 29")  # CTRL_LEFT + A = select all
-        time.sleep(0.35)
-        shell("input keyevent 67")
-        shell("input keyevent 67")
-        time.sleep(0.25)
+        shell("sleep 0.2; input keycombination 113 29; sleep 0.15; input keyevent 67; input keyevent 67")
+        time.sleep(0.15)
         text = field_text()
         if text == "":
             return
@@ -1757,23 +1744,28 @@ def switch_mode(kb, title):
         "日本語 Romaji": {"日", "JP"},
     }[title]
     ensure_keyboard_up()
+    # Fast-path: already in target mode with mode menu closed.
+    cur_chip = keyboard_chip()
+    if cur_chip in expected and devtools_eval(
+        "document.getElementById('modeMenu')?.classList.contains('open')"
+    ) is not True:
+        return
     chip = None
     for attempt in range(5):
         clicked = devtools_click_mode(title)
-        time.sleep(1.0)  # chip updates only after the native roundtrip
-        for _ in range(3):
+        for _ in range(10):
+            time.sleep(0.25)
             chip = keyboard_chip()
             if chip in expected:
                 break
-            time.sleep(0.5)
         if chip in expected:
             break
         if clicked is None or chip is None:
             global _DT_SOCKET
             _DT_SOCKET = None  # force a fresh connection next attempt
-            time.sleep(1.5)
+            time.sleep(1.2)
         else:
-            time.sleep(0.6)
+            time.sleep(0.5)
     # Wait out the async engine start. Do not tap field_bounds() here: after
     # SetupActivity scrolls, uiautomator can still report the EditText below
     # the IME's top edge. Tapping that occluded rect actually presses a key

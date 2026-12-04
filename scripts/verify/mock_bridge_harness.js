@@ -1110,29 +1110,80 @@ class MockNative {
 
 // ---------------------------------------------------------------- world
 
+const CACHED_HTML = fs.readFileSync(HTML_PATH, 'utf8');
+const CACHED_JS = fs.readFileSync(JS_PATH, 'utf8');
+const LAYOUT_JS_PATH = path.join(ROOT, 'app/src/main/assets/addon-face/direct-layout-v2.js');
+const CACHED_LAYOUT_SCRIPT = new vm.Script(
+    fs.readFileSync(LAYOUT_JS_PATH, 'utf8'),
+    { filename: 'direct-layout-v2.js' },
+);
+const CACHED_KB_SCRIPT = new vm.Script(CACHED_JS, { filename: 'keyboard.js' });
+const MODIFIED_KB_SCRIPTS = new Map();
+
+function parseShard() {
+    const raw = process.env.FEELIME_MOCK_SHARD || '';
+    const m = /^(\d+)\/(\d+)$/.exec(raw);
+    if (!m) return null;
+    return { index: Number(m[1]), total: Number(m[2]) };
+}
+
+function maybeRunSharded(scriptPath, summaryRegex, formatSummary) {
+    if (process.env.FEELIME_MOCK_SHARD) return false;
+    const os = require('os');
+    const { spawn } = require('child_process');
+    const reqWorkers = Number(process.env.FEELIME_MOCK_WORKERS || 0);
+    const workers = reqWorkers > 0 ? reqWorkers : Math.min(6, Math.max(1, os.cpus().length));
+    if (workers <= 1) return false;
+
+    const envBase = { ...process.env, FEELIME_SKIP_LEGACY_CHECK: '1' };
+    const jobs = [];
+    for (let i = 0; i < workers; i++) {
+        jobs.push(new Promise((resolve) => {
+            const child = spawn(process.execPath, [scriptPath], {
+                env: { ...envBase, FEELIME_MOCK_SHARD: `${i}/${workers}` },
+                stdio: ['ignore', 'pipe', 'pipe'],
+            });
+            let out = '';
+            let err = '';
+            child.stdout.on('data', chunk => { out += chunk; });
+            child.stderr.on('data', chunk => { err += chunk; });
+            child.on('close', code => resolve({ i, code, out, err }));
+        }));
+    }
+    Promise.all(jobs).then((results) => {
+        let passed = 0;
+        let failed = 0;
+        let skipped = 0;
+        let badCode = false;
+        const failLines = [];
+        for (const r of results) {
+            if (r.err) process.stderr.write(r.err);
+            for (const line of r.out.split('\n')) {
+                const m = summaryRegex.exec(line);
+                if (m) {
+                    passed += Number(m[1] || 0);
+                    failed += Number(m[2] || 0);
+                    skipped += Number(m[3] || 0);
+                } else if (line.startsWith('FAIL ') || line.startsWith('failures:')) {
+                    failLines.push(line);
+                }
+            }
+            if (r.code !== 0) badCode = true;
+        }
+        if (failLines.length) console.log(failLines.join('\n'));
+        console.log(formatSummary(passed, failed, skipped, workers));
+        process.exit(badCode || failed > 0 ? 1 : 0);
+    });
+    return true;
+}
+
 class KeyboardWorld {
     constructor() {
-        this.html = fs.readFileSync(HTML_PATH, 'utf8');
-        this.js = fs.readFileSync(JS_PATH, 'utf8');
+        this.html = CACHED_HTML;
+        this.js = CACHED_JS;
         this.clock = new FakeClock();
         this.native = new MockNative();
         this.storage = new Map();
-        // Era alias: the pinned 3.20.0 fixture persists under the pre-rename
-        // `felime_*` keys while the current keyboard uses `feelime_*`; keep
-        // both spellings pointing at the same entries so era-agnostic tests
-        // can seed and assert with either prefix.
-        const storage = this.storage;
-        const alias = k => k.startsWith('feelime_') ? `felime_${k.slice(8)}`
-                        : k.startsWith('felime_') ? `feelime_${k.slice(7)}` : null;
-        const storageGet = storage.get.bind(storage);
-        const storageHas = storage.has.bind(storage);
-        storage.get = k => storageHas(k) ? storageGet(k)
-                        : (alias(k) && storageHas(alias(k)) ? storageGet(alias(k)) : storageGet(k));
-        storage.has = k => storageHas(k) || (!!(alias(k)) && storageHas(alias(k)));
-        const storageSet = storage.set.bind(storage);
-        storage.set = (k, v) => { storageSet(k, v); const a = alias(k); if (a) storageSet(a, v); };
-        const storageDelete = storage.delete.bind(storage);
-        storage.delete = k => { storageDelete(k); const a = alias(k); if (a) storageDelete(a); };
         this.tokenValue = 'tok-1';
     }
 
@@ -1199,11 +1250,17 @@ class KeyboardWorld {
         // the pinned 3.20.0 fixture still binds the pre-rename bridge name
         sandbox.window.FelimeNative = this.native;
         this.context = vm.createContext(sandbox);
-        vm.runInContext(fs.readFileSync(path.join(ROOT, 'app/src/main/assets/addon-face/direct-layout-v2.js'), 'utf8'),
-            this.context, { filename: 'direct-layout-v2.js' });
-        vm.runInContext(this.js, this.context, { filename: 'keyboard.js' });
-        // the pinned 3.20.0 fixture exposes the pre-rename keyboard global;
-        // alias it so era-agnostic helpers can drive both generations
+        CACHED_LAYOUT_SCRIPT.runInContext(this.context);
+        if (this.js === CACHED_JS) {
+            CACHED_KB_SCRIPT.runInContext(this.context);
+        } else {
+            let compiled = MODIFIED_KB_SCRIPTS.get(this.js);
+            if (!compiled) {
+                compiled = new vm.Script(this.js, { filename: 'keyboard.js' });
+                MODIFIED_KB_SCRIPTS.set(this.js, compiled);
+            }
+            compiled.runInContext(this.context);
+        }
         sandbox.window.Feelime = sandbox.window.Feelime || sandbox.window.Felime;
         this.document = doc;
         return this;
@@ -1407,7 +1464,10 @@ function fakeDispatch(el, type, x, y, details = {}) {
     return event;
 }
 
-module.exports = { KeyboardWorld, FakeElement, FakeClock, MockNative, loadDocument, KEYBOARD_VERSION };
+module.exports = {
+    KeyboardWorld, FakeElement, FakeClock, MockNative, loadDocument,
+    KEYBOARD_VERSION, parseShard, maybeRunSharded,
+};
 
 // Standalone run: quick smoke of harness plumbing.
 if (require.main === module) {

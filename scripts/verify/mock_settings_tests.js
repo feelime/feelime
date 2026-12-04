@@ -14,15 +14,41 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 
-const { loadDocument, KEYBOARD_VERSION } = require('./mock_bridge_harness.js');
-require('./check_legacy_web'); // #90 legacy WebView 产物一致性 gate
+const { loadDocument, KEYBOARD_VERSION, parseShard, maybeRunSharded } = require('./mock_bridge_harness.js');
+if (!process.env.FEELIME_SKIP_LEGACY_CHECK) {
+    require('./check_legacy_web'); // #90 legacy WebView 产物一致性 gate
+}
+if (maybeRunSharded(
+    __filename,
+    /^== settings mock-bridge suite: (\d+)\/(\d+) passed(?: \((\d+) failed\))?/,
+    (p, f, _s, w) => `\n== settings mock-bridge suite: ${p}/${p + f} passed [${w} workers] ==`,
+)) {
+    return;
+}
+const SHARD = parseShard();
+let testSeq = 0;
 
 const ROOT = path.resolve(__dirname, '../..');
 const HTML_PATH = path.join(ROOT, 'app/src/main/assets/settings/index.html');
 const JS_PATH = path.join(ROOT, 'app/src/main/assets/settings/settings.js');
+const CACHED_SETTINGS_HTML = fs.readFileSync(HTML_PATH, 'utf8');
+const CACHED_DP_SCRIPT = new vm.Script(
+    fs.readFileSync(path.join(path.dirname(HTML_PATH), 'dp-data.js'), 'utf8'),
+    { filename: 'dp-data.js' },
+);
+const CACHED_LAYOUT_SCRIPT = new vm.Script(
+    fs.readFileSync(path.join(ROOT, 'app/src/main/assets/addon-face/direct-layout-v2.js'), 'utf8'),
+    { filename: 'direct-layout-v2.js' },
+);
+const CACHED_SETTINGS_SCRIPT = new vm.Script(
+    fs.readFileSync(JS_PATH, 'utf8'),
+    { filename: 'settings.js' },
+);
 
 const RESULTS = [];
 function test(name, bodyOrOpts, body) {
+    const seq = testSeq++;
+    if (SHARD && (seq % SHARD.total) !== SHARD.index) return;
     const opts = typeof bodyOrOpts === 'object' ? bodyOrOpts : null;
     if (opts?.since && KEYBOARD_VERSION.localeCompare(opts.since, 'en', { numeric: true }) < 0) {
         console.log(`SKIP ${name} (needs keyboard >= ${opts.since})`);
@@ -274,17 +300,15 @@ class SettingsWorld {
         sandbox.window = sandbox;
         // select 事件的延迟派发与 sandbox setTimeout 同队列（flushTimers
         // 手动冲洗）——浏览器契约里 select 在当前同步块之后才派发。
-        this.doc = loadDocument(fs.readFileSync(HTML_PATH, 'utf8'),
+        this.doc = loadDocument(CACHED_SETTINGS_HTML,
             fn => this.timers.push(fn));
         sandbox.document = this.doc;
         const context = vm.createContext(sandbox);
         // The REAL generated data file loads first, exactly as index.html
         // orders it - the suite asserts against shipped data, not a copy.
-        vm.runInContext(
-            fs.readFileSync(path.join(path.dirname(HTML_PATH), 'dp-data.js'), 'utf8'),
-            context, { filename: 'dp-data.js' });
-        vm.runInContext(fs.readFileSync(path.join(ROOT,'app/src/main/assets/addon-face/direct-layout-v2.js'),'utf8'),context,{filename:'direct-layout-v2.js'});
-        vm.runInContext(fs.readFileSync(JS_PATH, 'utf8'), context, { filename: 'settings.js' });
+        CACHED_DP_SCRIPT.runInContext(context);
+        CACHED_LAYOUT_SCRIPT.runInContext(context);
+        CACHED_SETTINGS_SCRIPT.runInContext(context);
         this.sandbox = sandbox;
         // First handshake, as SetupActivity does after onPageFinished.
         this.FeelimeSettings().onBridgeHello({ token: this.token, theme: 'dark' });
@@ -1570,7 +1594,7 @@ test('quick switch policy lives on the keyboards page, defaults fixed (2026-11-0
         'change writes setQuickSwitchPolicy(value, token)');
 });
 
-test('AI keyboard agent: pick a draft, chat carries interactions and usage', {since: '3.74.7'}, () => {
+test('AI keyboard agent: pick a draft, chat carries interactions and usage', () => {
     const world = new SettingsWorld();
     const rows = [{ id: 'r1', keys: [{ id: 'thanks', label: '谢谢',
         tap: { type: 'text', text: '谢谢' } }] }];
@@ -1729,7 +1753,7 @@ test('AI keyboard agent: pick a draft, chat carries interactions and usage', {si
     equal(world.native.calls.filter(c => c.method === 'sendKeyboardAgentTurn').length, 1, 'no turn sent to unconfirmed endpoint');
 });
 
-test('AI keyboard agent: provider presets, save/clear/test, template creation, rename', {since: '3.74.7'}, () => {
+test('AI keyboard agent: provider presets, save/clear/test, template creation, rename', () => {
     const world = new SettingsWorld();
     world.native.agentProvider = JSON.stringify({
         baseUrl: '', endpoint: '', model: '', models: [],
@@ -1889,7 +1913,7 @@ test('AI keyboard agent: provider presets, save/clear/test, template creation, r
 });
 
 
-test('AI keyboard agent: multiple providers, masked key prefill, provider-qualified models', {since: '3.75.2'}, () => {
+test('AI keyboard agent: multiple providers, masked key prefill, provider-qualified models', () => {
     const world = new SettingsWorld();
     const p1 = {
         id: 'deepseek', name: 'deepseek', baseUrl: 'https://api.deepseek.com',
@@ -1943,7 +1967,7 @@ test('AI keyboard agent: multiple providers, masked key prefill, provider-qualif
     equal(picked.model, 'deepseek-v4-flash', 'picking a model sends the model');
 });
 
-test('AI keyboard agent: keyboard type comes first, then the base layout', {since: '3.75.3'}, () => {
+test('AI keyboard agent: keyboard type comes first, then the base layout', () => {
     const world = new SettingsWorld();
     world.$('kbAgentOpen').click();
     world.$('kbAgentNew').click();
@@ -1973,7 +1997,7 @@ test('AI keyboard agent: keyboard type comes first, then the base layout', {sinc
     equal(created.kind, 'pinyin14', 'the chosen base layout is the created kind');
 });
 
-test('AI keyboard agent: pinyin template previews engine keys and creates a pinyin draft', {since: '3.75.2'}, () => {
+test('AI keyboard agent: pinyin template previews engine keys and creates a pinyin draft', () => {
     const world = new SettingsWorld();
     const engineLayout = {
         formatVersion: 1,
@@ -2017,7 +2041,7 @@ test('AI keyboard agent: pinyin template previews engine keys and creates a piny
         'engine key taps are recorded for the next turn');
 });
 
-test('AI keyboard agent: 14-key engine preview matches the installed uppercase face', {since: '3.75.2'}, () => {
+test('AI keyboard agent: 14-key engine preview matches the installed uppercase face', () => {
     const world = new SettingsWorld();
     const layout = {
         formatVersion: 1,
@@ -2081,7 +2105,7 @@ test('AI guide: first entry, remembered tab and DeepSeek setup receipts', () => 
     equal(world.$('agentPanelGuide').hidden, false, 'setup keeps the tutorial open');
 });
 
-test('AI keyboard agent: header tabs, read-only trial and mixed direct keys', {since: '3.75.11'}, () => {
+test('AI keyboard agent: header tabs, read-only trial and mixed direct keys', () => {
     const world = new SettingsWorld();
     equal(world.$('kbAgentTrial').getAttribute('readonly') !== null, true,
         'trial output is read-only');
@@ -2137,7 +2161,7 @@ test('AI keyboard agent: header tabs, read-only trial and mixed direct keys', {s
     assert(recorded.includes('😄'), 'direct key taps record the inserted emoji');
 });
 
-test('AI keyboard agent: draft switching isolates input; provider keys are origin-bound', {since: '3.74.7'}, () => {
+test('AI keyboard agent: draft switching isolates input; provider keys are origin-bound', () => {
     const world = new SettingsWorld();
     const rowsA = [{ id: 'r1', keys: [{ id: 'a', label: '甲',
         tap: { type: 'text', text: '甲' } }] }];
@@ -4826,7 +4850,7 @@ test('#112 strip pages: three entries route to independent pages, drag reorder, 
 });
 
 
-test('paired symbols switch writes both values and follows settings state', {since: '3.73.126'}, () => {
+test('paired symbols switch writes both values and follows settings state', () => {
     const world = new SettingsWorld();
     const toggle = world.doc.querySelector('[data-page="input"] #pairedSymbols');
     assert(toggle, 'switch belongs on the input page');
@@ -4841,7 +4865,7 @@ test('paired symbols switch writes both values and follows settings state', {sin
     }
 });
 
-test('paired symbols page: grouped pickers toggle per-symbol and echo state', {since: '3.73.126'}, () => {
+test('paired symbols page: grouped pickers toggle per-symbol and echo state', () => {
     const world = new SettingsWorld();
     world.push({ ...BASE_STATE });
     const entry = world.$('btnOpenPairs');
@@ -4993,8 +5017,7 @@ test('1.5 separator: panel action survives form rebuild, reload and reset', () =
     assert(!JSON.parse(w.lastCall('saveCustom').args[0]).langKeys?.pinyin?.["'"], 'reset removes only separator override');
 });
 
-test('AI keyboard agent: a failed send keeps its text, shows the reason and retries in place',
-    {since: '3.75.13'}, () => {
+test('AI keyboard agent: a failed send keeps its text, shows the reason and retries in place', () => {
     const world = new SettingsWorld();
     const rows = [{ id: 'r1', keys: [{ id: 'thanks', label: '谢谢',
         tap: { type: 'text', text: '谢谢' } }] }];
@@ -5076,7 +5099,11 @@ test('AI keyboard agent: a failed send keeps its text, shows the reason and retr
 // 119/119 假绿实为 118/119——codex 复审 P1；2026-11-15 再犯：strip 用例
 // append 在汇总之后，FAIL 不影响退出码——汇总块必须在真实文件末尾）。
 const failed = RESULTS.filter(([, ok]) => !ok);
-console.log(`\n== settings mock-bridge suite: ${RESULTS.length - failed.length}/${RESULTS.length} passed ==`);
+if (SHARD) {
+    console.log(`\n== settings mock-bridge suite: ${RESULTS.length - failed.length}/${failed.length} passed ==`);
+} else {
+    console.log(`\n== settings mock-bridge suite: ${RESULTS.length - failed.length}/${RESULTS.length} passed ==`);
+}
 if (failed.length) {
     console.log('failures: ' + failed.map(([name]) => name).join(' | '));
     process.exit(1);
