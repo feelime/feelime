@@ -30,6 +30,12 @@ object AsrSettings {
     )
     /** 默认常驻；开启后录音结束空闲五分钟卸载，下次使用重新加载。 */
     const val KEY_IDLE_UNLOAD = "idle_unload"
+    /** true = 录音改用 VOICE_COMMUNICATION 并启用系统回声消除/降噪（issue #139），
+     *  适合播放背景音/视频时进行语音输入；默认关以保持各 ROM 兼容。 */
+    const val KEY_ECHO_CANCELLATION = "echo_cancellation"
+
+    fun echoCancellation(context: Context): Boolean =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_ECHO_CANCELLATION, false)
     /** 识别引擎（[AsrEngineKind.value]）：default 或 xasr（issue #124，
      *  X-ASR 那套的可选替换；模型未装时回落 default）。 */
     const val KEY_ENGINE = "engine"

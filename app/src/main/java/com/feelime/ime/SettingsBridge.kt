@@ -1129,6 +1129,7 @@ class SettingsBridge(
                 .put("compactSingleLetters", AsrSettings.compactSingleLetters(context))
                 .put("itn", asrPrefs().getBoolean(AsrSettings.KEY_ITN, false))
                 .put("idleUnload", asrPrefs().getBoolean(AsrSettings.KEY_IDLE_UNLOAD, false))
+                .put("echoCancellation", AsrSettings.echoCancellation(context))
                 .put("hotwords", asrPrefs().getString(AsrSettings.KEY_HOTWORDS, "") ?: "")
                 .put("hotwordsEnabled", asrPrefs().getBoolean(AsrSettings.KEY_HOTWORDS_ENABLED, true))
                 .put("modeSelection", asrPrefs().getString(AsrSettings.KEY_RECOGNITION_MODE, "auto") ?: "auto")
@@ -4067,6 +4068,12 @@ class SettingsBridge(
     @JavascriptInterface
     fun setAsrIdleUnload(enabled: Boolean, token: String) = guarded(token) {
         asrPrefs().edit().putBoolean(AsrSettings.KEY_IDLE_UNLOAD, enabled).commit()
+        pushState()
+    }
+
+    @JavascriptInterface
+    fun setAsrEchoCancellation(enabled: Boolean, token: String) = guarded(token) {
+        asrPrefs().edit().putBoolean(AsrSettings.KEY_ECHO_CANCELLATION, enabled).commit()
         pushState()
     }
 

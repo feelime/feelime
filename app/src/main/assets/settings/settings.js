@@ -868,6 +868,8 @@ const I18N = {
         "voice.asr.compactSingleLettersHint": "字母紧挨汉字或数字时生效，例如「东风路A幢」和「123456X」。",
         "voice.asr.idleUnload": "空闲时释放语音模型",
         "voice.asr.idleUnloadHint": "默认关闭；开启后空闲 5 分钟释放，下次语音需要重新加载",
+        "voice.asr.echoCancellation": "回声消除与降噪",
+        "voice.asr.echoCancellationHint": "默认关闭；开启后使用通话通道并启用系统回声消除与降噪，适合外放音视频时使用",
         "voice.asr.stripHint": "问号、叹号保留；关闭后保留模型输出",
         "voice.asr.numItn": "数字写成阿拉伯数字",
         "voice.asr.numItnHint": "数量、日期、金额、小数自动转换（三个 → 3个）；默认关闭",
@@ -2062,6 +2064,8 @@ const I18N = {
         "voice.asr.compactSingleLettersHint": "Applies next to Chinese characters or digits, such as 东风路A幢 and 123456X.",
         "voice.asr.idleUnload": "Release speech models when idle",
         "voice.asr.idleUnloadHint": "Off by default. Release after 5 idle minutes; the next recording reloads the models.",
+        "voice.asr.echoCancellation": "Echo cancellation & noise suppression",
+        "voice.asr.echoCancellationHint": "Off by default. Uses voice communication input with system AEC and noise suppression to reduce speaker bleed.",
         "voice.asr.stripHint": "Question and exclamation marks stay; turn off to keep model output unchanged",
         "voice.asr.numItn": "Write numbers as digits",
         "voice.asr.numItnHint": "Quantities, dates, amounts and decimals convert automatically (三个 → 3个); off by default",
@@ -2633,6 +2637,8 @@ Object.assign(I18N.zh, {
     "voice.asr.stripHint": "问号和叹号保留",
     "voice.asr.idleUnload": "空闲时释放模型",
     "voice.asr.idleUnloadHint": "5 分钟后释放，再次使用需重新加载",
+    "voice.asr.echoCancellation": "回声消除与降噪",
+    "voice.asr.echoCancellationHint": "外放音视频时减少串音干扰；部分机型可能影响收音",
     "voice.hotwords.title": "热词",
     "voice.hotwords.enable": "启用热词",
     "voice.hotwords.subtitle": "优先识别人名、产品名等专有词",
@@ -2697,6 +2703,8 @@ Object.assign(I18N.en, {
     "voice.asr.stripHint": "Keep question and exclamation marks",
     "voice.asr.idleUnload": "Release idle models",
     "voice.asr.idleUnloadHint": "After 5 minutes; the next recording reloads them",
+    "voice.asr.echoCancellation": "Echo cancellation",
+    "voice.asr.echoCancellationHint": "Reduces speaker bleed during playback; may vary by device",
     "voice.hotwords.title": "Hotwords",
     "voice.hotwords.enable": "Use hotwords",
     "voice.hotwords.subtitle": "Prefer names, products and specialist terms",
@@ -4621,6 +4629,7 @@ function renderAsr(state) {
     $("hotwordsEnabled").checked = asr.hotwordsEnabled !== false;
     $("hotwordsEditor").hidden = asr.hotwordsEnabled === false;
     $("asrIdleUnload").checked = asr.idleUnload === true;
+    $("asrEchoCancellation").checked = asr.echoCancellation === true;
     // Both engines take hotwords (#124): the editor stays open and editable
     // under either engine.
     const effectiveEngine = engine === "xasr" && !xasrOff && !xasrFailed ? "xasr" : "default";
@@ -8456,6 +8465,7 @@ $("asrEngine").addEventListener("change", event => call("setAsrEngine", event.ta
 $("asrMode").addEventListener("change", event => call("setAsrRecognitionMode", event.target.value));
 $("hotwordsEnabled").addEventListener("change", event => call("setAsrHotwordsEnabled", event.target.checked));
 $("asrIdleUnload").addEventListener("change", event => call("setAsrIdleUnload", event.target.checked));
+$("asrEchoCancellation").addEventListener("change", event => call("setAsrEchoCancellation", event.target.checked));
 $("hotwords").addEventListener("input", () => { asrHotwordsDirty = true; });
 // toggle 拨动即生效（与 #39-2 同案：此前只随「保存识别设置」提交，拨了
 // 不点保存=从未落盘，重进被回读洗回旧值——1.4.3 验收实录）。走窄接口
@@ -11907,7 +11917,7 @@ function refreshSettingsSelects() {
 }
 
 function decorateSettingsHints() {
-    const fullLine = ["uiLanguage", "toastMs", "kbHeight", "stripPeriod", "numItn", "asrCompactSingleLetters", "asrIdleUnload", "hotwordsEnabled", "quickSwitchPolicy"];
+    const fullLine = ["uiLanguage", "toastMs", "kbHeight", "stripPeriod", "numItn", "asrCompactSingleLetters", "asrIdleUnload", "asrEchoCancellation", "hotwordsEnabled", "quickSwitchPolicy"];
     document.querySelectorAll(".row-label small").forEach(copy => {
         const label = copy.parentElement;
         const row = label.closest(".row");
