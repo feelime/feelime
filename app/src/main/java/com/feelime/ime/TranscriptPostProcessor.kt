@@ -55,12 +55,13 @@ class TranscriptPostProcessor(
         val itnEnabled = appContext.getSharedPreferences("feelime_asr", Context.MODE_PRIVATE)
             .getBoolean(AsrSettings.KEY_ITN, false)
         val converted = if (itnEnabled) {
+            val forceAll = AsrSettings.itnForceAll(appContext)
             // 开放面分类器随语音后处理器加载（资源缺失静默降级严格 KEEP）
-            if (!ItnClassifier.loaded) {
+            if (!forceAll && !ItnClassifier.loaded) {
                 ItnClassifier.load(appContext)
                 ChineseNumberItn.classifier = ItnClassifier
             }
-            ChineseNumberItn.apply(normalized)
+            ChineseNumberItn.apply(normalized, forceAll = forceAll)
         } else normalized
         val restored = if (punctuated) converted else EnglishTextNormalizer.normalizeDigitPunctSpacing(
             punctuation?.addPunctuation(converted)?.trim().orEmpty().ifBlank { converted },

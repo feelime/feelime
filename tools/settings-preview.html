@@ -242,6 +242,7 @@ window.PreviewBridge = {
   cancelModelDownload(...args) { log('cancelModelDownload', args); },
   deleteModel(id, ...args) { log('deleteModel', [id, ...args]); },
   setAsrIdleUnload(enabled, ...args) { log('setAsrIdleUnload', [enabled, ...args]); state.asr.idleUnload = !!enabled; pushState(); },
+  setAsrItnForceAll(enabled, ...args) { log('setAsrItnForceAll', [enabled, ...args]); state.asr.itnForceAll = !!enabled; pushState(); },
   saveAsrSettings(...args) { log('saveAsrSettings', args); },
   setInputOption(key, value, ...args) {
     log('setInputOption', [key, value, ...args]);

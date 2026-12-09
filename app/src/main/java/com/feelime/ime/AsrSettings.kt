@@ -15,6 +15,12 @@ object AsrSettings {
     /** true = 最终文本把汉字数字按规则转阿拉伯（数量/日期/小数，issue #78）。
      *  默认关：不动存量用户的输出感知。 */
     const val KEY_ITN = "asr_number_itn"
+    /** true = 强制把所有可解析的中文数字转成阿拉伯数字（跳过智能语境保留，issue #134）。
+     *  仅在 [KEY_ITN] 开启时生效，默认关。 */
+    const val KEY_ITN_FORCE_ALL = "asr_number_itn_force_all"
+
+    fun itnForceAll(context: Context): Boolean =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_ITN_FORCE_ALL, false)
     /** 热词表，一行一个。 */
     const val KEY_HOTWORDS = "hotwords"
     const val KEY_HOTWORDS_ENABLED = "hotwords_enabled"

@@ -871,6 +871,8 @@ const I18N = {
         "voice.asr.stripHint": "问号、叹号保留；关闭后保留模型输出",
         "voice.asr.numItn": "数字写成阿拉伯数字",
         "voice.asr.numItnHint": "数量、日期、金额、小数自动转换（三个 → 3个）；默认关闭",
+        "voice.asr.numItnForceAll": "强制全部转为阿拉伯数字",
+        "voice.asr.numItnForceAllHint": "默认关闭；开启后跳过智能语境保留，所有中文数字均转为阿拉伯数字",
         "voice.asr.engine.label": "语音识别引擎",
         "voice.asr.engine.default": "标准引擎",
         "voice.asr.engine.xasr": "X-ASR 引擎",
@@ -2065,6 +2067,8 @@ const I18N = {
         "voice.asr.stripHint": "Question and exclamation marks stay; turn off to keep model output unchanged",
         "voice.asr.numItn": "Write numbers as digits",
         "voice.asr.numItnHint": "Quantities, dates, amounts and decimals convert automatically (三个 → 3个); off by default",
+        "voice.asr.numItnForceAll": "Force all numbers to digits",
+        "voice.asr.numItnForceAllHint": "Off by default. Skip context filtering and convert every Chinese number to Arabic digits.",
         "voice.asr.engine.label": "Speech recognition engine",
         "voice.asr.engine.default": "Standard engine",
         "voice.asr.engine.xasr": "X-ASR engine",
@@ -2630,6 +2634,8 @@ Object.assign(I18N.zh, {
     "voice.readyHaptic": "语音就绪时震动",
     "voice.asr.numItn": "数字自动转换",
     "voice.asr.numItnHint": "例如：三个 → 3个",
+    "voice.asr.numItnForceAll": "强制全部转为阿拉伯数字",
+    "voice.asr.numItnForceAllHint": "跳过语境判断，所有中文数字均直接转换",
     "voice.asr.stripHint": "问号和叹号保留",
     "voice.asr.idleUnload": "空闲时释放模型",
     "voice.asr.idleUnloadHint": "5 分钟后释放，再次使用需重新加载",
@@ -2694,6 +2700,8 @@ Object.assign(I18N.en, {
     "voice.readyHaptic": "Vibrate when ready",
     "voice.asr.numItn": "Convert numbers",
     "voice.asr.numItnHint": "For example: three items → 3 items",
+    "voice.asr.numItnForceAll": "Force all to digits",
+    "voice.asr.numItnForceAllHint": "Convert every Chinese number without context filtering",
     "voice.asr.stripHint": "Keep question and exclamation marks",
     "voice.asr.idleUnload": "Release idle models",
     "voice.asr.idleUnloadHint": "After 5 minutes; the next recording reloads them",
@@ -4634,6 +4642,8 @@ function renderAsr(state) {
     }
     if (document.activeElement !== $("stripPeriod")) $("stripPeriod").checked = !!asr.stripPeriod;
     if (document.activeElement !== $("numItn")) $("numItn").checked = asr.itn === true;
+    if (document.activeElement !== $("numItnForceAll")) $("numItnForceAll").checked = asr.itnForceAll === true;
+    $("numItnForceAllRow").hidden = asr.itn !== true;
     if (document.activeElement !== $("asrCompactSingleLetters")) {
         $("asrCompactSingleLetters").checked = asr.compactSingleLetters === true;
     }
@@ -8463,8 +8473,12 @@ $("hotwords").addEventListener("input", () => { asrHotwordsDirty = true; });
 // hotwords 字段，会把校验失败后保留的草稿洗成旧值；快照热词也会陈旧回写）。
 $("stripPeriod").addEventListener("change", event =>
     call("setAsrToggles", event.target.checked, $("numItn").checked));
-$("numItn").addEventListener("change", event =>
-    call("setAsrToggles", $("stripPeriod").checked, event.target.checked));
+$("numItn").addEventListener("change", event => {
+    $("numItnForceAllRow").hidden = !event.target.checked;
+    call("setAsrToggles", $("stripPeriod").checked, event.target.checked);
+});
+$("numItnForceAll").addEventListener("change", event =>
+    call("setAsrItnForceAll", event.target.checked));
 $("asrCompactSingleLetters").addEventListener("change", event =>
     call("setAsrCompactSingleLetters", event.target.checked));
 let hotwordSaveTimer;
@@ -11907,7 +11921,7 @@ function refreshSettingsSelects() {
 }
 
 function decorateSettingsHints() {
-    const fullLine = ["uiLanguage", "toastMs", "kbHeight", "stripPeriod", "numItn", "asrCompactSingleLetters", "asrIdleUnload", "hotwordsEnabled", "quickSwitchPolicy"];
+    const fullLine = ["uiLanguage", "toastMs", "kbHeight", "stripPeriod", "numItn", "numItnForceAll", "asrCompactSingleLetters", "asrIdleUnload", "hotwordsEnabled", "quickSwitchPolicy"];
     document.querySelectorAll(".row-label small").forEach(copy => {
         const label = copy.parentElement;
         const row = label.closest(".row");

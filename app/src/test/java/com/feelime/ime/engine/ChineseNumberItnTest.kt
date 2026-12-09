@@ -165,4 +165,28 @@ class ChineseNumberItnTest {
         assertEquals(null, ChineseNumberItn.parseZhNumber("二零二六"))
         assertEquals(null, ChineseNumberItn.parseZhNumber("一五一十"))
     }
+
+    @Test
+    fun addressUnitsAndDigitStringsConvertInSmartMode() {
+        // #134 实录地址：单元与多位门牌号室均应转换
+        assertEquals(
+            "东风路36号B栋3单元1015室",
+            ChineseNumberItn.apply("东风路36号B栋三单元一零一五室"),
+        )
+        assertEquals("12单元", ChineseNumberItn.apply("十二单元"))
+        assertEquals("2栋5座302室", ChineseNumberItn.apply("二栋五座三零二室"))
+        assertEquals("取件码0368短信", ChineseNumberItn.apply("取件码零三六八短信"))
+    }
+
+    @Test
+    fun forceAllModeConvertsAllNumbers() {
+        assertEquals(
+            "东风路36号B栋3单元1015室",
+            ChineseNumberItn.apply("东风路36号B栋三单元一零一五室", forceAll = true),
+        )
+        assertEquals("3心2意", ChineseNumberItn.apply("三心二意", forceAll = true))
+        assertEquals("周1开会", ChineseNumberItn.apply("周一开会", forceAll = true))
+        assertEquals("12生肖", ChineseNumberItn.apply("十二生肖", forceAll = true))
+        assertEquals("1.5米", ChineseNumberItn.apply("一点五米", forceAll = true))
+    }
 }
