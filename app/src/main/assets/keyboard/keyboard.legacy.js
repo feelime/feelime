@@ -858,7 +858,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
     });
   }
   __name(translateStaticUi, "translateStaticUi");
-  const KEYBOARD_VERSION = "3.76.15";
+  const KEYBOARD_VERSION = "3.76.16";
   const PAIR_OPEN_SYMBOLS = /* @__PURE__ */ new Set(["(", "\uFF08", "[", "\u3010", "{", "\u300A", "\u300C", "\u300E"]);
   const EXCLUSIVE_VIEWS = {
     settings: { el: "settingsPanel", openClass: "open", close: "closeSettingsPanel", returnField: "settingsReturnLayer" },
@@ -11781,12 +11781,13 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
           const preview2 = document.createElement("span");
           preview2.className = "panel-text";
           preview2.textContent = tooLong ? Array.from(item.text).slice(0, 400).join("") + t("\u2026\uFF08\u5185\u5BB9\u8FC7\u957F\uFF09") : item.text;
+          const canEdit = typeof Native.updateClipboard === "function";
           const edit = document.createElement("button");
           edit.type = "button";
           edit.className = "panel-edit";
           edit.setAttribute("aria-label", t("\u7F16\u8F91\u526A\u8D34\u677F"));
           edit.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5 4 4M4 20l4-1 12-12a2.8 2.8 0 0 0-4-4L4 15z"/></svg>';
-          edit.hidden = typeof Native.updateClipboard !== "function";
+          edit.hidden = !canEdit;
           edit.addEventListener("click", (event) => {
             event.stopPropagation();
             this.openPanelEditor(item, "clipboard");
@@ -11803,7 +11804,23 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
           this.bindPressFeedback(edit);
           this.bindPressFeedback(remove);
           row.append(preview2, edit, remove);
-          row.addEventListener("click", commit);
+          let longPressed2 = false;
+          if (canEdit) {
+            preview2.addEventListener("touchstart", () => {
+              longPressed2 = false;
+            }, { passive: true });
+            this.bindItemLongPress(preview2, () => {
+              longPressed2 = true;
+              this.openPanelEditor(item, "clipboard");
+            });
+          }
+          row.addEventListener("click", () => {
+            if (longPressed2) {
+              longPressed2 = false;
+              return;
+            }
+            commit();
+          });
           list.append(row);
           return;
         }

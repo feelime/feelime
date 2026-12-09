@@ -411,6 +411,7 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
      *  能被察觉——异步选区查询的回包要坐标+序号都与锚点一致才接受
      *  结果（codex 复审 P1：首尾坐标相等挡不住 ABA）。 */
     private var hostSelectionSeq = 0L
+    private var editorActionGeneration = 0L
     private var hostSelectionEnd = -1
 
     // Bridge handshake state (design section 5.3). A fresh random token is
@@ -3955,10 +3956,7 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
             sendKey(code)
         }
 
-        /** 单手模式侧边条、选区面板与工具栏的全选/剪切/复制/粘贴
-         *  （issue #15, #133）：优先走宿主 TextView 的 context menu action，
-         *  宿主返回 false（如 MT 管理器等自定义编辑器）时降级到系统剪贴板
-         *  与 InputConnection 兜底。 */
+        /** 编辑面板和工具栏共用，MT 管理器的纯文本操作直接走输入连接（#133）。 */
         @JavascriptInterface
         fun editorAction(action: String, token: String) = guarded(token, limited = false) {
             val mapped = when (action) {
@@ -3975,9 +3973,18 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
                 val connection = currentInputConnection ?: return@onMain
                 val generation = inputConnectionGeneration
                 val hwGeneration = hwInputGeneration
+                val actionGeneration = ++editorActionGeneration
+                val selectionSeq = hostSelectionSeq
+                val inputGeneration = coordinator.userInputGeneration
+                fun isCurrent(): Boolean =
+                    generation == inputConnectionGeneration && hwGeneration == hwInputGeneration &&
+                        actionGeneration == editorActionGeneration && connection === currentInputConnection &&
+                        isInputViewShown && !panelInputActive && !isSensitiveEditor() &&
+                        selectionSeq == hostSelectionSeq && inputGeneration == coordinator.userInputGeneration
                 EditorActionFallback.execute(
                     action = mapped,
                     isSensitiveEditor = isSensitiveEditor(),
+                    preferDirectClipboard = EditorActionFallback.prefersDirectClipboard(currentInputEditorInfo?.packageName),
                     onEditorMutated = { coordinator.onUntrackedEditorMutation() },
                     port = object : EditorActionFallback.Port {
                         override fun performContextMenuAction(action: EditorActionFallback.Action): Boolean {
@@ -3996,38 +4003,33 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
                                 as? android.content.ClipboardManager ?: return null
                             val clip = runCatching { cm.primaryClip }.getOrNull() ?: return null
                             if (clip.itemCount <= 0) return null
-                            return runCatching {
-                                clip.getItemAt(0)?.coerceToText(applicationContext)?.toString()
-                            }.getOrNull()
+                            return clip.getItemAt(0).text?.toString()
+                                ?.takeIf { isValidCommitPayload(it, InputExperiencePrefs.PASTE_CODE_POINTS) }
                         }
 
-                        override fun writeClipboardText(text: String) {
+                        override fun writeClipboardText(text: String): Boolean {
                             val cm = applicationContext.getSystemService(Context.CLIPBOARD_SERVICE)
-                                as? android.content.ClipboardManager ?: return
-                            runCatching {
+                                as? android.content.ClipboardManager ?: return false
+                            if (!isCurrent() || !isValidCommitPayload(text, InputExperiencePrefs.PASTE_CODE_POINTS)) return false
+                            return runCatching {
                                 cm.setPrimaryClip(android.content.ClipData.newPlainText("Feelime", text))
-                            }
+                            }.isSuccess
                         }
 
                         override fun commitText(text: String) {
-                            if (inputConnectionGeneration != generation ||
-                                hwInputGeneration != hwGeneration ||
-                                connection !== currentInputConnection
-                            ) return
-                            coordinator.onUntrackedEditorMutation()
-                            runCatching { connection.commitText(text, 1) }
+                            if (!isCurrent()) return
+                            if (text.isEmpty()) {
+                                coordinator.onExternalEditorMutation()
+                                runCatching { connection.commitText("", 1) }
+                            } else {
+                                coordinator.pasteExternal(text, countStats = false)
+                            }
                         }
 
                         override fun readSelectedTextAsync(onResult: (String?) -> Unit) {
                             cursorQueryExecutor.execute {
                                 val selected = readSelectedText(connection)
-                                onMain {
-                                    if (inputConnectionGeneration != generation ||
-                                        hwInputGeneration != hwGeneration ||
-                                        connection !== currentInputConnection
-                                    ) return@onMain
-                                    onResult(selected)
-                                }
+                                onMain { if (isCurrent()) onResult(selected) }
                             }
                         }
                     },

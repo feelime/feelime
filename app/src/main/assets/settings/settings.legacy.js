@@ -825,12 +825,18 @@ const I18N = {
     "ck.category.drag": "\u62D6\u52A8\u6392\u5E8F {name}",
     "ck.category.show": "\u663E\u793A",
     "ck.category.hide": "\u9690\u85CF",
+    "ck.category.removeFromPanel": "\u4ECE\u9762\u677F\u79FB\u9664",
+    "ck.category.restoreToPanel": "\u6062\u590D\u5230\u9762\u677F",
     "ck.category.edit": "\u7F16\u8F91",
     "ck.category.default": "\u6253\u5F00\u65F6\u663E\u793A",
     "ck.category.hidden": "{name}\uFF08\u5DF2\u9690\u85CF\uFF09",
     "ck.category.restoreConfirm": "\u6062\u590D\u300C{name}\u300D\u7684\u539F\u59CB\u952E\u4F4D\uFF1F",
     "ck.category.clearCustomConfirm": "\u6062\u590D\u300C\u5B9A\u5236\u300D\u7684\u539F\u59CB\u952E\u4F4D\u4F1A\u6E05\u7A7A\u8FD9\u4E2A\u5206\u7C7B\u7684\u6309\u952E\u3002",
     "ck.category.restoreSymbols": "\u6062\u590D\u539F\u59CB\u952E\u4F4D",
+    "ck.category.delete": "\u5220\u9664\u5206\u7C7B",
+    "ck.category.deleteTitle": "\u786E\u8BA4\u5220\u9664\u5206\u7C7B",
+    "ck.category.deleteConfirm": "\u786E\u5B9A\u8981\u5220\u9664\u81EA\u5B9A\u4E49\u5206\u7C7B\u300C{name}\u300D\u5417\uFF1F\u5220\u9664\u540E\u5C06\u65E0\u6CD5\u6062\u590D\u3002",
+    "ck.category.deleted": "\u5DF2\u5220\u9664",
     "ck.category.valuesZh": "\u4E2D\u6587\u7B26\u53F7",
     "ck.category.valuesEn": "\u82F1\u6587\u7B26\u53F7",
     "ck.category.nameRequired": "\u8BF7\u586B\u5199\u5206\u7C7B\u540D\u79F0\uFF08\u6700\u591A 18 \u4E2A\u5B57\u7B26\uFF09\u3002",
@@ -1001,9 +1007,13 @@ const I18N = {
     "voice.asr.compactSingleLettersHint": "\u5B57\u6BCD\u7D27\u6328\u6C49\u5B57\u6216\u6570\u5B57\u65F6\u751F\u6548\uFF0C\u4F8B\u5982\u300C\u4E1C\u98CE\u8DEFA\u5E62\u300D\u548C\u300C123456X\u300D\u3002",
     "voice.asr.idleUnload": "\u7A7A\u95F2\u65F6\u91CA\u653E\u8BED\u97F3\u6A21\u578B",
     "voice.asr.idleUnloadHint": "\u9ED8\u8BA4\u5173\u95ED\uFF1B\u5F00\u542F\u540E\u7A7A\u95F2 5 \u5206\u949F\u91CA\u653E\uFF0C\u4E0B\u6B21\u8BED\u97F3\u9700\u8981\u91CD\u65B0\u52A0\u8F7D",
+    "voice.asr.echoCancellation": "\u56DE\u58F0\u6D88\u9664\u4E0E\u964D\u566A",
+    "voice.asr.echoCancellationHint": "\u9ED8\u8BA4\u5173\u95ED\uFF1B\u5F00\u542F\u540E\u4F7F\u7528\u901A\u8BDD\u901A\u9053\u5E76\u542F\u7528\u7CFB\u7EDF\u56DE\u58F0\u6D88\u9664\u4E0E\u964D\u566A\uFF0C\u9002\u5408\u5916\u653E\u97F3\u89C6\u9891\u65F6\u4F7F\u7528",
     "voice.asr.stripHint": "\u95EE\u53F7\u3001\u53F9\u53F7\u4FDD\u7559\uFF1B\u5173\u95ED\u540E\u4FDD\u7559\u6A21\u578B\u8F93\u51FA",
     "voice.asr.numItn": "\u6570\u5B57\u5199\u6210\u963F\u62C9\u4F2F\u6570\u5B57",
     "voice.asr.numItnHint": "\u6570\u91CF\u3001\u65E5\u671F\u3001\u91D1\u989D\u3001\u5C0F\u6570\u81EA\u52A8\u8F6C\u6362\uFF08\u4E09\u4E2A \u2192 3\u4E2A\uFF09\uFF1B\u9ED8\u8BA4\u5173\u95ED",
+    "voice.asr.numItnForceAll": "\u5F3A\u5236\u5168\u90E8\u8F6C\u4E3A\u963F\u62C9\u4F2F\u6570\u5B57",
+    "voice.asr.numItnForceAllHint": "\u9ED8\u8BA4\u5173\u95ED\uFF1B\u5F00\u542F\u540E\u8DF3\u8FC7\u667A\u80FD\u8BED\u5883\u4FDD\u7559\uFF0C\u6240\u6709\u4E2D\u6587\u6570\u5B57\u5747\u8F6C\u4E3A\u963F\u62C9\u4F2F\u6570\u5B57",
     "voice.asr.engine.label": "\u8BED\u97F3\u8BC6\u522B\u5F15\u64CE",
     "voice.asr.engine.default": "\u6807\u51C6\u5F15\u64CE",
     "voice.asr.engine.xasr": "X-ASR \u5F15\u64CE",
@@ -2026,12 +2036,18 @@ const I18N = {
     "ck.category.drag": "Drag to reorder {name}",
     "ck.category.show": "Show",
     "ck.category.hide": "Hide",
+    "ck.category.removeFromPanel": "Remove from panel",
+    "ck.category.restoreToPanel": "Restore to panel",
     "ck.category.edit": "Edit",
     "ck.category.default": "Open to",
     "ck.category.hidden": "{name} (hidden)",
     "ck.category.restoreConfirm": "Restore the original keys for {name}?",
     "ck.category.clearCustomConfirm": "Restoring the original keys for Custom will clear its keys.",
     "ck.category.restoreSymbols": "Restore original keys",
+    "ck.category.delete": "Delete category",
+    "ck.category.deleteTitle": "Delete category",
+    "ck.category.deleteConfirm": 'Delete custom category "{name}"? This cannot be undone.',
+    "ck.category.deleted": "Deleted",
     "ck.category.valuesZh": "Chinese symbols",
     "ck.category.valuesEn": "English symbols",
     "ck.category.nameRequired": "Enter a category name (up to 18 characters).",
@@ -2196,9 +2212,13 @@ const I18N = {
     "voice.asr.compactSingleLettersHint": "Applies next to Chinese characters or digits, such as \u4E1C\u98CE\u8DEFA\u5E62 and 123456X.",
     "voice.asr.idleUnload": "Release speech models when idle",
     "voice.asr.idleUnloadHint": "Off by default. Release after 5 idle minutes; the next recording reloads the models.",
+    "voice.asr.echoCancellation": "Echo cancellation & noise suppression",
+    "voice.asr.echoCancellationHint": "Off by default. Uses voice communication input with system AEC and noise suppression to reduce speaker bleed.",
     "voice.asr.stripHint": "Question and exclamation marks stay; turn off to keep model output unchanged",
     "voice.asr.numItn": "Write numbers as digits",
     "voice.asr.numItnHint": "Quantities, dates, amounts and decimals convert automatically (\u4E09\u4E2A \u2192 3\u4E2A); off by default",
+    "voice.asr.numItnForceAll": "Force all numbers to digits",
+    "voice.asr.numItnForceAllHint": "Off by default. Skip context filtering and convert every Chinese number to Arabic digits.",
     "voice.asr.engine.label": "Speech recognition engine",
     "voice.asr.engine.default": "Standard engine",
     "voice.asr.engine.xasr": "X-ASR engine",
@@ -2775,9 +2795,13 @@ Object.assign(I18N.zh, {
   "voice.readyHaptic": "\u8BED\u97F3\u5C31\u7EEA\u65F6\u9707\u52A8",
   "voice.asr.numItn": "\u6570\u5B57\u81EA\u52A8\u8F6C\u6362",
   "voice.asr.numItnHint": "\u4F8B\u5982\uFF1A\u4E09\u4E2A \u2192 3\u4E2A",
+  "voice.asr.numItnForceAll": "\u5F3A\u5236\u5168\u90E8\u8F6C\u4E3A\u963F\u62C9\u4F2F\u6570\u5B57",
+  "voice.asr.numItnForceAllHint": "\u8DF3\u8FC7\u8BED\u5883\u5224\u65AD\uFF0C\u6240\u6709\u4E2D\u6587\u6570\u5B57\u5747\u76F4\u63A5\u8F6C\u6362",
   "voice.asr.stripHint": "\u95EE\u53F7\u548C\u53F9\u53F7\u4FDD\u7559",
   "voice.asr.idleUnload": "\u7A7A\u95F2\u65F6\u91CA\u653E\u6A21\u578B",
   "voice.asr.idleUnloadHint": "5 \u5206\u949F\u540E\u91CA\u653E\uFF0C\u518D\u6B21\u4F7F\u7528\u9700\u91CD\u65B0\u52A0\u8F7D",
+  "voice.asr.echoCancellation": "\u56DE\u58F0\u6D88\u9664\u4E0E\u964D\u566A",
+  "voice.asr.echoCancellationHint": "\u5916\u653E\u97F3\u89C6\u9891\u65F6\u51CF\u5C11\u4E32\u97F3\u5E72\u6270\uFF1B\u90E8\u5206\u673A\u578B\u53EF\u80FD\u5F71\u54CD\u6536\u97F3",
   "voice.hotwords.title": "\u70ED\u8BCD",
   "voice.hotwords.enable": "\u542F\u7528\u70ED\u8BCD",
   "voice.hotwords.subtitle": "\u4F18\u5148\u8BC6\u522B\u4EBA\u540D\u3001\u4EA7\u54C1\u540D\u7B49\u4E13\u6709\u8BCD",
@@ -2839,9 +2863,13 @@ Object.assign(I18N.en, {
   "voice.readyHaptic": "Vibrate when ready",
   "voice.asr.numItn": "Convert numbers",
   "voice.asr.numItnHint": "For example: three items \u2192 3 items",
+  "voice.asr.numItnForceAll": "Force all to digits",
+  "voice.asr.numItnForceAllHint": "Convert every Chinese number without context filtering",
   "voice.asr.stripHint": "Keep question and exclamation marks",
   "voice.asr.idleUnload": "Release idle models",
   "voice.asr.idleUnloadHint": "After 5 minutes; the next recording reloads them",
+  "voice.asr.echoCancellation": "Echo cancellation",
+  "voice.asr.echoCancellationHint": "Reduces speaker bleed during playback; may vary by device",
   "voice.hotwords.title": "Hotwords",
   "voice.hotwords.enable": "Use hotwords",
   "voice.hotwords.subtitle": "Prefer names, products and specialist terms",
@@ -4545,6 +4573,7 @@ function renderAsr(state) {
   $("hotwordsEnabled").checked = asr.hotwordsEnabled !== false;
   $("hotwordsEditor").hidden = asr.hotwordsEnabled === false;
   $("asrIdleUnload").checked = asr.idleUnload === true;
+  $("asrEchoCancellation").checked = asr.echoCancellation === true;
   const effectiveEngine = engine === "xasr" && !xasrOff && !xasrFailed ? "xasr" : "default";
   $("hotwordsSummaryLabel").textContent = t(mode === "final_only" && effectiveEngine === "default" ? "voice.asr.hotwordsFinalOnly" : "voice.hotwords.help");
   const field = $("hotwords");
@@ -4555,6 +4584,8 @@ function renderAsr(state) {
   }
   if (document.activeElement !== $("stripPeriod")) $("stripPeriod").checked = !!asr.stripPeriod;
   if (document.activeElement !== $("numItn")) $("numItn").checked = asr.itn === true;
+  if (document.activeElement !== $("numItnForceAll")) $("numItnForceAll").checked = asr.itnForceAll === true;
+  $("numItnForceAllRow").hidden = asr.itn !== true;
   if (document.activeElement !== $("asrCompactSingleLetters")) {
     $("asrCompactSingleLetters").checked = asr.compactSingleLetters === true;
   }
@@ -8353,11 +8384,16 @@ $("asrEngine").addEventListener("change", (event) => call("setAsrEngine", event.
 $("asrMode").addEventListener("change", (event) => call("setAsrRecognitionMode", event.target.value));
 $("hotwordsEnabled").addEventListener("change", (event) => call("setAsrHotwordsEnabled", event.target.checked));
 $("asrIdleUnload").addEventListener("change", (event) => call("setAsrIdleUnload", event.target.checked));
+$("asrEchoCancellation").addEventListener("change", (event) => call("setAsrEchoCancellation", event.target.checked));
 $("hotwords").addEventListener("input", () => {
   asrHotwordsDirty = true;
 });
 $("stripPeriod").addEventListener("change", (event) => call("setAsrToggles", event.target.checked, $("numItn").checked));
-$("numItn").addEventListener("change", (event) => call("setAsrToggles", $("stripPeriod").checked, event.target.checked));
+$("numItn").addEventListener("change", (event) => {
+  $("numItnForceAllRow").hidden = !event.target.checked;
+  call("setAsrToggles", $("stripPeriod").checked, event.target.checked);
+});
+$("numItnForceAll").addEventListener("change", (event) => call("setAsrItnForceAll", event.target.checked));
 $("asrCompactSingleLetters").addEventListener("change", (event) => call("setAsrCompactSingleLetters", event.target.checked));
 let hotwordSaveTimer;
 function syncHotwordRows(save) {
@@ -10773,11 +10809,12 @@ function renderSymbolCategorySettings() {
     } else if (tab.id === "common" || tab.id === "custom") {
       button("edit", () => showPage(tab.id === "common" ? "ckcommon" : "cksymbol"));
     }
+    const visibilityLabel = tab.name ? tab.hidden ? "show" : "hide" : tab.hidden ? "restoreToPanel" : "removeFromPanel";
     const visibility = button("visibility", () => {
       const next = tabs.slice();
       next[index] = { ...tab, hidden: !tab.hidden };
       saveSymbolTabs(next);
-    }, tab.hidden ? "show" : "hide");
+    }, visibilityLabel);
     visibility.title = visibility.getAttribute("aria-label");
     visibility.dataset.visible = String(!tab.hidden);
     const eye = tab.hidden ? '<path d="M2 2l20 20M10.6 10.7a2 2 0 0 0 2.7 2.7M6.6 6.6C3.7 8.2 2 12 2 12s3.6 6 10 6a10 10 0 0 0 4.3-.9M10 6.2a10 10 0 0 1 2-.2c6.4 0 10 6 10 6a13 13 0 0 1-2.4 2.9"/>' : '<path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6-10-6-10-6Z"/><circle cx="12" cy="12" r="2.5"/>';
@@ -10827,6 +10864,9 @@ function editSymbolTab(tab) {
   enValues.value = quotes ? formatSymbolValues(((_c = tab.variants) == null ? void 0 : _c.en) || defaults.en.flat(), (_d = tab.variantRowLengths) == null ? void 0 : _d.en) : "";
   $("ckCategoryRestoreKeys").hidden = !(builtIn || (tab == null ? void 0 : tab.original));
   $("ckCategoryRestoreKeys").disabled = !((tab == null ? void 0 : tab.values) && builtIn || (tab == null ? void 0 : tab.variants) || (tab == null ? void 0 : tab.original));
+  const deletable = !!(tab && tab.name && !builtIn && !BUILT_IN_SYMBOL_TABS.includes(tab.id));
+  $("ckCategoryDelete").hidden = !deletable;
+  $("ckCategoryDelete").disabled = !deletable;
   form.scrollIntoView({ block: "nearest" });
   if (!builtIn) name.focus();
 }
@@ -10882,6 +10922,25 @@ $("ckCategoryRestoreKeys").addEventListener("click", (event) => {
       return { ...rest, ...original };
     });
     if (saveSymbolTabs(tabs)) editSymbolTab(tabs.find((item) => item.id === id));
+  });
+});
+$("ckCategoryDelete").addEventListener("click", (event) => {
+  const form = $("ckCategoryEditor");
+  const id = form.dataset.id;
+  const tab = configuredSymbolTabs().find((item) => item.id === id);
+  if (!tab || !tab.name || SYMBOL_EDITOR_DEFAULTS[id] || BUILT_IN_SYMBOL_TABS.includes(id)) return;
+  const name = tab.name;
+  confirmSettingsAction(t("ck.category.deleteConfirm", { name }), event.currentTarget, () => {
+    const tabs = configuredSymbolTabs().filter((item) => item.id !== id);
+    if (saveSymbolTabs(tabs)) {
+      form.hidden = true;
+      form.dataset.id = "";
+      setNote("ckCategoryNote", t("ck.category.deleted"));
+    }
+  }, {
+    title: t("ck.category.deleteTitle"),
+    confirmLabel: t("ck.category.delete"),
+    destructive: true
   });
 });
 $("ckCategoryEditor").addEventListener("submit", (event) => {
@@ -11675,7 +11734,7 @@ function refreshSettingsSelects() {
 }
 __name(refreshSettingsSelects, "refreshSettingsSelects");
 function decorateSettingsHints() {
-  const fullLine = ["uiLanguage", "toastMs", "kbHeight", "stripPeriod", "numItn", "asrCompactSingleLetters", "asrIdleUnload", "hotwordsEnabled", "quickSwitchPolicy"];
+  const fullLine = ["uiLanguage", "toastMs", "kbHeight", "stripPeriod", "numItn", "numItnForceAll", "asrCompactSingleLetters", "asrIdleUnload", "asrEchoCancellation", "hotwordsEnabled", "quickSwitchPolicy"];
   document.querySelectorAll(".row-label small").forEach((copy) => {
     const label = copy.parentElement;
     const row = label.closest(".row");
@@ -11719,10 +11778,13 @@ function decorateSettingsHints() {
   });
 }
 __name(decorateSettingsHints, "decorateSettingsHints");
-function confirmSettingsAction(message, trigger, action) {
-  prepareSettingsOverlay("confirm", trigger, uiLocale === "en" ? "Confirm reset" : "\u786E\u8BA4\u6062\u590D\u9ED8\u8BA4");
+function confirmSettingsAction(message, trigger, action, options = {}) {
+  prepareSettingsOverlay("confirm", trigger, options.title || (uiLocale === "en" ? "Confirm reset" : "\u786E\u8BA4\u6062\u590D\u9ED8\u8BA4"));
   $("settingsDialogText").textContent = message;
-  $("settingsConfirmGo").textContent = uiLocale === "en" ? "Reset" : "\u6062\u590D\u9ED8\u8BA4";
+  const confirm = $("settingsConfirmGo");
+  confirm.textContent = options.confirmLabel || (uiLocale === "en" ? "Reset" : "\u6062\u590D\u9ED8\u8BA4");
+  confirm.classList.toggle("danger", !!options.destructive);
+  confirm.classList.toggle("primary", !options.destructive);
   $("settingsConfirmCancel").textContent = uiLocale === "en" ? "Cancel" : "\u53D6\u6D88";
   settingsOverlay.action = action;
   $("settingsConfirmCancel").focus();

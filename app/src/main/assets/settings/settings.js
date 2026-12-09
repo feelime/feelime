@@ -692,6 +692,8 @@ const I18N = {
         "ck.category.drag": "拖动排序 {name}",
         "ck.category.show": "显示",
         "ck.category.hide": "隐藏",
+        "ck.category.removeFromPanel": "从面板移除",
+        "ck.category.restoreToPanel": "恢复到面板",
         "ck.category.edit": "编辑",
         "ck.category.default": "打开时显示",
         "ck.category.hidden": "{name}（已隐藏）",
@@ -1900,6 +1902,8 @@ const I18N = {
         "ck.category.drag": "Drag to reorder {name}",
         "ck.category.show": "Show",
         "ck.category.hide": "Hide",
+        "ck.category.removeFromPanel": "Remove from panel",
+        "ck.category.restoreToPanel": "Restore to panel",
         "ck.category.edit": "Edit",
         "ck.category.default": "Open to",
         "ck.category.hidden": "{name} (hidden)",
@@ -11084,11 +11088,14 @@ function renderSymbolCategorySettings() {
         } else if (tab.id === "common" || tab.id === "custom") {
             button("edit", () => showPage(tab.id === "common" ? "ckcommon" : "cksymbol"));
         }
+        const visibilityLabel = tab.name
+            ? (tab.hidden ? "show" : "hide")
+            : (tab.hidden ? "restoreToPanel" : "removeFromPanel");
         const visibility = button("visibility", () => {
             const next = tabs.slice();
             next[index] = { ...tab, hidden: !tab.hidden };
             saveSymbolTabs(next);
-        }, tab.hidden ? "show" : "hide");
+        }, visibilityLabel);
         visibility.title = visibility.getAttribute("aria-label");
         visibility.dataset.visible = String(!tab.hidden);
         const eye = tab.hidden
@@ -11218,6 +11225,7 @@ $("ckCategoryDelete").addEventListener("click", event => {
     }, {
         title: t("ck.category.deleteTitle"),
         confirmLabel: t("ck.category.delete"),
+        destructive: true,
     });
 });
 $("ckCategoryEditor").addEventListener("submit", event => {
@@ -12006,7 +12014,10 @@ function decorateSettingsHints() {
 function confirmSettingsAction(message, trigger, action, options = {}) {
     prepareSettingsOverlay("confirm", trigger, options.title || (uiLocale === "en" ? "Confirm reset" : "确认恢复默认"));
     $("settingsDialogText").textContent = message;
-    $("settingsConfirmGo").textContent = options.confirmLabel || (uiLocale === "en" ? "Reset" : "恢复默认");
+    const confirm = $("settingsConfirmGo");
+    confirm.textContent = options.confirmLabel || (uiLocale === "en" ? "Reset" : "恢复默认");
+    confirm.classList.toggle("danger", !!options.destructive);
+    confirm.classList.toggle("primary", !options.destructive);
     $("settingsConfirmCancel").textContent = uiLocale === "en" ? "Cancel" : "取消";
     settingsOverlay.action = action;
     $("settingsConfirmCancel").focus();

@@ -176,6 +176,8 @@ class ChineseNumberItnTest {
         assertEquals("12单元", ChineseNumberItn.apply("十二单元"))
         assertEquals("2栋5座302室", ChineseNumberItn.apply("二栋五座三零二室"))
         assertEquals("取件码0368短信", ChineseNumberItn.apply("取件码零三六八短信"))
+        assertEquals("放学后三三两两地走", ChineseNumberItn.apply("放学后三三两两地走"))
+        assertEquals("山脚下有一座桥", ChineseNumberItn.apply("山脚下有一座桥"))
     }
 
     @Test

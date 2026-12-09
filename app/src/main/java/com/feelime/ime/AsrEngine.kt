@@ -7,7 +7,9 @@ import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
 import android.media.audiofx.AcousticEchoCanceler
+import android.media.audiofx.AudioEffect
 import android.media.audiofx.NoiseSuppressor
+import android.os.Build
 import android.os.SystemClock
 import android.util.Log
 import androidx.core.content.ContextCompat
@@ -461,8 +463,7 @@ class AsrEngine(
         // plain phrase list for final-pass preservation both come from the
         // same parse, so settings edits mid-recording cannot desync them.
 
-        val activeRecorder = newRecorder()
-        recorder = activeRecorder
+        val activeRecorder = startRecorder()
         // Raw phrases are encoded once by the configured native tokenizer.
         val stream = checkNotNull(recognizer).createStream(hotwords.streamText)
         val queue = AsrAudioQueue(MAX_PENDING_CHUNKS)
@@ -486,8 +487,6 @@ class AsrEngine(
             previousFinal = text
         }
         try {
-            activeRecorder.startRecording()
-            check(activeRecorder.recordingState == AudioRecord.RECORDSTATE_RECORDING) { "麦克风启动失败" }
             running.set(true)
             if (stopRequested.get() || cancelRequested.get()) {
                 running.set(false)
@@ -627,60 +626,67 @@ class AsrEngine(
      *  processing path to VOICE_RECOGNITION when the recorder belongs to an
      *  IME: the level still moves, but the recognizer receives unusable PCM.
      *  MIC gives the same raw 16 kHz samples as the working model self-test
-     *  and standalone benchmark. When the user opts into echo cancellation
-     *  (#139), use VOICE_COMMUNICATION and attach system AEC/NS effects,
-     *  falling back to MIC if VOICE_COMMUNICATION fails to initialize. */
-    private fun newRecorder(): AudioRecord {
+     *  and standalone benchmark. The optional communication route is only
+     *  usable after its echo canceler attaches and recording actually starts. */
+    private fun startRecorder(): AudioRecord {
         val minBytes = AudioRecord.getMinBufferSize(
             SAMPLE_RATE,
             AudioFormat.CHANNEL_IN_MONO,
             AudioFormat.ENCODING_PCM_16BIT,
         )
         check(minBytes > 0) { "设备不支持 16 kHz 单声道录音" }
-        val enableAec = AsrSettings.echoCancellation(context)
         val format = AudioFormat.Builder()
             .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
             .setSampleRate(SAMPLE_RATE)
             .setChannelMask(AudioFormat.CHANNEL_IN_MONO)
             .build()
-        val bufferBytes = maxOf(minBytes * 2, CHUNK_SAMPLES * 4)
-        fun buildForSource(source: Int): AudioRecord = AudioRecord.Builder()
-            .setAudioSource(source)
-            .setAudioFormat(format)
-            .setBufferSizeInBytes(bufferBytes)
-            .build()
-        val preferredSource = resolveAsrAudioSource(enableAec)
-        val active = if (enableAec) {
-            val candidate = runCatching { buildForSource(preferredSource) }.getOrNull()
-            if (candidate != null && candidate.state == AudioRecord.STATE_INITIALIZED) {
-                candidate
-            } else {
-                runCatching { candidate?.release() }
-                Log.w(TAG, "VOICE_COMMUNICATION init failed; falling back to MIC")
-                buildForSource(MediaRecorder.AudioSource.MIC)
+        fun startForSource(source: Int, withEchoCancellation: Boolean): AudioRecord {
+            val active = AudioRecord.Builder()
+                .setAudioSource(source)
+                .setAudioFormat(format)
+                .setBufferSizeInBytes(maxOf(minBytes * 2, CHUNK_SAMPLES * 4))
+                .build()
+            recorder = active
+            try {
+                check(active.state == AudioRecord.STATE_INITIALIZED) { "录音初始化失败" }
+                if (withEchoCancellation) attachAudioEffects(active.audioSessionId)
+                active.startRecording()
+                check(active.recordingState == AudioRecord.RECORDSTATE_RECORDING) { "麦克风启动失败" }
+                if (withEchoCancellation && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    check(active.activeRecordingConfiguration?.isClientSilenced != true) {
+                        "Communication recording silenced by Android"
+                    }
+                }
+                Log.i(TAG, "Recording started (source=$source, AEC=$withEchoCancellation)")
+                return active
+            } catch (error: Exception) {
+                releaseRecorder()
+                throw error
             }
-        } else {
-            buildForSource(preferredSource)
         }
-        check(active.state == AudioRecord.STATE_INITIALIZED) { "录音初始化失败" }
-        if (enableAec) attachAudioEffects(active.audioSessionId)
-        return active
+
+        if (AsrSettings.echoCancellation(context)) {
+            try {
+                return startForSource(resolveAsrAudioSource(true), withEchoCancellation = true)
+            } catch (error: Exception) {
+                Log.w(TAG, "Communication capture unavailable; using MIC", error)
+            }
+        }
+        return startForSource(resolveAsrAudioSource(false), withEchoCancellation = false)
     }
 
     private fun attachAudioEffects(audioSessionId: Int) {
-        releaseAudioEffects()
-        if (AcousticEchoCanceler.isAvailable()) {
-            runCatching {
-                AcousticEchoCanceler.create(audioSessionId)?.also { it.enabled = true }
-            }.onSuccess { echoCanceler = it }
-                .onFailure { Log.w(TAG, "AcousticEchoCanceler unavailable", it) }
+        val effect = checkNotNull(AcousticEchoCanceler.create(audioSessionId)) { "System AEC unavailable" }
+        echoCanceler = effect
+        check(effect.enabled || effect.setEnabled(true) == AudioEffect.SUCCESS && effect.enabled) {
+            "System AEC could not be enabled"
         }
-        if (NoiseSuppressor.isAvailable()) {
-            runCatching {
-                NoiseSuppressor.create(audioSessionId)?.also { it.enabled = true }
-            }.onSuccess { noiseSuppressor = it }
-                .onFailure { Log.w(TAG, "NoiseSuppressor unavailable", it) }
-        }
+        runCatching {
+            if (NoiseSuppressor.isAvailable()) {
+                noiseSuppressor = NoiseSuppressor.create(audioSessionId)
+                noiseSuppressor?.setEnabled(true)
+            }
+        }.onFailure { Log.w(TAG, "NoiseSuppressor unavailable", it) }
     }
 
     private fun releaseAudioEffects() {
@@ -736,8 +742,7 @@ class AsrEngine(
         val source = checkNotNull(loadedModels?.sourceFor(loadedEngine.finalRole)) { "整句识别模型未安装" }
         val hotwords = if (loadedEngine == AsrEngineKind.XASR)
             AsrHotwords.encodeXasr(context, source, final = true).streamText else ""
-        val activeRecorder = newRecorder()
-        recorder = activeRecorder
+        val activeRecorder = startRecorder()
         val queue = AsrAudioQueue(MAX_PENDING_CHUNKS)
         audioQueue = queue
         var captureThread: Thread? = null
@@ -754,8 +759,6 @@ class AsrEngine(
             }
         }
         try {
-            activeRecorder.startRecording()
-            check(activeRecorder.recordingState == AudioRecord.RECORDSTATE_RECORDING) { "麦克风启动失败" }
             running.set(true)
             if (stopRequested.get() || cancelRequested.get()) { running.set(false); return }
             captureThread = startCapture(activeRecorder, queue)

@@ -9,6 +9,7 @@ class EditorActionFallbackTest {
         var contextMenuHandled: Boolean = false,
         var clipboard: String? = null,
         var selected: String? = null,
+        var clipboardWritable: Boolean = true,
     ) : EditorActionFallback.Port {
         val contextMenuCalls = mutableListOf<EditorActionFallback.Action>()
         val committed = mutableListOf<String>()
@@ -22,9 +23,11 @@ class EditorActionFallbackTest {
 
         override fun readClipboardText(): String? = clipboard
 
-        override fun writeClipboardText(text: String) {
+        override fun writeClipboardText(text: String): Boolean {
+            if (!clipboardWritable) return false
             clipboard = text
             writtenClipboard.add(text)
+            return true
         }
 
         override fun commitText(text: String) {
@@ -59,28 +62,30 @@ class EditorActionFallbackTest {
     }
 
     @Test
-    fun `paste falls back to committing clipboard plain text when host ignores action`() {
-        val port = FakePort(contextMenuHandled = false, clipboard = "hello world")
+    fun `MT paste commits clipboard text without asking the remote editor to paste`() {
+        val port = FakePort(contextMenuHandled = true, clipboard = "hello world")
         var mutated = 0
 
         EditorActionFallback.execute(
             action = EditorActionFallback.Action.PASTE,
             port = port,
-            isSensitiveEditor = true,
+            preferDirectClipboard = true,
             onEditorMutated = { mutated += 1 },
         )
 
         assertEquals(1, mutated)
         assertEquals(listOf("hello world"), port.committed)
+        assertEquals(emptyList<EditorActionFallback.Action>(), port.contextMenuCalls)
     }
 
     @Test
     fun `paste fallback does nothing when clipboard is empty`() {
         val port = FakePort(contextMenuHandled = false, clipboard = "")
 
-        EditorActionFallback.execute(EditorActionFallback.Action.PASTE, port)
+        EditorActionFallback.execute(EditorActionFallback.Action.PASTE, port, preferDirectClipboard = true)
 
         assertEquals(emptyList<String>(), port.committed)
+        assertEquals(listOf(EditorActionFallback.Action.PASTE), port.contextMenuCalls)
     }
 
     @Test
@@ -91,6 +96,7 @@ class EditorActionFallbackTest {
         EditorActionFallback.execute(
             action = EditorActionFallback.Action.COPY,
             port = port,
+            preferDirectClipboard = true,
             onEditorMutated = { mutated += 1 },
         )
 
@@ -108,6 +114,7 @@ class EditorActionFallbackTest {
         EditorActionFallback.execute(
             action = EditorActionFallback.Action.CUT,
             port = port,
+            preferDirectClipboard = true,
             onEditorMutated = { mutated += 1 },
         )
 
@@ -125,11 +132,13 @@ class EditorActionFallbackTest {
             action = EditorActionFallback.Action.COPY,
             port = port,
             isSensitiveEditor = true,
+            preferDirectClipboard = true,
         )
         EditorActionFallback.execute(
             action = EditorActionFallback.Action.CUT,
             port = port,
             isSensitiveEditor = true,
+            preferDirectClipboard = true,
         )
 
         assertEquals(0, port.readSelectedCalls)
@@ -141,10 +150,19 @@ class EditorActionFallbackTest {
     fun `cut fallback does not delete anything when no selection is readable`() {
         val port = FakePort(contextMenuHandled = false, selected = "")
 
-        EditorActionFallback.execute(EditorActionFallback.Action.CUT, port)
+        EditorActionFallback.execute(EditorActionFallback.Action.CUT, port, preferDirectClipboard = true)
 
         assertEquals(1, port.readSelectedCalls)
         assertEquals(emptyList<String>(), port.writtenClipboard)
+        assertEquals(emptyList<String>(), port.committed)
+    }
+
+    @Test
+    fun `failed clipboard write leaves selected text intact`() {
+        val port = FakePort(selected = "keep me", clipboardWritable = false)
+
+        EditorActionFallback.execute(EditorActionFallback.Action.CUT, port, preferDirectClipboard = true)
+
         assertEquals(emptyList<String>(), port.committed)
     }
 }

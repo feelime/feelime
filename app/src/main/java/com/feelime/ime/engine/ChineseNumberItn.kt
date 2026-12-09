@@ -30,6 +30,7 @@ object ChineseNumberItn {
         '幺' to 1L,
     )
     private const val UNITS = "十百千万亿"
+    private val SERIAL_PREFIXES = listOf("取件码", "验证码", "手机号")
 
     private fun isNumChar(c: Char) = c in DIGIT_MAP || c in UNITS
 
@@ -55,7 +56,6 @@ object ChineseNumberItn {
         '页', '岁', '斤', '米', '克', '吨', '升', '公', '杯', '碗',
         '篇', '章', '节', '课', '题', '字', '句', '词', '人', '家', '种',
         '样', '批', '组', '队', '轮', '遍', '趟', '场', '局', '步', '折', '成',
-        '室', '栋', '幢', '座', '房',
     )
 
     /** 逐位读法段（二零二六/零零七）→ 数字串（保留前导零）；含进制词 null。 */
@@ -225,14 +225,20 @@ object ChineseNumberItn {
         if (prev == '第') return Verdict.OPEN
         // 十分满意 vs 得了十分 / 百尺竿头 vs 二尺八 —— 开放面
         if (next == '分' || next == '尺') return Verdict.OPEN
-        // 日期与明确地址楼栋/房号单位：任意形态 CONVERT（纯字形走逐位渲染保前导零，#134）
-        if (next != null && next in "年月日号室栋幢座") return Verdict.CONVERT
+        if (next != null && next in "年月日号") return Verdict.CONVERT
         if (next == '单' && next2 == '元') return Verdict.CONVERT
+        if (next != null && next in "栋幢" && next != next2) return Verdict.CONVERT
+        if (next == '座' && (prev == '栋' || prev == '幢')) return Verdict.CONVERT
+        if (next == '室' && (segment.length >= 2 || prev == '元' || prev == '栋' || prev == '幢' || prev == '座')) {
+            return Verdict.CONVERT
+        }
         val hasUnit = segment.any { it in UNITS }
         val pure = segment.all { DIGIT_MAP.containsKey(it) }
-        // 3 位及以上纯逐位数字串（如一零一五室、零三六八取件码、幺三八...）无成语形态，直接转
-        if (pure && segment.length >= 3) return Verdict.CONVERT
+        if (pure && segment.length >= 3 && SERIAL_PREFIXES.any { text.regionMatches(start - it.length, it, 0, it.length) }) {
+            return Verdict.CONVERT
+        }
         if (next == null) {
+            if (pure && segment.length >= 3) return Verdict.CONVERT
             // 长组合数值链（一亿五千万三千五百六十）没有习语形态，
             // 句尾也直接转；短组合数值（一共十二 C vs 别二百五 K）
             // 双栖，留分类器——开放面
@@ -244,6 +250,7 @@ object ChineseNumberItn {
         if (next == '里' || next == '行' || prev == '里' || prev == '行') return Verdict.OPEN
         if (next !in SUFFIX_UNITS) return Verdict.KEEP
         if (hasUnit) return Verdict.CONVERT              // 十五个/一千二百三十四块
+        if (pure && segment.length >= 3) return Verdict.CONVERT
         // 点的钟点消歧由主循环点前瞻先行；此处的点=「X点」句中形态
         if (next == '点') {
             // 时辰前缀（下午三点开会）：原型验证的钟点整点 CONVERT
