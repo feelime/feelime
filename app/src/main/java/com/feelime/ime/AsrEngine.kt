@@ -6,6 +6,8 @@ import android.content.pm.PackageManager
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
+import android.media.audiofx.AcousticEchoCanceler
+import android.media.audiofx.NoiseSuppressor
 import android.os.SystemClock
 import android.util.Log
 import androidx.core.content.ContextCompat
@@ -25,6 +27,12 @@ import kotlin.math.sqrt
  * file-path constructor (newFromFile JNI branch, design §12.3 thin builds). */
 internal fun modelAssetManager(context: Context, source: ModelSource) =
     if (source is ModelSource.Assets) context.assets else null
+
+/** AudioRecord source selection: raw MIC by default for ROM compatibility,
+ *  VOICE_COMMUNICATION when the user opts into echo cancellation (#139). */
+internal fun resolveAsrAudioSource(echoCancellation: Boolean): Int =
+    if (echoCancellation) MediaRecorder.AudioSource.VOICE_COMMUNICATION
+    else MediaRecorder.AudioSource.MIC
 
 /** Streaming recognizer config shared by AsrEngine and the debug model
  * smoke test (paths resolve per ModelSource). */
@@ -156,6 +164,8 @@ class AsrEngine(
     private val cancelRequested = AtomicBoolean(false)
     private val released = AtomicBoolean(false)
     @Volatile private var recorder: AudioRecord? = null
+    @Volatile private var echoCanceler: AcousticEchoCanceler? = null
+    @Volatile private var noiseSuppressor: NoiseSuppressor? = null
     @Volatile private var audioQueue: AsrAudioQueue? = null
     private var recognizer: OnlineRecognizer? = null
     private var finalPassRecognizer: FinalPassRecognizer? = null
@@ -617,7 +627,9 @@ class AsrEngine(
      *  processing path to VOICE_RECOGNITION when the recorder belongs to an
      *  IME: the level still moves, but the recognizer receives unusable PCM.
      *  MIC gives the same raw 16 kHz samples as the working model self-test
-     *  and standalone benchmark. */
+     *  and standalone benchmark. When the user opts into echo cancellation
+     *  (#139), use VOICE_COMMUNICATION and attach system AEC/NS effects,
+     *  falling back to MIC if VOICE_COMMUNICATION fails to initialize. */
     private fun newRecorder(): AudioRecord {
         val minBytes = AudioRecord.getMinBufferSize(
             SAMPLE_RATE,
@@ -625,18 +637,57 @@ class AsrEngine(
             AudioFormat.ENCODING_PCM_16BIT,
         )
         check(minBytes > 0) { "设备不支持 16 kHz 单声道录音" }
-        return AudioRecord.Builder()
-            .setAudioSource(MediaRecorder.AudioSource.MIC)
-            .setAudioFormat(
-                AudioFormat.Builder()
-                    .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-                    .setSampleRate(SAMPLE_RATE)
-                    .setChannelMask(AudioFormat.CHANNEL_IN_MONO)
-                    .build(),
-            )
-            .setBufferSizeInBytes(maxOf(minBytes * 2, CHUNK_SAMPLES * 4))
+        val enableAec = AsrSettings.echoCancellation(context)
+        val format = AudioFormat.Builder()
+            .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+            .setSampleRate(SAMPLE_RATE)
+            .setChannelMask(AudioFormat.CHANNEL_IN_MONO)
             .build()
-            .also { check(it.state == AudioRecord.STATE_INITIALIZED) { "录音初始化失败" } }
+        val bufferBytes = maxOf(minBytes * 2, CHUNK_SAMPLES * 4)
+        fun buildForSource(source: Int): AudioRecord = AudioRecord.Builder()
+            .setAudioSource(source)
+            .setAudioFormat(format)
+            .setBufferSizeInBytes(bufferBytes)
+            .build()
+        val preferredSource = resolveAsrAudioSource(enableAec)
+        val active = if (enableAec) {
+            val candidate = runCatching { buildForSource(preferredSource) }.getOrNull()
+            if (candidate != null && candidate.state == AudioRecord.STATE_INITIALIZED) {
+                candidate
+            } else {
+                runCatching { candidate?.release() }
+                Log.w(TAG, "VOICE_COMMUNICATION init failed; falling back to MIC")
+                buildForSource(MediaRecorder.AudioSource.MIC)
+            }
+        } else {
+            buildForSource(preferredSource)
+        }
+        check(active.state == AudioRecord.STATE_INITIALIZED) { "录音初始化失败" }
+        if (enableAec) attachAudioEffects(active.audioSessionId)
+        return active
+    }
+
+    private fun attachAudioEffects(audioSessionId: Int) {
+        releaseAudioEffects()
+        if (AcousticEchoCanceler.isAvailable()) {
+            runCatching {
+                AcousticEchoCanceler.create(audioSessionId)?.also { it.enabled = true }
+            }.onSuccess { echoCanceler = it }
+                .onFailure { Log.w(TAG, "AcousticEchoCanceler unavailable", it) }
+        }
+        if (NoiseSuppressor.isAvailable()) {
+            runCatching {
+                NoiseSuppressor.create(audioSessionId)?.also { it.enabled = true }
+            }.onSuccess { noiseSuppressor = it }
+                .onFailure { Log.w(TAG, "NoiseSuppressor unavailable", it) }
+        }
+    }
+
+    private fun releaseAudioEffects() {
+        echoCanceler?.let { runCatching { it.release() } }
+        echoCanceler = null
+        noiseSuppressor?.let { runCatching { it.release() } }
+        noiseSuppressor = null
     }
 
     /** Reads 100 ms blocks into [queue] until [running] clears; reports the
@@ -730,6 +781,7 @@ class AsrEngine(
     }
 
     private fun releaseRecorder() {
+        releaseAudioEffects()
         recorder?.let { active ->
             runCatching {
                 if (active.recordingState == AudioRecord.RECORDSTATE_RECORDING) active.stop()
