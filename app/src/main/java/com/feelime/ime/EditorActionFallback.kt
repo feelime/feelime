@@ -39,9 +39,10 @@ internal object EditorActionFallback {
                 else port.commitText(text)
             }
             Action.COPY, Action.CUT -> port.readSelectedTextAsync { selected ->
-                if (!selected.isNullOrEmpty() && port.writeClipboardText(selected) && action == Action.CUT) {
-                    port.commitText("")
-                }
+                if (selected.isNullOrEmpty() || !port.writeClipboardText(selected)) return@readSelectedTextAsync
+                // Android can deny a clipboard write without throwing. Only
+                // replace the selection when the clipboard contains its text.
+                if (action == Action.CUT && port.readClipboardText() == selected) port.commitText("")
             }
         }
     }

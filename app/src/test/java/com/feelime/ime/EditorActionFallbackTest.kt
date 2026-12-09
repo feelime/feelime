@@ -10,6 +10,7 @@ class EditorActionFallbackTest {
         var clipboard: String? = null,
         var selected: String? = null,
         var clipboardWritable: Boolean = true,
+        var clipboardWriteIgnored: Boolean = false,
     ) : EditorActionFallback.Port {
         val contextMenuCalls = mutableListOf<EditorActionFallback.Action>()
         val committed = mutableListOf<String>()
@@ -25,6 +26,7 @@ class EditorActionFallbackTest {
 
         override fun writeClipboardText(text: String): Boolean {
             if (!clipboardWritable) return false
+            if (clipboardWriteIgnored) return true
             clipboard = text
             writtenClipboard.add(text)
             return true
@@ -163,6 +165,16 @@ class EditorActionFallbackTest {
 
         EditorActionFallback.execute(EditorActionFallback.Action.CUT, port, preferDirectClipboard = true)
 
+        assertEquals(emptyList<String>(), port.committed)
+    }
+
+    @Test
+    fun `silently ignored clipboard write leaves selected text intact`() {
+        val port = FakePort(clipboard = "old", selected = "keep me", clipboardWriteIgnored = true)
+
+        EditorActionFallback.execute(EditorActionFallback.Action.CUT, port, preferDirectClipboard = true)
+
+        assertEquals("old", port.clipboard)
         assertEquals(emptyList<String>(), port.committed)
     }
 }
