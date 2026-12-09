@@ -698,6 +698,10 @@ const I18N = {
         "ck.category.restoreConfirm": "恢复「{name}」的原始键位？",
         "ck.category.clearCustomConfirm": "恢复「定制」的原始键位会清空这个分类的按键。",
         "ck.category.restoreSymbols": "恢复原始键位",
+        "ck.category.delete": "删除分类",
+        "ck.category.deleteTitle": "确认删除分类",
+        "ck.category.deleteConfirm": "确定要删除自定义分类「{name}」吗？删除后将无法恢复。",
+        "ck.category.deleted": "已删除",
         "ck.category.valuesZh": "中文符号",
         "ck.category.valuesEn": "英文符号",
         "ck.category.nameRequired": "请填写分类名称（最多 18 个字符）。",
@@ -1898,6 +1902,10 @@ const I18N = {
         "ck.category.restoreConfirm": "Restore the original keys for {name}?",
         "ck.category.clearCustomConfirm": "Restoring the original keys for Custom will clear its keys.",
         "ck.category.restoreSymbols": "Restore original keys",
+        "ck.category.delete": "Delete category",
+        "ck.category.deleteTitle": "Delete category",
+        "ck.category.deleteConfirm": "Delete custom category \"{name}\"? This cannot be undone.",
+        "ck.category.deleted": "Deleted",
         "ck.category.valuesZh": "Chinese symbols",
         "ck.category.valuesEn": "English symbols",
         "ck.category.nameRequired": "Enter a category name (up to 18 characters).",
@@ -11109,6 +11117,9 @@ function editSymbolTab(tab) {
     enValues.value = quotes ? formatSymbolValues(tab.variants?.en || defaults.en.flat(), tab.variantRowLengths?.en) : "";
     $("ckCategoryRestoreKeys").hidden = !(builtIn || tab?.original);
     $("ckCategoryRestoreKeys").disabled = !(tab?.values && builtIn || tab?.variants || tab?.original);
+    const deletable = !!(tab && tab.name && !builtIn && !BUILT_IN_SYMBOL_TABS.includes(tab.id));
+    $("ckCategoryDelete").hidden = !deletable;
+    $("ckCategoryDelete").disabled = !deletable;
     form.scrollIntoView({ block: "nearest" });
     if (!builtIn) name.focus();
 }
@@ -11165,6 +11176,24 @@ $("ckCategoryRestoreKeys").addEventListener("click", event => {
             return { ...rest, ...original };
         });
         if (saveSymbolTabs(tabs)) editSymbolTab(tabs.find(item => item.id === id));
+    });
+});
+$("ckCategoryDelete").addEventListener("click", event => {
+    const form = $("ckCategoryEditor");
+    const id = form.dataset.id;
+    const tab = configuredSymbolTabs().find(item => item.id === id);
+    if (!tab || !tab.name || SYMBOL_EDITOR_DEFAULTS[id] || BUILT_IN_SYMBOL_TABS.includes(id)) return;
+    const name = tab.name;
+    confirmSettingsAction(t("ck.category.deleteConfirm", { name }), event.currentTarget, () => {
+        const tabs = configuredSymbolTabs().filter(item => item.id !== id);
+        if (saveSymbolTabs(tabs)) {
+            form.hidden = true;
+            form.dataset.id = "";
+            setNote("ckCategoryNote", t("ck.category.deleted"));
+        }
+    }, {
+        title: t("ck.category.deleteTitle"),
+        confirmLabel: t("ck.category.delete"),
     });
 });
 $("ckCategoryEditor").addEventListener("submit", event => {
@@ -11950,10 +11979,10 @@ function decorateSettingsHints() {
     });
 }
 
-function confirmSettingsAction(message, trigger, action) {
-    prepareSettingsOverlay("confirm", trigger, uiLocale === "en" ? "Confirm reset" : "确认恢复默认");
+function confirmSettingsAction(message, trigger, action, options = {}) {
+    prepareSettingsOverlay("confirm", trigger, options.title || (uiLocale === "en" ? "Confirm reset" : "确认恢复默认"));
     $("settingsDialogText").textContent = message;
-    $("settingsConfirmGo").textContent = uiLocale === "en" ? "Reset" : "恢复默认";
+    $("settingsConfirmGo").textContent = options.confirmLabel || (uiLocale === "en" ? "Reset" : "恢复默认");
     $("settingsConfirmCancel").textContent = uiLocale === "en" ? "Cancel" : "取消";
     settingsOverlay.action = action;
     $("settingsConfirmCancel").focus();
