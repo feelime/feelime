@@ -1,0 +1,150 @@
+package com.feelime.ime
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class EditorActionFallbackTest {
+    private class FakePort(
+        var contextMenuHandled: Boolean = false,
+        var clipboard: String? = null,
+        var selected: String? = null,
+    ) : EditorActionFallback.Port {
+        val contextMenuCalls = mutableListOf<EditorActionFallback.Action>()
+        val committed = mutableListOf<String>()
+        val writtenClipboard = mutableListOf<String>()
+        var readSelectedCalls = 0
+
+        override fun performContextMenuAction(action: EditorActionFallback.Action): Boolean {
+            contextMenuCalls.add(action)
+            return contextMenuHandled
+        }
+
+        override fun readClipboardText(): String? = clipboard
+
+        override fun writeClipboardText(text: String) {
+            clipboard = text
+            writtenClipboard.add(text)
+        }
+
+        override fun commitText(text: String) {
+            committed.add(text)
+        }
+
+        override fun readSelectedTextAsync(onResult: (String?) -> Unit) {
+            readSelectedCalls += 1
+            onResult(selected)
+        }
+    }
+
+    @Test
+    fun `handled context menu action skips fallback`() {
+        val port = FakePort(contextMenuHandled = true, clipboard = "clip", selected = "sel")
+
+        EditorActionFallback.execute(EditorActionFallback.Action.PASTE, port)
+        EditorActionFallback.execute(EditorActionFallback.Action.COPY, port)
+        EditorActionFallback.execute(EditorActionFallback.Action.CUT, port)
+
+        assertEquals(
+            listOf(
+                EditorActionFallback.Action.PASTE,
+                EditorActionFallback.Action.COPY,
+                EditorActionFallback.Action.CUT,
+            ),
+            port.contextMenuCalls,
+        )
+        assertEquals(emptyList<String>(), port.committed)
+        assertEquals(emptyList<String>(), port.writtenClipboard)
+        assertEquals(0, port.readSelectedCalls)
+    }
+
+    @Test
+    fun `paste falls back to committing clipboard plain text when host ignores action`() {
+        val port = FakePort(contextMenuHandled = false, clipboard = "hello world")
+        var mutated = 0
+
+        EditorActionFallback.execute(
+            action = EditorActionFallback.Action.PASTE,
+            port = port,
+            isSensitiveEditor = true,
+            onEditorMutated = { mutated += 1 },
+        )
+
+        assertEquals(1, mutated)
+        assertEquals(listOf("hello world"), port.committed)
+    }
+
+    @Test
+    fun `paste fallback does nothing when clipboard is empty`() {
+        val port = FakePort(contextMenuHandled = false, clipboard = "")
+
+        EditorActionFallback.execute(EditorActionFallback.Action.PASTE, port)
+
+        assertEquals(emptyList<String>(), port.committed)
+    }
+
+    @Test
+    fun `copy falls back to reading selection and writing clipboard`() {
+        val port = FakePort(contextMenuHandled = false, selected = "copied text")
+        var mutated = 0
+
+        EditorActionFallback.execute(
+            action = EditorActionFallback.Action.COPY,
+            port = port,
+            onEditorMutated = { mutated += 1 },
+        )
+
+        assertEquals(0, mutated)
+        assertEquals(1, port.readSelectedCalls)
+        assertEquals(listOf("copied text"), port.writtenClipboard)
+        assertEquals(emptyList<String>(), port.committed)
+    }
+
+    @Test
+    fun `cut falls back to copying selection and replacing with empty text`() {
+        val port = FakePort(contextMenuHandled = false, selected = "cut me")
+        var mutated = 0
+
+        EditorActionFallback.execute(
+            action = EditorActionFallback.Action.CUT,
+            port = port,
+            onEditorMutated = { mutated += 1 },
+        )
+
+        assertEquals(1, mutated)
+        assertEquals(1, port.readSelectedCalls)
+        assertEquals(listOf("cut me"), port.writtenClipboard)
+        assertEquals(listOf(""), port.committed)
+    }
+
+    @Test
+    fun `copy and cut fallbacks are blocked in sensitive editors`() {
+        val port = FakePort(contextMenuHandled = false, selected = "secret-password")
+
+        EditorActionFallback.execute(
+            action = EditorActionFallback.Action.COPY,
+            port = port,
+            isSensitiveEditor = true,
+        )
+        EditorActionFallback.execute(
+            action = EditorActionFallback.Action.CUT,
+            port = port,
+            isSensitiveEditor = true,
+        )
+
+        assertEquals(0, port.readSelectedCalls)
+        assertNull(port.clipboard)
+        assertEquals(emptyList<String>(), port.committed)
+    }
+
+    @Test
+    fun `cut fallback does not delete anything when no selection is readable`() {
+        val port = FakePort(contextMenuHandled = false, selected = "")
+
+        EditorActionFallback.execute(EditorActionFallback.Action.CUT, port)
+
+        assertEquals(1, port.readSelectedCalls)
+        assertEquals(emptyList<String>(), port.writtenClipboard)
+        assertEquals(emptyList<String>(), port.committed)
+    }
+}
