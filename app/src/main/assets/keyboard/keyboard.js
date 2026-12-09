@@ -13466,11 +13466,12 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                     preview.textContent = tooLong
                         ? Array.from(item.text).slice(0, 400).join('') + t("…（内容过长）")
                         : item.text;
+                    const canEdit = typeof Native.updateClipboard === 'function';
                     const edit = document.createElement('button');
                     edit.type = 'button'; edit.className = 'panel-edit';
                     edit.setAttribute('aria-label', t('编辑剪贴板'));
                     edit.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5 4 4M4 20l4-1 12-12a2.8 2.8 0 0 0-4-4L4 15z"/></svg>';
-                    edit.hidden = typeof Native.updateClipboard !== 'function';
+                    edit.hidden = !canEdit;
                     edit.addEventListener('click', event => { event.stopPropagation(); this.openPanelEditor(item, 'clipboard'); });
                     const remove = document.createElement('button'); remove.type = 'button';
                     remove.className = 'panel-remove';
@@ -13483,9 +13484,21 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                     this.bindPressFeedback(edit); this.bindPressFeedback(remove);
                     row.append(preview, edit, remove);
                     // Native clicks only: bindTouch's preventDefault would kill
-                    // panel scrolling AND bubble a second row click on remove taps
-                    // .
-                    row.addEventListener('click', commit);
+                    // panel scrolling AND bubble a second row click on remove taps.
+                    // Long-press on the preview text opens the clipboard editor
+                    // (#128) and suppresses the trailing click so it won't paste.
+                    let longPressed = false;
+                    if (canEdit) {
+                        preview.addEventListener('touchstart', () => { longPressed = false; }, { passive: true });
+                        this.bindItemLongPress(preview, () => {
+                            longPressed = true;
+                            this.openPanelEditor(item, 'clipboard');
+                        });
+                    }
+                    row.addEventListener('click', () => {
+                        if (longPressed) { longPressed = false; return; }
+                        commit();
+                    });
                     list.append(row);
                     return;
                 }

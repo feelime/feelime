@@ -12832,6 +12832,44 @@ test('clipboard action uses visible text without waiting for a native flush or s
     equal(w.$('clipboardCardInput').value,'','late commit cannot reopen or alter closed editor');
 });
 
+test('long-pressing a clipboard item opens the editor without pasting (#128)', () => {
+    const w=touchWorld(), kb=w.context.testKeyboard;
+    kb.onClipboard({items:[{id:'c1',text:'hello clipboard',time:1}],canUndo:false});
+    kb.openPanel('clipboard');
+    const row = w.$('panelList').querySelector('.panel-item');
+    const preview = row.querySelector('.panel-text');
+    assert(row && preview, 'clipboard row and preview rendered');
+    // Touchmove > 12px cancels long-press (preserves panel scrolling).
+    w.dispatch(preview, 'touchstart', 60, 120,
+        { changedTouches: [touchPoint(1, 60, 120)], touches: [touchPoint(1, 60, 120)] });
+    w.dispatch(preview, 'touchmove', 60, 150,
+        { changedTouches: [touchPoint(1, 60, 150)], touches: [touchPoint(1, 60, 150)] });
+    w.clock.advance(400);
+    assert(!kb.phraseCardOpen(), 'scroll move cancels long-press edit');
+    w.dispatch(preview, 'touchend', 60, 150,
+        { changedTouches: [touchPoint(1, 60, 150)], touches: [] });
+    // Holding 380ms opens the clipboard editor and suppresses trailing click.
+    w.dispatch(preview, 'touchstart', 60, 120,
+        { changedTouches: [touchPoint(1, 60, 120)], touches: [touchPoint(1, 60, 120)] });
+    w.clock.advance(380);
+    assert(kb.phraseCardOpen(), 'long-press opens clipboard editor');
+    equal(w.$('clipboardCardInput').value, 'hello clipboard', 'editor prefilled with item text');
+    w.dispatch(preview, 'touchend', 60, 120,
+        { changedTouches: [touchPoint(1, 60, 120)], touches: [] });
+    row.click();
+    equal(w.native.of('pasteText').length, 0, 'trailing click after long-press does not paste');
+    // After closing the editor, a normal tap still pastes.
+    kb.closePanelEditor();
+    const rowAfter = w.$('panelList').querySelector('.panel-item');
+    const previewAfter = rowAfter.querySelector('.panel-text');
+    w.dispatch(previewAfter, 'touchstart', 60, 120,
+        { changedTouches: [touchPoint(1, 60, 120)], touches: [touchPoint(1, 60, 120)] });
+    w.dispatch(previewAfter, 'touchend', 60, 120,
+        { changedTouches: [touchPoint(1, 60, 120)], touches: [] });
+    rowAfter.click();
+    equal(w.native.of('pasteText').length, 1, 'normal tap pastes after closing editor');
+});
+
 test('calculator opens from the optional toolbar tool and inserts either output form', () => {
     const w=touchWorld(), kb=w.context.testKeyboard;
     assert(w.$('toolCalculator').classList.contains('editor-pool'),'calculator is optional');
