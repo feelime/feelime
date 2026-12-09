@@ -1405,6 +1405,7 @@
         <input type="checkbox" id="asrCompactSingleLetters" class="toggle">
       </label>
       <label class="row switch-row" for="numItn"><span class="row-label"><span data-i18n="voice.asr.numItn">数字自动转换</span><small data-i18n="voice.asr.numItnHint">例如：三个 → 3个</small></span><input type="checkbox" id="numItn" class="toggle"></label>
+      <label class="row switch-row" id="numItnForceAllRow" for="numItnForceAll" hidden><span class="row-label"><span data-i18n="voice.asr.numItnForceAll">强制全部转为阿拉伯数字</span><small data-i18n="voice.asr.numItnForceAllHint">跳过语境判断，所有中文数字均直接转换</small></span><input type="checkbox" id="numItnForceAll" class="toggle"></label>
       <label class="row switch-row" for="asrIdleUnload"><span class="row-label"><span data-i18n="voice.asr.idleUnload">空闲时释放模型</span><small data-i18n="voice.asr.idleUnloadHint">5 分钟后释放，再次使用需重新加载</small></span><input type="checkbox" id="asrIdleUnload" class="toggle"></label>
     </section>
     <section class="card hotwords-card" id="sec-hotwords" aria-labelledby="hotwordsHeading">

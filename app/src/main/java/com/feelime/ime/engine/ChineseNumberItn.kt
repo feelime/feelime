@@ -55,6 +55,7 @@ object ChineseNumberItn {
         '页', '岁', '斤', '米', '克', '吨', '升', '公', '杯', '碗',
         '篇', '章', '节', '课', '题', '字', '句', '词', '人', '家', '种',
         '样', '批', '组', '队', '轮', '遍', '趟', '场', '局', '步', '折', '成',
+        '室', '栋', '幢', '座', '房',
     )
 
     /** 逐位读法段（二零二六/零零七）→ 数字串（保留前导零）；含进制词 null。 */
@@ -115,8 +116,9 @@ object ChineseNumberItn {
         return total + section + current
     }
 
-    /** 入口：把文本里符合条件的汉字数字段转成阿拉伯数字。 */
-    fun apply(text: String): String {
+    /** 入口：把文本里符合条件的汉字数字段转成阿拉伯数字。
+     *  [forceAll] = true 时跳过智能语境过滤，将所有可解析的中文数字段强制转为阿拉伯数字（issue #134）。 */
+    fun apply(text: String, forceAll: Boolean = false): String {
         if (text.none { isNumChar(it) }) return text
         val out = StringBuilder()
         var i = 0
@@ -157,17 +159,21 @@ object ChineseNumberItn {
                     }
                 }
             }
-            when (verdict(text, i, j, segment)) {
-                Verdict.CONVERT -> out.append(render(segment))
-                Verdict.OPEN -> {
-                    // 分类器按子句取上下文：标点两侧的 n-gram 不在训练分布里
-                    //（自带标点的模型输出，#120），与结构层「标点即句尾」同口径。
-                    val from = clauseStart(text, i)
-                    val to = clauseEnd(text, j)
-                    if (classifier?.decide(text.substring(from, to), i - from, j - from) == true) out.append(render(segment))
-                    else out.append(segment)
+            if (forceAll) {
+                out.append(render(segment))
+            } else {
+                when (verdict(text, i, j, segment)) {
+                    Verdict.CONVERT -> out.append(render(segment))
+                    Verdict.OPEN -> {
+                        // 分类器按子句取上下文：标点两侧的 n-gram 不在训练分布里
+                        //（自带标点的模型输出，#120），与结构层「标点即句尾」同口径。
+                        val from = clauseStart(text, i)
+                        val to = clauseEnd(text, j)
+                        if (classifier?.decide(text.substring(from, to), i - from, j - from) == true) out.append(render(segment))
+                        else out.append(segment)
+                    }
+                    Verdict.KEEP -> out.append(segment)
                 }
-                Verdict.KEEP -> out.append(segment)
             }
             i = j
         }
@@ -219,13 +225,14 @@ object ChineseNumberItn {
         if (prev == '第') return Verdict.OPEN
         // 十分满意 vs 得了十分 / 百尺竿头 vs 二尺八 —— 开放面
         if (next == '分' || next == '尺') return Verdict.OPEN
-        // 日期单位：任意形态 CONVERT（纯字形走逐位渲染保前导零）
-        if (next != null && next in "年月日号") return Verdict.CONVERT
+        // 日期与明确地址楼栋/房号单位：任意形态 CONVERT（纯字形走逐位渲染保前导零，#134）
+        if (next != null && next in "年月日号室栋幢座") return Verdict.CONVERT
+        if (next == '单' && next2 == '元') return Verdict.CONVERT
         val hasUnit = segment.any { it in UNITS }
         val pure = segment.all { DIGIT_MAP.containsKey(it) }
+        // 3 位及以上纯逐位数字串（如一零一五室、零三六八取件码、幺三八...）无成语形态，直接转
+        if (pure && segment.length >= 3) return Verdict.CONVERT
         if (next == null) {
-            // 句尾逐位编号（取件码零三六八/车牌）
-            if (pure && segment.length >= 3) return Verdict.CONVERT
             // 长组合数值链（一亿五千万三千五百六十）没有习语形态，
             // 句尾也直接转；短组合数值（一共十二 C vs 别二百五 K）
             // 双栖，留分类器——开放面
@@ -237,7 +244,6 @@ object ChineseNumberItn {
         if (next == '里' || next == '行' || prev == '里' || prev == '行') return Verdict.OPEN
         if (next !in SUFFIX_UNITS) return Verdict.KEEP
         if (hasUnit) return Verdict.CONVERT              // 十五个/一千二百三十四块
-        if (pure && segment.length >= 3) return Verdict.CONVERT  // 零零七八尾号
         // 点的钟点消歧由主循环点前瞻先行；此处的点=「X点」句中形态
         if (next == '点') {
             // 时辰前缀（下午三点开会）：原型验证的钟点整点 CONVERT
