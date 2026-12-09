@@ -3955,15 +3955,17 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
             sendKey(code)
         }
 
-        /** 单手模式侧边条的全选/剪切/复制/粘贴（issue #15）：走宿主
-         *  TextView 的 context menu action 通道，与系统编辑菜单同源。 */
+        /** 单手模式侧边条、选区面板与工具栏的全选/剪切/复制/粘贴
+         *  （issue #15, #133）：优先走宿主 TextView 的 context menu action，
+         *  宿主返回 false（如 MT 管理器等自定义编辑器）时降级到系统剪贴板
+         *  与 InputConnection 兜底。 */
         @JavascriptInterface
         fun editorAction(action: String, token: String) = guarded(token, limited = false) {
-            val id = when (action) {
-                "selectAll" -> android.R.id.selectAll
-                "cut" -> android.R.id.cut
-                "copy" -> android.R.id.copy
-                "paste" -> android.R.id.paste
+            val mapped = when (action) {
+                "selectAll" -> EditorActionFallback.Action.SELECT_ALL
+                "cut" -> EditorActionFallback.Action.CUT
+                "copy" -> EditorActionFallback.Action.COPY
+                "paste" -> EditorActionFallback.Action.PASTE
                 else -> {
                     rejectedCalls += 1
                     return@guarded
@@ -3971,8 +3973,65 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
             }
             onMain {
                 val connection = currentInputConnection ?: return@onMain
-                if (id != android.R.id.copy) coordinator.onUntrackedEditorMutation()
-                connection.performContextMenuAction(id)
+                val generation = inputConnectionGeneration
+                val hwGeneration = hwInputGeneration
+                EditorActionFallback.execute(
+                    action = mapped,
+                    isSensitiveEditor = isSensitiveEditor(),
+                    onEditorMutated = { coordinator.onUntrackedEditorMutation() },
+                    port = object : EditorActionFallback.Port {
+                        override fun performContextMenuAction(action: EditorActionFallback.Action): Boolean {
+                            val id = when (action) {
+                                EditorActionFallback.Action.SELECT_ALL -> android.R.id.selectAll
+                                EditorActionFallback.Action.CUT -> android.R.id.cut
+                                EditorActionFallback.Action.COPY -> android.R.id.copy
+                                EditorActionFallback.Action.PASTE -> android.R.id.paste
+                            }
+                            return runCatching { connection.performContextMenuAction(id) }
+                                .getOrDefault(false)
+                        }
+
+                        override fun readClipboardText(): String? {
+                            val cm = applicationContext.getSystemService(Context.CLIPBOARD_SERVICE)
+                                as? android.content.ClipboardManager ?: return null
+                            val clip = runCatching { cm.primaryClip }.getOrNull() ?: return null
+                            if (clip.itemCount <= 0) return null
+                            return runCatching {
+                                clip.getItemAt(0)?.coerceToText(applicationContext)?.toString()
+                            }.getOrNull()
+                        }
+
+                        override fun writeClipboardText(text: String) {
+                            val cm = applicationContext.getSystemService(Context.CLIPBOARD_SERVICE)
+                                as? android.content.ClipboardManager ?: return
+                            runCatching {
+                                cm.setPrimaryClip(android.content.ClipData.newPlainText("Feelime", text))
+                            }
+                        }
+
+                        override fun commitText(text: String) {
+                            if (inputConnectionGeneration != generation ||
+                                hwInputGeneration != hwGeneration ||
+                                connection !== currentInputConnection
+                            ) return
+                            coordinator.onUntrackedEditorMutation()
+                            runCatching { connection.commitText(text, 1) }
+                        }
+
+                        override fun readSelectedTextAsync(onResult: (String?) -> Unit) {
+                            cursorQueryExecutor.execute {
+                                val selected = readSelectedText(connection)
+                                onMain {
+                                    if (inputConnectionGeneration != generation ||
+                                        hwInputGeneration != hwGeneration ||
+                                        connection !== currentInputConnection
+                                    ) return@onMain
+                                    onResult(selected)
+                                }
+                            }
+                        }
+                    },
+                )
             }
         }
 
