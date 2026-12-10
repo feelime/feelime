@@ -3515,12 +3515,25 @@ body.panel-small-icons .panel-remove svg { width: 10px; height: 10px; }
 #phraseCard[data-editor="clipboard"] .pc-code-row { display: none; }
 #phraseCard[data-editor="clipboard"] .pc-card { display: block; }
 #phraseCard[data-editor="clipboard"] #clipboardCardInput { height: 96px; min-height: 60px; resize: none; }
-#phraseCard[data-editor="clipboard"] #phraseCardSave { background: var(--special); color: var(--text); }
-#phraseCard[data-editor="clipboard"] #phraseCardCancel { background: var(--accent-strong); color: var(--accent-ink); }
+#phraseCard[data-editor="clipboard"] #phraseCardSave { flex: 0 0 auto; min-width: 78px; padding: 10px 16px; background: var(--special); color: var(--text); }
+#phraseCard[data-editor="clipboard"] #phraseCardCancel { flex: 0 0 auto; min-width: 84px; padding: 10px 18px; background: var(--accent-strong); color: var(--accent-ink); }
+#phraseCard[data-editor="clipboard"] .pc-actions { align-items: center; }
+.pc-typewriter-opt { display: inline-flex; align-items: center; flex: 0 0 auto; margin-left: auto;
+    padding: 6px 8px; border-radius: 8px; background: var(--panel); color: var(--text);
+    font-size: 12px; line-height: 1.2; white-space: nowrap; user-select: none; }
+.pc-typewriter-opt[hidden] { display: none; }
+.pc-typewriter-opt input { width: 15px; height: 15px; margin: 0 5px 0 0; accent-color: var(--accent-strong); }
+#typewriteBar { display: flex; align-items: center; padding: 4px 10px; margin: 0 4px 4px;
+    border-radius: var(--radius-key); background: var(--panel); color: var(--text); font-size: 12px; }
+#typewriteBar[hidden] { display: none; }
+#typewriteStatus { font-weight: 600; }
+#typewriteProgress { margin-left: 6px; color: var(--muted); font-variant-numeric: tabular-nums; }
+#typewriteStop { margin-left: auto; border: 0; border-radius: 999px; padding: 4px 12px;
+    background: var(--accent-strong); color: var(--accent-ink); font-size: 12px; font-weight: 600; }
 body.landscape #phraseCard[data-editor="clipboard"] #clipboardCardInput { height: 64px; }
 
 body.landscape #phraseCard[data-editor="clipboard"] .pc-card { display: block; }
-body.landscape #phraseCard[data-editor="clipboard"] .pc-actions { flex-direction: row; margin-top: 8px; gap: 8px; }
+body.landscape #phraseCard[data-editor="clipboard"] .pc-actions { flex-direction: row; align-items: center; margin-top: 8px; gap: 8px; }
 .panel-edit[hidden] { display: none; }
 
 .panel-edit.active-touch, button.panel-remove.active-touch, #panelUndoDelete.active-touch { background: var(--pressed); }

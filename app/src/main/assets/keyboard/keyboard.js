@@ -249,6 +249,9 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
         "计算结果超出范围": "Result is out of range",
         "编辑剪贴板": "Edit clipboard entry",
         "剪贴板内容": "Clipboard text",
+        "逐字输入": "Type char by char",
+        "正在逐字输入": "Typing…",
+        "停止": "Stop",
         "撤销删除": "Undo delete",
         "已保存": "Saved",
         "请填写剪贴板内容": "Enter clipboard text",
@@ -517,7 +520,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
         });
     }
 
-    const KEYBOARD_VERSION = '3.76.18';
+    const KEYBOARD_VERSION = '3.76.19';
     const PAIR_OPEN_SYMBOLS = new Set(['(', '（', '[', '【', '{', '《', '「', '『']);
     // #39-12 收口：整屏级互斥视图注册表（单一事实源）。统计浮层、
     // 定制面板两轮同款叠层事故的根因是互关调用散装在各个 toggle 里，
@@ -2395,6 +2398,10 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                 else this.closePanelEditor();
             });
             document.getElementById('phraseCardClose').addEventListener('click', () => this.closePanelEditor());
+            const stopBtn = document.getElementById('typewriteStop');
+            if (stopBtn) stopBtn.addEventListener('click', () => {
+                if (typeof Native.stopTypewrite === 'function') this.call(() => Native.stopTypewrite(this.token));
+            });
             // 位次 stepper - exact code matches splice into their
             // 1-based candidate slot (min 1; the pool clamps large values).
             const nudgeRank = step => {
@@ -13896,13 +13903,35 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             title.textContent = t(clip ? '编辑剪贴板' : this.panelEditItem ? '编辑常用语' : '添加常用语');
             const save = document.getElementById('phraseCardSave');
             const cancel = document.getElementById('phraseCardCancel');
+            const twOpt = document.getElementById('clipboardTypewriterOption');
             cancel.textContent = t(clip ? '粘贴' : '取消');
             cancel.setAttribute('aria-label', t(clip ? '粘贴' : '取消'));
             cancel.setAttribute('data-i18n', clip ? '粘贴' : '取消');
             cancel.setAttribute('data-i18n-aria-label', clip ? '粘贴' : '取消');
             save.disabled = !!this.clipboardEditPending;
             title.setAttribute('data-i18n', clip ? '编辑剪贴板' : this.panelEditItem ? '编辑常用语' : '添加常用语');
-            save.parentElement.insertBefore(clip ? save : cancel, clip ? cancel : save);
+            if (twOpt) {
+                twOpt.hidden = !(clip && typeof Native.typewriteText === 'function');
+            }
+            // Clipboard order: [保存] ... [☐ 逐字输入][粘贴]; favorites order: [取消][保存]
+            const actions = save.parentElement;
+            if (clip) {
+                actions.insertBefore(save, cancel);
+                if (twOpt) actions.insertBefore(twOpt, cancel);
+            } else {
+                actions.insertBefore(cancel, save);
+            }
+        }
+
+        onTypewriteState(payload) {
+            const bar = document.getElementById('typewriteBar');
+            if (!bar) return;
+            const active = !!(payload && payload.active);
+            bar.hidden = !active;
+            if (active) {
+                const progress = document.getElementById('typewriteProgress');
+                if (progress) progress.textContent = `${payload.committed || 0}/${payload.total || 0}`;
+            }
         }
 
         onClipboardEdited(payload) {
@@ -13931,6 +13960,8 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             const input = document.getElementById(kind === 'clipboard' ? 'clipboardCardInput' : 'phraseCardInput');
             document.getElementById('clipboardCardInput').hidden = kind !== 'clipboard';
             const code = document.getElementById('phraseCardCode');
+            const twCheck = document.getElementById('clipboardTypewriterCheck');
+            if (twCheck) twCheck.checked = false;
             this.renderPanelEditorLabels();
             input.value = item ? item.text : '';
             code.value = (item && item.code) || '';
@@ -13984,6 +14015,8 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             const returnTab = this.editorMode === 'clipboard' ? 'clipboard' : 'favorites';
             this.clipboardEditPending = null;
             document.getElementById('clipboardCardInput').value = '';
+            const twCheck = document.getElementById('clipboardTypewriterCheck');
+            if (twCheck) twCheck.checked = false;
             const editor = document.getElementById('panelEditor');
             const input = document.getElementById('panelEditorInput');
             const area = document.getElementById('panelEditorArea');
@@ -14052,9 +14085,12 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                 if (!text) return this.showToast(t('请填写剪贴板内容'));
                 if (this.clipboardEditorAction === 'paste') {
                     if ([...text].length > this.clipboardPasteLimit) return this.showToast(t('内容超过单次粘贴上限'));
+                    const twCheck = document.getElementById('clipboardTypewriterCheck');
+                    const useTypewrite = !!(twCheck && twCheck.checked && typeof Native.typewriteText === 'function');
                     // Release the input redirect before pasting into the host editor.
                     this.closePanelEditor(); this.closePanel();
-                    this.call(() => Native.pasteText(text, this.token));
+                    if (useTypewrite) this.call(() => Native.typewriteText(text, this.token));
+                    else this.call(() => Native.pasteText(text, this.token));
                 } else {
                     const requestId = this.clipboardEditSeq = (this.clipboardEditSeq || 0) + 1;
                     this.clipboardEditPending = { requestId, id: this.panelEditItem.id, text };
@@ -15668,6 +15704,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
         fitCustomRow: strip => keyboard.fitCustomRow(strip),
         onClipboard: payload => keyboard.onClipboard(payload),
         onClipboardEdited: payload => keyboard.onClipboardEdited(payload),
+        onTypewriteState: payload => keyboard.onTypewriteState(payload),
         onFavorites: payload => keyboard.onFavorites(payload),
         onStoresRestored: stores => keyboard.onStoresRestored(stores),
         onPanelCommit: payload => keyboard.onPanelCommit(payload),

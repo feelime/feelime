@@ -219,6 +219,39 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
     private var voiceRequestId = 0L
     private var voiceStartRequestId = 0L
     private var inputConnectionGeneration = 0L
+    private val clipboardTypewriter: ClipboardTypewriter by lazy {
+        ClipboardTypewriter(
+            schedule = { delayMs, action ->
+                main.postDelayed(action, delayMs)
+                ClipboardTypewriter.Cancellable { main.removeCallbacks(action) }
+            },
+            currentGeneration = { inputConnectionGeneration },
+            isViewShown = { isInputViewShown && !panelInputActive },
+            onPrepare = {
+                coordinator.pasteExternal("", countStats = false)
+                currentInputConnection?.finishComposingText()
+            },
+            commitGrapheme = { grapheme ->
+                val ic = currentInputConnection ?: return@ClipboardTypewriter false
+                ic.commitText(grapheme, 1)
+            },
+            onStateChanged = { state -> pushTypewriterState(state) },
+        )
+    }
+
+    private fun pushTypewriterState(state: ClipboardTypewriter.State) {
+        if (!pageReady) return
+        val payload = JSONObject()
+            .put("active", state.active)
+            .put("committed", state.committed)
+            .put("total", state.total)
+            .put("reason", state.reason)
+        evaluate("window.Feelime && window.Feelime.onTypewriteState && window.Feelime.onTypewriteState($payload)")
+    }
+
+    private fun stopTypewriterForUserAction() {
+        if (clipboardTypewriter.isActive) clipboardTypewriter.stop("user_input")
+    }
     // ---- #H 硬件键盘状态（design hardware-keyboard.md §2-§5）----
     /** 输入会话身份（onStartInput/onFinishInput 递增——独立于
      *  inputConnectionGeneration，后者在 onFinishInputView 也递增且被
@@ -1746,6 +1779,7 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
         super.onStartInput(attribute, restarting)
         if (!restarting) voiceViewId++
         inputConnectionGeneration += 1
+        if (clipboardTypewriter.isActive) clipboardTypewriter.stop("editor_changed")
         // #H：输入会话换代——归属表/武装/切换门闩清空，在途 hw 桥调用
         // 由 coordinator 的 stamp 机制天然拦截（跨会话 STALE）。
         hwInputGeneration += 1
@@ -1821,6 +1855,9 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
             candidatesStart,
             candidatesEnd,
         )
+        if (clipboardTypewriter.isActive && !panelInputActive) {
+            clipboardTypewriter.onSelectionChanged(oldSelStart, oldSelEnd, newSelStart, newSelEnd)
+        }
         val ownSelection = expectedCursorSelections.lastIndexOf(newSelStart to newSelEnd)
         if (ownSelection >= 0) {
             // setSelection() is asynchronous. If an older own callback lands
@@ -1860,6 +1897,7 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
         voiceViewId++
         Diagnostics.log("ui", "inputViewHidden finishing=$finishingInput")
         inputConnectionGeneration += 1
+        if (clipboardTypewriter.isActive) clipboardTypewriter.stop("view_hidden")
         // #H：视图隐藏作废按压归属与 Shift 武装（design §5.2——组合与
         // 输入会话不在此结束，hwPendingSwitch 保留给重新显示后续跑）。
         // （#104 后 DIRECT 不再自动收窗，这里只剩真隐藏路径——用户收起
@@ -1963,6 +2001,7 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
         // #41 二轮：击键是内存累加、搭便车落盘，服务销毁时刷一次。
         InputStats.flush(applicationContext)
         inputConnectionGeneration += 1
+        if (clipboardTypewriter.isActive) clipboardTypewriter.stop("destroyed")
         endBackspaceGestureSession(executeQueued = false)
         cursorQueryGeneration += 1
         pendingCursorDeltas.clear()
@@ -3820,6 +3859,7 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
 
         @JavascriptInterface
         fun key(char: String, token: String) = guarded(token, limited = false) {
+            stopTypewriterForUserAction()
             if (char.length > MAX_JSON_CHARS || char.codePointCount(0, char.length) != 1) {
                 rejectedCalls += 1
                 return@guarded
@@ -3953,6 +3993,7 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
          *  跟物理方向键同一通道（终端的 cursor 语义天然兼容）。 */
         @JavascriptInterface
         fun editorCursor(dir: String, token: String) = guarded(token, limited = false) {
+            stopTypewriterForUserAction()
             val code = when (dir) {
                 "left" -> KeyEvent.KEYCODE_DPAD_LEFT
                 "right" -> KeyEvent.KEYCODE_DPAD_RIGHT
@@ -4195,6 +4236,7 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
          *  替换选中段丢字，未知时无从排除（codex 七轮 P1）。 */
         @JavascriptInterface
         fun deleteBeforeCursor(token: String) = guarded(token, limited = false) {
+            stopTypewriterForUserAction()
             onMain {
                 if (routeImeGesture("DeleteAll")) {
                     // 与宿主路径入口同款作废：手势绕过了协调器，词撤销/
@@ -5586,7 +5628,26 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
                 rejectedCalls += 1
                 return@guarded
             }
+            stopTypewriterForUserAction()
             coordinator.pasteExternal(text, countStats = false)
+        }
+
+        /** Clipboard char-by-char input (issue #140): commits grapheme-by-grapheme
+         *  into the editor bound at start; stops on editor switch, view hide,
+         *  manual cursor move, user typing, or explicit stop button. */
+        @JavascriptInterface
+        fun typewriteText(text: String, token: String) = guarded(token, limited = false) {
+            if (!isValidCommitPayload(text, InputExperiencePrefs.PASTE_CODE_POINTS)) {
+                rejectedCalls += 1
+                return@guarded
+            }
+            if (!isInputViewShown || panelInputActive) return@guarded
+            clipboardTypewriter.start(text, inputConnectionGeneration)
+        }
+
+        @JavascriptInterface
+        fun stopTypewrite(token: String) = guarded(token, limited = false) {
+            clipboardTypewriter.stop("user_stop")
         }
 
         /** Candidate-bar ×: abort composition, restore the toolbar.

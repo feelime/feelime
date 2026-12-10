@@ -12938,6 +12938,39 @@ test('long-pressing a clipboard item opens the editor without pasting (#128)', (
     equal(w.native.of('pasteText').length, 1, 'normal tap pastes after closing editor');
 });
 
+test('clipboard editor typewriter option defaults unchecked and dispatches typewriteText/stopTypewrite (#140)', () => {
+    const w=touchWorld({clipboardPasteLimit:100000}), kb=w.context.testKeyboard;
+    kb.openPanelEditor({id:'t1',text:'hello\n👍🏽',time:1},'clipboard');
+    assert(!w.$('clipboardTypewriterOption').hidden,'typewriter option shown when native supports typewriteText');
+    assert(!w.$('clipboardTypewriterCheck').checked,'typewriter checkbox defaults unchecked');
+    const actions=[...w.$('phraseCardSave').parentElement.children];
+    assert(
+        actions.indexOf(w.$('phraseCardSave')) < actions.indexOf(w.$('clipboardTypewriterOption'))
+        && actions.indexOf(w.$('clipboardTypewriterOption')) < actions.indexOf(w.$('phraseCardCancel')),
+        'order is save -> typewriter option -> paste',
+    );
+    // Unchecked paste uses normal pasteText.
+    w.$('phraseCardCancel').click();
+    equal(w.native.of('pasteText').length,1,'unchecked paste calls pasteText');
+    equal(w.native.of('typewriteText').length,0,'unchecked paste does not call typewriteText');
+    // Checked paste uses typewriteText with edited content.
+    kb.openPanelEditor({id:'t1',text:'hello\n👍🏽',time:1},'clipboard');
+    w.$('clipboardCardInput').value='edited\n👨‍👩‍👧‍👦';
+    w.$('clipboardTypewriterCheck').checked=true;
+    w.$('phraseCardCancel').click();
+    equal(w.native.of('typewriteText').length,1,'checked paste calls typewriteText');
+    equal(w.native.of('typewriteText')[0].args[0],'edited\n👨‍👩‍👧‍👦','typewriteText carries current draft');
+    equal(w.native.of('pasteText').length,1,'checked paste does not call pasteText');
+    // Progress bar + stop button.
+    w.context.Feelime.onTypewriteState({active:true,committed:2,total:8,reason:''});
+    assert(!w.$('typewriteBar').hidden,'active typewriter shows stop bar');
+    equal(w.$('typewriteProgress').textContent,'2/8','progress text reflects native state');
+    w.$('typewriteStop').click();
+    equal(w.native.of('stopTypewrite').length,1,'stop button invokes stopTypewrite');
+    w.context.Feelime.onTypewriteState({active:false,committed:2,total:8,reason:'user_stop'});
+    assert(w.$('typewriteBar').hidden,'stopped typewriter hides stop bar');
+});
+
 test('calculator opens from the optional toolbar tool and inserts either output form', () => {
     const w=touchWorld(), kb=w.context.testKeyboard;
     assert(w.$('toolCalculator').classList.contains('editor-pool'),'calculator is optional');

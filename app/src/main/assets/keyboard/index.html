@@ -138,6 +138,10 @@
             </div>
             <div class="pc-actions">
                 <button id="phraseCardCancel" class="pc-btn pc-ghost" aria-label="取消" data-i18n-aria-label="取消" data-i18n="取消">取消</button>
+                <label id="clipboardTypewriterOption" class="pc-typewriter-opt" for="clipboardTypewriterCheck" hidden>
+                    <input id="clipboardTypewriterCheck" type="checkbox">
+                    <span data-i18n="逐字输入">逐字输入</span>
+                </label>
                 <button id="phraseCardSave" class="pc-btn pc-main" aria-label="保存" data-i18n-aria-label="保存" data-i18n="保存">保存</button>
             </div>
         </div>
@@ -170,6 +174,11 @@
             </div>
         </div>
     </section>
+    <div id="typewriteBar" hidden role="status" aria-live="polite">
+        <span id="typewriteStatus" data-i18n="正在逐字输入">正在逐字输入</span>
+        <span id="typewriteProgress"></span>
+        <button id="typewriteStop" type="button" data-i18n="停止">停止</button>
+    </div>
     <section id="candidateBar">
  <!-- The app's own F logo marks the keyboard menu;
              the gear moved to the full-settings entry. -->

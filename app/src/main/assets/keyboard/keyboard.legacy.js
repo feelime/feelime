@@ -591,6 +591,9 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
     "\u8BA1\u7B97\u7ED3\u679C\u8D85\u51FA\u8303\u56F4": "Result is out of range",
     "\u7F16\u8F91\u526A\u8D34\u677F": "Edit clipboard entry",
     "\u526A\u8D34\u677F\u5185\u5BB9": "Clipboard text",
+    "\u9010\u5B57\u8F93\u5165": "Type char by char",
+    "\u6B63\u5728\u9010\u5B57\u8F93\u5165": "Typing\u2026",
+    "\u505C\u6B62": "Stop",
     "\u64A4\u9500\u5220\u9664": "Undo delete",
     "\u5DF2\u4FDD\u5B58": "Saved",
     "\u8BF7\u586B\u5199\u526A\u8D34\u677F\u5185\u5BB9": "Enter clipboard text",
@@ -859,7 +862,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
     });
   }
   __name(translateStaticUi, "translateStaticUi");
-  const KEYBOARD_VERSION = "3.76.18";
+  const KEYBOARD_VERSION = "3.76.19";
   const PAIR_OPEN_SYMBOLS = /* @__PURE__ */ new Set(["(", "\uFF08", "[", "\u3010", "{", "\u300A", "\u300C", "\u300E"]);
   const EXCLUSIVE_VIEWS = {
     settings: { el: "settingsPanel", openClass: "open", close: "closeSettingsPanel", returnField: "settingsReturnLayer" },
@@ -2669,6 +2672,10 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
         else this.closePanelEditor();
       });
       document.getElementById("phraseCardClose").addEventListener("click", () => this.closePanelEditor());
+      const stopBtn = document.getElementById("typewriteStop");
+      if (stopBtn) stopBtn.addEventListener("click", () => {
+        if (typeof Native.stopTypewrite === "function") this.call(() => Native.stopTypewrite(this.token));
+      });
       const nudgeRank = /* @__PURE__ */ __name((step) => {
         const value = document.getElementById("phraseCardRankValue");
         const next = Math.min(Math.max((parseInt(value.textContent, 10) || 1) + step, 1), 99);
@@ -12190,13 +12197,33 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       title.textContent = t(clip ? "\u7F16\u8F91\u526A\u8D34\u677F" : this.panelEditItem ? "\u7F16\u8F91\u5E38\u7528\u8BED" : "\u6DFB\u52A0\u5E38\u7528\u8BED");
       const save = document.getElementById("phraseCardSave");
       const cancel = document.getElementById("phraseCardCancel");
+      const twOpt = document.getElementById("clipboardTypewriterOption");
       cancel.textContent = t(clip ? "\u7C98\u8D34" : "\u53D6\u6D88");
       cancel.setAttribute("aria-label", t(clip ? "\u7C98\u8D34" : "\u53D6\u6D88"));
       cancel.setAttribute("data-i18n", clip ? "\u7C98\u8D34" : "\u53D6\u6D88");
       cancel.setAttribute("data-i18n-aria-label", clip ? "\u7C98\u8D34" : "\u53D6\u6D88");
       save.disabled = !!this.clipboardEditPending;
       title.setAttribute("data-i18n", clip ? "\u7F16\u8F91\u526A\u8D34\u677F" : this.panelEditItem ? "\u7F16\u8F91\u5E38\u7528\u8BED" : "\u6DFB\u52A0\u5E38\u7528\u8BED");
-      save.parentElement.insertBefore(clip ? save : cancel, clip ? cancel : save);
+      if (twOpt) {
+        twOpt.hidden = !(clip && typeof Native.typewriteText === "function");
+      }
+      const actions = save.parentElement;
+      if (clip) {
+        actions.insertBefore(save, cancel);
+        if (twOpt) actions.insertBefore(twOpt, cancel);
+      } else {
+        actions.insertBefore(cancel, save);
+      }
+    }
+    onTypewriteState(payload) {
+      const bar = document.getElementById("typewriteBar");
+      if (!bar) return;
+      const active = !!(payload && payload.active);
+      bar.hidden = !active;
+      if (active) {
+        const progress = document.getElementById("typewriteProgress");
+        if (progress) progress.textContent = `${payload.committed || 0}/${payload.total || 0}`;
+      }
     }
     onClipboardEdited(payload) {
       const pending = this.clipboardEditPending;
@@ -12223,6 +12250,8 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       const input = document.getElementById(kind === "clipboard" ? "clipboardCardInput" : "phraseCardInput");
       document.getElementById("clipboardCardInput").hidden = kind !== "clipboard";
       const code = document.getElementById("phraseCardCode");
+      const twCheck = document.getElementById("clipboardTypewriterCheck");
+      if (twCheck) twCheck.checked = false;
       this.renderPanelEditorLabels();
       input.value = item ? item.text : "";
       code.value = item && item.code || "";
@@ -12258,6 +12287,8 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       const returnTab = this.editorMode === "clipboard" ? "clipboard" : "favorites";
       this.clipboardEditPending = null;
       document.getElementById("clipboardCardInput").value = "";
+      const twCheck = document.getElementById("clipboardTypewriterCheck");
+      if (twCheck) twCheck.checked = false;
       const editor = document.getElementById("panelEditor");
       const input = document.getElementById("panelEditorInput");
       const area = document.getElementById("panelEditorArea");
@@ -12313,9 +12344,12 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
         if (!text2) return this.showToast(t("\u8BF7\u586B\u5199\u526A\u8D34\u677F\u5185\u5BB9"));
         if (this.clipboardEditorAction === "paste") {
           if ([...text2].length > this.clipboardPasteLimit) return this.showToast(t("\u5185\u5BB9\u8D85\u8FC7\u5355\u6B21\u7C98\u8D34\u4E0A\u9650"));
+          const twCheck = document.getElementById("clipboardTypewriterCheck");
+          const useTypewrite = !!(twCheck && twCheck.checked && typeof Native.typewriteText === "function");
           this.closePanelEditor();
           this.closePanel();
-          this.call(() => Native.pasteText(text2, this.token));
+          if (useTypewrite) this.call(() => Native.typewriteText(text2, this.token));
+          else this.call(() => Native.pasteText(text2, this.token));
         } else {
           const requestId = this.clipboardEditSeq = (this.clipboardEditSeq || 0) + 1;
           this.clipboardEditPending = { requestId, id: this.panelEditItem.id, text: text2 };
@@ -13517,6 +13551,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
     fitCustomRow: /* @__PURE__ */ __name((strip) => keyboard.fitCustomRow(strip), "fitCustomRow"),
     onClipboard: /* @__PURE__ */ __name((payload) => keyboard.onClipboard(payload), "onClipboard"),
     onClipboardEdited: /* @__PURE__ */ __name((payload) => keyboard.onClipboardEdited(payload), "onClipboardEdited"),
+    onTypewriteState: /* @__PURE__ */ __name((payload) => keyboard.onTypewriteState(payload), "onTypewriteState"),
     onFavorites: /* @__PURE__ */ __name((payload) => keyboard.onFavorites(payload), "onFavorites"),
     onStoresRestored: /* @__PURE__ */ __name((stores) => keyboard.onStoresRestored(stores), "onStoresRestored"),
     onPanelCommit: /* @__PURE__ */ __name((payload) => keyboard.onPanelCommit(payload), "onPanelCommit"),
