@@ -468,7 +468,9 @@ function makeBridge() {
             }, 300);
             const win = frame.contentWindow;
             win && win.Feelime && win.Feelime.onNativeState({ state: 'loading', level: 0 });
+            const sessionTimer = voiceLevelTimer;
             setTimeout(() => {
+                if (sessionTimer !== voiceLevelTimer) return;
                 const w = frame.contentWindow;
                 w && w.Feelime && w.Feelime.onNativeState({ state: 'listening', level: 0.4, partial: voicePartial });
             }, 400);
