@@ -2733,6 +2733,8 @@ Object.assign(I18N.zh, {
   "experience.inkPinyin": "\u624B\u5199\u5019\u9009\u663E\u793A\u62FC\u97F3",
   "experience.inkPinyinHint": "\u5019\u9009\u4E0B\u65B9\u663E\u793A\u8BFB\u97F3\uFF0C\u591A\u97F3\u5B57\u5E76\u5217\u663E\u793A\uFF0C\u5E2E\u52A9\u8BA4\u8BC6\u4E0D\u4F1A\u8BFB\u7684\u5B57\u3002",
   "experience.clipboardTitle": "\u526A\u8D34\u677F",
+  "experience.clipboardLongPressEdit": "\u957F\u6309\u526A\u8D34\u677F\u6761\u76EE\u8FDB\u5165\u7F16\u8F91",
+  "experience.clipboardLongPressEditHint": "\u5173\u95ED\u65F6\u957F\u6309\u9010\u5B57\u8F93\u5165\uFF0C\u70B9\u94C5\u7B14\u7F16\u8F91\u3002\u5F00\u542F\u540E\u9690\u85CF\u94C5\u7B14\u30021\uFF5E6 \u4F4D\u7EAF\u6570\u5B57\u9ED8\u8BA4\u9010\u5B57\u8F93\u5165\u3002",
   "experience.panelSmallIcons": "\u526A\u8D34\u677F\u4F7F\u7528\u5C0F\u56FE\u6807",
   "experience.panelSeparators": "\u526A\u8D34\u677F\u548C\u5E38\u7528\u8BED\u663E\u793A\u5206\u5272\u7EBF",
   "experience.clipboardSuggestion": "\u9876\u680F\u663E\u793A\u65B0\u590D\u5236\u5185\u5BB9",
@@ -2766,6 +2768,8 @@ Object.assign(I18N.en, {
   "experience.inkPinyin": "Show pinyin on handwriting candidates",
   "experience.inkPinyinHint": "Shows available pronunciations beneath each candidate, including multiple readings.",
   "experience.clipboardTitle": "Clipboard",
+  "experience.clipboardLongPressEdit": "Long press to edit clipboard entries",
+  "experience.clipboardLongPressEditHint": "When off, hold to type character by character or tap the pencil to edit. When on, the pencil is hidden. Numbers with 1\u20136 digits default to character-by-character input.",
   "experience.panelSmallIcons": "Use small clipboard icons",
   "experience.panelSeparators": "Show dividers in Clipboard and Saved phrases",
   "experience.clipboardSuggestion": "Suggest newly copied text",
@@ -4619,7 +4623,8 @@ const EXPERIENCE_BOOLS = [
   "cursorFeedback",
   "clipboardClearHaptic",
   "panelSmallIcons",
-  "panelSeparators"
+  "panelSeparators",
+  "clipboardLongPressEdit"
 ];
 const EXPERIENCE_NUMBERS = ["clipboardMaxItems", "clipboardBudgetMiB", "hapticAmplitude", "hapticDuration"];
 function renderExperience(state) {

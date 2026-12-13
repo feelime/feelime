@@ -337,6 +337,12 @@ def main():
         ".find(b => ['删除', 'Delete'].includes(b.textContent.trim()));"
         " if (!del) return false; del.click(); return true; })()"
     ) is True
+    time.sleep(0.25)
+    confirmed = d.devtools_eval(
+        "(() => { if (document.getElementById('confirmCard').hidden) return false;"
+        " document.getElementById('confirmOk').click(); return true; })()"
+    )
+    removed = removed and confirmed is True
     time.sleep(0.9)
     after_count = len(panel_items())
     d.devtools_eval("document.getElementById('panelClose').click()")

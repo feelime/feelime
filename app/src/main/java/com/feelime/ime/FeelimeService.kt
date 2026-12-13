@@ -5742,8 +5742,14 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
             }
             if (!isInputViewShown || isSensitiveEditor()) return@guarded
             val text = clipboardStore.itemById(id)?.text ?: return@guarded
-            if (isValidCommitPayload(text, InputExperiencePrefs.PASTE_CODE_POINTS))
+            if (!isValidCommitPayload(text, InputExperiencePrefs.PASTE_CODE_POINTS) || panelInputActive) return@guarded
+            // 顶栏只有裁剪过的预览，必须用原文判断验证码，保留前导零。
+            if (text.length in 1..6 && text.all { it in '0'..'9' }) {
+                clipboardTypewriter.start(text, inputConnectionGeneration)
+            } else {
+                stopTypewriterForUserAction()
                 coordinator.pasteExternal(text, countStats = false)
+            }
         }
 
         @JavascriptInterface

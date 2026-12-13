@@ -250,6 +250,8 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
         "编辑剪贴板": "Edit clipboard entry",
         "剪贴板内容": "Clipboard text",
         "逐字输入": "Type char by char",
+        "长按剪贴板条目可直接逐字输入，适合微信朋友圈、验证码等场景。": "Hold a clipboard entry to type it character by character, for example in WeChat Moments or verification code fields.",
+        "删除常用语「{0}」？": "Delete the saved phrase “{0}”?",
         "正在逐字输入": "Typing…",
         "停止": "Stop",
         "撤销删除": "Undo delete",
@@ -520,7 +522,8 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
         });
     }
 
-    const KEYBOARD_VERSION = '3.76.20';
+    const KEYBOARD_VERSION = '3.76.21';
+    const isShortCode = text => /^[0-9]{1,6}$/.test(text);
     const PAIR_OPEN_SYMBOLS = new Set(['(', '（', '[', '【', '{', '《', '「', '『']);
     // #39-12 收口：整屏级互斥视图注册表（单一事实源）。统计浮层、
     // 定制面板两轮同款叠层事故的根因是互关调用散装在各个 toggle 里，
@@ -2398,6 +2401,13 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                 else this.closePanelEditor();
             });
             document.getElementById('phraseCardClose').addEventListener('click', () => this.closePanelEditor());
+            document.getElementById('clipboardTypewriterCheck').addEventListener('change', event => {
+                this.typewriterManuallySet = true;
+                if (!event.target.checked || this.clipboardLongPressEdit ||
+                    localStorage.getItem('clipboard-typewriter-hint')) return;
+                localStorage.setItem('clipboard-typewriter-hint', '1');
+                this.showToast(t('长按剪贴板条目可直接逐字输入，适合微信朋友圈、验证码等场景。'));
+            });
             const stopBtn = document.getElementById('typewriteStop');
             if (stopBtn) stopBtn.addEventListener('click', () => {
                 if (typeof Native.stopTypewrite === 'function') this.call(() => Native.stopTypewrite(this.token));
@@ -2474,7 +2484,13 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             this.bindHeightCard();
             // The delete-confirmation card.
             document.getElementById('confirmCancel').addEventListener('click', () => this.closeConfirmCard());
-            document.getElementById('confirmOk').addEventListener('click', () => this.deleteHighlightedCandidate());
+            document.getElementById('favoriteScrim').addEventListener('click', () => this.closeConfirmCard());
+            document.getElementById('confirmOk').addEventListener('click', () => {
+                const favorite = this.deleteFavorite;
+                if (!favorite) return this.deleteHighlightedCandidate();
+                this.closeConfirmCard();
+                this.call(() => Native.removeFavorite(favorite.id, this.token));
+            });
             // Orientation also arrives over the bridge hello,
             // but the preview harness (and any missed hello) still needs the
             // viewport to win. Every resize re-derives the row height too -
@@ -13039,7 +13055,8 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             button.addEventListener('mousedown', event => event.preventDefault());
             button.addEventListener('click', () => {
                 this.dismissClipboardSuggestion();
-                this.call(() => byId ? Native.pasteClipboardItem(item.id, this.token) : Native.pasteText(item.text, this.token));
+                if (byId) this.call(() => Native.pasteClipboardItem(item.id, this.token));
+                else this.pastePanelText(item.text, isShortCode(item.text));
             });
             const hintBar = document.getElementById('clipboardHintBar');
             hintBar.insertBefore(button, hintBar.firstChild);
@@ -13523,6 +13540,8 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
         }
 
         closePanel() {
+            if (this.deleteFavorite) this.closeConfirmCard();
+            this.closeItemMenu();
             // 「清空」若停在确认态一并撤下，重开面板不能仍挂在确认态。
             this.armPanelClear(false);
             // 编辑卡还开着时面板只是取材完毕回键盘：卡的输入重定向
@@ -13559,7 +13578,16 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             }
         }
 
+        pastePanelText(text, typewrite) {
+            this.call(() => {
+                if (typewrite && typeof Native.typewriteText === 'function') Native.typewriteText(text, this.token);
+                else if (typeof Native.pasteText === 'function') Native.pasteText(text, this.token);
+                else Native.commitText(text, this.token);
+            });
+        }
+
         renderPanel() {
+            if (this.deleteFavorite) this.closeConfirmCard();
             document.getElementById('panelUndoDelete').hidden = this.panelTab !== 'clipboard' || !this.clipboardCanUndo;
             const list = document.getElementById('panelList');
             // #67 颜文字 tab：分类 chips + 网格（静态数据，不走剪贴板/
@@ -13588,23 +13616,16 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                 const tooLong = [...item.text].length > (this.panelTab === 'clipboard' ? this.clipboardPasteLimit : MAX_COMMIT_CODE_POINTS);
                 if (tooLong) row.classList.add('disabled');
 
-                const commit = () => {
-                    if (tooLong) return;
+                const clipboard = this.panelTab === 'clipboard';
+                const commit = (typewrite = false) => {
+                    if (tooLong) return this.showToast(t('内容超过单次粘贴上限'));
                     // 编辑卡开着时面板是取材区：条目填充进「常用内容」
                     // 输入框而不是上屏（验收反馈 #19 的第三版语义）。
                     if (this.phraseCardOpen()) {
                         this.fillPhraseCardFromPanel(item.text);
                         return;
                     }
-                    // 粘贴不是「输入」：面板条目走独立通道不进 #41 统计
-                    // （issue #44）。旧 APK 无此桥方法，退回计数通道。
-                    this.call(() => {
-                        if (typeof Native.pasteText !== 'function') {
-                            Native.commitText(item.text, this.token);
-                        } else {
-                            Native.pasteText(item.text, this.token);
-                        }
-                    });
+                    this.pastePanelText(item.text, clipboard && (typewrite || isShortCode(item.text)));
                     this.closePanel();
                 };
 
@@ -13621,7 +13642,8 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                     edit.type = 'button'; edit.className = 'panel-edit';
                     edit.setAttribute('aria-label', t('编辑剪贴板'));
                     edit.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5 4 4M4 20l4-1 12-12a2.8 2.8 0 0 0-4-4L4 15z"/></svg>';
-                    edit.hidden = !canEdit;
+                    const holdToEdit = canEdit && (this.clipboardLongPressEdit || typeof Native.typewriteText !== 'function');
+                    edit.hidden = !canEdit || !!this.clipboardLongPressEdit;
                     edit.addEventListener('click', event => { event.stopPropagation(); this.openPanelEditor(item, 'clipboard'); });
                     const remove = document.createElement('button'); remove.type = 'button';
                     remove.className = 'panel-remove';
@@ -13633,41 +13655,22 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                     });
                     this.bindPressFeedback(edit); this.bindPressFeedback(remove);
                     row.append(preview, edit, remove);
-                    // Native clicks only: bindTouch's preventDefault would kill
-                    // panel scrolling AND bubble a second row click on remove taps.
-                    // Long-press on the preview text opens the clipboard editor
-                    // (#128) and suppresses the trailing click so it won't paste.
-                    let longPressed = false;
-                    if (canEdit) {
-                        preview.addEventListener('touchstart', () => { longPressed = false; }, { passive: true });
-                        this.bindItemLongPress(preview, () => {
-                            longPressed = true;
-                            this.openPanelEditor(item, 'clipboard');
-                        });
-                    }
-                    row.addEventListener('click', () => {
-                        if (longPressed) { longPressed = false; return; }
-                        commit();
+                    this.bindPanelPress(preview, row, commit, () => {
+                        if (holdToEdit) this.openPanelEditor(item, 'clipboard');
+                        else commit(true);
                     });
                     list.append(row);
                     return;
                 }
 
-                // The row stays compact - drag handle, text,
-                // and a ⋯ trigger. Pin/edit/delete live in the long-press
-                // menu (⋯ tap = long press).
+                // 长按正文编辑，拖动手柄排序，更多菜单保留置顶、编辑和删除。
                 const handle = document.createElement('span');
                 handle.className = 'pair-drag';
                 handle.textContent = '≡';
                 const preview = document.createElement('span');
                 preview.className = 'panel-text';
                 preview.textContent = item.text;
-                let longPressed = false;
-                preview.addEventListener('click', () => {
-                    if (longPressed) { longPressed = false; return; }
-                    commit();
-                });
-                this.bindItemLongPress(preview, () => { longPressed = true; });
+                this.bindPanelPress(preview, preview, commit, () => this.openPanelEditor(item));
                 const more = document.createElement('button');
                 more.className = 'panel-more';
                 more.textContent = '⋯';
@@ -13730,6 +13733,9 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             if (!this.settingsInputFocus) return;
             const field = this.panelInputField();
             if (!field) return;
+            if (field.id === 'clipboardCardInput' && !this.typewriterManuallySet) {
+                document.getElementById('clipboardTypewriterCheck').checked = isShortCode(field.value);
+            }
             const changed = this.panelTarget !== field;
             if (changed) {
                 this.panelSession = (this.panelSession || 0) + 1;
@@ -13976,7 +13982,8 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             document.getElementById('clipboardCardInput').hidden = kind !== 'clipboard';
             const code = document.getElementById('phraseCardCode');
             const twCheck = document.getElementById('clipboardTypewriterCheck');
-            if (twCheck) twCheck.checked = false;
+            this.typewriterManuallySet = false;
+            if (twCheck) twCheck.checked = kind === 'clipboard' && !!item && isShortCode(item.text);
             this.renderPanelEditorLabels();
             input.value = item ? item.text : '';
             code.value = (item && item.code) || '';
@@ -14104,8 +14111,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                     const useTypewrite = !!(twCheck && twCheck.checked && typeof Native.typewriteText === 'function');
                     // Release the input redirect before pasting into the host editor.
                     this.closePanelEditor(); this.closePanel();
-                    if (useTypewrite) this.call(() => Native.typewriteText(text, this.token));
-                    else this.call(() => Native.pasteText(text, this.token));
+                    this.pastePanelText(text, useTypewrite);
                 } else {
                     const requestId = this.clipboardEditSeq = (this.clipboardEditSeq || 0) + 1;
                     this.clipboardEditPending = { requestId, id: this.panelEditItem.id, text };
@@ -14144,8 +14150,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             this.closePanelEditor();
         }
 
-        /** Pin/edit/delete ride a long-press menu (⋯ tap opens
-         * the same one); rows only carry the drag handle, text and ⋯. */
+        /** 常用语「⋯」菜单。 */
         openItemMenu(item, anchor) {
             const menu = document.getElementById('itemMenu');
             this.closeItemMenu();
@@ -14163,8 +14168,14 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             build(t("置顶"), '', () =>
                 this.call(() => Native.favoritesMove(item.id, 0, this.token)));
             build(t("编辑"), '', () => this.openPanelEditor(item));
-            build(t("删除"), 'danger', () =>
-                this.call(() => Native.removeFavorite(item.id, this.token)));
+            build(t("删除"), 'danger', () => {
+                this.deleteFavorite = item;
+                const chars = Array.from(item.text.replace(/\s+/g, ' '));
+                const preview = chars.slice(0, 24).join('') + (chars.length > 24 ? '…' : '');
+                document.getElementById('confirmText').textContent = t("删除常用语「{0}」？", preview);
+                document.getElementById('favoriteScrim').hidden = false;
+                document.getElementById('confirmCard').hidden = false;
+            });
             menu.classList.add('open');
             // Clamp above the anchor row (rows sit in a scrollable list).
             const rect = anchor.getBoundingClientRect();
@@ -14256,6 +14267,8 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
         }
 
         closeConfirmCard() {
+            this.deleteFavorite = null;
+            document.getElementById('favoriteScrim').hidden = true;
             this.deleteTarget = null;
             document.getElementById('confirmCard').hidden = true;
         }
@@ -14283,6 +14296,25 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             // (accumulateCandidates only appends - the deleted word would
             // stay on the bar forever).
             setTimeout(() => { this.pendingDelete = null; }, 1500);
+        }
+
+        bindPanelPress(preview, clickTarget, tap, hold) {
+            let held = false;
+            preview.addEventListener('touchstart', () => { held = false; }, { passive:true });
+            this.bindItemLongPress(preview, () => {
+                if (!this.panelOpen || !document.getElementById('panelList').contains(preview)) return;
+                held = true;
+                // 编辑时打开列表只用于取材，不覆盖当前草稿。
+                if (this.phraseCardOpen()) tap();
+                else hold();
+            });
+            preview.addEventListener('touchend', event => {
+                if (held && event.cancelable) event.preventDefault();
+            }, { passive:false });
+            clickTarget.addEventListener('click', () => {
+                if (!held) tap();
+                held = false;
+            });
         }
 
         /** Long-press on a panel row text (no preventDefault: the list must
@@ -14573,6 +14605,11 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             if (typeof payload.clipboardSuggestion === 'boolean') {
                 this.clipboardSuggestion = payload.clipboardSuggestion;
                 if (!this.clipboardSuggestion) this.dismissClipboardSuggestion();
+            }
+            if (typeof payload.clipboardLongPressEdit === 'boolean' &&
+                this.clipboardLongPressEdit !== payload.clipboardLongPressEdit) {
+                this.clipboardLongPressEdit = payload.clipboardLongPressEdit;
+                if (this.panelOpen && this.panelTab === 'clipboard') this.renderPanel();
             }
             if (typeof payload.panelSmallIcons === 'boolean') {
                 document.body.classList.toggle('panel-small-icons', payload.panelSmallIcons);
@@ -15349,7 +15386,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                 this.expandCandidates = [];
                 this.expandKey = null;
                 this.pendingDelete = null;
-                if (!document.getElementById('confirmCard').hidden) this.closeConfirmCard();
+                if (this.deleteTarget) this.closeConfirmCard();
             }
             this.renderCandidates(payload);
             // Intermediate replay events must not clear/rebuild the grid;

@@ -5243,7 +5243,14 @@ test('phrase editor strip + item menu hit the bridge',  ()=> {
     equal(JSON.stringify(moves[moves.length - 1]), JSON.stringify(['b2', 0]), 'pin moves to top');
     world.tap(rows()[0].querySelector('.panel-more'));
     world.tap([...world.document.getElementById('itemMenu').querySelectorAll('button')][2]);
-    equal(world.native.of('removeFavorite').slice(-1)[0].args[0], 'a1', 'menu delete removes');
+    equal(world.native.of('removeFavorite').length, 0, 'delete waits for confirmation');
+    assert(!world.$('confirmCard').hidden && world.$('confirmText').textContent.includes('常用语'), 'identifies favorite');
+    world.tap(world.$('confirmCancel'));
+    equal(world.native.of('removeFavorite').length, 0, 'cancel preserves entry');
+    world.tap(rows()[0].querySelector('.panel-more'));
+    world.tap([...world.$('itemMenu').querySelectorAll('button')][2]);
+    world.tap(world.$('confirmOk'));
+    equal(world.native.of('removeFavorite').slice(-1)[0].args[0], 'a1', 'confirmed delete removes');
 });
 
 
@@ -8503,6 +8510,7 @@ test('favorites tab renders, pastes; menu deletes', () => {
     const del = [...world.document.getElementById('itemMenu').querySelectorAll('button')]
         .find(b => b.textContent === '删除');
     world.tap(del);
+    world.tap(world.$('confirmOk'));
     equal(world.native.of('removeFavorite').slice(-1)[0].args[0], 'f1', 'menu delete removes');
     world.favorites([{ id: 'f2', time: 2, text: '常用语一条' }]);
     world.tap(world.document.querySelectorAll('.panel-item')[0].querySelector('.panel-text'));
@@ -12909,13 +12917,68 @@ test('clipboard action uses visible text without waiting for a native flush or s
     equal(w.$('clipboardCardInput').value,'','late commit cannot reopen or alter closed editor');
 });
 
-test('long-pressing a clipboard item opens the editor without pasting (#128)', () => {
+test('clipboard defaults to typewriter on hold and on short digit taps', () => {
+    const w = touchWorld(), kb = w.context.testKeyboard;
+    const open = text => {
+        kb.onClipboard({items:[{id:'c1', text, time:1}]});
+        kb.openPanel('clipboard');
+        return w.$('panelList').querySelector('.panel-item');
+    };
+    const row = open('朋友圈');
+    assert(!row.querySelector('.panel-edit').hidden, 'pencil stays available by default');
+    const preview = row.querySelector('.panel-text');
+    w.dispatch(preview, 'touchstart', 60, 120, {touches:[touchPoint(1,60,120)]});
+    w.clock.advance(380);
+    row.click();
+    equal(w.native.of('typewriteText').length,1,'one hold starts one job');
+    equal(w.native.of('pasteText').length,0,'no trailing bulk paste');
+    assert(!kb.panelOpen && !kb.phraseCardOpen(), 'directly sends to editor');
+    for (const text of ['0','001234','1234567','12 34','123\n','a1']) open(text).click();
+    equal(w.native.of('typewriteText').map(c=>c.args[0]).join('|'),'朋友圈|0|001234','1–6 digits including leading zeroes');
+    equal(w.native.of('pasteText').length,4,'other strings stay ordinary');
+    open('001234').querySelector('.panel-edit').click();
+    const check = w.$('clipboardTypewriterCheck');
+    assert(check.checked,'short digit editor defaults on');
+    check.checked = false;
+    w.dispatch(check,'change',0,0);
+    w.$('phraseCardCancel').click();
+    equal(w.native.of('pasteText').slice(-1)[0].args[0],'001234','explicit opt out respected');
+});
+
+test('clipboard hint is shown only on first manual opt in in default mode', () => {
     const w=touchWorld(), kb=w.context.testKeyboard;
+    const hints=[];
+    kb.showToast = msg => hints.push(msg);
+    kb.openPanelEditor({id:'a',text:'test'},'clipboard');
+    const check = w.$('clipboardTypewriterCheck');
+    check.checked=true;
+    w.dispatch(check,'change',0,0);
+    w.dispatch(check,'change',0,0);
+    equal(hints.length,1,'only once');
+    assert(hints[0].includes('朋友圈') && hints[0].includes('验证码'),'explains use cases');
+});
+
+test('favorite long press edits the original without pasting', () => {
+    const w=touchWorld(), kb=w.context.testKeyboard;
+    kb.onFavorites({items:[{id:'f1',text:'常用内容',code:'cy'}]});
+    kb.openPanel('favorites');
+    const preview=w.$('panelList').querySelector('.panel-text');
+    w.dispatch(preview,'touchstart',60,120,{touches:[touchPoint(1,60,120)]});
+    w.clock.advance(380);
+    preview.click();
+    assert(kb.phraseCardOpen() && kb.panelEditItem.id==='f1','editing selected favorite');
+    equal(w.$('phraseCardCode').value,'cy','preserves code');
+    equal(w.native.of('pasteText').length,0,'trailing click suppressed');
+});
+
+test('long-pressing a clipboard item opens the editor without pasting (#128)', () => {
+    const w=touchWorld({clipboardLongPressEdit:true}), kb=w.context.testKeyboard;
     kb.onClipboard({items:[{id:'c1',text:'hello clipboard',time:1}],canUndo:false});
     kb.openPanel('clipboard');
     const row = w.$('panelList').querySelector('.panel-item');
     const preview = row.querySelector('.panel-text');
     assert(row && preview, 'clipboard row and preview rendered');
+    assert(row.querySelector('.panel-edit').hidden, 'edit gesture hides pencil');
     // Touchmove > 12px cancels long-press (preserves panel scrolling).
     w.dispatch(preview, 'touchstart', 60, 120,
         { changedTouches: [touchPoint(1, 60, 120)], touches: [touchPoint(1, 60, 120)] });

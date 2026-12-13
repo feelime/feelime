@@ -2587,6 +2587,8 @@ Object.assign(I18N.zh, {
     "experience.inkPinyin": "手写候选显示拼音",
     "experience.inkPinyinHint": "候选下方显示读音，多音字并列显示，帮助认识不会读的字。",
     "experience.clipboardTitle": "剪贴板",
+    "experience.clipboardLongPressEdit": "长按剪贴板条目进入编辑",
+    "experience.clipboardLongPressEditHint": "关闭时长按逐字输入，点铅笔编辑。开启后隐藏铅笔。1～6 位纯数字默认逐字输入。",
     "experience.panelSmallIcons": "剪贴板使用小图标",
     "experience.panelSeparators": "剪贴板和常用语显示分割线",
     "experience.clipboardSuggestion": "顶栏显示新复制内容",
@@ -2620,6 +2622,8 @@ Object.assign(I18N.en, {
     "experience.inkPinyin": "Show pinyin on handwriting candidates",
     "experience.inkPinyinHint": "Shows available pronunciations beneath each candidate, including multiple readings.",
     "experience.clipboardTitle": "Clipboard",
+    "experience.clipboardLongPressEdit": "Long press to edit clipboard entries",
+    "experience.clipboardLongPressEditHint": "When off, hold to type character by character or tap the pencil to edit. When on, the pencil is hidden. Numbers with 1–6 digits default to character-by-character input.",
     "experience.panelSmallIcons": "Use small clipboard icons",
     "experience.panelSeparators": "Show dividers in Clipboard and Saved phrases",
     "experience.clipboardSuggestion": "Suggest newly copied text",
@@ -4691,7 +4695,7 @@ function renderAsr(state) {
 }
 
 const EXPERIENCE_BOOLS = ['numberFirst', 'inkPinyin', 'clipboardSuggestion', 'cursorFeedback', 'clipboardClearHaptic',
-    'panelSmallIcons', 'panelSeparators'];
+    'panelSmallIcons', 'panelSeparators', 'clipboardLongPressEdit'];
 const EXPERIENCE_NUMBERS = ['clipboardMaxItems', 'clipboardBudgetMiB', 'hapticAmplitude', 'hapticDuration'];
 function renderExperience(state) {
     const defaults = { clipboardMaxItems: 200, clipboardBudgetMiB: 4, hapticAmplitude: 31, hapticDuration: 18 };

@@ -3133,6 +3133,11 @@ body[data-bg-image="on"] #settingsPanel { background: transparent; }
     box-shadow: 0 12px 32px #000a;
 }
 #confirmCard[hidden] { display: none; }
+#favoriteScrim { position:absolute; inset:0; z-index:35; background:#0003; }
+#favoriteScrim:not([hidden]) + #confirmCard {
+    position:absolute; top:50%; transform:translate(-50%, -50%);
+    max-height:100%; overflow:auto; overflow-wrap:anywhere;
+}
 #confirmText { font-size: 14px; line-height: 1.5; color: var(--text); }
 .confirm-actions {
     display: flex;
