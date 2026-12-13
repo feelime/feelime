@@ -2929,17 +2929,22 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
     showVoiceCard() {
       const card = document.getElementById("voiceDock");
       const mic = document.getElementById("cardMic");
-      const grip = document.getElementById("cardGrip");
       document.body.classList.add("voice-first");
       this.syncFloatingWindow();
-      const place = /* @__PURE__ */ __name((x, y, edge, center) => {
+      const place = /* @__PURE__ */ __name((x, y, edge, anchor) => {
         if (edge) card.dataset.edge = edge;
         else delete card.dataset.edge;
-        if (center) x -= card.offsetWidth / 2;
+        if (anchor) {
+          x -= mic.offsetLeft + anchor.rx * mic.offsetWidth;
+          y -= mic.offsetTop + anchor.ry * mic.offsetHeight;
+        }
         const left = edge === "left" ? 0 : edge === "right" ? innerWidth - card.offsetWidth : Math.max(4, Math.min(innerWidth - card.offsetWidth - 4, x));
         const top = Math.max(50, Math.min(innerHeight - card.offsetHeight - 8, y));
         card.style.left = left + "px";
         card.style.top = top + "px";
+        const width = Math.min(180, innerWidth * 0.85);
+        const captionX = Math.max(0, Math.min(innerWidth - width, left + (card.offsetWidth - width) / 2));
+        card.style.setProperty("--caption-left", captionX - left + "px");
         this.call(() => {
           if (typeof Native.setFloatingRect === "function")
             Native.setFloatingRect(left, top, card.offsetWidth, card.offsetHeight, this.token);
@@ -2951,35 +2956,32 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
         const [x, y, side] = (localStorage.getItem(key()) || "").split(",");
         if (Number.isFinite(Number(x)) && Number.isFinite(Number(y)))
           place(Number(x), Number(y), side === "left" || side === "right" ? side : null);
-        else place((innerWidth - card.offsetWidth) / 2, innerHeight - 136);
+        else place((innerWidth - card.offsetWidth) / 2, innerHeight - card.offsetHeight - 64);
       }, "restore");
       restore();
       if (card.dataset.bound) return;
       card.dataset.bound = "1";
       window.addEventListener("resize", restore);
       let press;
-      grip.onpointerdown = mic.onpointerdown = (e) => {
+      mic.onpointerdown = (e) => {
         if (press || this.voiceState === "stopping") return;
-        const handle = e.currentTarget === grip;
-        e.currentTarget.setPointerCapture(e.pointerId);
+        mic.setPointerCapture(e.pointerId);
+        const rect = mic.getBoundingClientRect();
         const p = press = {
           id: e.pointerId,
           x: e.clientX,
           y: e.clientY,
-          top: card.offsetTop,
-          left: card.offsetLeft,
-          handle,
-          edge: card.dataset.edge,
+          rx: (e.clientX - rect.left) / rect.width,
+          ry: (e.clientY - rect.top) / rect.height,
           stop: !!this.voiceSession || ["listening", "loading"].includes(this.voiceState)
         };
-        if (handle) return;
         if (!p.stop) p.timer = setTimeout(() => {
           p.hold = true;
           this.voiceSession = "space-hold";
           Native.startVoice(this.token);
         }, 350);
       };
-      grip.onpointermove = mic.onpointermove = (e) => {
+      mic.onpointermove = (e) => {
         const p = press;
         if (!p || p.id !== e.pointerId) return;
         if (p.hold) {
@@ -2988,14 +2990,14 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
           return;
         }
         const dx = e.clientX - p.x, dy = e.clientY - p.y;
-        if (!(p.handle || p.edge) || !p.drag && Math.hypot(dx, dy) < 8) return;
+        if (!p.drag && Math.hypot(dx, dy) < 8) return;
         clearTimeout(p.timer);
         p.drag = true;
         const limit = card.dataset.edge ? 54 : 32;
         const side = e.clientX <= limit ? "left" : e.clientX >= innerWidth - limit ? "right" : null;
-        place(p.edge ? e.clientX : p.left + dx, p.top + dy, side, !!p.edge);
+        place(e.clientX, e.clientY, side, p);
       };
-      const finish = /* @__PURE__ */ __name((e) => {
+      mic.onpointerup = mic.onpointercancel = mic.onlostpointercapture = (e) => {
         if (!press || press.id !== e.pointerId) return;
         const p = press;
         press = null;
@@ -3005,15 +3007,12 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
           if (e.type === "pointerup")
             localStorage.setItem(key(), [card.offsetLeft, card.offsetTop, card.dataset.edge || ""].join(","));
           else restore();
-        } else if (p.handle) return;
-        else if (p.hold) this.requestVoiceStop(p.cancel || e.type !== "pointerup");
+        } else if (p.hold) this.requestVoiceStop(p.cancel || e.type !== "pointerup");
         else if (e.type === "pointerup") {
           if (p.stop) this.requestVoiceStop(false);
           else this.toggleVoice();
         }
-      }, "finish");
-      for (const button of [grip, mic])
-        button.onpointerup = button.onpointercancel = button.onlostpointercapture = finish;
+      };
       const back = document.getElementById("voiceReturn");
       back.hidden = false;
       back.onclick = () => this.showVoiceCard();
@@ -12650,6 +12649,9 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       const floatOpacity = Number(payload.floatingOpacity);
       if (floatOpacity >= 10 && floatOpacity <= 100)
         document.documentElement.style.setProperty("--kb-floating-opacity", String(floatOpacity / 100));
+      const voiceButtonOpacity = Number(payload.voiceButtonOpacity);
+      if (voiceButtonOpacity >= 10 && voiceButtonOpacity <= 100)
+        document.documentElement.style.setProperty("--voice-button-opacity", String(voiceButtonOpacity / 100));
       const landOpacity = Number(payload.landscapeOpacity);
       if (landOpacity >= 10 && landOpacity <= 100) this.landscapeOpacity = landOpacity;
       if (typeof payload.keyBubble === "boolean") this.keyBubble = payload.keyBubble;

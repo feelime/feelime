@@ -3288,6 +3288,7 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
             .put("landscapeCeil", com.feelime.ime.readLandscapeCeilPct(this))
             .put("landscapeOpacity", com.feelime.ime.readLandscapeOpacity(this))
             .put("floatingOpacity", readFloatingOpacity(this))
+            .put("voiceButtonOpacity", readVoiceButtonOpacity(this))
             .apply {
                 val sides = safeSideInsetsCss()
                 put("safeSideL", sides.first)

@@ -1259,6 +1259,8 @@ const I18N = {
     "input.landscape.ceilHint": "\u6A2A\u5C4F\u952E\u76D8\u6700\u9AD8\u53EF\u5360\u5C4F\u5E55\u9AD8\u5EA6\u7684\u767E\u5206\u6BD4\uFF0840%\u2013100%\uFF09\u3002",
     "input.floating.opacity": "\u60AC\u6D6E\u952E\u76D8\u4E0D\u900F\u660E\u5EA6",
     "input.floating.opacityHint": "\u8C03\u4F4E\u53EF\u900F\u8FC7\u952E\u76D8\u770B\u5230\u4E0B\u65B9\u5185\u5BB9\u3002\u6A2A\u7AD6\u5C4F\u60AC\u6D6E\u65F6\u90FD\u4F7F\u7528\u8FD9\u4E2A\u503C\u3002",
+    "input.voiceButton.opacity": "\u8BED\u97F3\u60AC\u6D6E\u6309\u94AE\u4E0D\u900F\u660E\u5EA6",
+    "input.voiceButton.opacityHint": "\u540C\u65F6\u8C03\u8282\u60AC\u6D6E\u548C\u8D34\u8FB9\u65F6\u7684\u4E24\u4E2A\u6309\u94AE\u3002\u5F55\u97F3\u65F6\u505C\u6B62\u952E\u4FDD\u6301\u6E05\u6670\u3002",
     "input.landscape.opacity": "\u6574\u4F53\u4E0D\u900F\u660E\u5EA6",
     "input.landscape.opacityHint": "\u6A2A\u5C4F\u65F6\u952E\u76D8\u6574\u5C42\uFF08\u542B\u80CC\u666F\uFF09\u7684\u900F\u660E\u7A0B\u5EA6\uFF0C\u8C03\u4F4E\u53EF\u770B\u5230\u88AB\u952E\u76D8\u76D6\u4F4F\u7684\u5185\u5BB9\u3002",
     "input.feel.padPortrait": "\u5E95\u90E8\u7559\u767D \xB7 \u7AD6\u5C4F",
@@ -2467,6 +2469,8 @@ const I18N = {
     "input.landscape.ceilHint": "Maximum share of the screen height the landscape keyboard may take (40%\u2013100%).",
     "input.floating.opacity": "Floating keyboard opacity",
     "input.floating.opacityHint": "Lower it to see content through the floating keyboard in either orientation.",
+    "input.voiceButton.opacity": "Floating voice button opacity",
+    "input.voiceButton.opacityHint": "Applies to both floating and edge buttons. The stop button stays opaque while recording.",
     "input.landscape.opacity": "Overall opacity",
     "input.landscape.opacityHint": "Opacity of the whole landscape keyboard (background included); lower it to see the content underneath.",
     "input.feel.padPortrait": "Bottom padding \xB7 Portrait",
@@ -3713,7 +3717,7 @@ function renderLandscape(state) {
   const ceilVal = Number(state.landscapeCeil);
   if (ceil && Number.isFinite(ceilVal) && ceilVal >= 40 && ceilVal <= 100 && document.activeElement !== ceil) ceil.value = String(ceilVal);
   if (ceilOut) ceilOut.textContent = Math.round(Number(ceil && ceil.value)) + "%";
-  for (const id of ["landscapeOpacity", "floatingOpacity"]) {
+  for (const id of ["landscapeOpacity", "floatingOpacity", "voiceButtonOpacity"]) {
     const slider = $(id);
     const value = Number(state[id]);
     if (slider && value >= 10 && value <= 100 && document.activeElement !== slider)
@@ -8215,7 +8219,7 @@ landscapeCeilInput.addEventListener("input", () => {
   $("landscapeCeilOut").textContent = landscapeCeilInput.value + "%";
 });
 landscapeCeilInput.addEventListener("change", () => call("setLandscapeCeil", parseInt(landscapeCeilInput.value, 10)));
-for (const [id, action] of [["landscapeOpacity", "setLandscapeOpacity"], ["floatingOpacity", "setFloatingOpacity"]]) {
+for (const [id, action] of [["landscapeOpacity", "setLandscapeOpacity"], ["floatingOpacity", "setFloatingOpacity"], ["voiceButtonOpacity", "setVoiceButtonOpacity"]]) {
   const slider = $(id);
   slider.addEventListener("input", () => {
     $(id + "Out").textContent = slider.value + "%";

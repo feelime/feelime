@@ -3583,39 +3583,32 @@ body.composing #voiceReturn, #inkTag:not([hidden]) ~ #voiceReturn { display:none
 #candidateBar #voiceReturn { background:var(--accent); color:var(--accent-ink); }
 body.voice-first { background:transparent; }
 body.voice-first #voiceDock.voice-dock {
-    position:fixed; display:flex; align-items:center; padding:6px; gap:4px;
-    border-radius:36px; background:var(--bg); color:var(--text);
-    box-shadow:0 3px 16px #0003, inset 0 0 0 1px #8884;
+    position:fixed; display:flex; flex-direction:column; align-items:center; padding:6px;
+    color:var(--text);
     touch-action:none; user-select:none;
 }
 #voiceDock button {
+    opacity:var(--voice-button-opacity, 1);
     display:flex; align-items:center; justify-content:center; border:0; padding:0;
-    width:46px; height:46px; border-radius:50%; color:inherit; background:transparent;
+    width:46px; height:46px; border-radius:50%; color:inherit; background:var(--bg);
+    box-shadow:0 2px 5px #0004, 0 5px 14px #0003, inset 0 0 0 1px #8885;
 }
+#voiceDock #cardExpand { margin-bottom:10px; }
 #voiceDock button:active { background:var(--pressed); }
-#voiceDock #cardGrip { cursor:move; color:var(--muted); }
 #voiceDock #cardMic { width:56px; height:56px; color:var(--accent-ink); background:var(--accent); }
-#voiceDock.recording #cardMic { background:var(--recording); color:white; }
+#voiceDock.recording #cardMic { opacity:1; background:var(--recording); color:white; }
 #voiceDock:not(.recording) .stop-icon, #voiceDock.recording .mic-icon { display:none; }
 #cardCaption:not(:empty), #voiceDock.cancel::after {
-    position:absolute; bottom:calc(100% + 8px); left:0; right:0;
+    position:absolute; bottom:calc(100% + 8px); left:var(--caption-left, 0px);
+    width:180px; max-width:85vw; box-sizing:border-box;
     padding:8px 12px; background:var(--bg); border-radius:16px; box-shadow:0 2px 9px #0002;
     white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font:14px/20px sans-serif;
     text-align:center; pointer-events:none;
 }
 #voiceDock.cancel::after { content:'松手取消'; color:var(--danger); }
 
-/* 贴边时话筒兼作拖动把手，浮条向屏幕内侧展开。 */
-body.voice-first #voiceDock.voice-dock[data-edge] {
-    flex-direction:column; padding:3px; gap:0;
-}
-body.voice-first #voiceDock.voice-dock[data-edge="left"] { border-radius:0 24px 24px 0; }
-body.voice-first #voiceDock.voice-dock[data-edge="right"] { border-radius:24px 0 0 24px; }
-#voiceDock[data-edge] #cardGrip { display:none; }
+/* 贴边后缩小两键，保留顺序。 */
+body.voice-first #voiceDock.voice-dock[data-edge] { padding:3px; }
+#voiceDock[data-edge] #cardExpand { margin-bottom:6px; }
 #voiceDock[data-edge] #cardMic, #voiceDock[data-edge] #cardExpand { width:40px; height:40px; }
 #voiceDock[data-edge] svg { width:22px; height:22px; }
-#voiceDock[data-edge] #cardCaption:not(:empty), #voiceDock[data-edge].cancel::after {
-    width:180px; max-width:85vw; box-sizing:border-box;
-}
-#voiceDock[data-edge="right"] #cardCaption, #voiceDock[data-edge="right"].cancel::after { left:auto; }
-#voiceDock[data-edge="left"] #cardCaption, #voiceDock[data-edge="left"].cancel::after { right:auto; }

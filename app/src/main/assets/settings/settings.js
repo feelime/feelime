@@ -1127,6 +1127,8 @@ const I18N = {
         "input.landscape.ceilHint": "横屏键盘最高可占屏幕高度的百分比（40%–100%）。",
         "input.floating.opacity": "悬浮键盘不透明度",
         "input.floating.opacityHint": "调低可透过键盘看到下方内容。横竖屏悬浮时都使用这个值。",
+        "input.voiceButton.opacity": "语音悬浮按钮不透明度",
+        "input.voiceButton.opacityHint": "同时调节悬浮和贴边时的两个按钮。录音时停止键保持清晰。",
         "input.landscape.opacity": "整体不透明度",
         "input.landscape.opacityHint": "横屏时键盘整层（含背景）的透明程度，调低可看到被键盘盖住的内容。",
         "input.feel.padPortrait": "底部留白 · 竖屏",
@@ -2333,6 +2335,8 @@ const I18N = {
         "input.landscape.ceilHint": "Maximum share of the screen height the landscape keyboard may take (40%–100%).",
         "input.floating.opacity": "Floating keyboard opacity",
         "input.floating.opacityHint": "Lower it to see content through the floating keyboard in either orientation.",
+        "input.voiceButton.opacity": "Floating voice button opacity",
+        "input.voiceButton.opacityHint": "Applies to both floating and edge buttons. The stop button stays opaque while recording.",
         "input.landscape.opacity": "Overall opacity",
         "input.landscape.opacityHint": "Opacity of the whole landscape keyboard (background included); lower it to see the content underneath.",
         "input.feel.padPortrait": "Bottom padding · Portrait",
@@ -3707,7 +3711,7 @@ function renderLandscape(state) {
     if (ceil && Number.isFinite(ceilVal) && ceilVal >= 40 && ceilVal <= 100
         && document.activeElement !== ceil) ceil.value = String(ceilVal);
     if (ceilOut) ceilOut.textContent = Math.round(Number(ceil && ceil.value)) + "%";
-    for (const id of ["landscapeOpacity", "floatingOpacity"]) {
+    for (const id of ["landscapeOpacity", "floatingOpacity", "voiceButtonOpacity"]) {
         const slider = $(id);
         const value = Number(state[id]);
         if (slider && value >= 10 && value <= 100 && document.activeElement !== slider)
@@ -8309,7 +8313,7 @@ landscapeCeilInput.addEventListener("input", () => {
 });
 landscapeCeilInput.addEventListener("change", () =>
     call("setLandscapeCeil", parseInt(landscapeCeilInput.value, 10)));
-for (const [id, action] of [["landscapeOpacity", "setLandscapeOpacity"], ["floatingOpacity", "setFloatingOpacity"]]) {
+for (const [id, action] of [["landscapeOpacity", "setLandscapeOpacity"], ["floatingOpacity", "setFloatingOpacity"], ["voiceButtonOpacity", "setVoiceButtonOpacity"]]) {
     const slider = $(id);
     slider.addEventListener("input", () => { $(id + "Out").textContent = slider.value + "%"; });
     slider.addEventListener("change", () => call(action, parseInt(slider.value, 10)));

@@ -310,6 +310,7 @@ fun readKeyOpacity(context: Context): Int =
 const val PREF_LANDSCAPE_SAFE_AREA = "landscape_safe_area"
 const val PREF_LANDSCAPE_CEIL_PCT = "landscape_ceil_pct"
 const val PREF_FLOATING_OPACITY = "floating_opacity_pct"
+const val PREF_VOICE_BUTTON_OPACITY = "voice_button_opacity_pct"
 const val PREF_LANDSCAPE_OPACITY = "landscape_opacity_pct"
 val LANDSCAPE_CEIL_RANGE = 40..100
 val KEYBOARD_OPACITY_RANGE = 10..100
@@ -372,15 +373,14 @@ fun writeQuickReturnMode(context: Context, mode: String): Boolean {
         .edit().putString(PREF_QUICK_RETURN_MODE, mode).commit()
 }
 
-fun readFloatingOpacity(context: Context): Int =
+private fun readKeyboardOpacity(context: Context, key: String): Int =
     context.getSharedPreferences(KEYBOARD_PREFS_FILE, Context.MODE_PRIVATE)
-        .getInt(PREF_FLOATING_OPACITY, 100)
+        .getInt(key, 100)
         .let { if (it in KEYBOARD_OPACITY_RANGE) it else 100 }
 
-fun readLandscapeOpacity(context: Context): Int =
-    context.getSharedPreferences(KEYBOARD_PREFS_FILE, Context.MODE_PRIVATE)
-        .getInt(PREF_LANDSCAPE_OPACITY, 100)
-        .let { if (it in KEYBOARD_OPACITY_RANGE) it else 100 }
+fun readLandscapeOpacity(context: Context) = readKeyboardOpacity(context, PREF_LANDSCAPE_OPACITY)
+fun readFloatingOpacity(context: Context) = readKeyboardOpacity(context, PREF_FLOATING_OPACITY)
+fun readVoiceButtonOpacity(context: Context) = readKeyboardOpacity(context, PREF_VOICE_BUTTON_OPACITY)
 
 fun readKeyBubble(context: Context): Boolean =
     context.getSharedPreferences(KEYBOARD_PREFS_FILE, Context.MODE_PRIVATE)
@@ -1089,6 +1089,7 @@ class SettingsBridge(
             .put("quickReturnMode", readQuickReturnMode(context))
             .put("landscapeOpacity", readLandscapeOpacity(context))
             .put("floatingOpacity", readFloatingOpacity(context))
+            .put("voiceButtonOpacity", readVoiceButtonOpacity(context))
             .put("keyBubble", readKeyBubble(context))
             .put("keyShadow", readKeyShadow(context))
             .put("pinyinLowercase", readPinyinLowercase(context))
@@ -1892,6 +1893,9 @@ class SettingsBridge(
 
     @JavascriptInterface
     fun setFloatingOpacity(pct: Int, token: String) = setKeyboardOpacity(PREF_FLOATING_OPACITY, pct, token)
+
+    @JavascriptInterface
+    fun setVoiceButtonOpacity(pct: Int, token: String) = setKeyboardOpacity(PREF_VOICE_BUTTON_OPACITY, pct, token)
 
     @JavascriptInterface
     fun setLandscapeOpacity(pct: Int, token: String) = setKeyboardOpacity(PREF_LANDSCAPE_OPACITY, pct, token)
