@@ -18,7 +18,7 @@ class ModelSmokeTestActivity : Activity() {
     private fun runTest() {
         val lines = ArrayList<String>()
         runCatching {
-            val xasr = intent.getStringExtra("engine") == "xasr"
+            val xasr = AsrEngineKind.fromValue(intent.getStringExtra("engine")) == AsrEngineKind.XASR
             val engine = if (xasr) AsrEngineKind.XASR else AsrEngineKind.DEFAULT
             val store = ModelStore(applicationContext)
             val source = checkNotNull(store.sourceFor(if (xasr) "asr-xasr-streaming" else "asr-streaming")) {
@@ -30,11 +30,24 @@ class ModelSmokeTestActivity : Activity() {
             lines += "engine=${engine.value} native=${VersionInfo.version}"
             val wave = WaveReader.readWave(File(filesDir, TEST_WAVE).absolutePath)
             check(wave.sampleRate == 16_000) { "Expected 16 kHz, got ${wave.sampleRate}" }
+            val samples = if (intent.getBooleanExtra("vad", false)) {
+                val filtered = FloatSampleBuffer(wave.samples.size)
+                val pcm = ShortArray(wave.samples.size) { (wave.samples[it] * 32768f).toInt().coerceIn(-32768, 32767).toShort() }
+                fun collect(block: ShortArray) = filtered.append(FloatArray(block.size) { block[it] / 32768f })
+                SileroVad(applicationContext).use { vad ->
+                    val gate = SpeechGate(vad::probability)
+                    gate.append(pcm, ::collect)
+                    gate.finish(::collect)
+                }
+                lines += "vad input=${pcm.size} kept=${filtered.size}"
+                if (filtered.size == 0) return@runCatching
+                filtered.takeAndClear()
+            } else wave.samples
             var finalText = ""
             FinalPassRecognizer(applicationContext, store,
                 store.sourceFor(if (xasr) "asr-xasr-final" else "asr-final"), engine).let { recognizer ->
                 try {
-                    val result = recognizer.recognize(wave.samples, hotwords.streamText)
+                    val result = recognizer.recognize(samples, hotwords.streamText)
                     finalText = result.text
                     lines += "final-pass elapsedMs=${result.elapsedMs} text=[${result.text}]"
                 } finally {
@@ -52,9 +65,9 @@ class ModelSmokeTestActivity : Activity() {
                     val stream = it.createStream(hotwords.streamText)
                     try {
                         var offset = 0
-                        while (offset < wave.samples.size) {
-                            val end = minOf(offset + SAMPLE_RATE_ASR / 10, wave.samples.size)
-                            val chunk = wave.samples.copyOfRange(offset, end)
+                        while (offset < samples.size) {
+                            val end = minOf(offset + SAMPLE_RATE_ASR / 10, samples.size)
+                            val chunk = samples.copyOfRange(offset, end)
                             stream.acceptWaveform(chunk, SAMPLE_RATE_ASR)
                             while (it.isReady(stream)) it.decode(stream)
                             offset = end
