@@ -3604,3 +3604,18 @@ body.voice-first #voiceDock.voice-dock {
     text-align:center; pointer-events:none;
 }
 #voiceDock.cancel::after { content:'松手取消'; color:var(--danger); }
+
+/* 贴边时话筒兼作拖动把手，浮条向屏幕内侧展开。 */
+body.voice-first #voiceDock.voice-dock[data-edge] {
+    flex-direction:column; padding:3px; gap:0;
+}
+body.voice-first #voiceDock.voice-dock[data-edge="left"] { border-radius:0 24px 24px 0; }
+body.voice-first #voiceDock.voice-dock[data-edge="right"] { border-radius:24px 0 0 24px; }
+#voiceDock[data-edge] #cardGrip { display:none; }
+#voiceDock[data-edge] #cardMic, #voiceDock[data-edge] #cardExpand { width:40px; height:40px; }
+#voiceDock[data-edge] svg { width:22px; height:22px; }
+#voiceDock[data-edge] #cardCaption:not(:empty), #voiceDock[data-edge].cancel::after {
+    width:180px; max-width:85vw; box-sizing:border-box;
+}
+#voiceDock[data-edge="right"] #cardCaption, #voiceDock[data-edge="right"].cancel::after { left:auto; }
+#voiceDock[data-edge="left"] #cardCaption, #voiceDock[data-edge="left"].cancel::after { right:auto; }

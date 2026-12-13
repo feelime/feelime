@@ -1039,6 +1039,11 @@ build();
         } else if (act === 'voice-first') {
             stage.style.background = theme === 'light' ? '#e1e7e9' : '#30383e';
             if (params.has('floating')) win.Feelime.setFloatingMode(params.get('floating') === '1');
+            const edge = params.get('edge');
+            if (edge === 'left' || edge === 'right') {
+                const orientation = win.innerWidth > win.innerHeight ? 'land' : 'port';
+                win.localStorage.setItem('voice-card-' + orientation, [0, Math.round(win.innerHeight * 0.55), edge].join(','));
+            }
             win.Feelime.showVoiceCard();
             if (params.get('expanded') === '1') win.document.getElementById('cardExpand').click();
         } else if (act === 'qs') {

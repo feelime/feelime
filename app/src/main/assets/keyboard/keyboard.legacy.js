@@ -2932,8 +2932,11 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       const grip = document.getElementById("cardGrip");
       document.body.classList.add("voice-first");
       this.syncFloatingWindow();
-      const place = /* @__PURE__ */ __name((x, y) => {
-        const left = Math.max(4, Math.min(innerWidth - card.offsetWidth - 4, x));
+      const place = /* @__PURE__ */ __name((x, y, edge, center) => {
+        if (edge) card.dataset.edge = edge;
+        else delete card.dataset.edge;
+        if (center) x -= card.offsetWidth / 2;
+        const left = edge === "left" ? 0 : edge === "right" ? innerWidth - card.offsetWidth : Math.max(4, Math.min(innerWidth - card.offsetWidth - 4, x));
         const top = Math.max(50, Math.min(innerHeight - card.offsetHeight - 8, y));
         card.style.left = left + "px";
         card.style.top = top + "px";
@@ -2945,55 +2948,72 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       const key = /* @__PURE__ */ __name(() => "voice-card-" + (innerWidth > innerHeight ? "land" : "port"), "key");
       const restore = /* @__PURE__ */ __name(() => {
         if (!document.body.classList.contains("voice-first")) return;
-        const pos = (localStorage.getItem(key()) || "").split(",").map(Number);
-        if (pos.length === 2 && pos.every(Number.isFinite)) place(pos[0], pos[1]);
+        const [x, y, side] = (localStorage.getItem(key()) || "").split(",");
+        if (Number.isFinite(Number(x)) && Number.isFinite(Number(y)))
+          place(Number(x), Number(y), side === "left" || side === "right" ? side : null);
         else place((innerWidth - card.offsetWidth) / 2, innerHeight - 136);
       }, "restore");
       restore();
       if (card.dataset.bound) return;
       card.dataset.bound = "1";
       window.addEventListener("resize", restore);
-      let drag;
-      grip.onpointerdown = (e) => {
-        if (drag) return;
-        grip.setPointerCapture(e.pointerId);
-        drag = { id: e.pointerId, x: e.clientX - card.offsetLeft, y: e.clientY - card.offsetTop };
-      };
-      grip.onpointermove = (e) => {
-        if (drag && drag.id === e.pointerId) place(e.clientX - drag.x, e.clientY - drag.y);
-      };
-      grip.onlostpointercapture = () => {
-        drag = null;
-        localStorage.setItem(key(), [card.offsetLeft, card.offsetTop].join(","));
-      };
       let press;
-      mic.onpointerdown = (e) => {
+      grip.onpointerdown = mic.onpointerdown = (e) => {
         if (press || this.voiceState === "stopping") return;
-        mic.setPointerCapture(e.pointerId);
-        const p = press = { id: e.pointerId, y: e.clientY, stop: !!this.voiceSession || ["listening", "loading"].includes(this.voiceState) };
+        const handle = e.currentTarget === grip;
+        e.currentTarget.setPointerCapture(e.pointerId);
+        const p = press = {
+          id: e.pointerId,
+          x: e.clientX,
+          y: e.clientY,
+          top: card.offsetTop,
+          left: card.offsetLeft,
+          handle,
+          edge: card.dataset.edge,
+          stop: !!this.voiceSession || ["listening", "loading"].includes(this.voiceState)
+        };
+        if (handle) return;
         if (!p.stop) p.timer = setTimeout(() => {
           p.hold = true;
           this.voiceSession = "space-hold";
           Native.startVoice(this.token);
         }, 350);
       };
-      mic.onpointermove = (e) => {
-        if (!press || press.id !== e.pointerId || !press.hold) return;
-        press.cancel = press.y - e.clientY > 48;
-        card.classList.toggle("cancel", press.cancel);
+      grip.onpointermove = mic.onpointermove = (e) => {
+        const p = press;
+        if (!p || p.id !== e.pointerId) return;
+        if (p.hold) {
+          p.cancel = p.y - e.clientY > 48;
+          card.classList.toggle("cancel", p.cancel);
+          return;
+        }
+        const dx = e.clientX - p.x, dy = e.clientY - p.y;
+        if (!(p.handle || p.edge) || !p.drag && Math.hypot(dx, dy) < 8) return;
+        clearTimeout(p.timer);
+        p.drag = true;
+        const limit = card.dataset.edge ? 54 : 32;
+        const side = e.clientX <= limit ? "left" : e.clientX >= innerWidth - limit ? "right" : null;
+        place(p.edge ? e.clientX : p.left + dx, p.top + dy, side, !!p.edge);
       };
-      mic.onpointerup = mic.onpointercancel = mic.onlostpointercapture = (e) => {
+      const finish = /* @__PURE__ */ __name((e) => {
         if (!press || press.id !== e.pointerId) return;
         const p = press;
         press = null;
         clearTimeout(p.timer);
         card.classList.remove("cancel");
-        if (p.hold) this.requestVoiceStop(p.cancel || e.type !== "pointerup");
+        if (p.drag) {
+          if (e.type === "pointerup")
+            localStorage.setItem(key(), [card.offsetLeft, card.offsetTop, card.dataset.edge || ""].join(","));
+          else restore();
+        } else if (p.handle) return;
+        else if (p.hold) this.requestVoiceStop(p.cancel || e.type !== "pointerup");
         else if (e.type === "pointerup") {
           if (p.stop) this.requestVoiceStop(false);
           else this.toggleVoice();
         }
-      };
+      }, "finish");
+      for (const button of [grip, mic])
+        button.onpointerup = button.onpointercancel = button.onlostpointercapture = finish;
       const back = document.getElementById("voiceReturn");
       back.hidden = false;
       back.onclick = () => this.showVoiceCard();
