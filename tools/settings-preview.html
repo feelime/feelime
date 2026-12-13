@@ -161,6 +161,8 @@ function fitStage() {
 window.PreviewBridge = {
   ready(...args) { log('ready', args); pushState(); },
   reportPage(...args) { log('reportPage', args); },
+  setFloatingOpacity(pct) { state.floatingOpacity = pct; pushState(); },
+  setLandscapeOpacity(pct) { state.landscapeOpacity = pct; pushState(); },
   setKeyShadow(enabled, ...args) { log('setKeyShadow', [enabled, ...args]); state.keyShadow = enabled; pushState(); },
   setPinyinLowercase(enabled, ...args) { log('setPinyinLowercase', [enabled, ...args]); state.pinyinLowercase = enabled; pushState(); },
   setUiLanguage(choice, ...args) {

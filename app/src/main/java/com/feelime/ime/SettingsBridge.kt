@@ -309,9 +309,10 @@ fun readKeyOpacity(context: Context): Int =
  *  整体不透明度%。默认=上轮定案行为（留安全区、上限 60%、不透明）。 */
 const val PREF_LANDSCAPE_SAFE_AREA = "landscape_safe_area"
 const val PREF_LANDSCAPE_CEIL_PCT = "landscape_ceil_pct"
+const val PREF_FLOATING_OPACITY = "floating_opacity_pct"
 const val PREF_LANDSCAPE_OPACITY = "landscape_opacity_pct"
 val LANDSCAPE_CEIL_RANGE = 40..100
-val LANDSCAPE_OPACITY_RANGE = 10..100
+val KEYBOARD_OPACITY_RANGE = 10..100
 
 fun readLandscapeSafeArea(context: Context): Boolean =
     context.getSharedPreferences(KEYBOARD_PREFS_FILE, Context.MODE_PRIVATE)
@@ -371,10 +372,15 @@ fun writeQuickReturnMode(context: Context, mode: String): Boolean {
         .edit().putString(PREF_QUICK_RETURN_MODE, mode).commit()
 }
 
+fun readFloatingOpacity(context: Context): Int =
+    context.getSharedPreferences(KEYBOARD_PREFS_FILE, Context.MODE_PRIVATE)
+        .getInt(PREF_FLOATING_OPACITY, 100)
+        .let { if (it in KEYBOARD_OPACITY_RANGE) it else 100 }
+
 fun readLandscapeOpacity(context: Context): Int =
     context.getSharedPreferences(KEYBOARD_PREFS_FILE, Context.MODE_PRIVATE)
         .getInt(PREF_LANDSCAPE_OPACITY, 100)
-        .let { if (it in LANDSCAPE_OPACITY_RANGE) it else 100 }
+        .let { if (it in KEYBOARD_OPACITY_RANGE) it else 100 }
 
 fun readKeyBubble(context: Context): Boolean =
     context.getSharedPreferences(KEYBOARD_PREFS_FILE, Context.MODE_PRIVATE)
@@ -1082,6 +1088,7 @@ class SettingsBridge(
             .put("quickSwitchPolicy", readQuickSwitchPolicy(context))
             .put("quickReturnMode", readQuickReturnMode(context))
             .put("landscapeOpacity", readLandscapeOpacity(context))
+            .put("floatingOpacity", readFloatingOpacity(context))
             .put("keyBubble", readKeyBubble(context))
             .put("keyShadow", readKeyShadow(context))
             .put("pinyinLowercase", readPinyinLowercase(context))
@@ -1884,10 +1891,15 @@ class SettingsBridge(
     }
 
     @JavascriptInterface
-    fun setLandscapeOpacity(pct: Int, token: String) = guarded(token) {
-        if (pct !in LANDSCAPE_OPACITY_RANGE) return@guarded
+    fun setFloatingOpacity(pct: Int, token: String) = setKeyboardOpacity(PREF_FLOATING_OPACITY, pct, token)
+
+    @JavascriptInterface
+    fun setLandscapeOpacity(pct: Int, token: String) = setKeyboardOpacity(PREF_LANDSCAPE_OPACITY, pct, token)
+
+    private fun setKeyboardOpacity(key: String, pct: Int, token: String) = guarded(token) {
+        if (pct !in KEYBOARD_OPACITY_RANGE) return@guarded
         context.getSharedPreferences(KEYBOARD_PREFS_FILE, Context.MODE_PRIVATE)
-            .edit().putInt(PREF_LANDSCAPE_OPACITY, pct).commit()
+            .edit().putInt(key, pct).commit()
         context.sendBroadcast(
             Intent(ACTION_KEYBOARD_PREFS_CHANGED).setPackage(context.packageName),
         )

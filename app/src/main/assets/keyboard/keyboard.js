@@ -14438,6 +14438,9 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             }
             this.safeSideL = Math.max(0, Number(payload.safeSideL) || 0);
             this.safeSideR = Math.max(0, Number(payload.safeSideR) || 0);
+            const floatOpacity = Number(payload.floatingOpacity);
+            if (floatOpacity >= 10 && floatOpacity <= 100)
+                document.documentElement.style.setProperty('--kb-floating-opacity', String(floatOpacity / 100));
             const landOpacity = Number(payload.landscapeOpacity);
             if (landOpacity >= 10 && landOpacity <= 100) this.landscapeOpacity = landOpacity;
             if (typeof payload.keyBubble === 'boolean') this.keyBubble = payload.keyBubble;

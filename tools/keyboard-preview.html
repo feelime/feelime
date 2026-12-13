@@ -118,6 +118,7 @@ body { height: 100dvh; display: flex; flex-direction: column; overflow: hidden; 
   <button id="actVoiceHold">长按语音浮层</button>
   <label class="dim">上滑 <input type="range" id="voiceSlideRange" min="0" max="100" value="0" style="vertical-align:middle;width:90px"></label>
   <label>界面 <select id="previewLocale"><option value="zh">中文</option><option value="en">English</option></select></label>
+  <label id="opacityPreview" hidden>悬浮键盘不透明度 <input type="range" min="10" max="100" step="5" value="100" id="floatingOpacity"><output id="opacityOut"></output></label>
   <label>主题 <select id="previewTheme"><option value="auto">跟随系统</option><option value="light">浅色</option><option value="dark">深色</option></select></label>
   <label>色调 <select id="previewPreset"><option value="classic">默认绿</option><option value="ocean">海蓝</option><option value="violet">紫罗兰</option><option value="amber">蜜橙</option><option value="sakura">樱粉</option><option value="teal">青碧</option></select></label>
   <label>底部留白 <select id="previewBottomPad"><option value="0">0 dp</option><option value="12">12 dp</option><option value="24">24 dp</option><option value="36">36 dp</option><option value="48">48 dp</option></select></label>
@@ -624,6 +625,7 @@ function pushHello() {
         clipboardPasteLimit: 100000,
         panelSmallIcons: new URLSearchParams(window.location.search).get('panelSmallIcons') === 'on',
         panelSeparators: new URLSearchParams(window.location.search).get('panelSeparators') !== 'off',
+        floatingOpacity: Number(document.getElementById('floatingOpacity').value),
         nativeApiVersion: 1,
         capabilities: caps,
         uiLocale: document.getElementById('previewLocale').value,
@@ -1020,7 +1022,21 @@ build();
         const win = frame.contentWindow;
         if (!win || !win.Feelime) return;
         if (theme || locale) pushHello();
-        if (act === 'voice-first') {
+        if (act === 'floating-opacity') {
+            const input = document.getElementById('floatingOpacity');
+            document.getElementById('opacityPreview').hidden = false;
+            input.value = params.get('opacity') || '75';
+            input.oninput = () => {
+                document.getElementById('opacityOut').textContent = input.value + '%';
+                pushHello();
+            };
+            const host = win.document.getElementById('hostEditor');
+            Object.assign(host.style, {maxHeight:'100%',height:'100%',lineHeight:'2.1',
+                background: theme === 'dark' ? '#23282d' : '#fff', color: theme === 'dark' ? '#eee' : '#283538'});
+            host.textContent = '周末骑行计划　09:30 在公园南门集合。沿河骑到湖边，在木桥旁休息。午后返回，记得带水和雨衣。'.repeat(18);
+            input.oninput();
+            win.Feelime.setFloatingMode(true);
+        } else if (act === 'voice-first') {
             stage.style.background = theme === 'light' ? '#e1e7e9' : '#30383e';
             if (params.has('floating')) win.Feelime.setFloatingMode(params.get('floating') === '1');
             win.Feelime.showVoiceCard();

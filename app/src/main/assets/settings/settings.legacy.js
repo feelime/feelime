@@ -1257,6 +1257,8 @@ const I18N = {
     "input.landscape.safeAreaHint": "\u952E\u76D8\u80CC\u666F\u94FA\u6EE1\u542B\u6316\u5B54\u7684\u6574\u6761\u77ED\u8FB9\uFF0C\u4F46\u6309\u952E\u533A\u907F\u5F00\u6316\u5B54\u4FA7\uFF1B\u5173\u95ED\u540E\u6309\u952E\u4E5F\u94FA\u6EE1\u3002",
     "input.landscape.ceil": "\u9AD8\u5EA6\u4E0A\u9650",
     "input.landscape.ceilHint": "\u6A2A\u5C4F\u952E\u76D8\u6700\u9AD8\u53EF\u5360\u5C4F\u5E55\u9AD8\u5EA6\u7684\u767E\u5206\u6BD4\uFF0840%\u2013100%\uFF09\u3002",
+    "input.floating.opacity": "\u60AC\u6D6E\u952E\u76D8\u4E0D\u900F\u660E\u5EA6",
+    "input.floating.opacityHint": "\u8C03\u4F4E\u53EF\u900F\u8FC7\u952E\u76D8\u770B\u5230\u4E0B\u65B9\u5185\u5BB9\u3002\u6A2A\u7AD6\u5C4F\u60AC\u6D6E\u65F6\u90FD\u4F7F\u7528\u8FD9\u4E2A\u503C\u3002",
     "input.landscape.opacity": "\u6574\u4F53\u4E0D\u900F\u660E\u5EA6",
     "input.landscape.opacityHint": "\u6A2A\u5C4F\u65F6\u952E\u76D8\u6574\u5C42\uFF08\u542B\u80CC\u666F\uFF09\u7684\u900F\u660E\u7A0B\u5EA6\uFF0C\u8C03\u4F4E\u53EF\u770B\u5230\u88AB\u952E\u76D8\u76D6\u4F4F\u7684\u5185\u5BB9\u3002",
     "input.feel.padPortrait": "\u5E95\u90E8\u7559\u767D \xB7 \u7AD6\u5C4F",
@@ -2463,6 +2465,8 @@ const I18N = {
     "input.landscape.safeAreaHint": "The keyboard background fills the full short edge including the cutout, while the keys avoid it; off lets keys fill it too.",
     "input.landscape.ceil": "Height ceiling",
     "input.landscape.ceilHint": "Maximum share of the screen height the landscape keyboard may take (40%\u2013100%).",
+    "input.floating.opacity": "Floating keyboard opacity",
+    "input.floating.opacityHint": "Lower it to see content through the floating keyboard in either orientation.",
     "input.landscape.opacity": "Overall opacity",
     "input.landscape.opacityHint": "Opacity of the whole landscape keyboard (background included); lower it to see the content underneath.",
     "input.feel.padPortrait": "Bottom padding \xB7 Portrait",
@@ -3709,11 +3713,13 @@ function renderLandscape(state) {
   const ceilVal = Number(state.landscapeCeil);
   if (ceil && Number.isFinite(ceilVal) && ceilVal >= 40 && ceilVal <= 100 && document.activeElement !== ceil) ceil.value = String(ceilVal);
   if (ceilOut) ceilOut.textContent = Math.round(Number(ceil && ceil.value)) + "%";
-  const op = $("landscapeOpacity");
-  const opOut = $("landscapeOpacityOut");
-  const opVal = Number(state.landscapeOpacity);
-  if (op && Number.isFinite(opVal) && opVal >= 10 && opVal <= 100 && document.activeElement !== op) op.value = String(opVal);
-  if (opOut) opOut.textContent = Math.round(Number(op && op.value)) + "%";
+  for (const id of ["landscapeOpacity", "floatingOpacity"]) {
+    const slider = $(id);
+    const value = Number(state[id]);
+    if (slider && value >= 10 && value <= 100 && document.activeElement !== slider)
+      slider.value = String(value);
+    if (slider && $(id + "Out")) $(id + "Out").textContent = slider.value + "%";
+  }
 }
 __name(renderLandscape, "renderLandscape");
 function renderFeel(state) {
@@ -8209,11 +8215,13 @@ landscapeCeilInput.addEventListener("input", () => {
   $("landscapeCeilOut").textContent = landscapeCeilInput.value + "%";
 });
 landscapeCeilInput.addEventListener("change", () => call("setLandscapeCeil", parseInt(landscapeCeilInput.value, 10)));
-const landscapeOpacityInput = $("landscapeOpacity");
-landscapeOpacityInput.addEventListener("input", () => {
-  $("landscapeOpacityOut").textContent = landscapeOpacityInput.value + "%";
-});
-landscapeOpacityInput.addEventListener("change", () => call("setLandscapeOpacity", parseInt(landscapeOpacityInput.value, 10)));
+for (const [id, action] of [["landscapeOpacity", "setLandscapeOpacity"], ["floatingOpacity", "setFloatingOpacity"]]) {
+  const slider = $(id);
+  slider.addEventListener("input", () => {
+    $(id + "Out").textContent = slider.value + "%";
+  });
+  slider.addEventListener("change", () => call(action, parseInt(slider.value, 10)));
+}
 $("bottomPadLandscape").addEventListener("change", (event) => call("setBottomPadLandscape", parseInt(event.target.value, 10)));
 $("candidateFont").addEventListener("input", (event) => {
   $("candidateFontOut").textContent = `${parseInt(event.target.value, 10)}%`;

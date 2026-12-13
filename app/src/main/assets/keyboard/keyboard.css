@@ -3349,6 +3349,7 @@ button:disabled { cursor: default; }
  * 兼容自检（chrome66）：仅 absolute+四边定位/px 尺寸/flex+margin/rgba/
  * border-radius/box-shadow；无 inset 简写、无 flex gap、无新单位。 */
 body[data-floating="on"] #softKeyboard {
+    opacity: var(--kb-floating-opacity, 1);
     position: absolute;
     left: var(--float-x, 40px);
     top: var(--float-y, 200px);

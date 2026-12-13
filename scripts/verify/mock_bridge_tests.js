@@ -6669,6 +6669,16 @@ test('landscape safe-side and opacity ride hello into CSS vars', () => {
     equal(v('--kb-landscape-opacity'), '0.4', 'out-of-range opacity is rejected at intake, keeps the last value');
 });
 
+test('floating keyboard opacity stays independent of landscape opacity', () => {
+    const world = fresh();
+    const v = name => world.document.documentElement.style.getPropertyValue(name);
+    world.hello({ floatingOpacity: 65, landscapeOpacity: 40 });
+    equal(v('--kb-floating-opacity'), '0.65', 'floating opacity');
+    world.hello({ floatingOpacity: 5, landscapeOpacity: 80 });
+    equal(v('--kb-floating-opacity'), '0.65', 'reject invalid opacity');
+    equal(v('--kb-landscape-opacity'), '0.8', 'independent docked opacity');
+});
+
 test('one-handed pad percent drives --side-pad-w (shrink tiers)', () => {
     const world = fresh();
     const padVar = () =>

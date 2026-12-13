@@ -830,6 +830,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
     "\u6536\u8D77\u5019\u9009\u8BCD": "Collapse candidates",
     "\u6253\u5F00\u5B8C\u6574\u8BBE\u7F6E": "Open all settings",
     "Fn \u7C98\u6EDE\u952E": "Sticky Fn",
+    "\u8FD4\u56DE\u8BED\u97F3\u6A21\u5F0F": "Return to voice mode",
     "\u5F00\u59CB\u8BED\u97F3\u8F93\u5165": "Start voice input",
     "\u6E05\u9664\u8F93\u5165": "Clear composition",
     "\u952E\u76D8\u8BBE\u7F6E": "Quick settings",
@@ -2930,6 +2931,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       const mic = document.getElementById("cardMic");
       const grip = document.getElementById("cardGrip");
       document.body.classList.add("voice-first");
+      this.syncFloatingWindow();
       const place = /* @__PURE__ */ __name((x, y) => {
         const left = Math.max(4, Math.min(innerWidth - card.offsetWidth - 4, x));
         const top = Math.max(50, Math.min(innerHeight - card.offsetHeight - 8, y));
@@ -2992,8 +2994,14 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
           else this.toggleVoice();
         }
       };
+      const back = document.getElementById("voiceReturn");
+      back.hidden = false;
+      back.onclick = () => this.showVoiceCard();
       document.getElementById("cardExpand").onclick = () => {
         document.body.classList.remove("voice-first");
+        this.syncFloatingWindow();
+        this.fitFloatingToolbar();
+        this.syncFloatingRect();
       };
     }
     toggleVoice() {
@@ -7989,11 +7997,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
         if (this._floatGeomTouched) this.saveFloatMemory();
         else this.saveFloatMemoryOn();
       } else this.saveFloatMemoryOff();
-      this.call(() => {
-        if (typeof Native.setFloating === "function") {
-          Native.setFloating(on, this.token);
-        }
-      });
+      this.syncFloatingWindow();
       if (on) {
         this.applyOneHand();
         this.closeOtherViews();
@@ -8013,9 +8017,15 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       st.setProperty("--float-h", g.h + "px");
       this.fitFloatingToolbar();
     }
+    syncFloatingWindow() {
+      this.call(() => {
+        if (typeof Native.setFloating === "function")
+          Native.setFloating(this.floating || document.body.classList.contains("voice-first"), this.token);
+      });
+    }
     /** 卡片矩形上报 native（css px→REGION 物理px换算在 native）。 */
     syncFloatingRect() {
-      if (!this.floating || !this.floatGeom) return;
+      if (!this.floating || !this.floatGeom || document.body.classList.contains("voice-first")) return;
       const g = this.floatGeom;
       const pad = 4, barH = FLOAT_BAR_SPACE;
       this.call(() => {
@@ -8378,7 +8388,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
     applyToolbarLayout() {
       if (this.panelOpen) return;
       const pre = document.getElementById("candidates");
-      const hideBtn = document.getElementById("hide");
+      const hideBtn = document.getElementById("voiceReturn") || document.getElementById("hide");
       if (!pre || !hideBtn) return;
       const resolve = /* @__PURE__ */ __name((id) => document.getElementById(TOOL_CATALOG[id]), "resolve");
       this.toolbarLeft.forEach((id) => {
@@ -8697,7 +8707,8 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       const gapRaw = typeof getComputedStyle === "function" ? getComputedStyle(bar).gap : "";
       const GAP = parseFloat(gapRaw) || 0;
       const BTN = setup.offsetWidth || 32;
-      const avail = bar.clientWidth - setup.offsetWidth - hide.offsetWidth - GAP * 2;
+      const back = document.getElementById("voiceReturn");
+      const avail = bar.clientWidth - setup.offsetWidth - hide.offsetWidth - (back && back.offsetWidth ? back.offsetWidth + GAP : 0) - GAP * 2;
       return Math.max(1, Math.floor(avail / (BTN + GAP)));
     }
     /** 悬浮窄卡工具尺寸连续缩放（#55 用户二报溢出，codex 方案修正版：
@@ -12616,6 +12627,9 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       }
       this.safeSideL = Math.max(0, Number(payload.safeSideL) || 0);
       this.safeSideR = Math.max(0, Number(payload.safeSideR) || 0);
+      const floatOpacity = Number(payload.floatingOpacity);
+      if (floatOpacity >= 10 && floatOpacity <= 100)
+        document.documentElement.style.setProperty("--kb-floating-opacity", String(floatOpacity / 100));
       const landOpacity = Number(payload.landscapeOpacity);
       if (landOpacity >= 10 && landOpacity <= 100) this.landscapeOpacity = landOpacity;
       if (typeof payload.keyBubble === "boolean") this.keyBubble = payload.keyBubble;

@@ -820,7 +820,7 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
             var color = chromeColor ?: Color.TRANSPARENT
             // #39 横屏整体透明度：<100% 时窗口涂层一并透明——涂层（导航
             // 栏色/底部条）画在半透键盘下面会挡住要透视的宿主内容。
-            if (landscapeOpacityPct() < 100) color = Color.TRANSPARENT
+            if (floatingActive || landscapeOpacityPct() < 100) color = Color.TRANSPARENT
             w.navigationBarColor = color
             w.setBackgroundDrawable(object : android.graphics.drawable.Drawable() {
                 private val paint = android.graphics.Paint()
@@ -3287,6 +3287,7 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
             .put("landscapeSafeArea", com.feelime.ime.readLandscapeSafeArea(this))
             .put("landscapeCeil", com.feelime.ime.readLandscapeCeilPct(this))
             .put("landscapeOpacity", com.feelime.ime.readLandscapeOpacity(this))
+            .put("floatingOpacity", readFloatingOpacity(this))
             .apply {
                 val sides = safeSideInsetsCss()
                 put("safeSideL", sides.first)
@@ -5101,6 +5102,7 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
                     floatingActive = on
                     if (!on) floatingRect = null
                     onMain {
+                        applyChromeColor()
                         inputViewHost?.requestLayout()
                         keyboardView?.requestApplyInsets()
                     }
