@@ -54,6 +54,11 @@ class HunspellTextEngine(
 
     override fun handle(request: EngineRequest, emit: (EngineEvent) -> Unit): DispatchAck {
         when (val command = request.command) {
+            is EngineCommand.RestoreWord -> {
+                composing = command.word
+                rebuild()
+                emit(event(Phase.READY, viewState()))
+            }
             is EngineCommand.Key -> {
                 composing += String(intArrayOf(command.unicodeScalar), 0, 1)
                 rebuild()

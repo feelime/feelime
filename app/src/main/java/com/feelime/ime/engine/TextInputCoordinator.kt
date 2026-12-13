@@ -1452,7 +1452,7 @@ class TextInputCoordinator(
         // 用户要求「（ → 打 abc → 删掉 abc → 再删（连右括号一起删」。
         when (command) {
             is EngineCommand.Key, EngineCommand.Space, is EngineCommand.Choose,
-            EngineCommand.Reset, is EngineCommand.MovePreeditCursor ->
+            EngineCommand.Reset, is EngineCommand.RestoreWord, is EngineCommand.MovePreeditCursor ->
                 if (!caretInsidePairedSymbol()) clearPairedSymbol()
             else -> Unit
         }
@@ -2004,8 +2004,11 @@ class TextInputCoordinator(
                         // 点选别名，写进搜索框就是「Xni Xhao」这种内部
                         // 标记；长度簿记也必须与真正写入的串同源。
                         val shown = event.state.displayComposing
-                        expectReplacement(shown.length)
-                        editor.setComposing(shown)
+                        // 退格重新组词时 reopenComposing 已经一次性写好了整词和组合区。
+                        if (command !is EngineCommand.RestoreWord || command.word != shown) {
+                            expectReplacement(shown.length)
+                            editor.setComposing(shown)
+                        }
                     }
                 }
                 if (event.state.commit == null && event.state.composing.isEmpty()) {
@@ -2249,36 +2252,23 @@ class TextInputCoordinator(
             record.mutationGeneration == editorMutationGeneration &&
             (mode == InputMode.FRENCH || mode == InputMode.RUSSIAN)
 
-    /** Remove the known trailing space, then replay the word into Hunspell. */
-    private fun reopenLastWord(record: LastWordCommit, onFailed: (() -> Unit)? = null): DispatchAck {
+    /** Restore the original spelling and its candidates as one engine operation. */
+    private fun reopenLastWord(record: LastWordCommit, onComplete: (() -> Unit)? = null): DispatchAck {
         invalidateWordUndo()
         if (!editor.reopenComposing(record.start, record.end, record.word)) {
             onUntrackedEditorMutation()
             editor.sendDeleteKey()
-            onFailed?.invoke()
+            onComplete?.invoke()
             return DispatchAck.Accepted
         }
         predictedSelectionStart = record.start + record.word.length
         predictedSelectionEnd = predictedSelectionStart
         expectedSelections.addLast(predictedSelectionStart to predictedSelectionEnd)
-        // Reset the engine while keeping the editor-owned span intact. Only
-        // after its callback may replay replace that span, one key at a time.
-        composingActive = false
-        composingRaw = ""
+        // 输入框已恢复原词。只为完整拼写查一次候选，避免逐字回放导致文本和候选栏闪烁。
+        composingActive = true
+        composingRaw = record.word
         replaying = true
-        return dispatchLive(EngineCommand.Reset) {
-            composingActive = true
-            composingRaw = record.word
-            val commands = mutableListOf<QueuedInput>()
-            var offset = 0
-            while (offset < record.word.length) {
-                val codePoint = record.word.codePointAt(offset)
-                commands.add(QueuedInput.Command(EngineCommand.Key(codePoint, 0)))
-                offset += Character.charCount(codePoint)
-            }
-            commands.asReversed().forEach { warmupQueue.addFirst(it) }
-            replayWarmupQueue()
-        }
+        return dispatchLive(EngineCommand.RestoreWord(record.word), onComplete ?: ::replayWarmupQueue)
     }
 
     private fun isWordPunctuation(scalar: Int): Boolean =

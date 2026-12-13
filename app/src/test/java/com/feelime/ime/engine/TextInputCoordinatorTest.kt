@@ -233,6 +233,10 @@ class FakeEngine : TextEngine {
         }
         if (bound == null || request.stamp != bound) return DispatchAck.Rejected(EngineCode.STALE_STAMP)
         when (val command = request.command) {
+            is EngineCommand.RestoreWord -> {
+                composing = command.word
+                emit(state(request.stamp, Phase.READY, consumed = true, composing = composing))
+            }
             is EngineCommand.Key -> {
                 composing += command.unicodeScalar.toChar()
                 emit(state(request.stamp, Phase.READY, consumed = true, composing = composing))
@@ -2750,12 +2754,35 @@ class TextInputCoordinatorTest {
 
         val reopened = editor.operations.drop(before)
         assertEquals(0, reopened.count { it == "sendDeleteKey" })
-        assertTrue(reopened.contains("setComposing:bo"))
+        assertTrue(reopened.contains("reopenComposing:bo"))
         assertEquals("bo", editor.text)
         c.key('n'.code)
         assertEquals("bon", editor.text)
         assertEquals(1, editor.operations.count { it == "commitText:bo " })
-        assertTrue(fake.requests.any { it.command == EngineCommand.Reset })
+        assertTrue(fake.requests.any { it.command == EngineCommand.RestoreWord("bo") })
+    }
+
+    @Test
+    fun frenchBackspaceRestoresOnlyTheCompleteWordAndOneCandidateState() {
+        for (word in listOf("bonjour", "été", "aujourd’hui", "c'était")) {
+            val c = coordinator()
+            c.onEditorStarted(false)
+            c.selectMode(InputMode.FRENCH)
+            word.forEach { c.key(it.code) }
+            c.space()
+            assertEquals("$word ", editor.text)
+            val before = events.size
+            val operations = editor.operations.size
+            val requests = fake.requests.size
+            c.backspace()
+            assertEquals(listOf(word), events.drop(before).map { it.state.composing })
+            assertEquals(listOf("reopenComposing:$word"), editor.operations.drop(operations))
+            assertEquals(listOf(EngineCommand.RestoreWord(word)), fake.requests.drop(requests).map { it.command })
+            c.backspace()
+            assertEquals(word.dropLast(1), editor.text)
+            c.key('x'.code)
+            assertEquals(word.dropLast(1) + "x", editor.text)
+        }
     }
 
     @Test
@@ -2771,7 +2798,7 @@ class TextInputCoordinatorTest {
 
         val reopened = editor.operations.drop(before)
         assertEquals(0, reopened.count { it == "sendDeleteKey" })
-        assertTrue(reopened.contains("setComposing:я"))
+        assertTrue(reopened.contains("reopenComposing:я"))
     }
 
     @Test
@@ -2824,7 +2851,7 @@ class TextInputCoordinatorTest {
 
         val reopened = editor.operations.drop(before)
         assertEquals(0, reopened.count { it == "sendDeleteKey" })
-        assertTrue(reopened.contains("setComposing:b"))
+        assertTrue(reopened.contains("reopenComposing:b"))
     }
 
     private fun assertStalePagingKeepsWordUndo(
@@ -2856,7 +2883,7 @@ class TextInputCoordinatorTest {
             c.backspace()
             val reopened = editor.operations.drop(before)
             assertEquals(commitKind, 0, reopened.count { it == "sendDeleteKey" })
-            assertTrue(commitKind, reopened.any { it == "setComposing:bo" })
+            assertTrue(commitKind, reopened.any { it == "reopenComposing:bo" })
         }
     }
 

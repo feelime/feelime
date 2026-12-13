@@ -61,6 +61,7 @@ class RimeTextEngine(
 
     override fun handle(request: EngineRequest, emit: (EngineEvent) -> Unit): DispatchAck {
         when (val command = request.command) {
+            is EngineCommand.RestoreWord -> return DispatchAck.Rejected(EngineCode.INVALID_COMMAND)
             is EngineCommand.Key -> synchronized(gate) {
                 // #12 复发取证：每键 librime 耗时曲线（主线程同步调用，
                 // 慢=主线程阻塞=键盘无响应）。超 60ms 才打，正常零噪音。

@@ -61,6 +61,8 @@ sealed interface EngineCommand {
      * （consumed=false）由 coordinator 原子补交编辑器；软键盘 hw=false
      * 路径行为零变化。 */
     data class Key(val unicodeScalar: Int, val modifiers: Int, val hw: Boolean = false) : EngineCommand
+    /** 退格撤销法语/俄语词尾空格，恢复已提交的完整拼写。 */
+    data class RestoreWord(val word: String) : EngineCommand
     data object Backspace : EngineCommand
     data object Space : EngineCommand
     data object EnterRaw : EngineCommand

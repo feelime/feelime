@@ -48,6 +48,7 @@ class MozcTextEngine(context: Context) : NativeTextEngine() {
 
     override fun handle(request: EngineRequest, emit: (EngineEvent) -> Unit): DispatchAck {
         when (val command = request.command) {
+            is EngineCommand.RestoreWord -> return DispatchAck.Rejected(EngineCode.INVALID_COMMAND)
             is EngineCommand.Key -> synchronized(gate) {
                 if (!converted && isVowel(command.unicodeScalar) && trailingNCount(rawInput) == 2) {
                     eval(ProtoWire.sendCharacter(session, 'n'.code))

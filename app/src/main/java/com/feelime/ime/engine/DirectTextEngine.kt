@@ -31,6 +31,7 @@ class DirectTextEngine : TextEngine {
             return DispatchAck.Accepted
         }
         return when (val command = request.command) {
+            is EngineCommand.RestoreWord -> DispatchAck.Rejected(EngineCode.INVALID_COMMAND)
             is EngineCommand.Key -> {
                 // only true Unicode scalars are valid; an unpaired
                 // surrogate half would corrupt supplementary-plane text.
