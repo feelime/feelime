@@ -215,7 +215,11 @@ class AsrEngine(
             idleUnload.becameActive()
             val failure = try {
                 if (!released.get() && ensureRecognizer() && !stopRequested.get() && !cancelRequested.get()) {
-                    if (loadedModels?.mode == AsrRecognitionMode.FINAL_ONLY) recordFinalOnlyLoop() else recordLoop()
+                    runCatching { SileroVad(context) }
+                        .onFailure { Log.w(TAG, "VAD unavailable, continuing without filtering", it) }
+                        .getOrNull().use { vad ->
+                            if (loadedModels?.mode == AsrRecognitionMode.FINAL_ONLY) recordFinalOnlyLoop(vad) else recordLoop(vad)
+                        }
                 }
                 null
             } catch (error: Throwable) {
@@ -446,7 +450,26 @@ class AsrEngine(
         }
     }
 
-    private fun recordLoop() {
+    /** Capture keeps its own bounded queue. VAD runs on the consumer so slow inference
+     * cannot block AudioRecord. Drain partial frames on Stop, never on Cancel. */
+    private fun speechChunks(queue: AsrAudioQueue, vad: SileroVad?): () -> ShortArray? {
+        if (vad == null) return queue::take
+        val gate = SpeechGate(vad::probability)
+        val ready = java.util.ArrayDeque<ShortArray>()
+        return {
+            while (ready.isEmpty() && !cancelRequested.get() && !released.get()) {
+                val raw = queue.take()
+                if (raw == null) {
+                    gate.finish { ready.addLast(it) }
+                    break
+                }
+                gate.append(raw) { ready.addLast(it) }
+            }
+            ready.pollFirst()
+        }
+    }
+
+    private fun recordLoop(vad: SileroVad?) {
         check(
             ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
                 PackageManager.PERMISSION_GRANTED,
@@ -468,6 +491,7 @@ class AsrEngine(
         val stream = checkNotNull(recognizer).createStream(hotwords.streamText)
         val queue = AsrAudioQueue(MAX_PENDING_CHUNKS)
         audioQueue = queue
+        val nextSpeech = speechChunks(queue, vad)
         var captureThread: Thread? = null
         var rawPartial = ""
         var currentPartial = ""
@@ -500,7 +524,10 @@ class AsrEngine(
             listener.onListening()
 
             while (!released.get() && !cancelRequested.get()) {
-                val pcm = queue.take() ?: break
+                val pcm = nextSpeech() ?: break
+                // The gate emits zero padding for endpoint clocks. After reset there
+                // is no utterance left to flush, so never start another one on padding.
+                if (utterance.size == 0 && pcm.all { it == 0.toShort() }) continue
                 val count = pcm.size
                 val samples = FloatArray(count)
                 var sumSquares = 0.0
@@ -554,6 +581,10 @@ class AsrEngine(
             }
 
             if (released.get() || cancelRequested.get()) return
+            if (utterance.size == 0) {
+                listener.onPartial("")
+                return
+            }
             // The 960 ms model still has right-context audio buffered at Stop.
             if (loadedEngine == AsrEngineKind.XASR) stream.acceptWaveform(FloatArray(SAMPLE_RATE), SAMPLE_RATE)
             stream.inputFinished()
@@ -735,7 +766,7 @@ class AsrEngine(
 
     /** Final-only recordings use bounded utterances. Capture keeps running
      * while a completed utterance is decoded; Stop drains the tail. */
-    private fun recordFinalOnlyLoop() {
+    private fun recordFinalOnlyLoop(vad: SileroVad?) {
         check(ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
             PackageManager.PERMISSION_GRANTED) { "请先在 Feelime 设置页授予麦克风权限" }
         val activePostProcessor = checkNotNull(postProcessor)
@@ -745,12 +776,13 @@ class AsrEngine(
         val activeRecorder = startRecorder()
         val queue = AsrAudioQueue(MAX_PENDING_CHUNKS)
         audioQueue = queue
+        val nextSpeech = speechChunks(queue, vad)
         var captureThread: Thread? = null
         val utterances = AsrFinalOnlyBuffer(SAMPLE_RATE)
         var previousFinal = ""
         val compactLetters = AsrSettings.compactSingleLetters(context)
         fun emit(samples: FloatArray) {
-            if (samples.isEmpty() || released.get() || cancelRequested.get()) return
+            if (released.get() || cancelRequested.get() || samples.all { it == 0f }) return
             val text = activePostProcessor.final(checkNotNull(runFinalPass(samples, hotwords, required = true)),
                 punctuated = loadedEngine.intrinsicPunctuation, keepCase = loadedEngine.intrinsicPunctuation)
             if (text.isNotBlank() && !released.get() && !cancelRequested.get()) {
@@ -765,7 +797,7 @@ class AsrEngine(
             noteRecordingEngine()
             listener.onListening()
             while (!released.get() && !cancelRequested.get()) {
-                val pcm = queue.take() ?: break
+                val pcm = nextSpeech() ?: break
                 for (segment in utterances.append(FloatArray(pcm.size) { pcm[it] / 32768.0f })) emit(segment)
             }
             if (released.get() || cancelRequested.get()) return

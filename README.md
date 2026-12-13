@@ -15,9 +15,9 @@
 > English details: [README.en.md](README.en.md)
 
 Feelime 是一个 Android 离线输入法：键盘区域由本地 HTML/CSS/JavaScript
-渲染，通过受控 JS Bridge 调用 Android `InputConnection`；语音识别采用
-双通道——流式 Zipformer 实时出临时文本，停顿段由 Paraformer 整句纠错，
-最后恢复英文大小写、缩写与标点。全部计算发生在设备本地。
+渲染，通过受控 JS Bridge 调用 Android `InputConnection`；语音识别默认使用
+自带标点的 X-ASR 2026。内存较小的设备默认仅整句识别，其他设备默认
+边说边出字，停顿时整句纠错。全部计算发生在设备本地。
 
 ## 特性
 
@@ -104,9 +104,8 @@ sherpa-onnx AAR、ONNX 模型与语音测试音频不提交 Git；
 `scripts/setup-assets.sh` 从官方 release 下载并校验 SHA-256：
 
 ```text
-sherpa-onnx-streaming-zipformer-bilingual-zh-en-2023-02-20-mobile
-sherpa-onnx-paraformer-zh-small-2024-03-09
-sherpa-onnx-punct-ct-transformer-zh-en-vocab272727-2024-04-12-int8
+X-ASR 2026 streaming + final (int8, native punctuation)
+Silero VAD v5.1.2
 ```
 
 音频不会写入磁盘（内存最多暂存约 24 秒 PCM），所有音频和文本都留在

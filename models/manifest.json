@@ -12,26 +12,26 @@
           "gunzip": true,
           "downloadSha256": "7f5acf8cc2f8073d1887f8bf6cceaa3b41effe3e180ad3d7bf8fae832af441be",
           "downloadBytes": 91524142,
-          "sha256": "SEE-DEV-MODELS",
-          "bytes": 0
+          "sha256": "f559f422d970323e0c266aaa3c56cf6d1a3a4bc0c0822124727686c1e43e9447",
+          "bytes": 105276499
         },
         {
           "path": "asr-model/decoder.onnx",
           "downloadPath": "decoder-epoch-99-avg-1.onnx",
-          "sha256": "SEE-DEV-MODELS",
-          "bytes": 0
+          "sha256": "2e3b5ec371f8899ee6acd829fd753ba45772df57a91bdf37cde3136354e7db7d",
+          "bytes": 13876452
         },
         {
           "path": "asr-model/joiner.int8.onnx",
           "downloadPath": "joiner-epoch-99-avg-1.int8.onnx",
-          "sha256": "SEE-DEV-MODELS",
-          "bytes": 0
+          "sha256": "1ed689c5ed19dbaa725d9d191bb4822b5f4855a39e1ffd28cbc1f340d25b2ee0",
+          "bytes": 3228404
         },
         {
           "path": "asr-model/tokens.txt",
           "downloadPath": "tokens.txt",
-          "sha256": "SEE-DEV-MODELS",
-          "bytes": 0
+          "sha256": "a8e0e4ec53810e433789b54a5c0134a7eaa2ffca595a6334d54c00da858841d3",
+          "bytes": 56317
         }
       ],
       "sources": {
@@ -39,7 +39,8 @@
         "github": "https://github.com/feelime/distribution/releases/download/asr-streaming-zh-en/",
         "ghproxy": "https://gh-proxy.com/https://github.com/feelime/distribution/releases/download/asr-streaming-zh-en/"
       },
-      "title": "流式语音识别（中英）"
+      "title": "流式语音识别（中英）",
+      "bundled": false
     },
     {
       "id": "paraformer-zh-small",
@@ -49,14 +50,14 @@
         {
           "path": "final-model/model.int8.onnx",
           "downloadPath": "model.int8.onnx",
-          "sha256": "SEE-DEV-MODELS",
-          "bytes": 0
+          "sha256": "3ef6c19369b912f7caf3cef8e545c5ccd1a33d9d7ec792a46668dc41c4b229ec",
+          "bytes": 81828675
         },
         {
           "path": "final-model/tokens.txt",
           "downloadPath": "tokens.txt",
-          "sha256": "SEE-DEV-MODELS",
-          "bytes": 0
+          "sha256": "4b2d964e18b9cf139b473003b6698fb2ed9a2a5ec55b93daa677b28f578897aa",
+          "bytes": 75352
         }
       ],
       "sources": {
@@ -64,7 +65,8 @@
         "github": "https://github.com/feelime/distribution/releases/download/asr-final-zh/",
         "ghproxy": "https://gh-proxy.com/https://github.com/feelime/distribution/releases/download/asr-final-zh/"
       },
-      "title": "整句纠错识别"
+      "title": "整句纠错识别",
+      "bundled": false
     },
     {
       "id": "offline-punct-zh-en",
@@ -83,13 +85,14 @@
         "github": "https://github.com/feelime/distribution/releases/download/asr-punct-zh-en/",
         "ghproxy": "https://gh-proxy.com/https://github.com/feelime/distribution/releases/download/asr-punct-zh-en/"
       },
-      "title": "中英标点恢复"
+      "title": "中英标点恢复",
+      "bundled": false
     },
     {
       "id": "x-asr-punct-streaming-zh-en",
       "role": "asr-xasr-streaming",
       "version": "2026-06-05-punct",
-      "bundled": false,
+      "bundled": true,
       "files": [
         {
           "path": "xasr-punct-streaming/encoder.int8.onnx",
@@ -137,7 +140,7 @@
       "id": "x-asr-punct-offline-zh-en",
       "role": "asr-xasr-final",
       "version": "2026-06-03-punct",
-      "bundled": false,
+      "bundled": true,
       "files": [
         {
           "path": "xasr-punct-final/encoder-epoch-99-avg-1.int8.onnx",

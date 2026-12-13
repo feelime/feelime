@@ -277,10 +277,10 @@ import json, sys, zipfile
 with zipfile.ZipFile(sys.argv[1]) as apk:
     models = json.loads(apk.read("assets/models/manifest.json"))["models"]
     paths = ["assets/" + file["path"] for model in models
-             if model["role"] == "asr-streaming" for file in model["files"]]
+             if model["role"] in ("asr-xasr-streaming", "asr-xasr-final") for file in model["files"]]
     names = set(apk.namelist())
     if not paths or any(path not in names for path in paths):
-        sys.exit("9-voice requires bundled streaming models. "
+        sys.exit("9-voice requires both bundled X-ASR models. "
                  "Build with -PfeelimeModels=full; the gate reset clears downloaded models.")
 PYVOICE
     fi

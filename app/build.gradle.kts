@@ -366,7 +366,7 @@ tasks.named("preBuild") { dependsOn(checkEngineArtifacts) }
 
 // Embed a VERIFIED model manifest (real sha256/bytes
 // computed from the local full model copies - the shared
-// ~/.config/feelime/models tree or the legacy in-tree fallback, installed by
+// ~/.config/feelime/models-xasr tree or the legacy in-tree fallback, installed by
 // scripts/setup-assets.sh) into assets for BOTH full and thin builds - the
 // ModelStore downloader checks every byte it writes against these digests.
 // The repo copy (models/manifest.json) carries mirror URL prefixes but
@@ -410,14 +410,14 @@ val modelPack = (properties["feelimeModels"] as? String) ?: "full"
 val thinInkAssetsDir = layout.buildDirectory.dir("generated/thinInkAssets")
 
 // ASR model bytes live OUTSIDE the repo (never committed): the shared
-// per-machine tree (~/.config/feelime/models, installed by
+// per-machine tree (~/.config/feelime/models-xasr, installed by
 // scripts/setup-assets.sh) wins; the legacy in-tree copy stays a fallback
 // so an existing checkout keeps building unchanged.
 val repoModelsDir = File(projectDir, "src/modelAssets/full")
 fun sharedModelsDir(): File =
     File(
         feelimeEnv("FEELIME_MODELS_DIR")
-            ?: (System.getProperty("user.home") + "/.config/feelime/models"),
+            ?: (System.getProperty("user.home") + "/.config/feelime/models-xasr"),
     )
 val modelsDir = when {
     sharedModelsDir().isDirectory -> sharedModelsDir()
@@ -425,7 +425,7 @@ val modelsDir = when {
     else -> null
 }
 tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
-    systemProperty("feelime.modelsDir", (modelsDir ?: repoModelsDir).absolutePath)
+    systemProperty("feelime.modelsDir", File((modelsDir ?: repoModelsDir).canonicalFile.parentFile, "models-test").absolutePath)
 }
 val releaseKeystorePath = feelimeEnv("FEELIME_RELEASE_KEYSTORE").orEmpty()
 val releaseStorePassword = feelimeEnv("FEELIME_RELEASE_STORE_PASSWORD")
@@ -439,6 +439,9 @@ val releaseSigningConfigured =
         File(releaseKeystorePath).isFile
 val generateModelManifest = tasks.register("generateModelManifest") {
     outputs.dir(modelManifestOut)
+    val vad = File(feelimeEnv("FEELIME_ANDROID_DIR")
+        ?: (System.getProperty("user.home") + "/.config/feelime/android"), "silero_vad.onnx")
+    inputs.file(vad)
     // Without declared inputs the task goes UP-TO-DATE
     // across manifest/dev-urls/model-file edits and ships a stale digest
     // table (silent device-side sha mismatches). The models dir is declared
@@ -451,7 +454,8 @@ val generateModelManifest = tasks.register("generateModelManifest") {
     inputs.property("devModelUrlsRequested", devModelUrlsRequested)
     inputs.property("devModelUrlsPresent", devUrlsFile.isFile)
     if (devModelUrlsRequested && devUrlsFile.isFile) inputs.file(devUrlsFile)
-    inputs.dir(modelsDir ?: repoModelsDir).skipWhenEmpty()
+    inputs.property("modelPack", modelPack)
+    modelsDir?.let { inputs.dir(it) }
     doLast {
         val outDir = modelManifestOut.get().asFile.resolve("models")
         outDir.mkdirs()
@@ -475,6 +479,10 @@ val generateModelManifest = tasks.register("generateModelManifest") {
             }
             return digest.digest().joinToString("") { "%02x".format(it) }
         }
+        check(sha256(vad) == "2623a2953f6ff3d2c1e61740c6cdb7168133479b267dfef114a4a3cc5bdd788f") {
+            "Corrupt Silero VAD model. Run scripts/setup-assets.sh."
+        }
+        vad.copyTo(outDir.parentFile.resolve(vad.name), overwrite = true)
         var filled = 0
         for (model in manifest["models"] as List<MutableMap<Any?, Any?>>) {
             val files = model["files"] as List<Map<*, *>>
@@ -494,17 +502,17 @@ val generateModelManifest = tasks.register("generateModelManifest") {
                 }
                 model["urls"] = devPrefixes + existing
             }
-            // Full builds package this tree as-is. Optional assets such as X-ASR
-            // are verified from the pinned manifest when downloaded or imported.
             val bundledLocally = File(modelsDir ?: repoModelsDir, modelDir).isDirectory
-            check(model["bundled"] != false || !bundledLocally) {
-                "separately distributed model ${model["id"]} must not be in the local model tree ($modelDir/)"
+            check(model["bundled"] == true || !bundledLocally) {
+                "Unexpected legacy model $modelDir. Run scripts/setup-assets.sh in a clean model directory."
             }
             for (file in model["files"] as List<MutableMap<Any?, Any?>>) {
                 val local = File(modelsDir ?: repoModelsDir, "${file["path"]}")
-                if (local.isFile) {
-                    file["bytes"] = local.length()
-                    file["sha256"] = sha256(local)
+                if (model["bundled"] == true && modelPack == "full") {
+                    check(local.isFile && local.length() == (file["bytes"] as Number).toLong() &&
+                        sha256(local) == file["sha256"]) {
+                        "Missing or corrupt X-ASR model ${file["path"]}. Run scripts/setup-assets.sh."
+                    }
                     filled += 1
                 }
                 // gunzip 文件的 downloadSha256/downloadBytes 是 distribution
@@ -514,7 +522,7 @@ val generateModelManifest = tasks.register("generateModelManifest") {
                 if (file["gunzip"] == true) {
                     val wireSha = file["downloadSha256"] as? String
                     val wireBytes = (file["downloadBytes"] as? Number)?.toLong()
-                    check(!bundledLocally || local.isFile) { "gunzip file ${file["path"]} missing from local model tree" }
+                    check(modelPack != "full" || !bundledLocally || local.isFile) { "gunzip file ${file["path"]} missing from local model tree" }
                     check(!wireSha.isNullOrEmpty() && wireSha.length == 64 && wireBytes != null && wireBytes > 0) {
                         "gunzip file ${file["path"]} needs static downloadSha256/downloadBytes"
                     }
@@ -525,7 +533,7 @@ val generateModelManifest = tasks.register("generateModelManifest") {
             groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(manifest)),
         )
         logger.lifecycle(
-            "model manifest: $filled file digests filled from local copies" +
+            "model manifest: $filled bundled files verified" +
                 if (devUrls != null) " (directDebug LAN URLs explicitly enabled)" else "",
         )
     }
@@ -547,7 +555,7 @@ android {
     // models from assets (276MB -> 64MB APK); they then come from a
     // download source (ModelStore) instead of being packaged.
     // Default "full" keeps every existing script/output path unchanged;
-    // the model files live in ~/.config/feelime/models (installed by
+    // the model files live in ~/.config/feelime/models-xasr (installed by
     // scripts/setup-assets.sh, never committed; in-tree fallback:
     // src/modelAssets/full).
     // The direct asset merge below declares this property and clears its

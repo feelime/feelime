@@ -134,11 +134,9 @@ class ModelManifestTest {
             "7f5acf8cc2f8073d1887f8bf6cceaa3b41effe3e180ad3d7bf8fae832af441be",
             encoder.downloadSha256,
         )
-        // 内层（落盘）内容 sha/bytes 是构建期从本地模型树回填的占位口径
-        // （"SEE-DEV-MODELS"/0）；真实值由 generateModelManifest 填充并在
-        // AVD 验收时按已装产物核对。
-        assertEquals("SEE-DEV-MODELS", encoder.sha256)
-        assertEquals(0L, encoder.bytes)
+        // The old engine is download-only, so its installed digest must also be pinned.
+        assertEquals("f559f422d970323e0c266aaa3c56cf6d1a3a4bc0c0822124727686c1e43e9447", encoder.sha256)
+        assertEquals(105276499L, encoder.bytes)
         for (source in listOf("gitee", "github", "ghproxy")) {
             val base = streaming.sources[source] ?: throw AssertionError("missing source $source")
             assertTrue(base.endsWith("/"))

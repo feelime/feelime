@@ -61,8 +61,9 @@ class AsrModelSnapshotTest {
 
     @Test fun automaticModeUsesPhysicalMemoryAndPreservesManualChoices() {
         val gib = 1024L * 1024 * 1024
-        assertEquals(AsrRecognitionMode.STREAMING_ONLY, AsrRecognitionMode.forMemory(null, 8 * gib))
-        assertEquals(AsrRecognitionMode.STREAMING_ONLY, AsrRecognitionMode.forMemory("auto", 10 * gib - 1))
+        assertEquals(AsrRecognitionMode.FINAL_ONLY, AsrRecognitionMode.forMemory(null, 0))
+        assertEquals(AsrRecognitionMode.FINAL_ONLY, AsrRecognitionMode.forMemory(null, 8 * gib))
+        assertEquals(AsrRecognitionMode.FINAL_ONLY, AsrRecognitionMode.forMemory("auto", 10 * gib - 1))
         assertEquals(AsrRecognitionMode.TWO_PASS, AsrRecognitionMode.forMemory("auto", 10 * gib))
         assertEquals(AsrRecognitionMode.TWO_PASS, AsrRecognitionMode.forMemory(null, 12 * gib))
         assertEquals(AsrRecognitionMode.FINAL_ONLY, AsrRecognitionMode.forMemory("final_only", 8 * gib))
@@ -191,7 +192,7 @@ class AsrModelSnapshotTest {
         assertEquals(AsrEngineKind.XASR, AsrEngineKind.fromValue("cyime")) // issue #120's old value, migrated.
         assertEquals(AsrEngineKind.DEFAULT, AsrEngineKind.fromValue("default"))
         assertEquals(AsrEngineKind.DEFAULT, AsrEngineKind.fromValue("nonsense"))
-        assertEquals(AsrEngineKind.DEFAULT, AsrEngineKind.fromValue(null))
+        assertEquals(AsrEngineKind.XASR, AsrEngineKind.fromValue(null))
     }
 
     @Test

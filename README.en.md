@@ -3,10 +3,9 @@
 **Feelime** is an open-source, offline-first keyboard for Android with a
 modern interface and built-in voice input. The keyboard area is rendered
 with local HTML/CSS/JavaScript and talks to Android's `InputConnection`
-through a token-gated JS Bridge. Speech recognition uses two passes: a
-streaming bilingual Zipformer shows partial text in real time, and each
-pause segment is re-decoded by a bilingual Paraformer for final correction,
-followed by local punctuation and English casing/contraction restoration.
+through a token-gated JS Bridge. Speech recognition defaults to X-ASR 2026
+with built-in punctuation. Devices with less than 10 GiB of RAM default to
+sentence-only recognition. Larger devices also show live partial results.
 Everything runs on the device.
 
 **Open** · completely open source (MIT) and free. The keyboard UI is plain

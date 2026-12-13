@@ -51,7 +51,7 @@ ANDROID_HOME=… JAVA_HOME=… ./gradlew :app:assembleDirectDebug
 - **共享 `debug.keystore`**（并配 `FEELIME_DEBUG_KEYSTORE*` 四个键）：
   每台机器默认 debug.keystore 不同，签名不一致的包互相「升级」会被系统
   判为不同应用、强制卸载重装——用户设置与词库全丢；
-- `models/`、`android/`：下一步的 setup-assets.sh 生成。
+- `models-xasr/`、`models-test/`、`android/`：下一步的 setup-assets.sh 生成。
 
 ### 2.2 gradle 代理（网络环境需要时）
 
@@ -80,9 +80,9 @@ export ANDROID_HOME=/opt/android-sdk   # 换成 SDK 实际位置，写进 ~/.bas
 ./scripts/setup-assets.sh
 ```
 
-- 内容：sherpa-onnx AAR + 流式/整句 ASR、标点、手写模型，全部 SHA-256
+- 内容：sherpa-onnx AAR + 自带标点的 X-ASR 流式和整句模型、Silero VAD，全部 SHA-256
   校验（模型清单哈希与 `models/manifest.json` 同源）；
-- 位置：`~/.config/feelime/{android,models}`，所有 worktree/clone 共享，
+- 位置：`~/.config/feelime/{android,models-xasr,models-test}`，所有 worktree/clone 共享，
   重复跑已校验的文件零流量；
 - 完成标志：打印 AAR 与 models 路径，且仓库内
   `app/src/modelAssets/full` 符号链接指向模型树（脚本自动创建）。
@@ -109,13 +109,13 @@ ANDROID_HOME=$ANDROID_HOME JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 \
 APK=app/build/outputs/apk/direct/debug/app-direct-debug.apk
 BT=$ANDROID_HOME/build-tools/36.1.0
 $BT/aapt2 dump badging $APK | head -1          # 包名/版本对
-unzip -l $APK | grep -cE 'asr-model|final-model|punctuation|handwriting'
+unzip -l $APK | grep -cE 'assets/xasr-punct-(streaming|final)/'
 $BT/apksigner verify --print-certs $APK        # 证书 SHA-256
 keytool -list -v -keystore ~/.config/feelime/debug.keystore \
   -storepass "$FEELIME_DEBUG_STORE_PASSWORD" -alias androiddebugkey | grep SHA256
 ```
 
-- `unzip` 计数 full 包应 ≥4（流式 ASR / 整句 / 标点 / 手写模型各在位）；
+- `unzip` 计数 full 包应为 10，thin 包应为 0，两个包都应有 `assets/silero_vad.onnx`；
 - **两个 SHA-256 必须一致**：不一致说明没走共享 debug.keystore，装机即
   §2.1 说的卸载重装事故。
 

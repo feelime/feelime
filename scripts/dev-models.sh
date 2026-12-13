@@ -25,7 +25,7 @@ HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 . "$HERE/feelime-env.sh"
 
 CONFIG_DIR="${FEELIME_CONFIG_DIR:-$HOME/.config/feelime}"
-MODELS_ROOT="${FEELIME_MODELS_DIR:-$CONFIG_DIR/models}"
+MODELS_ROOT="${FEELIME_MODELS_DIR:-$CONFIG_DIR/models-xasr}"
 REPO_ROOT=$(cd "$HERE/.." && pwd)
 REPO_FALLBACK="$REPO_ROOT/app/src/modelAssets/full"
 if [[ -d "$MODELS_ROOT" ]]; then

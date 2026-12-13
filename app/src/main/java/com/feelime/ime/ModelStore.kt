@@ -457,7 +457,7 @@ class ModelStore(
         backendPreferences.getString(KEY_MODEL_BACKEND, null),
     ) ?: ModelBackend.defaultFor(
         BuildConfig.PLAY_DISTRIBUTION,
-        manifest().byRole("asr-streaming")?.let(::assetsComplete) == true,
+        manifest().byRole(AsrEngineKind.XASR.streamingRole)?.let(::assetsComplete) == true,
     )
 
     fun setModelBackend(backend: ModelBackend) {

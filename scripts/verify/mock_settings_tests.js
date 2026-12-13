@@ -4384,7 +4384,7 @@ test('ASR dropdowns preserve choices and explain effective fallback', () => {
     world.$('asrMode').listeners.find(l => l.type === 'change').handler({ target: world.$('asrMode') });
     equal(world.lastCall('setAsrRecognitionMode').args, ['streaming_only', world.token], 'authenticated mode change');
     world.push({ ...base, asr: { ...base.asr, engineReady: false } });
-    assert(world.$('asrEngineHint').textContent.includes('未下载'), 'missing version reports bundled fallback');
+    assert(world.$('asrEngineHint').textContent.includes('请下载') && !world.$('asrEngineHint').textContent.includes('当前使用'), 'missing X-ASR prompts download without assuming a legacy bundle');
     world.push({ ...base, asr: { ...base.asr, engineLoadFailed: true } });
     assert(world.$('asrEngineHint').textContent.includes('加载失败'), 'load failure explained');
     world.push({ ...base, asr: { engine: 'default', mode: 'final_only' } });

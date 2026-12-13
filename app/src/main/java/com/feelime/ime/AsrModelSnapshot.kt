@@ -28,7 +28,7 @@ enum class AsrEngineKind(val value: String) {
 
         fun fromValue(value: String?): AsrEngineKind = when (value) {
             // "cyime" is issue #120's old value, migrated to XASR.
-            "xasr", "cyime" -> XASR
+            null, "xasr", "cyime" -> XASR
             else -> DEFAULT
         }
     }
@@ -53,7 +53,7 @@ enum class AsrRecognitionMode(val value: String) {
         /** A saved choice wins. An unset/automatic mode follows physical RAM. */
         fun forMemory(value: String?, totalBytes: Long): AsrRecognitionMode =
             entries.firstOrNull { it.value == value }
-                ?: if (totalBytes >= 10L * 1024 * 1024 * 1024) TWO_PASS else STREAMING_ONLY
+                ?: if (totalBytes >= 10L * 1024 * 1024 * 1024) TWO_PASS else FINAL_ONLY
 
         fun fromValue(value: String?): AsrRecognitionMode =
             entries.firstOrNull { it.value == value } ?: TWO_PASS
