@@ -859,7 +859,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
     });
   }
   __name(translateStaticUi, "translateStaticUi");
-  const KEYBOARD_VERSION = "3.76.17";
+  const KEYBOARD_VERSION = "3.76.18";
   const PAIR_OPEN_SYMBOLS = /* @__PURE__ */ new Set(["(", "\uFF08", "[", "\u3010", "{", "\u300A", "\u300C", "\u300E"]);
   const EXCLUSIVE_VIEWS = {
     settings: { el: "settingsPanel", openClass: "open", close: "closeSettingsPanel", returnField: "settingsReturnLayer" },
@@ -2926,7 +2926,15 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       if (text !== text.toLowerCase()) return text;
       return text.toUpperCase();
     }
+    expandVoiceCard() {
+      if (!document.body.classList.contains("voice-first")) return;
+      document.body.classList.remove("voice-first");
+      this.syncFloatingWindow();
+      this.fitFloatingToolbar();
+      this.syncFloatingRect();
+    }
     showVoiceCard() {
+      if (this.editorSensitive) return;
       const card = document.getElementById("voiceDock");
       const mic = document.getElementById("cardMic");
       document.body.classList.add("voice-first");
@@ -2936,6 +2944,11 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
         return;
       }
       let press;
+      this.cancelVoicePress = () => {
+        if (press) clearTimeout(press.timer);
+        press = null;
+        card.classList.remove("cancel");
+      };
       const place = /* @__PURE__ */ __name((x, y, edge, anchor) => {
         if (edge) card.dataset.edge = edge;
         else delete card.dataset.edge;
@@ -2953,7 +2966,9 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
         const captionX = Math.max(0, Math.min(innerWidth - width, left + (card.offsetWidth - width) / 2));
         card.style.setProperty("--caption-left", captionX - left + "px");
         this.call(() => {
-          if (typeof Native.setFloatingRect === "function")
+          if (typeof Native.setVoiceCardRect === "function")
+            Native.setVoiceCardRect(left, top, card.offsetWidth, card.offsetHeight, !!edge, this.token);
+          else if (typeof Native.setFloatingRect === "function")
             Native.setFloatingRect(left, top, card.offsetWidth, card.offsetHeight, this.token);
         });
       }, "place");
@@ -2970,7 +2985,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       card.dataset.bound = "1";
       window.addEventListener("resize", restore);
       mic.onpointerdown = (e) => {
-        if (press || this.voiceState === "stopping") return;
+        if (press || this.editorSensitive || this.voiceState === "stopping") return;
         mic.setPointerCapture(e.pointerId);
         const rect = mic.getBoundingClientRect();
         const p = press = {
@@ -3024,10 +3039,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       back.hidden = false;
       back.onclick = () => this.showVoiceCard();
       document.getElementById("cardExpand").onclick = () => {
-        document.body.classList.remove("voice-first");
-        this.syncFloatingWindow();
-        this.fitFloatingToolbar();
-        this.syncFloatingRect();
+        if (!press) this.expandVoiceCard();
       };
     }
     toggleVoice() {
@@ -6276,6 +6288,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
      * there. Closes every panel/layer and returns to the letters (the
      * active MODE is untouched - renderMode would also drop it). */
     resetToHome() {
+      if (this.cancelVoicePress) this.cancelVoicePress();
       this.cancelTouches();
       this.closeOtherViews();
       this.clearEditorStrip();
@@ -8046,7 +8059,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
     syncFloatingWindow() {
       this.call(() => {
         if (typeof Native.setFloating === "function")
-          Native.setFloating(this.floating || document.body.classList.contains("voice-first"), this.token);
+          Native.setFloating(!!this.floating || document.body.classList.contains("voice-first"), this.token);
       });
     }
     /** 卡片矩形上报 native（css px→REGION 物理px换算在 native）。 */
@@ -13289,6 +13302,18 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
     onEditorInfo(payload) {
       const sensitivityChanged = this.editorSensitive !== !!payload.sensitive;
       this.editorSensitive = !!payload.sensitive;
+      if (typeof payload.voiceFirst === "boolean" || this.editorSensitive) {
+        const enabled = payload.voiceFirst === true && !this.editorSensitive;
+        const fresh = this.voiceViewId !== payload.voiceViewId;
+        if (fresh || enabled !== this.voiceFirst) {
+          this.voiceViewId = payload.voiceViewId;
+          this.voiceFirst = enabled;
+          if (this.cancelVoicePress) this.cancelVoicePress();
+          document.getElementById("voiceReturn").hidden = !enabled;
+          if (enabled) this.showVoiceCard();
+          else this.expandVoiceCard();
+        }
+      }
       if (this.editorSensitive) this.dismissClipboardSuggestion();
       if (sensitivityChanged) {
         this.setCalculatorHistoryOpen(false);

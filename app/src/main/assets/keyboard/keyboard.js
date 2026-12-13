@@ -517,7 +517,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
         });
     }
 
-    const KEYBOARD_VERSION = '3.76.17';
+    const KEYBOARD_VERSION = '3.76.18';
     const PAIR_OPEN_SYMBOLS = new Set(['(', '（', '[', '【', '{', '《', '「', '『']);
     // #39-12 收口：整屏级互斥视图注册表（单一事实源）。统计浮层、
     // 定制面板两轮同款叠层事故的根因是互关调用散装在各个 toggle 里，
@@ -2783,7 +2783,16 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             return text.toUpperCase();
         }
 
+        expandVoiceCard() {
+            if (!document.body.classList.contains('voice-first')) return;
+            document.body.classList.remove('voice-first');
+            this.syncFloatingWindow();
+            this.fitFloatingToolbar();
+            this.syncFloatingRect();
+        }
+
         showVoiceCard() {
+            if (this.editorSensitive) return;
             const card = document.getElementById('voiceDock');
             const mic = document.getElementById('cardMic');
             // 话筒只借用悬浮画布，保留完整键盘的开关、尺寸和位置。
@@ -2794,6 +2803,11 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                 return;
             }
             let press;
+            this.cancelVoicePress = () => {
+                if (press) clearTimeout(press.timer);
+                press = null;
+                card.classList.remove('cancel');
+            };
             const place = (x, y, edge, anchor) => {
                 if (edge) card.dataset.edge = edge;
                 else delete card.dataset.edge;
@@ -2813,7 +2827,9 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                 const captionX = Math.max(0, Math.min(innerWidth - width, left + (card.offsetWidth - width) / 2));
                 card.style.setProperty('--caption-left', (captionX - left) + 'px');
                 this.call(() => {
-                    if (typeof Native.setFloatingRect === 'function')
+                    if (typeof Native.setVoiceCardRect === 'function')
+                        Native.setVoiceCardRect(left, top, card.offsetWidth, card.offsetHeight, !!edge, this.token);
+                    else if (typeof Native.setFloatingRect === 'function')
                         Native.setFloatingRect(left, top, card.offsetWidth, card.offsetHeight, this.token);
                 });
             };
@@ -2831,7 +2847,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             window.addEventListener('resize', restore);
             // 长按开始前移动话筒即拖动，开始录音后上滑取消。
             mic.onpointerdown = e => {
-                if (press || this.voiceState === 'stopping') return;
+                if (press || this.editorSensitive || this.voiceState === 'stopping') return;
                 mic.setPointerCapture(e.pointerId);
                 const rect = mic.getBoundingClientRect();
                 const p = press = {
@@ -2884,10 +2900,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             back.hidden = false;
             back.onclick = () => this.showVoiceCard();
             document.getElementById('cardExpand').onclick = () => {
-                document.body.classList.remove('voice-first');
-                this.syncFloatingWindow();
-                this.fitFloatingToolbar();
-                this.syncFloatingRect();
+                if (!press) this.expandVoiceCard();
             };
         }
 
@@ -6863,6 +6876,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
          * there. Closes every panel/layer and returns to the letters (the
          * active MODE is untouched - renderMode would also drop it). */
         resetToHome() {
+            if (this.cancelVoicePress) this.cancelVoicePress();
             // 回主视图 = 上一个输入会话的触摸账本/浮层全部作废
             // （onStartInputView 非 restarting 路径也走这里；键盘收起
             // 期间丢掉的 end 不能让浮层跨会话存活——codex 复发分析 4.5）。
@@ -8909,7 +8923,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
         syncFloatingWindow() {
             this.call(() => {
                 if (typeof Native.setFloating === 'function')
-                    Native.setFloating(this.floating || document.body.classList.contains('voice-first'), this.token);
+                    Native.setFloating(!!this.floating || document.body.classList.contains('voice-first'), this.token);
             });
         }
 
@@ -15425,6 +15439,19 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
         onEditorInfo(payload) {
             const sensitivityChanged = this.editorSensitive !== !!payload.sensitive;
             this.editorSensitive = !!payload.sensitive;
+            // An editor refresh must not collapse a deliberately expanded keyboard.
+            if (typeof payload.voiceFirst === 'boolean' || this.editorSensitive) {
+                const enabled = payload.voiceFirst === true && !this.editorSensitive;
+                const fresh = this.voiceViewId !== payload.voiceViewId;
+                if (fresh || enabled !== this.voiceFirst) {
+                    this.voiceViewId = payload.voiceViewId;
+                    this.voiceFirst = enabled;
+                    if (this.cancelVoicePress) this.cancelVoicePress();
+                    document.getElementById('voiceReturn').hidden = !enabled;
+                    if (enabled) this.showVoiceCard();
+                    else this.expandVoiceCard();
+                }
+            }
             if (this.editorSensitive) this.dismissClipboardSuggestion();
             if (sensitivityChanged) {
                 this.setCalculatorHistoryOpen(false);

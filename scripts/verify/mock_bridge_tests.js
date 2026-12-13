@@ -1372,6 +1372,35 @@ test('floating toolbar fit: continuous shrink + prune survives audit (narrow-car
     equal(!st.getPropertyValue('--ftool-s'), true, 'docking clears the size var');
 });
 
+test('voice-first follows a new editor, respects expansion and excludes passwords (#141)', () => {
+    const world = fresh();
+    const win = world.context.window;
+    win.innerHeight = 830;
+    const editor = (voiceViewId, sensitive = false, voiceFirst = true) =>
+        win.Feelime.onEditorInfo({voiceViewId, sensitive, voiceFirst});
+    const active = () => world.document.body.classList.contains('voice-first');
+    editor(1);
+    assert(active(), 'voice first opens on focus');
+    world.$('cardExpand').onclick();
+    editor(1);
+    assert(!active(), 'same-editor refresh keeps expanded keyboard');
+    world.$('voiceReturn').onclick();
+    assert(active(), 'return button works');
+    world.$('cardExpand').onclick();
+    editor(2);
+    assert(active(), 'a new show starts in voice mode');
+    const mic = world.$('cardMic');
+    mic.setPointerCapture = () => {};
+    mic.onpointerdown({pointerId: 1, clientX: 20, clientY: 20});
+    editor(3, true);
+    world.clock.advance(500);
+    equal(world.native.of('startVoice').length, 0, 'old hold cannot record in new field');
+    assert(!active() && world.$('voiceReturn').hidden, 'sensitive field gets full keyboard only');
+    editor(4);
+    editor(4, false, false);
+    assert(!active() && world.$('voiceReturn').hidden, 'disabling exits immediately');
+});
+
 test('voice drag keeps its last frame on resize, cancel and lost capture (#141)', () => {
     const world = fresh();
     const win = world.context.window;

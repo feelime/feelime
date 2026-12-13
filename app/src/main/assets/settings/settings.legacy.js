@@ -1365,6 +1365,10 @@ const I18N = {
     "input.feel.preeditScrubHint": "\u8F93\u5165\u62FC\u97F3\u65F6\u5DE6\u53F3\u6ED1\u52A8\u7A7A\u683C\u952E\uFF0C\u79FB\u52A8\u62FC\u97F3\u4E32\u5185\u7684\u5149\u6807\u65B9\u4FBF\u4FEE\u6539\u9519\u5B57\uFF1B\u6CA1\u6709\u8F93\u5165\u65F6\u4ECD\u79FB\u52A8\u6B63\u6587\u5149\u6807\u3002\u9ED8\u8BA4\u5F00\u542F\uFF0C\u4E0D\u9700\u8981\u53EF\u5728\u672C\u884C\u5173\u6389\u3002\u76EE\u524D\u652F\u6301\u5168\u62FC\u4E0E\u53CC\u62FC\uFF08#103\uFF09\u3002",
     "input.feel.bottomSymSplit": "\u5E95\u884C\u7B26\u53F7/\u6570\u5B57\u5206\u952E",
     "input.feel.bottomSymSplitHint": "\u5F00\u542F\u540E\u62C6\u6210\u7B26\u53F7\u4E0E\u6570\u5B57\u4E24\u4E2A\u952E\uFF0C\u5E76\u81EA\u52A8\u5173\u95ED\u300C123 \u5355\u51FB\u8FDB\u6570\u5B57\u952E\u76D8\u300D\u3002",
+    "search.clear": "\u6E05\u7A7A\u641C\u7D22",
+    "voice.first": "\u8BED\u97F3\u4F18\u5148\u6A21\u5F0F",
+    "voice.firstHint": "\u6253\u5F00\u8F93\u5165\u6846\u65F6\u53EA\u663E\u793A\u60AC\u6D6E\u8BDD\u7B52\u548C\u952E\u76D8\u56FE\u6807\u3002\u70B9\u4E00\u4E0B\u5F00\u59CB\uFF0C\u518D\u70B9\u505C\u6B62\u3002\u4E5F\u53EF\u4EE5\u6309\u4F4F\u8BF4\u8BDD\uFF0C\u677E\u5F00\u7ED3\u675F\u3002",
+    "voice.firstGuide": "\u62D6\u52A8\u8BDD\u7B52\u53EF\u4EE5\u79FB\u52A8\u6216\u8D34\u8FB9\u3002\u70B9\u4E0A\u65B9\u952E\u76D8\u56FE\u6807\u5C55\u5F00\uFF0C\u70B9\u5DE5\u5177\u680F\u7684\u7EFF\u8272\u8BDD\u7B52\u8FD4\u56DE\u3002",
     "voice.readyHaptic": "\u8BED\u97F3\u5C31\u7EEA\u9707\u52A8",
     "voice.readyHapticHint": "\u8BED\u97F3\u6A21\u578B\u52A0\u8F7D\u5B8C\u6210\u3001\u5F00\u59CB\u8046\u542C\u65F6\u9707\u52A8\u63D0\u793A\u4E00\u4E0B\uFF1B\u6A21\u578B\u5DF2\u5C31\u7EEA\u7684\u518D\u6B21\u8FDB\u5165\u4E0D\u9707\uFF08\u9ED8\u8BA4\u5173\u95ED\uFF09\u3002",
     "input.feel.keyBubbleHint": "\u6309\u4E0B\u6309\u952E\u65F6\u5728\u952E\u5E3D\u4E0A\u65B9\u653E\u5927\u663E\u793A\u6240\u6309\u7684\u5B57\u7B26\uFF0C\u65B9\u4FBF\u786E\u8BA4\u6709\u6CA1\u6709\u6309\u9519\uFF08\u9ED8\u8BA4\u5173\u95ED\uFF09\u3002",
@@ -2567,6 +2571,10 @@ const I18N = {
     "input.feel.preeditScrubHint": "While composing, swipe the space key sideways to move the caret inside the pinyin string for quick edits; with no composition it still moves the text caret. On by default; turn it off from this row. Pinyin & double-pinyin only for now (#103).",
     "input.feel.bottomSymSplit": "Split bottom symbols/digits key",
     "input.feel.bottomSymSplitHint": "Splits symbols and numbers into two keys. Enabling this turns off Tap 123 for numbers.",
+    "search.clear": "Clear search",
+    "voice.first": "Voice-first mode",
+    "voice.firstHint": "Open text fields with just a floating microphone and a keyboard icon. Tap to start and tap again to stop, or hold to talk and release to finish.",
+    "voice.firstGuide": "Drag the microphone to move or dock it. Tap the keyboard icon to type, then the green microphone on the toolbar to return.",
     "voice.readyHaptic": "Vibrate when voice is ready",
     "voice.readyHapticHint": "A short buzz once the speech model finishes loading and listening starts; re-entering with the model already loaded does not buzz (off by default).",
     "input.feel.keyBubbleHint": "Enlarge the pressed character above the keycap while held, so mis-presses are obvious (off by default).",
@@ -4153,6 +4161,9 @@ function setLed(rowId, ok) {
 }
 __name(setLed, "setLed");
 function renderVoice(state) {
+  $("voiceFirst").checked = state.voiceFirst === true;
+  $("voiceFirst").disabled = typeof state.voiceFirst !== "boolean";
+  $("voiceFirstGuide").hidden = !state.voiceFirst;
   renderSpaceHold(state);
   const source = state.modelDownloadSource || {};
   if (document.activeElement !== $("modelDownloadCustom")) {
@@ -4760,6 +4771,7 @@ function applyLocationHash() {
 }
 __name(applyLocationHash, "applyLocationHash");
 function runSettingsSearch(query) {
+  $("clearSettingsSearch").hidden = !query;
   const box = $("searchResults");
   if (!box) return;
   const q = query.trim().toLowerCase();
@@ -4801,6 +4813,7 @@ function runSettingsSearch(query) {
       button.append(main, where);
       button.addEventListener("click", () => {
         $("settingsSearch").value = "";
+        $("clearSettingsSearch").hidden = true;
         box.hidden = true;
         if (entry.anchorId) {
           focusSetting(entry.anchorId);
@@ -4846,6 +4859,11 @@ function decorateSettingsNavigation() {
 }
 __name(decorateSettingsNavigation, "decorateSettingsNavigation");
 decorateSettingsNavigation();
+$("clearSettingsSearch").addEventListener("click", () => {
+  $("settingsSearch").value = "";
+  runSettingsSearch("");
+  $("settingsSearch").focus();
+});
 $("settingsSearch").addEventListener("input", (event) => runSettingsSearch(event.target.value));
 const kbAddonInstallBtn = $("kbAddonInstall");
 if (kbAddonInstallBtn) {
@@ -8396,6 +8414,7 @@ $("asrEngine").addEventListener("change", (event) => call("setAsrEngine", event.
 $("asrMode").addEventListener("change", (event) => call("setAsrRecognitionMode", event.target.value));
 $("hotwordsEnabled").addEventListener("change", (event) => call("setAsrHotwordsEnabled", event.target.checked));
 $("asrIdleUnload").addEventListener("change", (event) => call("setAsrIdleUnload", event.target.checked));
+$("voiceFirst").addEventListener("change", (event) => call("setVoiceFirst", event.target.checked));
 $("asrEchoCancellation").addEventListener("change", (event) => call("setAsrEchoCancellation", event.target.checked));
 $("hotwords").addEventListener("input", () => {
   asrHotwordsDirty = true;

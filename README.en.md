@@ -18,6 +18,11 @@ tokens and interaction rules — see
 [docs/design/appearance.md](docs/design/appearance.md)) plus streaming
 offline speech recognition with final-pass correction.
 
+**Voice-first mode** · Turn it on in Speech recognition to start with a floating
+microphone. Tap to start and stop, or hold to talk and release to finish.
+Drag the microphone to move it or dock it on either edge. Tap the keyboard
+icon above it to type, then the green toolbar button to return.
+
 **Private** · everyday typing and voice recognition run on device. Password
 fields disable voice input and clipboard history collection. Optional AI
 customization and WebDAV backups send data to services you choose. See the

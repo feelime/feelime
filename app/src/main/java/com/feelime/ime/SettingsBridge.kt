@@ -310,6 +310,7 @@ fun readKeyOpacity(context: Context): Int =
 const val PREF_LANDSCAPE_SAFE_AREA = "landscape_safe_area"
 const val PREF_LANDSCAPE_CEIL_PCT = "landscape_ceil_pct"
 const val PREF_FLOATING_OPACITY = "floating_opacity_pct"
+private const val PREF_VOICE_FIRST = "voice_first"
 const val PREF_VOICE_BUTTON_OPACITY = "voice_button_opacity_pct"
 const val PREF_LANDSCAPE_OPACITY = "landscape_opacity_pct"
 val LANDSCAPE_CEIL_RANGE = 40..100
@@ -385,6 +386,10 @@ fun readVoiceButtonOpacity(context: Context) = readKeyboardOpacity(context, PREF
 fun readKeyBubble(context: Context): Boolean =
     context.getSharedPreferences(KEYBOARD_PREFS_FILE, Context.MODE_PRIVATE)
         .getBoolean(PREF_KEY_BUBBLE, false)
+
+fun readVoiceFirst(context: Context): Boolean =
+    context.getSharedPreferences(KEYBOARD_PREFS_FILE, Context.MODE_PRIVATE)
+        .getBoolean(PREF_VOICE_FIRST, false)
 
 fun readKeyShadow(context: Context): Boolean =
     context.getSharedPreferences(KEYBOARD_PREFS_FILE, Context.MODE_PRIVATE)
@@ -1089,6 +1094,7 @@ class SettingsBridge(
             .put("quickReturnMode", readQuickReturnMode(context))
             .put("landscapeOpacity", readLandscapeOpacity(context))
             .put("floatingOpacity", readFloatingOpacity(context))
+            .put("voiceFirst", readVoiceFirst(context))
             .put("voiceButtonOpacity", readVoiceButtonOpacity(context))
             .put("keyBubble", readKeyBubble(context))
             .put("keyShadow", readKeyShadow(context))
@@ -2358,6 +2364,14 @@ class SettingsBridge(
         context.sendBroadcast(
             Intent(ACTION_KEYBOARD_PREFS_CHANGED).setPackage(context.packageName),
         )
+        pushState()
+    }
+
+    @JavascriptInterface
+    fun setVoiceFirst(on: Boolean, token: String) = guarded(token) {
+        context.getSharedPreferences(KEYBOARD_PREFS_FILE, Context.MODE_PRIVATE)
+            .edit().putBoolean(PREF_VOICE_FIRST, on).commit()
+        context.sendBroadcast(Intent(ACTION_KEYBOARD_PREFS_CHANGED).setPackage(context.packageName))
         pushState()
     }
 

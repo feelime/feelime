@@ -236,6 +236,7 @@ class MockSettingsNative {
     setPreeditBold(...a) { this._rec('setPreeditBold', a); }
     setCustomEnabled(...a) { this._rec('setCustomEnabled', a); }
     setKeyOpacity(...a) { this._rec('setKeyOpacity', a); }
+    setVoiceFirst(...a) { this._rec('setVoiceFirst', a); }
     setKeyBubble(...a) { this._rec('setKeyBubble', a); }
     setPairedSymbols(...a) { this._rec('setPairedSymbols', a); }
     setPairedSymbolGroup(...a) { this._rec('setPairedSymbolGroup', a); }
@@ -3240,6 +3241,13 @@ test('appearance page reflects state and commits themeMode / keyOpacity with the
     const theme = world.$('themeMode');
     theme.listeners.find(l => l.type === 'change').handler({ target: { value: 'light' } });
     equal(world.lastCall('setThemeMode').args, ['light', world.token], 'theme mode commit + token');
+
+    world.push({...BASE_STATE, voiceFirst: true});
+    assert(world.$('voiceFirst').checked && !world.$('voiceFirstGuide').hidden, 'voice-first guide visible');
+    world.$('voiceFirst').listeners.find(l => l.type === 'change').handler({target:{checked:false}});
+    equal(world.lastCall('setVoiceFirst').args, [false, world.token], 'voice-first switch commits');
+    world.push({...BASE_STATE, voiceFirst: false});
+    assert(world.$('voiceFirstGuide').hidden, 'voice-first guide hidden when off');
 
     // 按键气泡（issue #30-1）：默认关，state 回显，change 带提交。
     const bubbleToggle = world.$('keyBubble');

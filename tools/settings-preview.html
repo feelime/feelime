@@ -95,6 +95,7 @@ const demoDraft = {
 };
 
 const state = {
+  voiceFirst: previewParams.get('voiceFirst') === '1',
   theme,
   channel: 'direct',
   modelBackend: 'remote',
@@ -162,6 +163,7 @@ window.PreviewBridge = {
   ready(...args) { log('ready', args); pushState(); },
   reportPage(...args) { log('reportPage', args); },
   setFloatingOpacity(pct) { state.floatingOpacity = pct; pushState(); },
+  setVoiceFirst(on) { state.voiceFirst = on; pushState(); },
   setVoiceButtonOpacity(pct) { state.voiceButtonOpacity = pct; pushState(); },
   setLandscapeOpacity(pct) { state.landscapeOpacity = pct; pushState(); },
   setKeyShadow(enabled, ...args) { log('setKeyShadow', [enabled, ...args]); state.keyShadow = enabled; pushState(); },

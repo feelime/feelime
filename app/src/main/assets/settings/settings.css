@@ -2408,3 +2408,32 @@ details[open] > .settings-disclosure > .settings-chevron { transform: rotate(180
     #ckModal .ck-modal-foot .btn { padding: 0 4px; }
     #ckModal .ck-modal-foot .save-note { bottom: 2px; left: auto; right: 8px; }
 }
+
+/* Keep secondary details legible without changing the compact row layout. */
+.entry-label small, .row-label small { font-size:12px; line-height:1.45; }
+.entry-label > span { font-weight:550; }
+.card, .search-field { box-shadow:0 1px 3px #0000000d, 0 3px 12px #00000006; }
+.search-field:focus-within { box-shadow:0 0 0 3px var(--accent-soft); }
+#clearSettingsSearch {
+    padding:0; width:40px; height:40px; margin-right:-10px;
+    border:0; border-radius:50%; background:transparent; color:var(--card-sub);
+}
+#clearSettingsSearch svg { vertical-align:middle; }
+#clearSettingsSearch:active { background:var(--pressed); color:var(--accent-text); }
+.range-out { font-variant-numeric:tabular-nums; }
+#floatingOpacity, #voiceButtonOpacity, #landscapeOpacity, #landscapeCeil {
+    display:block; width:100%; height:32px; margin:0;
+}
+#sec-voice-first .row { padding-top:0; border-bottom:0; }
+#sec-voice-first .row-label { font-size:16px; font-weight:650; }
+#sec-voice-first .hint { margin:0; }
+#voiceFirstGuide { margin-top:8px !important; color:var(--accent-text); }
+.help-icon { width:34px; height:34px; margin:-7px -3px; color:var(--card-sub); }
+.help-icon[aria-expanded="true"] { background:var(--accent-soft); color:var(--accent-text); }
+button:focus-visible, summary:focus-visible, input:focus-visible, select:focus-visible {
+    outline:2px solid var(--focus-ring); outline-offset:2px;
+}
+.search-field input:focus-visible { outline:none; }
+@media (prefers-reduced-motion: reduce) {
+    .toggle, .toggle::after { transition:none; }
+}

@@ -460,6 +460,8 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
     private var overlayOpen = false
     // #55 悬浮键盘：画布模式（IME 窗口铺满可用区、零占位 REGION 触摸）。
     // floatingRect 是 JS 上报的卡片矩形（css px，WebView 口径）。
+    // Treat restarting the same editor as a refresh, not a new voice-first entry.
+    private var voiceViewId = 0L
     private var floatingActive = false
     private var floatingRect: android.graphics.RectF? = null
     // Last notified bottom safe area; never used as the current measurement.
@@ -684,6 +686,7 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
                 // 框架重评估）。
                 updateInputViewShown()
                 pushBridgeHello()
+                pushEditorInfo()
                 if (readAssociation(this@FeelimeService)) {
                     com.feelime.ime.engine.AssociationStore.prewarm(this@FeelimeService)
                 } else {
@@ -1741,6 +1744,7 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
 
     override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
         super.onStartInput(attribute, restarting)
+        if (!restarting) voiceViewId++
         inputConnectionGeneration += 1
         // #H：输入会话换代——归属表/武装/切换门闩清空，在途 hw 桥调用
         // 由 coordinator 的 stamp 机制天然拦截（跨会话 STALE）。
@@ -1853,6 +1857,7 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
+        voiceViewId++
         Diagnostics.log("ui", "inputViewHidden finishing=$finishingInput")
         inputConnectionGeneration += 1
         // #H：视图隐藏作废按压归属与 Shift 武装（design §5.2——组合与
@@ -1941,6 +1946,7 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
             installBottomInsetWatcher()
             evaluate("window.Feelime && window.Feelime.resetToHome && window.Feelime.resetToHome()")
         }
+        pushEditorInfo()
         pushClipboardNotice(suggest = true)
     }
 
@@ -3349,6 +3355,8 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
             .put("inputType", info?.inputType ?: 0)
             .put("imeOptions", info?.imeOptions ?: 0)
             .put("packageName", info?.packageName ?: "")
+            .put("voiceFirst", info != null && readVoiceFirst(this) && !hwCandidatesFormActive())
+            .put("voiceViewId", voiceViewId)
             .put("sensitive", isSensitiveEditor(info))
             .put("terminalLike", isTerminalLikeEditor(info))
         Diagnostics.log(
@@ -5103,6 +5111,7 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
                     floatingActive = on
                     if (!on) floatingRect = null
                     onMain {
+                        if (!on) updateVoiceGestureExclusion(null)
                         applyChromeColor()
                         inputViewHost?.requestLayout()
                         keyboardView?.requestApplyInsets()
@@ -5111,13 +5120,37 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
             }
         }
 
+        /** Only the docked voice controls need the back gesture reserved. */
+        private fun updateVoiceGestureExclusion(rect: android.graphics.RectF?) {
+            if (android.os.Build.VERSION.SDK_INT < 29) return
+            val view = keyboardView ?: return
+            if (rect == null) {
+                if (view.systemGestureExclusionRects.isNotEmpty()) view.systemGestureExclusionRects = emptyList()
+                return
+            }
+            val px = android.graphics.RectF(rect)
+            val scale = resources.displayMetrics.density
+            val bounds = android.graphics.Rect()
+            px.set(px.left * scale, px.top * scale, px.right * scale, px.bottom * scale)
+            px.roundOut(bounds)
+            view.systemGestureExclusionRects = listOf(bounds)
+        }
+
+        @JavascriptInterface
+        fun setVoiceCardRect(left: Float, top: Float, width: Float, height: Float, edge: Boolean, token: String) =
+            guarded(token, limited = false) {
+                val rect = android.graphics.RectF(left, top, left + width, top + height)
+                floatingRect = rect
+                onMain {
+                    updateVoiceGestureExclusion(if (edge) rect else null)
+                    keyboardView?.requestApplyInsets()
+                }
+            }
+
         /** #55 悬浮卡片矩形上报（css px）：驱动 touchableRegion。 */
         @JavascriptInterface
         fun setFloatingRect(left: Float, top: Float, width: Float, height: Float, token: String) =
-            guarded(token, limited = false) {
-                floatingRect = android.graphics.RectF(left, top, left + width, top + height)
-                onMain { keyboardView?.requestApplyInsets() }
-            }
+            setVoiceCardRect(left, top, width, height, false, token)
 
         /** 高度卡「保存」按钮的显式提交：立即落盘。debounce 的 300ms
          *  窗口内收起键盘，IME 进程会被冻结/杀，pending 的 flush 永不

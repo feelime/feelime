@@ -46,6 +46,9 @@
       </svg>
       <input id="settingsSearch" type="search" autocomplete="off"
              data-i18n-placeholder="search.placeholder" placeholder="搜索设置：高度、气泡、双拼、词库…">
+      <button id="clearSettingsSearch" type="button" hidden aria-label="清空搜索" data-i18n-aria="search.clear">
+        <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg>
+      </button>
     </div>
     <div id="searchResults" class="search-results" hidden></div>
   </div>
@@ -1396,6 +1399,14 @@
   <header class="page-head"><button class="page-back" type="button" data-back data-i18n-aria="nav.back" aria-label="返回首页">‹</button><h2 class="page-title" data-i18n="page.voice">语音识别</h2></header>
   <main>
     <section class="card permission-card" id="micRow"><div class="row"><span class="led" data-led aria-hidden="true"></span><span class="row-label"><span data-i18n="voice.mic.permission">麦克风权限</span><small data-i18n="voice.mic.hint">语音输入必需，全程本地处理</small></span><button class="btn primary" id="btnMic" type="button" data-i18n="voice.mic.action">去授权</button></div></section>
+    <section class="card" id="sec-voice-first">
+      <label class="row switch-row" for="voiceFirst" data-keywords="语音优先 纯语音 麦克风 话筒 悬浮 贴边 voice microphone">
+        <span class="row-label"><span data-i18n="voice.first">语音优先模式</span></span>
+        <input type="checkbox" id="voiceFirst" class="toggle">
+      </label>
+      <p class="hint" data-i18n="voice.firstHint">打开输入框时只显示悬浮话筒和键盘图标。点一下开始，再点停止。也可以按住说话，松开结束。</p>
+      <p class="hint" id="voiceFirstGuide" hidden data-i18n="voice.firstGuide">拖动话筒可以移动或贴边。点上方键盘图标展开，点工具栏的绿色话筒返回。</p>
+    </section>
     <section class="card voice-choice-card" id="sec-voice" aria-label="识别版本与模式">
       <div class="row language-row"><label class="row-label" for="asrEngine" data-i18n="voice.asr.engine.label">识别版本</label><select class="select" id="asrEngine"><option value="default" data-i18n="voice.asr.engine.default">标准版</option><option value="xasr" data-i18n="voice.asr.engine.xasr">X-ASR 2026</option></select></div>
       <p class="hint field-hint" id="asrEngineHint" aria-live="polite"></p>

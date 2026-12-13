@@ -1233,6 +1233,10 @@ const I18N = {
         "input.feel.preeditScrubHint": "输入拼音时左右滑动空格键，移动拼音串内的光标方便修改错字；没有输入时仍移动正文光标。默认开启，不需要可在本行关掉。目前支持全拼与双拼（#103）。",
         "input.feel.bottomSymSplit": "底行符号/数字分键",
         "input.feel.bottomSymSplitHint": "开启后拆成符号与数字两个键，并自动关闭「123 单击进数字键盘」。",
+        "search.clear": "清空搜索",
+        "voice.first": "语音优先模式",
+        "voice.firstHint": "打开输入框时只显示悬浮话筒和键盘图标。点一下开始，再点停止。也可以按住说话，松开结束。",
+        "voice.firstGuide": "拖动话筒可以移动或贴边。点上方键盘图标展开，点工具栏的绿色话筒返回。",
         "voice.readyHaptic": "语音就绪震动",
         "voice.readyHapticHint": "语音模型加载完成、开始聆听时震动提示一下；模型已就绪的再次进入不震（默认关闭）。",
         "input.feel.keyBubbleHint": "按下按键时在键帽上方放大显示所按的字符，方便确认有没有按错（默认关闭）。",
@@ -2433,6 +2437,10 @@ const I18N = {
         "input.feel.preeditScrubHint": "While composing, swipe the space key sideways to move the caret inside the pinyin string for quick edits; with no composition it still moves the text caret. On by default; turn it off from this row. Pinyin & double-pinyin only for now (#103).",
         "input.feel.bottomSymSplit": "Split bottom symbols/digits key",
         "input.feel.bottomSymSplitHint": "Splits symbols and numbers into two keys. Enabling this turns off Tap 123 for numbers.",
+        "search.clear": "Clear search",
+        "voice.first": "Voice-first mode",
+        "voice.firstHint": "Open text fields with just a floating microphone and a keyboard icon. Tap to start and tap again to stop, or hold to talk and release to finish.",
+        "voice.firstGuide": "Drag the microphone to move or dock it. Tap the keyboard icon to type, then the green microphone on the toolbar to return.",
         "voice.readyHaptic": "Vibrate when voice is ready",
         "voice.readyHapticHint": "A short buzz once the speech model finishes loading and listening starts; re-entering with the model already loaded does not buzz (off by default).",
         "input.feel.keyBubbleHint": "Enlarge the pressed character above the keycap while held, so mis-presses are obvious (off by default).",
@@ -4202,6 +4210,9 @@ function setLed(rowId, ok) {
 }
 
 function renderVoice(state) {
+    $("voiceFirst").checked = state.voiceFirst === true;
+    $("voiceFirst").disabled = typeof state.voiceFirst !== "boolean";
+    $("voiceFirstGuide").hidden = !state.voiceFirst;
     renderSpaceHold(state);
     const source = state.modelDownloadSource || {};
     if (document.activeElement !== $("modelDownloadCustom")) {
@@ -4865,6 +4876,7 @@ function applyLocationHash() {
 }
 
 function runSettingsSearch(query) {
+    $("clearSettingsSearch").hidden = !query;
     const box = $("searchResults");
     if (!box) return;
     const q = query.trim().toLowerCase();
@@ -4906,6 +4918,7 @@ function runSettingsSearch(query) {
             button.append(main, where);
             button.addEventListener("click", () => {
                 $("settingsSearch").value = "";
+                $("clearSettingsSearch").hidden = true;
                 box.hidden = true;
                 if (entry.anchorId) {
                     focusSetting(entry.anchorId);
@@ -4951,6 +4964,11 @@ function decorateSettingsNavigation() {
 }
 decorateSettingsNavigation();
 
+$("clearSettingsSearch").addEventListener("click", () => {
+    $("settingsSearch").value = "";
+    runSettingsSearch("");
+    $("settingsSearch").focus();
+});
 $("settingsSearch").addEventListener("input", event => runSettingsSearch(event.target.value));
 
 const kbAddonInstallBtn = $("kbAddonInstall");
@@ -8495,6 +8513,7 @@ $("asrEngine").addEventListener("change", event => call("setAsrEngine", event.ta
 $("asrMode").addEventListener("change", event => call("setAsrRecognitionMode", event.target.value));
 $("hotwordsEnabled").addEventListener("change", event => call("setAsrHotwordsEnabled", event.target.checked));
 $("asrIdleUnload").addEventListener("change", event => call("setAsrIdleUnload", event.target.checked));
+$("voiceFirst").addEventListener("change", event => call("setVoiceFirst", event.target.checked));
 $("asrEchoCancellation").addEventListener("change", event => call("setAsrEchoCancellation", event.target.checked));
 $("hotwords").addEventListener("input", () => { asrHotwordsDirty = true; });
 // toggle 拨动即生效（与 #39-2 同案：此前只随「保存识别设置」提交，拨了
