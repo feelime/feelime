@@ -2389,3 +2389,22 @@ details[open] > .settings-disclosure > .settings-chevron { transform: rotate(180
     #ckModal .ck-modal-foot { padding: 4px 0 max(4px, var(--app-inset-bottom, 0px)); }
     #ckModal .ck-modal-foot .btn { height: 42px; }
 }
+/* A landscape IME can leave less than 90px above it. Reserve the full
+ * remaining height for the scrollable form, with actions in side columns. */
+@media (orientation: landscape) and (max-height: 540px) and (min-width: 560px) {
+    #ckModal .ck-modal-sheet {
+        flex-direction: row; align-items: stretch; padding: 4px 8px;
+    }
+    #ckModal .ck-modal-head {
+        flex-direction: column; justify-content: center; width: 88px; padding: 0;
+    }
+    #ckModalTitle {
+        max-width: 100%; white-space: nowrap; overflow: hidden;
+        text-overflow: ellipsis; font-size: 13px;
+    }
+    #ckModalCancel { margin: 0; padding: 4px 16px; }
+    #ckModal #ckEditBody { min-width: 0; padding: 0 8px; }
+    #ckModal .ck-modal-foot { width: 86px; padding: 0; }
+    #ckModal .ck-modal-foot .btn { padding: 0 4px; }
+    #ckModal .ck-modal-foot .save-note { bottom: 2px; left: auto; right: 8px; }
+}
