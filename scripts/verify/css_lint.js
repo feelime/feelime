@@ -53,7 +53,8 @@ while ((match = blockRe.exec(CSS))) {
 // ink-canvas: 手写书写区（issue #28）——非滚动容器，笔迹事件全
 // preventDefault，touch-action:none 封掉浏览器默认手势。
 // calc-key: calculator keys own local cursor/delete gestures and never scroll.
-const ALLOW_TOUCH_NONE = new Set(['calc-key', 'kb-key', 'pair-drag', 'height-handle', 'hc-track', 'ink-canvas', 'float-grip', 'float-resize']); // height-handle/hc-track: keyboard-height drag surfaces (the height handle, the band-floating card) - fixed inside their own card, never inside an overflow-x scroller; pair-drag: settings drag handle, never inside an overflow-x scroller; ink-canvas: handwriting pad (issue #28), never inside a scroller; float-grip/float-resize: #55 floating keyboard drag/resize handles, absolutely positioned in the IME canvas, never inside a scroller
+// voice-dock: #141 fixed floating controls own drag and slide-to-cancel, outside all scrollers.
+const ALLOW_TOUCH_NONE = new Set(['calc-key', 'kb-key', 'pair-drag', 'height-handle', 'hc-track', 'ink-canvas', 'float-grip', 'float-resize', 'voice-dock']); // height-handle/hc-track: keyboard-height drag surfaces (the height handle, the band-floating card) - fixed inside their own card, never inside an overflow-x scroller; pair-drag: settings drag handle, never inside an overflow-x scroller; ink-canvas: handwriting pad (issue #28), never inside a scroller; float-grip/float-resize: #55 floating keyboard drag/resize handles, absolutely positioned in the IME canvas, never inside a scroller
 for (const block of blocks) {
     if (!/touch-action:\s*none/.test(block.body)) continue;
     const classes = [...block.selector.matchAll(/\.([a-zA-Z][\w-]*)/g)]

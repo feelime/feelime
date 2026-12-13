@@ -1018,7 +1018,10 @@ build();
         const win = frame.contentWindow;
         if (!win || !win.Feelime) return;
         if (theme || locale) pushHello();
-        if (act === 'qs') {
+        if (act === 'voice-first') {
+            stage.style.background = theme === 'light' ? '#e1e7e9' : '#30383e';
+            win.Feelime.showVoiceCard();
+        } else if (act === 'qs') {
             win.Feelime.toggleSettingsPanel();
             const page = Number(params.get('page')) || 1;
             if (page > 1) {

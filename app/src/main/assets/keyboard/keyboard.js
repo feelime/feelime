@@ -516,7 +516,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
         });
     }
 
-    const KEYBOARD_VERSION = '3.76.16';
+    const KEYBOARD_VERSION = '3.76.17';
     const PAIR_OPEN_SYMBOLS = new Set(['(', '（', '[', '【', '{', '《', '「', '『']);
     // #39-12 收口：整屏级互斥视图注册表（单一事实源）。统计浮层、
     // 定制面板两轮同款叠层事故的根因是互关调用散装在各个 toggle 里，
@@ -2780,6 +2780,78 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             if (!/^\p{L}$/u.test(text)) return text;
             if (text !== text.toLowerCase()) return text;
             return text.toUpperCase();
+        }
+
+        showVoiceCard() {
+            const card = document.getElementById('voiceDock');
+            const mic = document.getElementById('cardMic');
+            const grip = document.getElementById('cardGrip');
+            document.body.classList.add('voice-first');
+            const place = (x, y) => {
+                const left = Math.max(4, Math.min(innerWidth - card.offsetWidth - 4, x));
+                const top = Math.max(50, Math.min(innerHeight - card.offsetHeight - 8, y));
+                card.style.left = left + 'px';
+                card.style.top = top + 'px';
+                this.call(() => {
+                    if (typeof Native.setFloatingRect === 'function')
+                        Native.setFloatingRect(left, top, card.offsetWidth, card.offsetHeight, this.token);
+                });
+            };
+            const key = () => 'voice-card-' + (innerWidth > innerHeight ? 'land' : 'port');
+            const restore = () => {
+                if (!document.body.classList.contains('voice-first')) return;
+                const pos = (localStorage.getItem(key()) || '').split(',').map(Number);
+                if (pos.length === 2 && pos.every(Number.isFinite)) place(pos[0], pos[1]);
+                else place((innerWidth - card.offsetWidth) / 2, innerHeight - 136);
+            };
+            restore();
+            if (card.dataset.bound) return;
+            card.dataset.bound = '1';
+            window.addEventListener('resize', restore);
+            let drag;
+            grip.onpointerdown = e => {
+                if (drag) return;
+                grip.setPointerCapture(e.pointerId);
+                drag = {id:e.pointerId, x:e.clientX - card.offsetLeft, y:e.clientY - card.offsetTop};
+            };
+            grip.onpointermove = e => {
+                if (drag && drag.id === e.pointerId) place(e.clientX - drag.x, e.clientY - drag.y);
+            };
+            grip.onlostpointercapture = () => {
+                drag = null;
+                localStorage.setItem(key(), [card.offsetLeft, card.offsetTop].join(','));
+            };
+            let press;
+            mic.onpointerdown = e => {
+                if (press || this.voiceState === 'stopping') return;
+                mic.setPointerCapture(e.pointerId);
+                const p = press = {id:e.pointerId, y:e.clientY, stop:!!this.voiceSession || ['listening','loading'].includes(this.voiceState)};
+                if (!p.stop) p.timer = setTimeout(() => {
+                    p.hold = true;
+                    this.voiceSession = 'space-hold';
+                    Native.startVoice(this.token);
+                }, 350);
+            };
+            mic.onpointermove = e => {
+                if (!press || press.id !== e.pointerId || !press.hold) return;
+                press.cancel = press.y - e.clientY > 48;
+                card.classList.toggle('cancel', press.cancel);
+            };
+            mic.onpointerup = mic.onpointercancel = mic.onlostpointercapture = e => {
+                if (!press || press.id !== e.pointerId) return;
+                const p = press;
+                press = null;
+                clearTimeout(p.timer);
+                card.classList.remove('cancel');
+                if (p.hold) this.requestVoiceStop(p.cancel || e.type !== 'pointerup');
+                else if (e.type === 'pointerup') {
+                    if (p.stop) this.requestVoiceStop(false);
+                    else this.toggleVoice();
+                }
+            };
+            document.getElementById('cardExpand').onclick = () => {
+                document.body.classList.remove('voice-first');
+            };
         }
 
         toggleVoice() {
@@ -15280,6 +15352,13 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                 document.getElementById('voiceStatus').textContent = payload.message;
             }
             document.getElementById('partialText').textContent = payload.partial || '';
+            const card = document.getElementById('voiceDock');
+            if (card && card.dataset.bound) {
+                card.classList.toggle('recording', recording);
+                document.getElementById('cardMic').setAttribute('aria-label', recording ? '停止' : '语音输入');
+                document.getElementById('cardCaption').textContent = payload.partial ||
+                    document.getElementById('voiceStatus').textContent;
+            }
             this.onVoiceLevel(payload.level);
             const mic = document.getElementById('mic');
             // the mic is a fixed SVG icon; only classes/colours change.
@@ -15530,6 +15609,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
         // #55 悬浮键盘（spike）：CDP/自动化直调（工具栏入口照常可用）。
         setFloatingMode: on => keyboard.setFloatingMode(on),
         closeModeMenu: () => keyboard.closeModeMenu(),
+        showVoiceCard: () => keyboard.showVoiceCard(),
         toggleSettingsPanel: () => keyboard.toggleSettingsPanel(),
         closeSettingsPanel: () => keyboard.closeSettingsPanel(),
         // #39-10 编辑面板（preview/诊断与 mock 套件共用入口）。

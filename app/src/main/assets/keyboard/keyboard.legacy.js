@@ -858,7 +858,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
     });
   }
   __name(translateStaticUi, "translateStaticUi");
-  const KEYBOARD_VERSION = "3.76.16";
+  const KEYBOARD_VERSION = "3.76.17";
   const PAIR_OPEN_SYMBOLS = /* @__PURE__ */ new Set(["(", "\uFF08", "[", "\u3010", "{", "\u300A", "\u300C", "\u300E"]);
   const EXCLUSIVE_VIEWS = {
     settings: { el: "settingsPanel", openClass: "open", close: "closeSettingsPanel", returnField: "settingsReturnLayer" },
@@ -2924,6 +2924,77 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       if (!new RegExp("^\\p{L}$", "u").test(text)) return text;
       if (text !== text.toLowerCase()) return text;
       return text.toUpperCase();
+    }
+    showVoiceCard() {
+      const card = document.getElementById("voiceDock");
+      const mic = document.getElementById("cardMic");
+      const grip = document.getElementById("cardGrip");
+      document.body.classList.add("voice-first");
+      const place = /* @__PURE__ */ __name((x, y) => {
+        const left = Math.max(4, Math.min(innerWidth - card.offsetWidth - 4, x));
+        const top = Math.max(50, Math.min(innerHeight - card.offsetHeight - 8, y));
+        card.style.left = left + "px";
+        card.style.top = top + "px";
+        this.call(() => {
+          if (typeof Native.setFloatingRect === "function")
+            Native.setFloatingRect(left, top, card.offsetWidth, card.offsetHeight, this.token);
+        });
+      }, "place");
+      const key = /* @__PURE__ */ __name(() => "voice-card-" + (innerWidth > innerHeight ? "land" : "port"), "key");
+      const restore = /* @__PURE__ */ __name(() => {
+        if (!document.body.classList.contains("voice-first")) return;
+        const pos = (localStorage.getItem(key()) || "").split(",").map(Number);
+        if (pos.length === 2 && pos.every(Number.isFinite)) place(pos[0], pos[1]);
+        else place((innerWidth - card.offsetWidth) / 2, innerHeight - 136);
+      }, "restore");
+      restore();
+      if (card.dataset.bound) return;
+      card.dataset.bound = "1";
+      window.addEventListener("resize", restore);
+      let drag;
+      grip.onpointerdown = (e) => {
+        if (drag) return;
+        grip.setPointerCapture(e.pointerId);
+        drag = { id: e.pointerId, x: e.clientX - card.offsetLeft, y: e.clientY - card.offsetTop };
+      };
+      grip.onpointermove = (e) => {
+        if (drag && drag.id === e.pointerId) place(e.clientX - drag.x, e.clientY - drag.y);
+      };
+      grip.onlostpointercapture = () => {
+        drag = null;
+        localStorage.setItem(key(), [card.offsetLeft, card.offsetTop].join(","));
+      };
+      let press;
+      mic.onpointerdown = (e) => {
+        if (press || this.voiceState === "stopping") return;
+        mic.setPointerCapture(e.pointerId);
+        const p = press = { id: e.pointerId, y: e.clientY, stop: !!this.voiceSession || ["listening", "loading"].includes(this.voiceState) };
+        if (!p.stop) p.timer = setTimeout(() => {
+          p.hold = true;
+          this.voiceSession = "space-hold";
+          Native.startVoice(this.token);
+        }, 350);
+      };
+      mic.onpointermove = (e) => {
+        if (!press || press.id !== e.pointerId || !press.hold) return;
+        press.cancel = press.y - e.clientY > 48;
+        card.classList.toggle("cancel", press.cancel);
+      };
+      mic.onpointerup = mic.onpointercancel = mic.onlostpointercapture = (e) => {
+        if (!press || press.id !== e.pointerId) return;
+        const p = press;
+        press = null;
+        clearTimeout(p.timer);
+        card.classList.remove("cancel");
+        if (p.hold) this.requestVoiceStop(p.cancel || e.type !== "pointerup");
+        else if (e.type === "pointerup") {
+          if (p.stop) this.requestVoiceStop(false);
+          else this.toggleVoice();
+        }
+      };
+      document.getElementById("cardExpand").onclick = () => {
+        document.body.classList.remove("voice-first");
+      };
     }
     toggleVoice() {
       if (!this.ready) return;
@@ -13157,6 +13228,12 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
         document.getElementById("voiceStatus").textContent = payload.message;
       }
       document.getElementById("partialText").textContent = payload.partial || "";
+      const card = document.getElementById("voiceDock");
+      if (card && card.dataset.bound) {
+        card.classList.toggle("recording", recording);
+        document.getElementById("cardMic").setAttribute("aria-label", recording ? "\u505C\u6B62" : "\u8BED\u97F3\u8F93\u5165");
+        document.getElementById("cardCaption").textContent = payload.partial || document.getElementById("voiceStatus").textContent;
+      }
       this.onVoiceLevel(payload.level);
       const mic = document.getElementById("mic");
       if (mic) mic.className = "tool" + (this.voiceState === "idle" ? "" : " " + this.voiceState);
@@ -13388,6 +13465,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
     // #55 悬浮键盘（spike）：CDP/自动化直调（工具栏入口照常可用）。
     setFloatingMode: /* @__PURE__ */ __name((on) => keyboard.setFloatingMode(on), "setFloatingMode"),
     closeModeMenu: /* @__PURE__ */ __name(() => keyboard.closeModeMenu(), "closeModeMenu"),
+    showVoiceCard: /* @__PURE__ */ __name(() => keyboard.showVoiceCard(), "showVoiceCard"),
     toggleSettingsPanel: /* @__PURE__ */ __name(() => keyboard.toggleSettingsPanel(), "toggleSettingsPanel"),
     closeSettingsPanel: /* @__PURE__ */ __name(() => keyboard.closeSettingsPanel(), "closeSettingsPanel"),
     // #39-10 编辑面板（preview/诊断与 mock 套件共用入口）。
