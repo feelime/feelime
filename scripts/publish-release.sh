@@ -108,6 +108,9 @@ verify_apk() {
         echo "REJECT $apk: not release-signed ($sig)" >&2
         exit 1
     fi
+    local pack=thin
+    if [[ "$apk" == *-full.apk ]]; then pack=full; fi
+    python3 "$PROJECT_DIR/scripts/verify/check_asr_package.py" "$apk" "$pack"
     echo "OK $(basename "$apk")  id=$name ver=$ver  ${sig#*: }"
 }
 

@@ -5,6 +5,9 @@ import os
 import re
 import sys
 import time
+from zipfile import ZipFile
+
+from check_asr_package import check as check_asr_package
 
 import device_verify as d
 
@@ -109,10 +112,15 @@ def main():
 
     apk_bytes = os.path.getsize(apk)
     data_kb, models_kb = app_data_kb()
-    # Replaces the 7 MiB English punctuation asset with the 72 MiB
-    # bilingual CT model. Keep the existing non-model headroom (+65 MiB),
-    # rather than removing requested model functionality to fit the old cap.
-    record("L2 APK <= 365 MiB", apk_bytes <= 365 * MIB, f"{apk_bytes / MIB:.1f} MiB")
+    # Preserve the original 365 MiB budget less the legacy models' 279,860,897 bytes.
+    # Exclude only the verified, actually packaged X-ASR files. VAD remains in the app budget.
+    with ZipFile(apk) as archive:
+        pack = "full" if any(p.startswith("assets/xasr-") for p in archive.namelist()) else "thin"
+    speech_bytes = check_asr_package(apk, pack)
+    app_budget = 365 * MIB - 279_860_897
+    record("L2 APK excluding verified recognition models", apk_bytes - speech_bytes <= app_budget,
+           f"total={apk_bytes / MIB:.1f} MiB, app={(apk_bytes - speech_bytes) / MIB:.1f} MiB, "
+           f"app budget={app_budget / MIB:.1f} MiB")
     record("L2 app-private data (models excluded) <= 120 MiB",
            data_kb <= 120 * 1024,
            f"{data_kb / 1024:.1f} MiB (downloaded models {models_kb / 1024:.1f} MiB, manifest-bounded)")
