@@ -2931,6 +2931,11 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       const mic = document.getElementById("cardMic");
       document.body.classList.add("voice-first");
       this.syncFloatingWindow();
+      if (card.dataset.bound) {
+        this.restoreVoiceCard();
+        return;
+      }
+      let press;
       const place = /* @__PURE__ */ __name((x, y, edge, anchor) => {
         if (edge) card.dataset.edge = edge;
         else delete card.dataset.edge;
@@ -2939,9 +2944,11 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
           y -= mic.offsetTop + anchor.ry * mic.offsetHeight;
         }
         const left = edge === "left" ? 0 : edge === "right" ? innerWidth - card.offsetWidth : Math.max(4, Math.min(innerWidth - card.offsetWidth - 4, x));
-        const top = Math.max(50, Math.min(innerHeight - card.offsetHeight - 8, y));
+        const top = Math.max(0, Math.min(innerHeight - card.offsetHeight, y));
+        card.classList.toggle("caption-below", top < 48);
         card.style.left = left + "px";
         card.style.top = top + "px";
+        if (anchor) anchor.position = [left, top, edge || ""].join(",");
         const width = Math.min(180, innerWidth * 0.85);
         const captionX = Math.max(0, Math.min(innerWidth - width, left + (card.offsetWidth - width) / 2));
         card.style.setProperty("--caption-left", captionX - left + "px");
@@ -2951,18 +2958,17 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
         });
       }, "place");
       const key = /* @__PURE__ */ __name(() => "voice-card-" + (innerWidth > innerHeight ? "land" : "port"), "key");
-      const restore = /* @__PURE__ */ __name(() => {
+      const restore = this.restoreVoiceCard = () => {
+        if (press && press.drag) return;
         if (!document.body.classList.contains("voice-first")) return;
         const [x, y, side] = (localStorage.getItem(key()) || "").split(",");
         if (Number.isFinite(Number(x)) && Number.isFinite(Number(y)))
           place(Number(x), Number(y), side === "left" || side === "right" ? side : null);
         else place((innerWidth - card.offsetWidth) / 2, innerHeight - card.offsetHeight - 64);
-      }, "restore");
+      };
       restore();
-      if (card.dataset.bound) return;
       card.dataset.bound = "1";
       window.addEventListener("resize", restore);
-      let press;
       mic.onpointerdown = (e) => {
         if (press || this.voiceState === "stopping") return;
         mic.setPointerCapture(e.pointerId);
@@ -2971,6 +2977,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
           id: e.pointerId,
           x: e.clientX,
           y: e.clientY,
+          key: key(),
           rx: (e.clientX - rect.left) / rect.width,
           ry: (e.clientY - rect.top) / rect.height,
           stop: !!this.voiceSession || ["listening", "loading"].includes(this.voiceState)
@@ -2993,8 +3000,9 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
         if (!p.drag && Math.hypot(dx, dy) < 8) return;
         clearTimeout(p.timer);
         p.drag = true;
-        const limit = card.dataset.edge ? 54 : 32;
-        const side = e.clientX <= limit ? "left" : e.clientX >= innerWidth - limit ? "right" : null;
+        const limit = card.dataset.edge ? 48 : 32;
+        const center = e.clientX + (0.5 - p.rx) * mic.offsetWidth;
+        const side = center <= limit ? "left" : center >= innerWidth - limit ? "right" : null;
         place(e.clientX, e.clientY, side, p);
       };
       mic.onpointerup = mic.onpointercancel = mic.onlostpointercapture = (e) => {
@@ -3004,9 +3012,8 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
         clearTimeout(p.timer);
         card.classList.remove("cancel");
         if (p.drag) {
-          if (e.type === "pointerup")
-            localStorage.setItem(key(), [card.offsetLeft, card.offsetTop, card.dataset.edge || ""].join(","));
-          else restore();
+          localStorage.setItem(p.key, p.position);
+          if (key() !== p.key) restore();
         } else if (p.hold) this.requestVoiceStop(p.cancel || e.type !== "pointerup");
         else if (e.type === "pointerup") {
           if (p.stop) this.requestVoiceStop(false);

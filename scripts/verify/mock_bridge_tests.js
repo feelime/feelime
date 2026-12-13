@@ -1372,6 +1372,34 @@ test('floating toolbar fit: continuous shrink + prune survives audit (narrow-car
     equal(!st.getPropertyValue('--ftool-s'), true, 'docking clears the size var');
 });
 
+test('voice drag keeps its last frame on resize, cancel and lost capture (#141)', () => {
+    const world = fresh();
+    const win = world.context.window;
+    win.innerHeight = 830;
+    win.Feelime.showVoiceCard();
+    const mic = world.$('cardMic'), card = world.$('voiceDock');
+    mic.setPointerCapture = () => {};
+    mic.offsetLeft = 0;
+    mic.offsetTop = 0;
+    const at = () => [card.style.left, card.style.top].join(',');
+    for (const [i, type] of ['pointerup', 'pointercancel', 'lostpointercapture'].entries()) {
+        const rect = mic.getBoundingClientRect();
+        const down = {pointerId: 7, clientX: rect.left + 22, clientY: rect.top + 22};
+        const before = at();
+        mic.onpointerdown(down);
+        mic.onpointermove({pointerId: 7, clientX: 100 + i * 60, clientY: 200 + i * 80});
+        const moved = at();
+        assert(moved !== before && !moved.includes('NaN'), 'drag moved the voice buttons');
+        win.fireResize();
+        equal(at(), moved, 'resize preserves in-flight drag');
+        mic['on' + type]({...down, type});
+        win.fireResize();
+        equal(at(), moved, type + ' keeps last position');
+    }
+    world.clock.advance(500);
+    equal(world.native.of('startVoice').length, 0, 'drag never records');
+});
+
 test('floating keyboard: toggle enters canvas mode, rect reports, dock exits (#55 spike)', () => {
     const world = fresh();
     // 悬浮画布铺满后的窗口（真实链路 setFloating→native 扩窗→resize；

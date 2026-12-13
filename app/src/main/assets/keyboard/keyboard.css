@@ -3590,12 +3590,20 @@ body.voice-first #voiceDock.voice-dock {
 #voiceDock button {
     opacity:var(--voice-button-opacity, 1);
     display:flex; align-items:center; justify-content:center; border:0; padding:0;
-    width:46px; height:46px; border-radius:50%; color:inherit; background:var(--bg);
+    width:46px; height:46px; border-radius:50%; color:inherit;
+}
+#voiceDock #cardExpand {
+    margin-bottom:6px; background:transparent; border-radius:0;
+    box-shadow:none; -webkit-tap-highlight-color:transparent;
+}
+#voiceDock #cardExpand svg {
+    filter:drop-shadow(0 0 1px #fff) drop-shadow(0 1px 2px #0009);
+}
+#voiceDock #cardExpand:active svg { transform:scale(.9); }
+#voiceDock #cardMic {
+    width:56px; height:56px; color:var(--accent-ink); background:var(--accent);
     box-shadow:0 2px 5px #0004, 0 5px 14px #0003, inset 0 0 0 1px #8885;
 }
-#voiceDock #cardExpand { margin-bottom:10px; }
-#voiceDock button:active { background:var(--pressed); }
-#voiceDock #cardMic { width:56px; height:56px; color:var(--accent-ink); background:var(--accent); }
 #voiceDock.recording #cardMic { opacity:1; background:var(--recording); color:white; }
 #voiceDock:not(.recording) .stop-icon, #voiceDock.recording .mic-icon { display:none; }
 #cardCaption:not(:empty), #voiceDock.cancel::after {
@@ -3607,8 +3615,20 @@ body.voice-first #voiceDock.voice-dock {
 }
 #voiceDock.cancel::after { content:'松手取消'; color:var(--danger); }
 
-/* 贴边后缩小两键，保留顺序。 */
-body.voice-first #voiceDock.voice-dock[data-edge] { padding:3px; }
-#voiceDock[data-edge] #cardExpand { margin-bottom:6px; }
+#voiceDock.caption-below #cardCaption:not(:empty), #voiceDock.caption-below.cancel::after {
+    bottom:auto; top:calc(100% + 8px);
+}
+
+/* 贴边时外侧贴平，图标朝屏幕内侧。 */
+body.voice-first #voiceDock.voice-dock[data-edge] { padding:3px 0; }
+#voiceDock[data-edge] #cardExpand { margin-bottom:2px; }
+#voiceDock[data-edge="left"] #cardMic { border-radius:0 22px 22px 0; }
+#voiceDock[data-edge="right"] #cardMic { border-radius:22px 0 0 22px; }
+@media (prefers-reduced-motion: no-preference) {
+    #voiceDock[data-edge="left"] #cardMic { animation:voiceSnapLeft 150ms ease-out; }
+    #voiceDock[data-edge="right"] #cardMic { animation:voiceSnapRight 150ms ease-out; }
+}
+@keyframes voiceSnapLeft { from { transform:translateX(10px); border-radius:50%; } }
+@keyframes voiceSnapRight { from { transform:translateX(-10px); border-radius:50%; } }
 #voiceDock[data-edge] #cardMic, #voiceDock[data-edge] #cardExpand { width:40px; height:40px; }
 #voiceDock[data-edge] svg { width:22px; height:22px; }

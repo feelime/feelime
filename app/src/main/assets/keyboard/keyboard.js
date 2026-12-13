@@ -2789,6 +2789,11 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             // 话筒只借用悬浮画布，保留完整键盘的开关、尺寸和位置。
             document.body.classList.add('voice-first');
             this.syncFloatingWindow();
+            if (card.dataset.bound) {
+                this.restoreVoiceCard();
+                return;
+            }
+            let press;
             const place = (x, y, edge, anchor) => {
                 if (edge) card.dataset.edge = edge;
                 else delete card.dataset.edge;
@@ -2799,9 +2804,11 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                 }
                 const left = edge === 'left' ? 0 : edge === 'right' ? innerWidth - card.offsetWidth
                     : Math.max(4, Math.min(innerWidth - card.offsetWidth - 4, x));
-                const top = Math.max(50, Math.min(innerHeight - card.offsetHeight - 8, y));
+                const top = Math.max(0, Math.min(innerHeight - card.offsetHeight, y));
+                card.classList.toggle('caption-below', top < 48);
                 card.style.left = left + 'px';
                 card.style.top = top + 'px';
+                if (anchor) anchor.position = [left, top, edge || ''].join(',');
                 const width = Math.min(180, innerWidth * 0.85);
                 const captionX = Math.max(0, Math.min(innerWidth - width, left + (card.offsetWidth - width) / 2));
                 card.style.setProperty('--caption-left', (captionX - left) + 'px');
@@ -2811,7 +2818,8 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                 });
             };
             const key = () => 'voice-card-' + (innerWidth > innerHeight ? 'land' : 'port');
-            const restore = () => {
+            const restore = this.restoreVoiceCard = () => {
+                if (press && press.drag) return;
                 if (!document.body.classList.contains('voice-first')) return;
                 const [x, y, side] = (localStorage.getItem(key()) || '').split(',');
                 if (Number.isFinite(Number(x)) && Number.isFinite(Number(y)))
@@ -2819,17 +2827,15 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                 else place((innerWidth - card.offsetWidth) / 2, innerHeight - card.offsetHeight - 64);
             };
             restore();
-            if (card.dataset.bound) return;
             card.dataset.bound = '1';
             window.addEventListener('resize', restore);
             // 长按开始前移动话筒即拖动，开始录音后上滑取消。
-            let press;
             mic.onpointerdown = e => {
                 if (press || this.voiceState === 'stopping') return;
                 mic.setPointerCapture(e.pointerId);
                 const rect = mic.getBoundingClientRect();
                 const p = press = {
-                    id:e.pointerId, x:e.clientX, y:e.clientY,
+                    id:e.pointerId, x:e.clientX, y:e.clientY, key:key(),
                     rx:(e.clientX - rect.left) / rect.width, ry:(e.clientY - rect.top) / rect.height,
                     stop:!!this.voiceSession || ['listening','loading'].includes(this.voiceState),
                 };
@@ -2852,8 +2858,9 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                 clearTimeout(p.timer);
                 p.drag = true;
                 // 退出阈值比吸附阈值宽，贴边上下拖时手指轻微偏移不闪动。
-                const limit = card.dataset.edge ? 54 : 32;
-                const side = e.clientX <= limit ? 'left' : e.clientX >= innerWidth - limit ? 'right' : null;
+                const limit = card.dataset.edge ? 48 : 32;
+                const center = e.clientX + (0.5 - p.rx) * mic.offsetWidth;
+                const side = center <= limit ? 'left' : center >= innerWidth - limit ? 'right' : null;
                 place(e.clientX, e.clientY, side, p);
             };
             mic.onpointerup = mic.onpointercancel = mic.onlostpointercapture = e => {
@@ -2863,9 +2870,10 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                 clearTimeout(p.timer);
                 card.classList.remove('cancel');
                 if (p.drag) {
-                    if (e.type === 'pointerup')
-                        localStorage.setItem(key(), [card.offsetLeft, card.offsetTop, card.dataset.edge || ''].join(','));
-                    else restore();
+                    // cancel/lostpointercapture 没有可靠的松手坐标。三种结束路径
+                    // 都保留最后一帧，避免读回拖动前的旧位置。
+                    localStorage.setItem(p.key, p.position);
+                    if (key() !== p.key) restore();
                 } else if (p.hold) this.requestVoiceStop(p.cancel || e.type !== 'pointerup');
                 else if (e.type === 'pointerup') {
                     if (p.stop) this.requestVoiceStop(false);

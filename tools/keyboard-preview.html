@@ -1051,7 +1051,8 @@ build();
             if (params.has('floating')) win.Feelime.setFloatingMode(params.get('floating') === '1');
             const edge = params.get('edge');
             const key = 'voice-card-' + (win.innerWidth > win.innerHeight ? 'land' : 'port');
-            if (edge === 'free') win.localStorage.removeItem(key);
+            if (edge === 'free')
+                win.localStorage.setItem(key, [Math.round(win.innerWidth * .63), Math.round(win.innerHeight * .36)].join(','));
             if (edge === 'left' || edge === 'right')
                 win.localStorage.setItem(key, [0, Math.round(win.innerHeight * 0.55), edge].join(','));
             win.Feelime.showVoiceCard();
