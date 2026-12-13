@@ -696,7 +696,7 @@ body.settings-page #candidates,
 body.settings-page #candidateBar > .tool { display: none; }
 /* [hidden] must win even against the settings-page swap (lint R2). */
 #setupButton[hidden], #fullSetupButton[hidden], #clipboardButton[hidden],
-#favoritesButton[hidden], #hide[hidden], #settingsPageBar[hidden],
+#favoritesButton[hidden], #voiceReturn[hidden], #hide[hidden], #settingsPageBar[hidden],
 #ctrlTool[hidden], #imeSwitchButton[hidden], #statsPageBar[hidden] {
     display: none !important;
 }
@@ -3577,7 +3577,9 @@ body.landscape #calculatorResult { font-size: 21px; }
 body.landscape .calc-key { font-size: 22px; }
 
 /* #141 Shared floating voice controls */
-#voiceDock, body.voice-first #softKeyboard { display:none; }
+#voiceDock, body.voice-first #softKeyboard, body.voice-first #floatHandles,
+body.composing #voiceReturn, #inkTag:not([hidden]) ~ #voiceReturn { display:none; }
+#candidateBar #voiceReturn { background:var(--accent); color:var(--accent-ink); }
 body.voice-first { background:transparent; }
 body.voice-first #voiceDock.voice-dock {
     position:fixed; display:flex; align-items:center; padding:6px; gap:4px;

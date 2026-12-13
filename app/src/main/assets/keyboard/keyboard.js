@@ -488,6 +488,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
         "收起候选词": "Collapse candidates",
         "打开完整设置": "Open all settings",
         "Fn 粘滞键": "Sticky Fn",
+        "返回语音模式": "Return to voice mode",
         "开始语音输入": "Start voice input",
         "清除输入": "Clear composition",
         "键盘设置": "Quick settings",
@@ -2786,7 +2787,9 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             const card = document.getElementById('voiceDock');
             const mic = document.getElementById('cardMic');
             const grip = document.getElementById('cardGrip');
+            // 话筒只借用悬浮画布，保留完整键盘的开关、尺寸和位置。
             document.body.classList.add('voice-first');
+            this.syncFloatingWindow();
             const place = (x, y) => {
                 const left = Math.max(4, Math.min(innerWidth - card.offsetWidth - 4, x));
                 const top = Math.max(50, Math.min(innerHeight - card.offsetHeight - 8, y));
@@ -2849,8 +2852,14 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                     else this.toggleVoice();
                 }
             };
+            const back = document.getElementById('voiceReturn');
+            back.hidden = false;
+            back.onclick = () => this.showVoiceCard();
             document.getElementById('cardExpand').onclick = () => {
                 document.body.classList.remove('voice-first');
+                this.syncFloatingWindow();
+                this.fitFloatingToolbar();
+                this.syncFloatingRect();
             };
         }
 
@@ -8842,11 +8851,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                 if (this._floatGeomTouched) this.saveFloatMemory();
                 else this.saveFloatMemoryOn();
             } else this.saveFloatMemoryOff();
-            this.call(() => {
-                if (typeof Native.setFloating === 'function') {
-                    Native.setFloating(on, this.token);
-                }
-            });
+            this.syncFloatingWindow();
             // 悬浮时收起冲突的临时态：互斥视图（设置面板/模式菜单/编辑卡
             // 等）全关——面板层不关会盖在缩小后的卡片上方吞触摸（AVD 实
             // 录：快捷设置 qs-tile 命中悬浮键位）。单手布局效果与其互斥
@@ -8873,9 +8878,16 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             this.fitFloatingToolbar();
         }
 
+        syncFloatingWindow() {
+            this.call(() => {
+                if (typeof Native.setFloating === 'function')
+                    Native.setFloating(this.floating || document.body.classList.contains('voice-first'), this.token);
+            });
+        }
+
         /** 卡片矩形上报 native（css px→REGION 物理px换算在 native）。 */
         syncFloatingRect() {
-            if (!this.floating || !this.floatGeom) return;
+            if (!this.floating || !this.floatGeom || document.body.classList.contains('voice-first')) return;
             const g = this.floatGeom;
             // 顶部操作带（停靠/移动/缩放）也算可触摸区：上扩操作带
             // 高度、四周外扩 4px——REGION 是单个包围矩形，带内控件
@@ -9282,7 +9294,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             // 候选条之外——拿它当锚点会把左组插成键盘顶部的全宽行，把
             // 键盘顶出一屏（真机截图教训），两个锚点都必须在行内。
             const pre = document.getElementById('candidates');
-            const hideBtn = document.getElementById('hide');
+            const hideBtn = document.getElementById('voiceReturn') || document.getElementById('hide');
             if (!pre || !hideBtn) return;
             const resolve = id => document.getElementById(TOOL_CATALOG[id]);
             this.toolbarLeft.forEach(id => {
@@ -9663,7 +9675,9 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                 ? getComputedStyle(bar).gap : '';
             const GAP = parseFloat(gapRaw) || 0;
             const BTN = setup.offsetWidth || 32;
+            const back = document.getElementById('voiceReturn');
             const avail = bar.clientWidth - setup.offsetWidth - hide.offsetWidth
+                - (back && back.offsetWidth ? back.offsetWidth + GAP : 0)
                 - GAP * 2;
             return Math.max(1, Math.floor(avail / (BTN + GAP)));
         }

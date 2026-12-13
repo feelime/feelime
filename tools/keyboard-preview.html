@@ -1022,7 +1022,9 @@ build();
         if (theme || locale) pushHello();
         if (act === 'voice-first') {
             stage.style.background = theme === 'light' ? '#e1e7e9' : '#30383e';
+            if (params.has('floating')) win.Feelime.setFloatingMode(params.get('floating') === '1');
             win.Feelime.showVoiceCard();
+            if (params.get('expanded') === '1') win.document.getElementById('cardExpand').click();
         } else if (act === 'qs') {
             win.Feelime.toggleSettingsPanel();
             const page = Number(params.get('page')) || 1;
