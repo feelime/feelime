@@ -4,14 +4,9 @@ plugins {
 }
 
 
-// Use the same machine-local model tree as the app; fresh worktrees do not
-// carry the ignored legacy src/modelAssets/full directory.
-val asrModelsDir = sequenceOf(
-    File(System.getenv("FEELIME_MODELS_DIR")
-        ?: (System.getProperty("user.home") + "/.config/feelime/models")),
-    File(projectDir, "../../../app/src/modelAssets/full"),
-).firstOrNull { it.isDirectory }
-    ?: throw GradleException("ASR models not found: run scripts/setup-assets.sh or set FEELIME_MODELS_DIR")
+// Keep the frozen benchmark independent of the app's X-ASR payload.
+val asrModelsDir = File(System.getenv("FEELIME_BASELINE_MODELS_DIR")
+    ?: (System.getProperty("user.home") + "/.config/feelime/models"))
 val requiredAsrFiles = listOf(
     "asr-model/encoder.int8.onnx", "asr-model/decoder.onnx",
     "asr-model/joiner.int8.onnx", "asr-model/tokens.txt",
@@ -20,7 +15,7 @@ val requiredAsrFiles = listOf(
 )
 val missingAsrFiles = requiredAsrFiles.filterNot { File(asrModelsDir, it).isFile }
 if (missingAsrFiles.isNotEmpty()) {
-    throw GradleException("ASR models incomplete in $asrModelsDir: ${missingAsrFiles.joinToString()}")
+    throw GradleException("Run scripts/setup-xasr.py --baseline $asrModelsDir. Missing: ${missingAsrFiles.joinToString()}")
 }
 
 android {

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Install exactly the full-package ASR files, including split gzip downloads."""
+import argparse
 import gzip
 import hashlib
 import json
@@ -20,7 +21,7 @@ def matches(path, size, digest):
         return sha.hexdigest() == digest
 
 
-def install(model, spec, dest, cache):
+def install(model, spec, dest):
     target = dest / spec['path']
     if matches(target, spec['bytes'], spec['sha256']):
         return
@@ -35,14 +36,9 @@ def install(model, spec, dest, cache):
             try:
                 with wire.open('wb') as out:
                     for part in parts:
-                        local = cache / model['role'].split('-')[-1] / part if cache else None
-                        if local and local.is_file():
-                            with local.open('rb') as data:
-                                shutil.copyfileobj(data, out)
-                        else:
-                            subprocess.run(['curl', '-fsSL', '--retry', '2', '--connect-timeout', '15',
-                                            '--max-time', '900', model['sources'][source] + part],
-                                           stdout=out, check=True)
+                        subprocess.run(['curl', '-fsSL', '--retry', '2', '--connect-timeout', '15',
+                                        '--max-time', '900', model['sources'][source] + part],
+                                       stdout=out, check=True)
                 if spec.get('gunzip'):
                     if not matches(wire, spec['downloadBytes'], spec['downloadSha256']):
                         raise ValueError('wire hash mismatch')
@@ -61,14 +57,20 @@ def install(model, spec, dest, cache):
 
 
 if __name__ == '__main__':
-    root = Path(sys.argv[1])
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('root', type=Path)
+    parser.add_argument('--baseline', action='store_true', help='Install the isolated legacy benchmark assets')
+    args = parser.parse_args()
+    root = args.root.resolve()
     root.mkdir(parents=True, exist_ok=True)
-    cache = Path(sys.argv[2]) if len(sys.argv) > 2 else None
     manifest = json.loads((Path(__file__).resolve().parents[1] / 'models/manifest.json').read_text())
     for model in manifest['models']:
         for spec in model['files']:
-            if model.get('bundled'):
-                install(model, spec, root, cache)
+            if args.baseline:
+                if model['role'] in ('asr-streaming', 'asr-final', 'punctuation'):
+                    install(model, spec, root)
+            elif model.get('bundled'):
+                install(model, spec, root)
             elif spec['path'] == 'asr-model/tokens.txt':
                 # The standard tokenizer's JVM regression tests still need its vocabulary.
-                install(model, spec, root.parent / 'models-test', None)
+                install(model, spec, root.parent / 'models-test')

@@ -6,7 +6,7 @@
 # "Machine-local build environment"):
 #
 #   ~/.config/feelime/env.sh    KEY=VALUE lines, '#' comments
-#   ~/.config/feelime/models/   shared ASR model tree (setup-assets.sh target)
+#   ~/.config/feelime/models-xasr/   shared ASR model tree (setup-assets.sh target)
 #   ~/.config/feelime/android/  shared large Android assets (sherpa-onnx AAR)
 #
 # Loading rules: only FEELIME_* variables that are NOT already set in the

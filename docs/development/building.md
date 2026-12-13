@@ -87,6 +87,10 @@ export ANDROID_HOME=/opt/android-sdk   # 换成 SDK 实际位置，写进 ~/.bas
 - 完成标志：打印 AAR 与 models 路径，且仓库内
   `app/src/modelAssets/full` 符号链接指向模型树（脚本自动创建）。
 
+独立的 `11-asr` 回归基准使用旧模型，保留历史结果的可比性。首次运行该基准前执行
+`python3 scripts/setup-xasr.py --baseline ~/.config/feelime/models`。
+这些文件不进入正式安装包。自定义基准目录时单独设置 `FEELIME_BASELINE_MODELS_DIR`。
+
 ## 4. 构建
 
 full 模型包是默认值（thin 才需要 `-PfeelimeModels=thin`）。
