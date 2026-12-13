@@ -353,6 +353,8 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
         "按键声音": "Key sound",
         "按键振动": "Key vibration",
         "单手模式": "One-handed",
+        "粘贴敏感内容": "Paste private text",
+        "不存入历史": "Not saved",
         "数字键盘": "Number pad",
         "Emoji": "Emoji",
         "左手": "Left hand",
@@ -522,7 +524,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
         });
     }
 
-    const KEYBOARD_VERSION = '3.76.22';
+    const KEYBOARD_VERSION = '3.76.23';
     const isShortCode = text => /^[0-9]{1,6}$/.test(text);
     const PAIR_OPEN_SYMBOLS = new Set(['(', '（', '[', '【', '{', '《', '「', '『']);
     // #39-12 收口：整屏级互斥视图注册表（单一事实源）。统计浮层、
@@ -2341,6 +2343,12 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             // Clipboard/favorites moved into the quick panel rows.
             // 面板打开时工具栏整条隐藏，这两颗只在面板关闭态可点
             // （#39-4 定稿：面板头不再携带工具栏图标，切换交给 tab）。
+            document.getElementById('privatePaste').addEventListener('click', () => {
+                if (!this.panelOpen || this.panelTab !== 'clipboard' || this.editorSensitive ||
+                    !this.hasPrivateClip || this.phraseCardOpen()) return;
+                this.call(() => Native.pastePrivateClip(String(this.numericViewId), this.token));
+                this.closePanel();
+            });
             const clipBtn = document.getElementById('clipboardButton');
             if (clipBtn) clipBtn.addEventListener('click', () => this.openPanel('clipboard'));
             const favBtn = document.getElementById('favoritesButton');
@@ -6926,6 +6934,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             }
             this.setControlView(false);
             this.setExpanded(false);
+            this.numericType = null;
             this.showLetters();
             // 重唤键盘（onStartInputView 非 restarting 路径）：手写态把
             // 总高再推一遍——收起期间的高度变化不能把手写面板留在旧值
@@ -6974,7 +6983,9 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             // as the t9/stroke/ink strips).
             const syms = document.createElement('div');
             syms.className = 'num-syms';
-            this.sideCharsList('numpad').forEach(value => {
+            const priority = this.numericType === 'phone' ? ['+', '*', '#'] :
+                this.numericType === 'signed' ? ['-'] : [];
+            Array.from(new Set([...priority, ...this.sideCharsList('numpad')])).forEach(value => {
                 const button = document.createElement('button');
                 button.className = 'num-sym-key';
                 button.textContent = value;
@@ -13487,6 +13498,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             document.querySelectorAll('[data-panel-tab]').forEach(button => {
                 button.classList.toggle('active', button.dataset.panelTab === this.panelTab);
             });
+            this.hasPrivateClip = false;
             document.getElementById('panelClear').hidden = this.panelTab !== 'clipboard';
             document.getElementById('panelManage').hidden = this.panelTab !== 'favorites';
             this.renderPanel();
@@ -13587,6 +13599,8 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
         }
 
         renderPanel() {
+            document.getElementById('privatePaste').hidden = this.panelTab !== 'clipboard' ||
+                !this.hasPrivateClip || this.editorSensitive || this.phraseCardOpen();
             if (this.deleteFavorite) this.closeConfirmCard();
             document.getElementById('panelUndoDelete').hidden = this.panelTab !== 'clipboard' || !this.clipboardCanUndo;
             const list = document.getElementById('panelList');
@@ -14353,6 +14367,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                 this.clipSuggestion = payload.suggestion;
             }
             if (Array.isArray(payload.items)) {
+                this.hasPrivateClip = payload.privateClip === true;
                 this.clipboardCanUndo = payload.canUndo === true;
                 this.clipboardItems = payload.items.map(item => ({
                     id: String(item.id), text: String(item.text), time: Number(item.time) || 0,
@@ -15541,7 +15556,23 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                     else this.expandVoiceCard();
                 }
             }
-            if (this.editorSensitive) this.dismissClipboardSuggestion();
+            // A repeated editor notification must respect a manual switch to letters.
+            const numericType = !payload.autoNumpad ? null : (payload.inputType & 15) === 3 ?
+                'phone' : (payload.inputType & 0x1000) ? 'signed' : 'number';
+            if (numericType !== this.numericType || this.numericViewId !== payload.voiceViewId) {
+                const wasNumeric = this.numericType;
+                this.numericType = numericType;
+                this.numericViewId = payload.voiceViewId;
+                if (numericType) {
+                    this.emojiView = false;
+                    this.showNumpad();
+                } else if (wasNumeric && this.keyLayer === 'numpad') this.showLetters();
+            }
+            if (this.editorSensitive) {
+                this.dismissClipboardSuggestion();
+                this.hasPrivateClip = false;
+                document.getElementById('privatePaste').hidden = true;
+            }
             if (sensitivityChanged) {
                 this.setCalculatorHistoryOpen(false);
                 this.setCalculatorExpression('', 0);

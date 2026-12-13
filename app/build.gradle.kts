@@ -565,11 +565,11 @@ android {
         applicationId = "com.feelime.ime"
         minSdk = 26
         targetSdk = 36
-        versionCode = 87
+        versionCode = 88
         // versionName 在 debug 构建追加 commit 后缀（androidComponents
         // 段）：测试包连续重装时 OS/安装器不再识别成同一版本（用户
         // 2026-10-04 裁定）。release 恒纯净版本号。
-        versionName = "1.6.0"
+        versionName = "1.6.1"
 
         ndk {
             abiFilters += "arm64-v8a"
@@ -857,6 +857,7 @@ dependencies {
     // （1.27.0 直跳 1.28.0），取 1.27.0——APK 里唯一的 libonnxruntime.so
     // 就是它，配合 onnxruntime4j_jni（VERS_1.27.0）成对加载。
     implementation("com.microsoft.onnxruntime:onnxruntime-android:1.27.0")
+    implementation("androidx.autofill:autofill:1.1.0")
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("org.apache.commons:commons-compress:1.28.0")

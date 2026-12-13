@@ -96,6 +96,11 @@ class ClipboardStore(private val context: Context) {
     /** Runs on the main thread; reads the volatile sensitivity flag once. */
     private fun onClipChanged() {
         if (!collectEnabled) return
+        if (hasPrivateClip() || runCatching { clipboard(context)?.hasPrimaryClip() }.getOrNull() != true) {
+            suggestionPrefs.edit().remove("suggestion_pending").apply()
+            onChanged?.invoke()
+            return
+        }
         captureCurrent(fromFocus = false)
     }
 
@@ -135,6 +140,12 @@ class ClipboardStore(private val context: Context) {
             suppress.onRecorded(fingerprint)
         }
     }
+
+    fun hasPrivateClip(): Boolean = runCatching {
+        val description = clipboard(context)?.primaryClipDescription ?: return false
+        description.hasMimeType("text/*") &&
+            description.extras?.getBoolean("android.content.extra.IS_SENSITIVE", false) == true
+    }.getOrDefault(false)
 
     private var registered = false
 
@@ -195,6 +206,7 @@ class ClipboardStore(private val context: Context) {
 
     /** Consume the newest capture once, only when the keyboard is actually shown. */
     fun takeSuggestion(): PanelItem? = synchronized(prefs) {
+        if (hasPrivateClip()) return@synchronized null
         val pending = suggestionPrefs.getString("suggestion_pending", null) ?: return@synchronized null
         val item = PanelCodec.parse(prefs.getString(KEY, "").orEmpty().substringBefore('\n'))
             .firstOrNull() ?: return@synchronized null

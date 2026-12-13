@@ -2728,6 +2728,13 @@ Object.assign(I18N.en, {
 Object.assign(I18N.zh, {
   "experience.disabledSplit": "\u5DF2\u81EA\u52A8\u5173\u95ED\u300C\u5E95\u884C\u7B26\u53F7/\u6570\u5B57\u5206\u952E\u300D\u3002",
   "experience.disabledFirst": "\u5DF2\u81EA\u52A8\u5173\u95ED\u300C123 \u5355\u51FB\u8FDB\u6570\u5B57\u952E\u76D8\u300D\u3002",
+  "experience.autoNumpad": "\u81EA\u52A8\u5207\u6362\u6570\u5B57\u952E\u76D8",
+  "experience.autoNumpadHint": "\u586B\u5199\u6570\u5B57\u6216\u7535\u8BDD\u65F6\u663E\u793A\u4E5D\u5BAB\u683C\uFF0C\u79BB\u5F00\u540E\u6062\u590D\u539F\u952E\u76D8",
+  "release.testing": "\u6B63\u5728\u6D4B\u901F\uFF0C\u6700\u591A\u4F7F\u7528 1 MiB \u6D41\u91CF",
+  "release.unavailable": "\u6D4B\u901F\u672A\u6210\u529F\uFF0C\u53EF\u624B\u52A8\u5207\u6362\u7EBF\u8DEF",
+  "release.route": "\u4E0B\u8F7D\u7EBF\u8DEF",
+  "release.auto": "\u81EA\u52A8\u9009\u62E9",
+  "release.copy": "\u590D\u5236\u94FE\u63A5",
   "experience.numberFirst": "123 \u5355\u51FB\u8FDB\u6570\u5B57\u952E\u76D8",
   "experience.numberFirstHint": "\u5355\u51FB\u6253\u5F00\u6570\u5B57\u952E\u76D8\uFF0C\u957F\u6309\u6253\u5F00\u7B26\u53F7\u3002\u5F00\u542F\u4F1A\u81EA\u52A8\u5173\u95ED\u300C\u5E95\u884C\u7B26\u53F7/\u6570\u5B57\u5206\u952E\u300D\u3002",
   "experience.inkPinyin": "\u624B\u5199\u5019\u9009\u663E\u793A\u62FC\u97F3",
@@ -2763,6 +2770,13 @@ Object.assign(I18N.zh, {
 Object.assign(I18N.en, {
   "experience.disabledSplit": "Split symbols/digits keys turned off automatically.",
   "experience.disabledFirst": "Tap 123 for numbers turned off automatically.",
+  "experience.autoNumpad": "Switch to number pad automatically",
+  "experience.autoNumpadHint": "Use the number pad for numbers and phone numbers, then return to your keyboard.",
+  "release.testing": "Testing sources (up to 1 MiB)",
+  "release.unavailable": "No result. Choose a source manually.",
+  "release.route": "Download source",
+  "release.auto": "Automatic",
+  "release.copy": "Copy link",
   "experience.numberFirst": "Tap 123 for numbers",
   "experience.numberFirstHint": "Tap opens numbers; hold opens symbols. Enabling this turns off the split symbols/digits keys.",
   "experience.inkPinyin": "Show pinyin on handwriting candidates",
@@ -3126,6 +3140,12 @@ window.FeelimeSettings = {
   onEvent(event) {
     if (!event || !event.type) return;
     switch (event.type) {
+      case "releaseSpeed":
+        if (event.requestId === String(releaseCheck) && routeRates[event.kind] && Object.prototype.hasOwnProperty.call(routePrefixes, event.route)) {
+          routeRates[event.kind][event.route] = Number(event.speed) || 0;
+          renderReleaseRates();
+        }
+        break;
       case "state":
         lastState = event.state || {};
         if (lastState.theme) setTheme(lastState.theme);
@@ -4617,6 +4637,7 @@ function renderAsr(state) {
 }
 __name(renderAsr, "renderAsr");
 const EXPERIENCE_BOOLS = [
+  "autoNumpad",
   "numberFirst",
   "inkPinyin",
   "clipboardSuggestion",
@@ -4630,7 +4651,7 @@ const EXPERIENCE_NUMBERS = ["clipboardMaxItems", "clipboardBudgetMiB", "hapticAm
 function renderExperience(state) {
   const defaults = { clipboardMaxItems: 200, clipboardBudgetMiB: 4, hapticAmplitude: 31, hapticDuration: 18 };
   EXPERIENCE_BOOLS.forEach((key) => {
-    $(key).checked = state[key] === void 0 ? ["inkPinyin", "clipboardSuggestion", "clipboardClearHaptic", "panelSeparators"].includes(key) : state[key] === true;
+    $(key).checked = state[key] === void 0 ? ["autoNumpad", "inkPinyin", "clipboardSuggestion", "clipboardClearHaptic", "panelSeparators"].includes(key) : state[key] === true;
   });
   EXPERIENCE_NUMBERS.forEach((key) => {
     var _a;
@@ -8181,6 +8202,7 @@ function renderAbout(state) {
   $("btnAboutCheckUpdate").dataset.i18n = checkKey;
   $("btnAboutCheckUpdate").textContent = t(checkKey);
   if (state.playDistribution) {
+    $("releaseOptions").hidden = true;
     $("btnDlThin").hidden = true;
     $("btnDlFull").hidden = true;
   }
@@ -11485,6 +11507,29 @@ $("ckLeaveGo").addEventListener("click", () => {
 $("btnGithubIssues").addEventListener("click", () => call("openGithub", "issues"));
 $("btnFeishuGroup").addEventListener("click", () => call("openFeishuGroup"));
 let latestReleaseAssets = null;
+let releaseCheck = 0;
+const routePrefixes = { direct: "", ghproxy: "https://gh-proxy.com/", proxyNet: "https://ghproxy.net/", fast: "https://ghfast.top/" };
+let routeRates = {};
+function releaseRoute(kind) {
+  const manual = $("releaseRoute").value;
+  if (manual && manual !== "auto") return manual;
+  const rates = routeRates[kind] || {};
+  return Object.keys(rates).reduce((best, key) => rates[key] > (rates[best] || 0) ? key : best, "direct");
+}
+__name(releaseRoute, "releaseRoute");
+function renderReleaseRates() {
+  const lines = Object.keys(routeRates).map((kind) => {
+    const route = releaseRoute(kind);
+    const speed = routeRates[kind][route];
+    const source = route === "direct" ? "GitHub" : new URL(routePrefixes[route]).host;
+    const label = t(kind === "thin" ? "action.dlThin" : "action.dlFull");
+    if (speed) return label + " \xB7 " + source + " \xB7 " + (speed >= 1048576 ? (speed / 1048576).toFixed(1) + " MiB/s" : Math.ceil(speed / 1024) + " KiB/s");
+    return Object.keys(routeRates[kind]).length < Object.keys(routePrefixes).length ? t("release.testing") : label + " \xB7 " + t("release.unavailable");
+  });
+  $("releaseSpeed").textContent = Array.from(new Set(lines)).join(" / ");
+}
+__name(renderReleaseRates, "renderReleaseRates");
+$("releaseRoute").addEventListener("change", renderReleaseRates);
 function newerVersion(latest, current) {
   const norm = /* @__PURE__ */ __name((s) => String(s || "").replace(/^v/, "").split(".").map((n) => parseInt(n, 10) || 0), "norm");
   const a = norm(latest), b = norm(current);
@@ -11496,6 +11541,10 @@ function newerVersion(latest, current) {
 }
 __name(newerVersion, "newerVersion");
 async function checkGithubUpdate() {
+  const check = ++releaseCheck;
+  routeRates = {};
+  $("releaseOptions").hidden = true;
+  $("copyDlThin").hidden = $("copyDlFull").hidden = true;
   $("btnDlThin").hidden = true;
   $("btnDlFull").hidden = true;
   latestReleaseAssets = null;
@@ -11513,6 +11562,7 @@ async function checkGithubUpdate() {
       clearTimeout(timer);
       if (!res.ok) continue;
       const rel = await res.json();
+      if (check !== releaseCheck) return;
       const tag = String(rel.tag_name || "").replace(/^v/, "");
       if (!tag) continue;
       if (!newerVersion(tag, current)) {
@@ -11523,10 +11573,18 @@ async function checkGithubUpdate() {
       latestReleaseAssets = {};
       (rel.assets || []).forEach((asset) => {
         const m = /-(thin|full)\.apk$/.exec(asset.name || "");
-        if (m && asset.browser_download_url) latestReleaseAssets[m[1]] = asset.browser_download_url;
+        if (!m || !/^\d+\.\d+\.\d+$/.test(tag)) return;
+        const expected = "https://github.com/feelime/feelime/releases/download/v" + tag + "/feelime-v" + tag + "-" + m[1] + ".apk";
+        if (asset.browser_download_url === expected) latestReleaseAssets[m[1]] = expected;
       });
-      if (latestReleaseAssets.thin) $("btnDlThin").hidden = false;
-      if (latestReleaseAssets.full) $("btnDlFull").hidden = false;
+      for (const [kind, asset] of Object.entries(latestReleaseAssets)) {
+        const suffix = kind === "thin" ? "Thin" : "Full";
+        $("releaseOptions").hidden = false;
+        $("btnDl" + suffix).hidden = $("copyDl" + suffix).hidden = false;
+        routeRates[kind] = {};
+        call("probeRelease", kind, asset, String(check));
+      }
+      renderReleaseRates();
       return;
     } catch (_) {
     }
@@ -11541,14 +11599,21 @@ $("btnAboutCheckUpdate").addEventListener("click", () => {
   }
   checkGithubUpdate();
 });
-function downloadRelease(kind) {
+function downloadRelease(kind, copy) {
   const raw = latestReleaseAssets && latestReleaseAssets[kind];
-  if (!raw) return;
-  call("openReleaseDownload", "https://gh-proxy.com/" + raw);
+  if (!raw || (lastState == null ? void 0 : lastState.playDistribution)) return;
+  const url = routePrefixes[releaseRoute(kind)] + raw;
+  if (copy) {
+    call("copyText", url);
+    setNote("aboutNote", t("note.copied"));
+  } else call("openReleaseDownload", url);
 }
 __name(downloadRelease, "downloadRelease");
-$("btnDlThin").addEventListener("click", () => downloadRelease("thin"));
-$("btnDlFull").addEventListener("click", () => downloadRelease("full"));
+for (const kind of ["thin", "full"]) {
+  const suffix = kind === "thin" ? "Thin" : "Full";
+  $("btnDl" + suffix).addEventListener("click", () => downloadRelease(kind, false));
+  $("copyDl" + suffix).addEventListener("click", () => downloadRelease(kind, true));
+}
 $("btnCopyAbout").addEventListener("click", () => {
   if (!lastState) return;
   call("copyText", aboutRows(lastState, { forCopy: true }).map(([label, value]) => `${label}: ${value}`).join("\n"));
@@ -11770,7 +11835,7 @@ function refreshSettingsSelects() {
 }
 __name(refreshSettingsSelects, "refreshSettingsSelects");
 function decorateSettingsHints() {
-  const fullLine = ["uiLanguage", "toastMs", "kbHeight", "stripPeriod", "numItn", "numItnForceAll", "asrCompactSingleLetters", "asrIdleUnload", "asrEchoCancellation", "hotwordsEnabled", "quickSwitchPolicy"];
+  const fullLine = ["releaseRoute", "autoNumpad", "uiLanguage", "toastMs", "kbHeight", "stripPeriod", "numItn", "numItnForceAll", "asrCompactSingleLetters", "asrIdleUnload", "asrEchoCancellation", "hotwordsEnabled", "quickSwitchPolicy"];
   document.querySelectorAll(".row-label small").forEach((copy) => {
     const label = copy.parentElement;
     const row = label.closest(".row");

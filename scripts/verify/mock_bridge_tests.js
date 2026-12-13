@@ -1759,6 +1759,20 @@ test('switching key layers closes the open mode menu (#39-5)', () => {
         'layer switch dismisses the floating mode menu');
 });
 
+test('numeric fields respect manual switching until a new editor', () => {
+    const world = fresh();
+    const field = { inputType: 2, autoNumpad: true, voiceViewId: 41 };
+    world.editorInfo(field);
+    assert(!world.$('numPadLayer').hidden, 'numeric field');
+    world.tap(world.$("numPadLayer").querySelector(".num-back"));
+    world.editorInfo(field);
+    assert(world.$('numPadLayer').hidden, 'manual choice');
+    world.editorInfo({ ...field, inputType: 3, voiceViewId: 42 });
+    assert(!world.$('numPadLayer').hidden, 'phone field');
+    world.editorInfo({ ...field, autoNumpad: false, voiceViewId: 43 });
+    assert(world.$('numPadLayer').hidden, 'disabled');
+});
+
 test('bottom row roles: no globe, no toolbar mode button, shorthand labels', () => {
     const world = fresh();
     assert(!world.document.querySelector('[data-role="globe"]'), 'globe removed');

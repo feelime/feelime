@@ -695,6 +695,8 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
     "\u6309\u952E\u58F0\u97F3": "Key sound",
     "\u6309\u952E\u632F\u52A8": "Key vibration",
     "\u5355\u624B\u6A21\u5F0F": "One-handed",
+    "\u7C98\u8D34\u654F\u611F\u5185\u5BB9": "Paste private text",
+    "\u4E0D\u5B58\u5165\u5386\u53F2": "Not saved",
     "\u6570\u5B57\u952E\u76D8": "Number pad",
     "Emoji": "Emoji",
     "\u5DE6\u624B": "Left hand",
@@ -864,7 +866,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
     });
   }
   __name(translateStaticUi, "translateStaticUi");
-  const KEYBOARD_VERSION = "3.76.22";
+  const KEYBOARD_VERSION = "3.76.23";
   const isShortCode = /* @__PURE__ */ __name((text) => /^[0-9]{1,6}$/.test(text), "isShortCode");
   const PAIR_OPEN_SYMBOLS = /* @__PURE__ */ new Set(["(", "\uFF08", "[", "\u3010", "{", "\u300A", "\u300C", "\u300E"]);
   const EXCLUSIVE_VIEWS = {
@@ -2629,6 +2631,11 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
             });
           }
         });
+      });
+      document.getElementById("privatePaste").addEventListener("click", () => {
+        if (!this.panelOpen || this.panelTab !== "clipboard" || this.editorSensitive || !this.hasPrivateClip || this.phraseCardOpen()) return;
+        this.call(() => Native.pastePrivateClip(String(this.numericViewId), this.token));
+        this.closePanel();
       });
       const clipBtn = document.getElementById("clipboardButton");
       if (clipBtn) clipBtn.addEventListener("click", () => this.openPanel("clipboard"));
@@ -6331,6 +6338,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       }
       this.setControlView(false);
       this.setExpanded(false);
+      this.numericType = null;
       this.showLetters();
       if (this.mode === "handwriting") this.applyModeHeight();
       if (this.toolbarEdit) this.cancelToolbarEdit();
@@ -6365,7 +6373,8 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       grid.className = "num-grid";
       const syms = document.createElement("div");
       syms.className = "num-syms";
-      this.sideCharsList("numpad").forEach((value) => {
+      const priority = this.numericType === "phone" ? ["+", "*", "#"] : this.numericType === "signed" ? ["-"] : [];
+      Array.from(/* @__PURE__ */ new Set([...priority, ...this.sideCharsList("numpad")])).forEach((value) => {
         const button = document.createElement("button");
         button.className = "num-sym-key";
         button.textContent = value;
@@ -11821,6 +11830,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       document.querySelectorAll("[data-panel-tab]").forEach((button) => {
         button.classList.toggle("active", button.dataset.panelTab === this.panelTab);
       });
+      this.hasPrivateClip = false;
       document.getElementById("panelClear").hidden = this.panelTab !== "clipboard";
       document.getElementById("panelManage").hidden = this.panelTab !== "favorites";
       this.renderPanel();
@@ -11903,6 +11913,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       });
     }
     renderPanel() {
+      document.getElementById("privatePaste").hidden = this.panelTab !== "clipboard" || !this.hasPrivateClip || this.editorSensitive || this.phraseCardOpen();
       if (this.deleteFavorite) this.closeConfirmCard();
       document.getElementById("panelUndoDelete").hidden = this.panelTab !== "clipboard" || !this.clipboardCanUndo;
       const list = document.getElementById("panelList");
@@ -12576,6 +12587,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
         this.clipSuggestion = payload.suggestion;
       }
       if (Array.isArray(payload.items)) {
+        this.hasPrivateClip = payload.privateClip === true;
         this.clipboardCanUndo = payload.canUndo === true;
         this.clipboardItems = payload.items.map((item) => ({
           id: String(item.id),
@@ -13394,7 +13406,21 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
           else this.expandVoiceCard();
         }
       }
-      if (this.editorSensitive) this.dismissClipboardSuggestion();
+      const numericType = !payload.autoNumpad ? null : (payload.inputType & 15) === 3 ? "phone" : payload.inputType & 4096 ? "signed" : "number";
+      if (numericType !== this.numericType || this.numericViewId !== payload.voiceViewId) {
+        const wasNumeric = this.numericType;
+        this.numericType = numericType;
+        this.numericViewId = payload.voiceViewId;
+        if (numericType) {
+          this.emojiView = false;
+          this.showNumpad();
+        } else if (wasNumeric && this.keyLayer === "numpad") this.showLetters();
+      }
+      if (this.editorSensitive) {
+        this.dismissClipboardSuggestion();
+        this.hasPrivateClip = false;
+        document.getElementById("privatePaste").hidden = true;
+      }
       if (sensitivityChanged) {
         this.setCalculatorHistoryOpen(false);
         this.setCalculatorExpression("", 0);

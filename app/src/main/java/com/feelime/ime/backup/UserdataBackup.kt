@@ -487,7 +487,7 @@ class UserdataBackup(
                 PREF_KEY_HAPTIC,
                 PREF_PAIRED_SYMBOLS,
                 PREF_PINYIN_LOWERCASE,
-                "input_numberFirst", "input_inkPinyin", "input_clipboardSuggestion",
+                "input_autoNumpad", "input_numberFirst", "input_inkPinyin", "input_clipboardSuggestion",
                 "input_cursorFeedback", "input_clipboardClearHaptic",
                 "input_panelSmallIcons", "input_panelSeparators", "input_clipboardLongPressEdit",
             ),

@@ -2582,6 +2582,13 @@ Object.assign(I18N.en, {
 Object.assign(I18N.zh, {
     "experience.disabledSplit": "已自动关闭「底行符号/数字分键」。",
     "experience.disabledFirst": "已自动关闭「123 单击进数字键盘」。",
+    "experience.autoNumpad": "自动切换数字键盘",
+    "experience.autoNumpadHint": "填写数字或电话时显示九宫格，离开后恢复原键盘",
+    "release.testing": "正在测速，最多使用 1 MiB 流量",
+    "release.unavailable": "测速未成功，可手动切换线路",
+    "release.route": "下载线路",
+    "release.auto": "自动选择",
+    "release.copy": "复制链接",
     "experience.numberFirst": "123 单击进数字键盘",
     "experience.numberFirstHint": "单击打开数字键盘，长按打开符号。开启会自动关闭「底行符号/数字分键」。",
     "experience.inkPinyin": "手写候选显示拼音",
@@ -2617,6 +2624,13 @@ Object.assign(I18N.zh, {
 Object.assign(I18N.en, {
     "experience.disabledSplit": "Split symbols/digits keys turned off automatically.",
     "experience.disabledFirst": "Tap 123 for numbers turned off automatically.",
+    "experience.autoNumpad": "Switch to number pad automatically",
+    "experience.autoNumpadHint": "Use the number pad for numbers and phone numbers, then return to your keyboard.",
+    "release.testing": "Testing sources (up to 1 MiB)",
+    "release.unavailable": "No result. Choose a source manually.",
+    "release.route": "Download source",
+    "release.auto": "Automatic",
+    "release.copy": "Copy link",
     "experience.numberFirst": "Tap 123 for numbers",
     "experience.numberFirstHint": "Tap opens numbers; hold opens symbols. Enabling this turns off the split symbols/digits keys.",
     "experience.inkPinyin": "Show pinyin on handwriting candidates",
@@ -2997,6 +3011,13 @@ window.FeelimeSettings = {
     onEvent(event) {
         if (!event || !event.type) return;
         switch (event.type) {
+            case "releaseSpeed":
+                if (event.requestId === String(releaseCheck) && routeRates[event.kind] &&
+                    Object.prototype.hasOwnProperty.call(routePrefixes, event.route)) {
+                    routeRates[event.kind][event.route] = Number(event.speed) || 0;
+                    renderReleaseRates();
+                }
+                break;
             case "state":
                 lastState = event.state || {};
                 if (lastState.theme) setTheme(lastState.theme);
@@ -4694,13 +4715,13 @@ function renderAsr(state) {
     }
 }
 
-const EXPERIENCE_BOOLS = ['numberFirst', 'inkPinyin', 'clipboardSuggestion', 'cursorFeedback', 'clipboardClearHaptic',
+const EXPERIENCE_BOOLS = ['autoNumpad', 'numberFirst', 'inkPinyin', 'clipboardSuggestion', 'cursorFeedback', 'clipboardClearHaptic',
     'panelSmallIcons', 'panelSeparators', 'clipboardLongPressEdit'];
 const EXPERIENCE_NUMBERS = ['clipboardMaxItems', 'clipboardBudgetMiB', 'hapticAmplitude', 'hapticDuration'];
 function renderExperience(state) {
     const defaults = { clipboardMaxItems: 200, clipboardBudgetMiB: 4, hapticAmplitude: 31, hapticDuration: 18 };
     EXPERIENCE_BOOLS.forEach(key => { $(key).checked = state[key] === undefined
-        ? ['inkPinyin', 'clipboardSuggestion', 'clipboardClearHaptic', 'panelSeparators'].includes(key) : state[key] === true; });
+        ? ['autoNumpad', 'inkPinyin', 'clipboardSuggestion', 'clipboardClearHaptic', 'panelSeparators'].includes(key) : state[key] === true; });
     EXPERIENCE_NUMBERS.forEach(key => {
         if (document.activeElement !== $(key)) $(key).value = String(state[key] ?? defaults[key]);
         const output = $(key + 'Out');
@@ -8264,7 +8285,7 @@ function renderAbout(state) {
     const checkKey = state.playDistribution ? "action.checkUpdatePlay" : "action.checkUpdate";
     $("btnAboutCheckUpdate").dataset.i18n = checkKey;
     $("btnAboutCheckUpdate").textContent = t(checkKey);
-    if (state.playDistribution) { $("btnDlThin").hidden = true; $("btnDlFull").hidden = true; }
+    if (state.playDistribution) { $("releaseOptions").hidden = true; $("btnDlThin").hidden = true; $("btnDlFull").hidden = true; }
     setToggleSafe("diagnosticsOn", state.diagnosticsOn);
     const host = $("aboutRows");
     host.replaceChildren();
@@ -11715,6 +11736,29 @@ $("btnFeishuGroup").addEventListener("click", () => call("openFeishuGroup"));
 // （海外更快）。WebView 的 file:// origin 依赖目标端 ACAO:*（GitHub
 // API 满足；镜像若拦截 CORS 则该源失败，两个源都挂才报错）。
 let latestReleaseAssets = null;
+let releaseCheck = 0;
+const routePrefixes = {direct: "", ghproxy: "https://gh-proxy.com/", proxyNet: "https://ghproxy.net/", fast: "https://ghfast.top/"};
+let routeRates = {};
+function releaseRoute(kind) {
+    const manual = $("releaseRoute").value;
+    if (manual && manual !== "auto") return manual;
+    const rates = routeRates[kind] || {};
+    return Object.keys(rates).reduce((best, key) => rates[key] > (rates[best] || 0) ? key : best, "direct");
+}
+function renderReleaseRates() {
+    const lines = Object.keys(routeRates).map(kind => {
+        const route = releaseRoute(kind);
+        const speed = routeRates[kind][route];
+        const source = route === "direct" ? "GitHub" : new URL(routePrefixes[route]).host;
+        const label = t(kind === "thin" ? "action.dlThin" : "action.dlFull");
+        if (speed) return label + " · " + source + " · " +
+            (speed >= 1048576 ? (speed / 1048576).toFixed(1) + " MiB/s" : Math.ceil(speed / 1024) + " KiB/s");
+        return Object.keys(routeRates[kind]).length < Object.keys(routePrefixes).length ?
+            t("release.testing") : label + " · " + t("release.unavailable");
+    });
+    $("releaseSpeed").textContent = Array.from(new Set(lines)).join(" / ");
+}
+$("releaseRoute").addEventListener("change", renderReleaseRates);
 function newerVersion(latest, current) {
     const norm = s => String(s || "").replace(/^v/, "").split(".").map(n => parseInt(n, 10) || 0);
     const a = norm(latest), b = norm(current);
@@ -11725,6 +11769,10 @@ function newerVersion(latest, current) {
     return false;
 }
 async function checkGithubUpdate() {
+    const check = ++releaseCheck;
+    routeRates = {};
+    $("releaseOptions").hidden = true;
+    $("copyDlThin").hidden = $("copyDlFull").hidden = true;
     $("btnDlThin").hidden = true;
     $("btnDlFull").hidden = true;
     latestReleaseAssets = null;
@@ -11742,6 +11790,7 @@ async function checkGithubUpdate() {
             clearTimeout(timer);
             if (!res.ok) continue;
             const rel = await res.json();
+            if (check !== releaseCheck) return;
             const tag = String(rel.tag_name || "").replace(/^v/, "");
             if (!tag) continue;
             if (!newerVersion(tag, current)) {
@@ -11752,10 +11801,19 @@ async function checkGithubUpdate() {
             latestReleaseAssets = {};
             (rel.assets || []).forEach(asset => {
                 const m = /-(thin|full)\.apk$/.exec(asset.name || "");
-                if (m && asset.browser_download_url) latestReleaseAssets[m[1]] = asset.browser_download_url;
+                if (!m || !/^\d+\.\d+\.\d+$/.test(tag)) return;
+                const expected = 'https://github.com/feelime/feelime/releases/download/v' + tag +
+                    '/feelime-v' + tag + '-' + m[1] + '.apk';
+                if (asset.browser_download_url === expected) latestReleaseAssets[m[1]] = expected;
             });
-            if (latestReleaseAssets.thin) $("btnDlThin").hidden = false;
-            if (latestReleaseAssets.full) $("btnDlFull").hidden = false;
+            for (const [kind, asset] of Object.entries(latestReleaseAssets)) {
+                const suffix = kind === 'thin' ? 'Thin' : 'Full';
+                $("releaseOptions").hidden = false;
+                $("btnDl" + suffix).hidden = $("copyDl" + suffix).hidden = false;
+                routeRates[kind] = {};
+                call("probeRelease", kind, asset, String(check));
+            }
+            renderReleaseRates();
             return;
         } catch (_) { /* 下一个源 */ }
     }
@@ -11768,15 +11826,20 @@ $("btnAboutCheckUpdate").addEventListener("click", () => {
     }
     checkGithubUpdate();
 });
-// 下载确认即点击本身：浏览器打开 ghproxy 加速的资产地址（native 白名单
-// 校验后再跳）。
-function downloadRelease(kind) {
+function downloadRelease(kind, copy) {
     const raw = latestReleaseAssets && latestReleaseAssets[kind];
-    if (!raw) return;
-    call("openReleaseDownload", "https://gh-proxy.com/" + raw);
+    if (!raw || lastState?.playDistribution) return;
+    const url = routePrefixes[releaseRoute(kind)] + raw;
+    if (copy) {
+        call("copyText", url);
+        setNote("aboutNote", t("note.copied"));
+    } else call("openReleaseDownload", url);
 }
-$("btnDlThin").addEventListener("click", () => downloadRelease("thin"));
-$("btnDlFull").addEventListener("click", () => downloadRelease("full"));
+for (const kind of ["thin", "full"]) {
+    const suffix = kind === "thin" ? "Thin" : "Full";
+    $("btnDl" + suffix).addEventListener("click", () => downloadRelease(kind, false));
+    $("copyDl" + suffix).addEventListener("click", () => downloadRelease(kind, true));
+}
 $("btnCopyAbout").addEventListener("click", () => {
     if (!lastState) return;
     call("copyText", aboutRows(lastState, { forCopy: true }).map(([label, value]) => `${label}: ${value}`).join("\n"));
@@ -11999,7 +12062,7 @@ function refreshSettingsSelects() {
 }
 
 function decorateSettingsHints() {
-    const fullLine = ["uiLanguage", "toastMs", "kbHeight", "stripPeriod", "numItn", "numItnForceAll", "asrCompactSingleLetters", "asrIdleUnload", "asrEchoCancellation", "hotwordsEnabled", "quickSwitchPolicy"];
+    const fullLine = ["releaseRoute", "autoNumpad", "uiLanguage", "toastMs", "kbHeight", "stripPeriod", "numItn", "numItnForceAll", "asrCompactSingleLetters", "asrIdleUnload", "asrEchoCancellation", "hotwordsEnabled", "quickSwitchPolicy"];
     document.querySelectorAll(".row-label small").forEach(copy => {
         const label = copy.parentElement;
         const row = label.closest(".row");

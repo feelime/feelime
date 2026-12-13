@@ -252,7 +252,7 @@ window.PreviewBridge = {
   saveAsrSettings(...args) { log('saveAsrSettings', args); },
   setInputOption(key, value, ...args) {
     log('setInputOption', [key, value, ...args]);
-    state[key] = ['numberFirst','inkPinyin','clipboardSuggestion','cursorFeedback','clipboardClearHaptic','panelSmallIcons','panelSeparators','clipboardLongPressEdit'].includes(key) ? value === '1' : Number(value);
+    state[key] = ['autoNumpad','numberFirst','inkPinyin','clipboardSuggestion','cursorFeedback','clipboardClearHaptic','panelSmallIcons','panelSeparators','clipboardLongPressEdit'].includes(key) ? value === '1' : Number(value);
     if (key === 'numberFirst' && value === '1') state.bottomSymSplit = false;
     pushState();
   },
@@ -365,6 +365,19 @@ async function load() {
         if (previewAction === 'built-in-symbol-edit') {
           showPage('ckcategories');
           win.document.querySelector('[data-symbol-category="num"] [data-category-action="edit"]').click();
+        }
+        if (previewAction === 'download') {
+          showPage('about');
+          for (const id of ['releaseOptions','btnDlThin','btnDlFull','copyDlThin','copyDlFull']) win.document.getElementById(id).hidden = false;
+          win.document.getElementById('releaseSpeed').textContent = 'GitHub · 2.4 MB/s';
+          win.document.getElementById('releaseOptions').scrollIntoView({block:'center'});
+        }
+        if (previewAction === 'number') {
+          showPage('input');
+          for (let parent=win.document.getElementById('autoNumpad'); parent; parent=parent.parentElement) {
+            if (parent.tagName === 'DETAILS') parent.open = true;
+          }
+          win.document.getElementById('autoNumpad').scrollIntoView({block:'center'});
         }
         if (previewAction === 'symbol-category-edit') {
           showPage('ckcategories');

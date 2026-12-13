@@ -541,9 +541,10 @@ function makeBridge() {
         panelFlush(session) { frame.contentWindow.Feelime.onPanelFlushed({session}); },
         panelSelection(start, end, session) { log('panelSelection', `${start}, ${end}, ${session}`); },
         panelInput(active) { log('panelInput', String(active)); },
+        pastePrivateClip() { log('pastePrivateClip', '系统粘贴，不保存内容'); },
         getClipboard() {
             log('getClipboard', '<span class="dim">→ 回推演示数据</span>');
-            pushPanelData('onClipboard', { items: panelClip, canUndo: !!clipUndo });
+            pushPanelData('onClipboard', { items: panelClip, canUndo: !!clipUndo, privateClip: new URLSearchParams(location.search).get('act') === 'private' });
         },
         clearClipboard() {
             log('clearClipboard', '');
@@ -1028,7 +1029,9 @@ build();
         const win = frame.contentWindow;
         if (!win || !win.Feelime) return;
         if (theme || locale) pushHello();
-        if (act === 'floating-opacity' || act === 'voice-first') {
+        if (act === 'number') {
+            win.Feelime.onEditorInfo({inputType: 2, autoNumpad: true, voiceViewId: 1, voiceFirst: false});
+        } else if (act === 'floating-opacity' || act === 'voice-first') {
             const host = win.document.getElementById('hostEditor');
             Object.assign(host.style, {maxHeight:'100%',height:'100%',lineHeight:'2.1',
                 background: theme === 'dark' ? '#23282d' : '#fff', color: theme === 'dark' ? '#eee' : '#283538'});
@@ -1092,7 +1095,7 @@ build();
         } else if (act === 'emoji') {
             win.Feelime.toolbarAdd('emoji', 'right');
             win.document.getElementById('toolEmoji').click();
-        } else if (['clipboard', 'clipedit', 'clipundo'].includes(act)) {
+        } else if (['clipboard', 'clipedit', 'clipundo', 'private'].includes(act)) {
             win.document.getElementById('clipboardButton').click();
             setTimeout(() => {
                 const selector = act === 'clipedit' ? '.panel-edit' : act === 'clipundo' ? '.panel-remove' : null;

@@ -1844,6 +1844,14 @@ body.landscape .panel-head { margin: var(--preedit-band, 18px) 0 4px; }
 .panel-action { color: var(--text); height: 30px; margin-left: auto; }
 /* 「清空」确认态（#39 两击确认） */
 .panel-action.danger { color: var(--danger); font-weight: 600; }
+#privatePaste:not([hidden]) {
+    display: flex; flex: none; align-items: center; gap: 7px;
+    background: var(--key); color: var(--accent-text); border: 0;
+    padding: 0 12px; height: 40px; border-radius: 10px; margin-bottom: 5px;
+    font-size: 14px; font-weight: 600;
+}
+#privatePaste small { margin-left: auto; font-weight: 400; color: var(--muted); }
+#privatePaste:active { opacity: .7; }
 #panelList {
     flex: 1;
     min-height: 0;

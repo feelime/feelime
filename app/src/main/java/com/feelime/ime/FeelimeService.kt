@@ -1396,6 +1396,7 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
     }
 
     override fun onCreateInputView(): View {
+        clearInline()
         pageToken = newToken()
         pageReady = false
         // #55 页面换代（冷启/热更重载）：新 JS 实例的悬浮态是内存态
@@ -1583,6 +1584,7 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
     }
 
     override fun onWindowHidden() {
+        clearInline()
         super.onWindowHidden()
         InputStats.flush(applicationContext)
         // 键盘收起取证（录屏 13s 收起 3 次）：hide 不是孤立事件，归因看
@@ -1644,7 +1646,11 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
         } else 0
         if (band <= 0 && extra == 0) return
         outInsets.contentTopInsets = extra + band
-        outInsets.visibleTopInsets = extra + if (overlayOpen) 0 else band
+        outInsets.visibleTopInsets = extra + when {
+            overlayOpen -> 0
+            inlineStrip != null -> (band - inlineHeight).coerceAtLeast(0)
+            else -> band
+        }
         outInsets.touchableInsets =
             android.inputmethodservice.InputMethodService.Insets.TOUCHABLE_INSETS_VISIBLE
         // v3 埋点（issue #13）：可触摸区状态进诊断——TOUCHABLE_INSETS_
@@ -1769,7 +1775,69 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
         return com.feelime.ime.readLandscapeOpacity(this)
     }
 
+    // The system owns each suggestion's contents and click target. Only attach
+    // native views to the current editor, never transfer them into the WebView.
+    private var inlineStrip: android.widget.HorizontalScrollView? = null
+    private var inlineEpoch = 0
+    private val inlineHeight get() = dp(44)
+
+    private fun clearInline() {
+        inlineEpoch++
+        inlineStrip?.let { (it.parent as? ViewGroup)?.removeView(it) }
+        inlineStrip = null
+    }
+
+    private fun allowInline() = !floatingActive && !voiceCanvas && !overlayOpen &&
+        !hwCandidatesFormActive() && floatBandPx() >= inlineHeight
+
+    @androidx.annotation.RequiresApi(30)
+    override fun onCreateInlineSuggestionsRequest(uiExtras: android.os.Bundle): android.view.inputmethod.InlineSuggestionsRequest? {
+        if (!allowInline()) return null
+        val style = androidx.autofill.inline.UiVersions.newStylesBuilder()
+            .addStyle(androidx.autofill.inline.v1.InlineSuggestionUi.newStyleBuilder().build()).build()
+        val spec = android.widget.inline.InlinePresentationSpec.Builder(
+            android.util.Size(dp(48), inlineHeight),
+            android.util.Size(dp(280), inlineHeight),
+        ).setStyle(style).build()
+        return android.view.inputmethod.InlineSuggestionsRequest.Builder(listOf(spec))
+            .setMaxSuggestionCount(5).build()
+    }
+
+    @androidx.annotation.RequiresApi(30)
+    override fun onInlineSuggestionsResponse(response: android.view.inputmethod.InlineSuggestionsResponse): Boolean {
+        clearInline()
+        val host = inputViewHost ?: return false
+        if (response.inlineSuggestions.isEmpty() || !allowInline() || !isInputViewShown) return false
+        val epoch = inlineEpoch
+        val row = android.widget.LinearLayout(this)
+        val strip = android.widget.HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            addView(row)
+        }
+        val width = minOf(dp(280), resources.displayMetrics.widthPixels)
+        val size = android.util.Size(width, inlineHeight)
+        response.inlineSuggestions.take(5).forEachIndexed { index, suggestion ->
+            runCatching {
+                suggestion.inflate(this, size, mainExecutor) { child ->
+                    if (epoch != inlineEpoch || child == null || !isInputViewShown ||
+                        host !== inputViewHost || !allowInline()) return@inflate
+                    if (inlineStrip == null) {
+                        inlineStrip = strip
+                        host.addView(strip, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, inlineHeight)
+                            .apply { topMargin = floatBandPx() - inlineHeight })
+                    }
+                    child.tag = index
+                    var position = row.childCount
+                    while (position > 0 && (row.getChildAt(position - 1).tag as Int) > index) position--
+                    row.addView(child, position)
+                }
+            }
+        }
+        return true
+    }
+
     override fun onFinishInput() {
+        clearInline()
         super.onFinishInput()
         // 同编辑器收起再弹出不丢成对归属（2026-11-21）：暂存而非丢弃，
         // 由下一次 onStartInput 的编辑器身份判定是否复活。
@@ -1780,6 +1848,7 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
     }
 
     override fun onUnbindInput() {
+        clearInline()
         super.onUnbindInput()
         coordinator.onUntrackedEditorMutation()
         hwInputGeneration += 1
@@ -1790,6 +1859,7 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
         info?.let { "${it.packageName}/${it.inputType}/${it.fieldId}" }
 
     override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
+        clearInline()
         super.onStartInput(attribute, restarting)
         if (!restarting) voiceViewId++
         inputConnectionGeneration += 1
@@ -1908,6 +1978,7 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
+        clearInline()
         voiceViewId++
         Diagnostics.log("ui", "inputViewHidden finishing=$finishingInput")
         inputConnectionGeneration += 1
@@ -2003,6 +2074,7 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
     }
 
     override fun onDestroy() {
+        clearInline()
         associationContextGeneration += 1
         associationGeneration += 1
         cancelAssociation?.invoke()
@@ -3405,13 +3477,18 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
     private fun pushEditorInfo() {
         if (!pageReady) return // keyboardReady 会补发，避免在画布能力确认前先排一次版。
         val info = currentInputEditorInfo
-        val voicePreferred = info != null && readVoiceFirst(this) && !hwCandidatesFormActive()
+        val keyboardForm = !hwCandidatesFormActive()
+        val fieldClass = (info?.inputType ?: 0) and InputType.TYPE_MASK_CLASS
+        val numeric = keyboardForm && (fieldClass == InputType.TYPE_CLASS_NUMBER || fieldClass == InputType.TYPE_CLASS_PHONE) &&
+            InputExperiencePrefs.enabled(this, "autoNumpad")
+        val voicePreferred = info != null && keyboardForm && !numeric && readVoiceFirst(this)
         val canvas = supportsVoiceCanvas && voicePreferred && !isSensitiveEditor(info)
         val view = keyboardView ?: return
         val fresh = presentedViewId != voiceViewId
         if (fresh || canvas != voiceCanvas) {
             if (fresh && (canvas || voiceCanvas)) view.alpha = 0f
             presentedViewId = voiceViewId
+            if (canvas) clearInline()
             voiceCanvas = canvas
             if (canvas && fresh) {
                 floatingActive = true
@@ -3425,6 +3502,7 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
             .put("imeOptions", info?.imeOptions ?: 0)
             .put("packageName", info?.packageName ?: "")
             .put("voiceFirst", voicePreferred)
+            .put("autoNumpad", numeric)
             .put("dockHeight", dockHeightCss())
             .put("voiceViewId", voiceViewId)
             .put("sensitive", isSensitiveEditor(info))
@@ -3464,6 +3542,7 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
             payload.put("items", JSONArray()).put("canUndo", false).put("suggestion", JSONObject.NULL)
         } else {
             if (refreshPanel) payload.put("refreshPanel", true)
+            if (item == null && (refreshPanel || clipboardStore.hasPrivateClip())) payload.put("suggestion", JSONObject.NULL)
             if (item != null) {
                 val count = item.text.codePointCount(0, item.text.length)
                 if (count <= InputExperiencePrefs.PASTE_CODE_POINTS) {
@@ -3491,6 +3570,7 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
                 }
             },
         )
+        payload.put("privateClip", !sensitive && clipboardStore.hasPrivateClip())
         payload.put("canUndo", !sensitive && clipboardStore.canUndo())
         if (suggest && pageReady) {
             val item = if (!sensitive && InputExperiencePrefs.enabled(this, "clipboardSuggestion")) clipboardStore.takeSuggestion() else null
@@ -5196,6 +5276,7 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
         fun setFloating(on: Boolean, token: String) {
             guarded(token, limited = false) {
                 if (floatingActive != on) {
+                    if (on) clearInline()
                     floatingActive = on
                     if (!on) floatingRect = null
                     onMain {
@@ -5322,6 +5403,7 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
         fun setOverlayOpen(open: Boolean, token: String) = guarded(token, limited = false) {
             onMain {
                 if (overlayOpen == open) return@onMain
+                if (open) clearInline()
                 overlayOpen = open
                 (keyboardView?.parent as? View)?.requestLayout()
                 android.util.Log.i("FeelimeBridge", "setOverlayOpen open=$open")
@@ -5732,6 +5814,17 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
         @JavascriptInterface
         fun getClipboard(token: String) = guarded(token, limited = false) {
             onMain { pushClipboard() }
+        }
+
+        @JavascriptInterface
+        fun pastePrivateClip(viewId: String, token: String) = guarded(token, limited = true) {
+            if (viewId != voiceViewId.toString() || !isInputViewShown || isSensitiveEditor() ||
+                panelInputActive || !clipboardStore.hasPrivateClip()) return@guarded
+            // Only the host consumes the system clip. Never copy its contents into JS or the engine.
+            val connection = currentInputConnection ?: return@guarded
+            stopTypewriterForUserAction()
+            coordinator.onUntrackedEditorMutation()
+            runCatching { connection.performContextMenuAction(android.R.id.paste) }
         }
 
         @JavascriptInterface

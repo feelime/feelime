@@ -939,6 +939,7 @@ class SettingsBridge(
         modelDownloadNetwork = null
         modelSetDownload = null
         modelStore.release()
+        releaseProbes.values.forEach { it.cancel() }
         worker.shutdown()
     }
 
@@ -4547,16 +4548,22 @@ class SettingsBridge(
         }
     }
 
-    /** 关于页「下载新版」：浏览器打开 GitHub release 资产地址（ghproxy
-     *  镜像前缀或仓库直链）。只放行 feelime 仓库的 release download 路径
-     *  ——openGithub 同原则，WebView 不驱动任意跳转。 */
+    private val releaseProbes = listOf("thin", "full").associateWith {
+        com.feelime.ime.update.ReleaseRouteProbe()
+    }
+
+    @JavascriptInterface
+    fun probeRelease(kind: String, url: String, requestId: String, token: String) = guarded(token) {
+        if (BuildConfig.PLAY_DISTRIBUTION || !url.endsWith("-$kind.apk")) return@guarded
+        releaseProbes[kind]?.start(url) { route, speed ->
+            pushEvent(JSONObject().put("type", "releaseSpeed").put("requestId", requestId)
+                .put("kind", kind).put("route", route).put("speed", speed ?: 0L))
+        }
+    }
+
     @JavascriptInterface
     fun openReleaseDownload(url: String, token: String) = guarded(token) {
-        val onGithub = url.startsWith(
-            "https://github.com/feelime/feelime/releases/download/")
-        val onMirror = url.startsWith(
-            "https://gh-proxy.com/https://github.com/feelime/feelime/releases/download/")
-        if (!onGithub && !onMirror) return@guarded
+        if (BuildConfig.PLAY_DISTRIBUTION || !com.feelime.ime.update.ReleaseRouteProbe.isDownload(url)) return@guarded
         runCatching {
             context.startActivity(
                 android.content.Intent(
