@@ -2379,3 +2379,13 @@ details[open] > .settings-disclosure > .settings-chevron { transform: rotate(180
 .ck-category-row.dragging { outline: 1px dashed var(--accent); outline-offset: -1px; }
 .ck-category-row.dragging > :not(.ck-category-handle) { visibility: hidden; }
 #ckCategoryEditor input, #ckCategoryEditor textarea { width: 100%; min-width: 0; }
+
+/* #130 Short landscape windows need the full space left above the IME. */
+@media (max-height: 540px) {
+    #ckModal .ck-modal-sheet {
+        max-height: calc(100% - var(--app-ime-bottom, 0px) - var(--app-inset-top, 0px) - 4px);
+    }
+    #ckModal .ck-modal-head { padding: 2px 0; }
+    #ckModal .ck-modal-foot { padding: 4px 0 max(4px, var(--app-inset-bottom, 0px)); }
+    #ckModal .ck-modal-foot .btn { height: 42px; }
+}
