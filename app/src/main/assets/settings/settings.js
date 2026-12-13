@@ -4281,7 +4281,7 @@ function renderModelSourceRows(source, speed) {
         label.className = "source-row-label";
         const dot = document.createElement("i");
         dot.className = "source-dot";
-        dot.textContent = mode === value ? "●" : "○";
+        dot.setAttribute("aria-hidden", "true");
         label.append(dot);
         const labelText = document.createElement("span");
         labelText.textContent = t(labelKey);

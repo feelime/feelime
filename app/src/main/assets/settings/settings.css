@@ -614,25 +614,23 @@ textarea { resize: vertical; min-height: 96px; font-family: var(--mono); font-si
 .source-head { gap: 10px; }
 .source-head .row-label small { display: block; margin-top: 2px; color: var(--card-sub); }
 .source-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    width: 100%;
-    margin-top: 6px;
-    padding: 9px 12px;
-    border: 1px solid var(--line);
-    border-radius: 5px;
-    background: var(--panel);
-    color: inherit;
-    font: inherit;
-    text-align: left;
-    cursor: pointer;
+    display: flex; align-items: center; justify-content: space-between;
+    width: 100%; min-height: 52px; gap: 10px; padding: 12px 0;
+    background: transparent; border: 0; color: inherit;
+    font: inherit; text-align: left; -webkit-tap-highlight-color: transparent;
 }
-.source-row.active { border-color: var(--accent-text); }
-.source-row-label { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; min-width: 0; }
-.source-dot { font-style: normal; color: var(--card-sub); }
-.source-row.active .source-dot { color: var(--accent-text); }
+.source-row + .source-row { border-top: 1px solid var(--line); }
+.source-row:active { background: var(--pressed); }
+.source-row-label { display: flex; align-items: center; gap: 12px; font-size: 15px; min-width: 0; }
+.source-dot {
+    flex: none; box-sizing: border-box; width: 18px; height: 18px;
+    border-radius: 50%; border: 1.5px solid var(--card-sub);
+}
+.source-row.active .source-dot {
+    border: 2px solid var(--accent-text); padding: 3px;
+    background: var(--accent-text) content-box;
+}
+.source-row.active .source-row-label { color: var(--accent-text); font-weight: 600; }
 .source-fastest { font-style: normal; font-size: 11px; color: var(--accent-text); }
 .source-ms { color: var(--card-sub); font: 11px var(--mono); white-space: nowrap; }
 .source-fail { color: var(--danger); font-size: 11px; white-space: nowrap; }
@@ -1078,7 +1076,7 @@ body.ck-editing #ckRowList, body.ck-editing #ckRowList * { touch-action: none; }
 }
 .ck-row-strip .ck-chip[data-span="2"] { min-width: 7.05em; }
 .ck-row-strip .ck-chip[data-span="3"] { min-width: 10.7em; }
-.ck-chip.selected { border-color: var(--accent, #3b82f6); box-shadow: 0 0 0 1px var(--accent, #3b82f6); }
+.ck-chip.selected { background: var(--accent-soft); color: var(--accent-text); border-color: transparent; }
 .ck-chip[data-span="2"] { min-width: 72px; }
 .ck-chip[data-span="3"] { min-width: 108px; }
 .ck-add-chip { color: var(--muted, #999); border-style: dashed; }
@@ -1606,10 +1604,6 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1; }
 .search-box { margin-bottom: 18px; }
 .search-field { border-radius: 12px; background: var(--card-bg); border-color: var(--line); box-shadow: none; }
 .search-field input { background: transparent; }
-.source-row { border-color: var(--line); border-radius: 0; background: transparent; padding: 16px 0; min-height: 60px; }
-.source-row.active { background: transparent; }
-.source-dot { font-style: normal; color: var(--muted); }
-.source-row.active .source-dot { color: var(--accent-text); }
 .source-fastest { color: var(--accent-text); background: var(--accent-soft); border: none; }
 .source-ms, .source-fail { font-size: 11px; }
 .row-value { color: var(--muted); font-size: 12px; white-space: nowrap; }
@@ -1702,7 +1696,7 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1; }
 #imeDetails[open] > summary { margin-bottom: 4px; }
 .ime-overview { min-height: 26px; }
 #imeDetails[open] .ime-overview-chevron { transform: rotate(180deg); }
-.source-row { padding: 10px 0; min-height: 46px; }
+
 .voice-choice-card .field-hint { margin-bottom: 8px; }
 .voice-choice-card .source-entry { margin-top: 8px; padding-top: 9px; }
 .setting-group[open] > summary { margin-bottom: 8px; }
@@ -2430,9 +2424,6 @@ details[open] > .settings-disclosure > .settings-chevron { transform: rotate(180
 #voiceFirstGuide { margin-top:8px !important; color:var(--accent-text); }
 .help-icon { width:34px; height:34px; margin:-7px -3px; color:var(--card-sub); }
 .help-icon[aria-expanded="true"] { background:var(--accent-soft); color:var(--accent-text); }
-button:focus-visible, summary:focus-visible, input:focus-visible, select:focus-visible {
-    outline:2px solid var(--focus-ring); outline-offset:2px;
-}
 .search-field input:focus-visible { outline:none; }
 @media (prefers-reduced-motion: reduce) {
     .toggle, .toggle::after { transition:none; }

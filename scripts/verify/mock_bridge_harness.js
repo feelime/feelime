@@ -1000,6 +1000,8 @@ class MockNative {
     inputSymbol(text, token) {
         this._record('inputSymbol', [text, token]);
     }
+    typewriteText(text, token) { this._record('typewriteText', [text, token]); }
+    stopTypewrite(token) { this._record('stopTypewrite', [token]); }
     pasteText(text, token) {
         this._record('pasteText', [text, token]);
     }

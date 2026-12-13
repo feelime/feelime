@@ -862,7 +862,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
     });
   }
   __name(translateStaticUi, "translateStaticUi");
-  const KEYBOARD_VERSION = "3.76.19";
+  const KEYBOARD_VERSION = "3.76.20";
   const PAIR_OPEN_SYMBOLS = /* @__PURE__ */ new Set(["(", "\uFF08", "[", "\u3010", "{", "\u300A", "\u300C", "\u300E"]);
   const EXCLUSIVE_VIEWS = {
     settings: { el: "settingsPanel", openClass: "open", close: "closeSettingsPanel", returnField: "settingsReturnLayer" },
@@ -2936,6 +2936,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
     expandVoiceCard() {
       if (!document.body.classList.contains("voice-first")) return;
       document.body.classList.remove("voice-first");
+      this.applyHeight();
       this.syncFloatingWindow();
       this.fitFloatingToolbar();
       this.syncFloatingRect();
@@ -2957,6 +2958,11 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
         card.classList.remove("cancel");
       };
       const place = /* @__PURE__ */ __name((x, y, edge, anchor) => {
+        const previous = card.dataset.edge;
+        if ((edge || "") !== (previous || "") || !anchor) {
+          card.classList.toggle("snapping", !!(anchor && edge));
+          card.classList.toggle("releasing", !!(anchor && !edge && previous));
+        }
         if (edge) card.dataset.edge = edge;
         else delete card.dataset.edge;
         if (anchor) {
@@ -2979,7 +2985,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
             Native.setFloatingRect(left, top, card.offsetWidth, card.offsetHeight, this.token);
         });
       }, "place");
-      const key = /* @__PURE__ */ __name(() => "voice-card-" + (innerWidth > innerHeight ? "land" : "port"), "key");
+      const key = /* @__PURE__ */ __name(() => "voice-card-" + ((this.helloOrientation ? this.landscape : innerWidth > innerHeight) ? "land" : "port"), "key");
       const restore = this.restoreVoiceCard = () => {
         if (press && press.drag) return;
         if (!document.body.classList.contains("voice-first")) return;
@@ -3030,6 +3036,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       mic.onpointerup = mic.onpointercancel = mic.onlostpointercapture = (e) => {
         if (!press || press.id !== e.pointerId) return;
         const p = press;
+        if (p.drag && e.type === "pointerup") mic.onpointermove(e);
         press = null;
         clearTimeout(p.timer);
         card.classList.remove("cancel");
@@ -8986,7 +8993,12 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       window.addEventListener("touchend", up);
       window.addEventListener("touchcancel", up);
     }
+    setDockHeight(height) {
+      if (height == null) return;
+      document.documentElement.style.setProperty("--dock-height", height > 0 ? height + "px" : "");
+    }
     applyHeight() {
+      if (document.body.classList.contains("voice-first")) return;
       const view = document.getElementById("softKeyboard");
       const total = view && view.clientHeight || window.innerHeight;
       const safe = this.floating ? 0 : this.safeBottomPx();
@@ -13334,6 +13346,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       if (payload.message) this.showToast(payload.message);
     }
     onEditorInfo(payload) {
+      this.setDockHeight(payload.dockHeight);
       const sensitivityChanged = this.editorSensitive !== !!payload.sensitive;
       this.editorSensitive = !!payload.sensitive;
       if (typeof payload.voiceFirst === "boolean" || this.editorSensitive) {
@@ -13584,7 +13597,8 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
     // proven). Re-derive from the live geometry at show time.
     // 手写总高也在这里再推一次：重唤键盘不重跑 renderMode（模式没
     // 变），收起期间动过高度的场合靠这一下回到手写态（P1 重唤折叠）。
-    applyHeightNow: /* @__PURE__ */ __name(() => {
+    applyHeightNow: /* @__PURE__ */ __name((height) => {
+      keyboard.setDockHeight(height);
       keyboard.applyModeHeight();
       keyboard.applyHeight();
     }, "applyHeightNow"),

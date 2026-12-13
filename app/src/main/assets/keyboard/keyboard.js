@@ -520,7 +520,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
         });
     }
 
-    const KEYBOARD_VERSION = '3.76.19';
+    const KEYBOARD_VERSION = '3.76.20';
     const PAIR_OPEN_SYMBOLS = new Set(['(', '（', '[', '【', '{', '《', '「', '『']);
     // #39-12 收口：整屏级互斥视图注册表（单一事实源）。统计浮层、
     // 定制面板两轮同款叠层事故的根因是互关调用散装在各个 toggle 里，
@@ -2793,6 +2793,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
         expandVoiceCard() {
             if (!document.body.classList.contains('voice-first')) return;
             document.body.classList.remove('voice-first');
+            this.applyHeight();
             this.syncFloatingWindow();
             this.fitFloatingToolbar();
             this.syncFloatingRect();
@@ -2816,6 +2817,11 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                 card.classList.remove('cancel');
             };
             const place = (x, y, edge, anchor) => {
+                const previous = card.dataset.edge;
+                if ((edge || '') !== (previous || '') || !anchor) {
+                    card.classList.toggle('snapping', !!(anchor && edge));
+                    card.classList.toggle('releasing', !!(anchor && !edge && previous));
+                }
                 if (edge) card.dataset.edge = edge;
                 else delete card.dataset.edge;
                 // 吸附和脱离会改变按钮尺寸，保持手指在话筒上的相对位置。
@@ -2840,7 +2846,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                         Native.setFloatingRect(left, top, card.offsetWidth, card.offsetHeight, this.token);
                 });
             };
-            const key = () => 'voice-card-' + (innerWidth > innerHeight ? 'land' : 'port');
+            const key = () => 'voice-card-' + ((this.helloOrientation ? this.landscape : innerWidth > innerHeight) ? 'land' : 'port');
             const restore = this.restoreVoiceCard = () => {
                 if (press && press.drag) return;
                 if (!document.body.classList.contains('voice-first')) return;
@@ -2889,6 +2895,8 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             mic.onpointerup = mic.onpointercancel = mic.onlostpointercapture = e => {
                 if (!press || press.id !== e.pointerId) return;
                 const p = press;
+                // Android 可能合并拖动帧，正常抬手时再用最终坐标判定一次吸附。
+                if (p.drag && e.type === 'pointerup') mic.onpointermove(e);
                 press = null;
                 clearTimeout(p.timer);
                 card.classList.remove('cancel');
@@ -10018,7 +10026,14 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             window.addEventListener('touchcancel', up);
         }
 
+        setDockHeight(height) {
+            if (height == null) return;
+            document.documentElement.style.setProperty('--dock-height', height > 0 ? height + 'px' : '');
+        }
+
         applyHeight() {
+            // 隐藏的键盘 clientHeight 为零，整屏画布高度不能拿来计算行高。
+            if (document.body.classList.contains('voice-first')) return;
             const view = document.getElementById('softKeyboard');
             const total = (view && view.clientHeight) || window.innerHeight;
             const safe = this.floating ? 0 : this.safeBottomPx();
@@ -15473,6 +15488,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
         }
 
         onEditorInfo(payload) {
+            this.setDockHeight(payload.dockHeight);
             const sensitivityChanged = this.editorSensitive !== !!payload.sensitive;
             this.editorSensitive = !!payload.sensitive;
             // An editor refresh must not collapse a deliberately expanded keyboard.
@@ -15737,7 +15753,8 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
         // proven). Re-derive from the live geometry at show time.
         // 手写总高也在这里再推一次：重唤键盘不重跑 renderMode（模式没
         // 变），收起期间动过高度的场合靠这一下回到手写态（P1 重唤折叠）。
-        applyHeightNow: () => {
+        applyHeightNow: height => {
+            keyboard.setDockHeight(height);
             keyboard.applyModeHeight();
             keyboard.applyHeight();
         },

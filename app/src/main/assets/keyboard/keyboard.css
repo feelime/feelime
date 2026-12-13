@@ -193,7 +193,7 @@ button { font: inherit; }
     left: 0;
     right: 0;
     bottom: 0;
-    height: calc(100% - var(--band, 0px));
+    height: var(--dock-height, calc(100% - var(--band, 0px)));
     /* Top padding hosts the composing preedit band (issue #8); the band
      * grows with the user's preedit font level AND with vendor font
      * metrics (18px base covers a CJK line box at 13px). layoutChrome()
@@ -3523,8 +3523,13 @@ body.panel-small-icons .panel-remove svg { width: 10px; height: 10px; }
     font-size: 12px; line-height: 1.2; white-space: nowrap; user-select: none; }
 .pc-typewriter-opt[hidden] { display: none; }
 .pc-typewriter-opt input { width: 15px; height: 15px; margin: 0 5px 0 0; accent-color: var(--accent-strong); }
-#typewriteBar { display: flex; align-items: center; padding: 4px 10px; margin: 0 4px 4px;
+/* 复用工具栏的行高与边距，逐字输入时底行不移动。 */
+#typewriteBar:not([hidden]) + #candidateBar { display:none; }
+#typewriteBar { display: flex; align-items: center; padding: 4px 10px; margin: 2px 0 10px;
+    height:40px; flex:none; box-sizing:border-box;
     border-radius: var(--radius-key); background: var(--panel); color: var(--text); font-size: 12px; }
+body.landscape #typewriteBar { margin: var(--preedit-band, 18px) 0 4px; }
+body.hwkb #typewriteBar { margin:0; }
 #typewriteBar[hidden] { display: none; }
 #typewriteStatus { font-weight: 600; }
 #typewriteProgress { margin-left: 6px; color: var(--muted); font-variant-numeric: tabular-nums; }
@@ -3614,7 +3619,7 @@ body.voice-first #voiceDock.voice-dock {
 }
 #voiceDock #cardExpand:active svg { transform:scale(.9); }
 #voiceDock #cardMic {
-    width:56px; height:56px; color:var(--accent-ink); background:var(--accent);
+    position:relative; width:56px; height:56px; color:var(--accent-ink); background:var(--accent);
     box-shadow:0 2px 5px #0004, 0 5px 14px #0003, inset 0 0 0 1px #8885;
 }
 #voiceDock.recording #cardMic { opacity:1; background:var(--recording); color:white; }
@@ -3632,16 +3637,38 @@ body.voice-first #voiceDock.voice-dock {
     bottom:auto; top:calc(100% + 8px);
 }
 
-/* 贴边时外侧贴平，图标朝屏幕内侧。 */
-body.voice-first #voiceDock.voice-dock[data-edge] { padding:3px 0; }
-#voiceDock[data-edge] #cardExpand { margin-bottom:2px; }
-#voiceDock[data-edge="left"] #cardMic { border-radius:0 22px 22px 0; }
-#voiceDock[data-edge="right"] #cardMic { border-radius:22px 0 0 22px; }
-@media (prefers-reduced-motion: no-preference) {
-    #voiceDock[data-edge="left"] #cardMic { animation:voiceSnapLeft 150ms ease-out; }
-    #voiceDock[data-edge="right"] #cardMic { animation:voiceSnapRight 150ms ease-out; }
-}
-@keyframes voiceSnapLeft { from { transform:translateX(10px); border-radius:50%; } }
-@keyframes voiceSnapRight { from { transform:translateX(-10px); border-radius:50%; } }
+/* 水滴两端与屏幕相切，中间保持圆弧。只变绘制轮廓，手势热区不随动画变化。 */
+#voiceDock .voice-drop { display:none; }
+body.voice-first #voiceDock.voice-dock[data-edge] { padding:3px 0 14px; }
+#voiceDock[data-edge] #cardExpand { margin-bottom:6px; }
 #voiceDock[data-edge] #cardMic, #voiceDock[data-edge] #cardExpand { width:40px; height:40px; }
-#voiceDock[data-edge] svg { width:22px; height:22px; }
+#voiceDock[data-edge] svg:not(.voice-drop) { position:relative; width:22px; height:22px; }
+#voiceDock[data-edge] #cardMic { background:transparent; box-shadow:none; }
+#voiceDock[data-edge] .voice-drop {
+    display:block; position:absolute; left:0; top:-14px; width:40px; height:68px;
+    overflow:visible; pointer-events:none; fill:var(--accent);
+    filter:drop-shadow(0 2px 3px #0004);
+}
+#voiceDock.recording .voice-drop { fill:var(--recording); }
+#voiceDock[data-edge="right"] .voice-drop { transform:scaleX(-1); }
+@media (prefers-reduced-motion: no-preference) {
+    #voiceDock[data-edge].snapping .voice-drop path { animation:voiceWetting 300ms ease-out; }
+    #voiceDock[data-edge].snapping #cardMic svg:not(.voice-drop) { animation:voiceSettle 300ms ease-out; }
+    #voiceDock[data-edge="right"] { --snap-x:-12px; }
+    #voiceDock.releasing #cardMic { animation:voiceRelease 220ms ease-out; }
+}
+@keyframes voiceWetting {
+    0% { d:path("M4 34 C4 19 17 6 32 6 C47 6 60 19 60 34 C60 49 47 62 32 62 C17 62 4 49 4 34 Z"); }
+    45% { d:path("M0 -3 C0 11 8 12 18 12 C30 12 37 22 37 34 C37 46 30 56 18 56 C8 56 0 57 0 71 Z"); }
+    72% { d:path("M0 2 C0 17 11 14 21 14 C32 14 42 23 42 34 C42 45 32 54 21 54 C11 54 0 51 0 66 Z"); }
+    100% { d:path("M0 0 C0 12 9 12 20 14 C31 16 40 23 40 34 C40 45 31 52 20 54 C9 56 0 56 0 68 Z"); }
+}
+@keyframes voiceSettle {
+    from { transform:translateX(var(--snap-x, 12px)) scale(1.25); }
+    45% { transform:scale(.92); }
+    72% { transform:scale(1.04); }
+}
+@keyframes voiceRelease {
+    from { transform:scale(.72, .86); }
+    65% { transform:scale(1.04, .98); }
+}

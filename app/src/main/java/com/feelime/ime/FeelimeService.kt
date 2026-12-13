@@ -495,6 +495,11 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
     // floatingRect 是 JS 上报的卡片矩形（css px，WebView 口径）。
     // Treat restarting the same editor as a refresh, not a new voice-first entry.
     private var voiceViewId = 0L
+    // 语音优先时两种形态共用一张画布，切换只改变宿主占位和触摸区。
+    private var supportsVoiceCanvas = false
+    private var voiceCanvas = false
+    private var lastDockHeight = -1
+    private var presentedViewId = -1L
     private var floatingActive = false
     private var floatingRect: android.graphics.RectF? = null
     // Last notified bottom safe area; never used as the current measurement.
@@ -856,7 +861,7 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
             var color = chromeColor ?: Color.TRANSPARENT
             // #39 横屏整体透明度：<100% 时窗口涂层一并透明——涂层（导航
             // 栏色/底部条）画在半透键盘下面会挡住要透视的宿主内容。
-            if (floatingActive || landscapeOpacityPct() < 100) color = Color.TRANSPARENT
+            if (floatingActive || voiceCanvas || landscapeOpacityPct() < 100) color = Color.TRANSPARENT
             w.navigationBarColor = color
             w.setBackgroundDrawable(object : android.graphics.drawable.Drawable() {
                 private val paint = android.graphics.Paint()
@@ -1398,6 +1403,9 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
         // 整屏测量（codex review P1：巨大停靠键盘）。
         floatingActive = false
         floatingRect = null
+        supportsVoiceCanvas = false
+        voiceCanvas = false
+        presentedViewId = -1L
         // #H：页面换代（冷启动/热更重载）——硬键能力声明复位，新页
         // 重新握手+上报后才接管（design §6）；面板高度态一并回落
         // （design §7：换页由 hello 重推触发 JS 重算）。
@@ -1415,6 +1423,8 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
         // keyboard shows the app through it, and the keyboard area paints
         // its own themed background in CSS.
         val view = DiagWebView(this).apply {
+            // 冷启动先等首个编辑器和高度到齐，避免画出 HTML 默认键盘。
+            alpha = 0f
             setBackgroundColor(Color.TRANSPARENT)
             settings.apply {
                 javaScriptEnabled = true
@@ -1628,9 +1638,13 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
             return
         }
         val band = floatBandPx()
-        if (band <= 0) return
-        outInsets.contentTopInsets = band
-        outInsets.visibleTopInsets = if (overlayOpen) 0 else band
+        // 整屏画布下键盘仍贴底，只把真正的键区让给宿主。弹层最多占用原来的带宽。
+        val extra = if (voiceCanvas) {
+            ((keyboardView?.height ?: 0) - contentHeightPx(dp(272)) - band).coerceAtLeast(0)
+        } else 0
+        if (band <= 0 && extra == 0) return
+        outInsets.contentTopInsets = extra + band
+        outInsets.visibleTopInsets = extra + if (overlayOpen) 0 else band
         outInsets.touchableInsets =
             android.inputmethodservice.InputMethodService.Insets.TOUCHABLE_INSETS_VISIBLE
         // v3 埋点（issue #13）：可触摸区状态进诊断——TOUCHABLE_INSETS_
@@ -1971,7 +1985,7 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
         // fires, so prefs changed while hidden would keep a stale row
         // budget. Re-derive from live geometry on every show.
         inputViewHost?.post {
-            keyboardView?.evaluateJavascript(HEIGHT_SETTLED_JS, null)
+            notifyKeyboardHeight()
         }
         // Showing the same editor after hiding may skip onStartInput.
         // Restore collection disabled by onFinishInputView and capture copies
@@ -3389,12 +3403,29 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
     }
 
     private fun pushEditorInfo() {
+        if (!pageReady) return // keyboardReady 会补发，避免在画布能力确认前先排一次版。
         val info = currentInputEditorInfo
+        val voicePreferred = info != null && readVoiceFirst(this) && !hwCandidatesFormActive()
+        val canvas = supportsVoiceCanvas && voicePreferred && !isSensitiveEditor(info)
+        val view = keyboardView ?: return
+        val fresh = presentedViewId != voiceViewId
+        if (fresh || canvas != voiceCanvas) {
+            if (fresh && (canvas || voiceCanvas)) view.alpha = 0f
+            presentedViewId = voiceViewId
+            voiceCanvas = canvas
+            if (canvas && fresh) {
+                floatingActive = true
+                floatingRect = null
+                applyChromeColor()
+            }
+            inputViewHost?.requestLayout()
+        }
         val payload = JSONObject()
             .put("inputType", info?.inputType ?: 0)
             .put("imeOptions", info?.imeOptions ?: 0)
             .put("packageName", info?.packageName ?: "")
-            .put("voiceFirst", info != null && readVoiceFirst(this) && !hwCandidatesFormActive())
+            .put("voiceFirst", voicePreferred)
+            .put("dockHeight", dockHeightCss())
             .put("voiceViewId", voiceViewId)
             .put("sensitive", isSensitiveEditor(info))
             .put("terminalLike", isTerminalLikeEditor(info))
@@ -3403,7 +3434,20 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
             "pkg=${info?.packageName} inputType=0x${Integer.toHexString(info?.inputType ?: 0)} " +
                 "imeOptions=0x${Integer.toHexString(info?.imeOptions ?: 0)}",
         )
-        evaluate("window.Feelime && window.Feelime.onEditorInfo($payload)")
+        val script = "window.Feelime && window.Feelime.onEditorInfo($payload)"
+        if (view.alpha == 1f) {
+            evaluate(script)
+            return
+        }
+        // evaluateJavascript 返回时可能仍在显示上一帧。等合成器确认新内容可画。
+        val id = voiceViewId
+        view.evaluateJavascript(script) {
+            view.postVisualStateCallback(id, object : android.webkit.WebView.VisualStateCallback() {
+                override fun onComplete(requestId: Long) {
+                    if (view === keyboardView && requestId == voiceViewId) view.alpha = 1f
+                }
+            })
+        }
     }
 
     private fun pushClipboardNotice(suggest: Boolean, refreshPanel: Boolean = false) {
@@ -3828,6 +3872,7 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
                     // 之鉴）；旧键盘混搭新 APK 走版本门闸回落宿主路径。
                     panelGestureSupported = keyboardVersionAtLeast(keyboardVersion, 3, 73, 79)
                     clipboardPreviewSupported = keyboardVersionAtLeast(keyboardVersion, 3, 74, 5)
+                    supportsVoiceCanvas = keyboardVersionAtLeast(keyboardVersion, 3, 76, 20)
                     // Review P2-1: a fresh page never has a band popup open,
                     // but a hot-update reload can arrive while the OLD page
                     // left overlayOpen=true - the new page would then never
@@ -3852,6 +3897,7 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
                         evaluate("window.Feelime && window.Feelime.onEngineState && window.Feelime.onEngineState($cached)")
                     }
                 } else {
+                    keyboardView?.alpha = 1f
                     rejectedCalls += 1
                 }
             }
@@ -5641,7 +5687,7 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
                 rejectedCalls += 1
                 return@guarded
             }
-            if (!isInputViewShown || panelInputActive) return@guarded
+            if (!isInputViewShown || panelInputActive || isSensitiveEditor()) return@guarded
             clipboardTypewriter.start(text, inputConnectionGeneration)
         }
 
@@ -6318,7 +6364,17 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
             // alone (contentTopInsets = band).
             // #55 悬浮：画布铺满真屏可用区（卡片在画布内浮动，REGION
             // 触摸限定卡片矩形——宿主零占位）。
-            val total = if (floatingActive) {
+            val total = if (voiceCanvas) {
+                // IME 窗口从状态栏下沿开始，真屏高度会让底行多沉一个状态栏。
+                // 不用动画中的 measureSpec，直接读窗口的稳定边界。
+                if (android.os.Build.VERSION.SDK_INT >= 30) {
+                    val metrics = getSystemService(android.view.WindowManager::class.java).currentWindowMetrics
+                    metrics.bounds.height() - metrics.windowInsets.getInsets(android.view.WindowInsets.Type.statusBars()).top
+                } else {
+                    @Suppress("DEPRECATION")
+                    realHeightPixels() - (rootWindowInsets?.systemWindowInsetTop ?: 0)
+                }
+            } else if (floatingActive) {
                 realHeightPixels()
             } else {
                 height + floatBandPx()
@@ -6329,15 +6385,24 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
             // nothing later corrects (device gate: rows stuck at 37/55 after
             // a bottom-pad flip). The post-measure notify is authoritative:
             // it reads the final geometry by construction.
-            if (total != lastMeasuredHeight) {
+            val dock = if (voiceCanvas) height else 0
+            if (total != lastMeasuredHeight || dock != lastDockHeight) {
+                lastDockHeight = dock
                 lastMeasuredHeight = total
-                post { keyboardView?.evaluateJavascript(HEIGHT_SETTLED_JS, null) }
+                post { notifyKeyboardHeight() }
             }
             super.onMeasure(
                 widthMeasureSpec,
                 View.MeasureSpec.makeMeasureSpec(total, View.MeasureSpec.EXACTLY),
             )
         }
+    }
+
+    private fun dockHeightCss(): Float =
+        if (voiceCanvas) contentHeightPx(dp(272)) / resources.displayMetrics.density else 0f
+
+    private fun notifyKeyboardHeight() {
+        evaluate("window.Feelime && window.Feelime.applyHeightNow && window.Feelime.applyHeightNow(${dockHeightCss()})")
     }
 
     private enum class VoiceState(val wireName: String) {
@@ -6350,9 +6415,6 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
 
     private companion object {
         const val LOCAL_HOST = "feelime.local"
-        /** Re-derive the JS row budget from the settled view geometry. */
-        const val HEIGHT_SETTLED_JS =
-            "window.Feelime && window.Feelime.applyHeightNow && window.Feelime.applyHeightNow()"
         const val KEYBOARD_URL = "https://$LOCAL_HOST/keyboard/index.html"
         const val BRIDGE_NAME = "FeelimeNative"
         /** [open:URI] 拒收的 scheme：能夹带组件/extras 走私跳转

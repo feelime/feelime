@@ -1421,12 +1421,21 @@ test('voice drag keeps its last frame on resize, cancel and lost capture (#141)'
         assert(moved !== before && !moved.includes('NaN'), 'drag moved the voice buttons');
         win.fireResize();
         equal(at(), moved, 'resize preserves in-flight drag');
-        mic['on' + type]({...down, type});
+        mic['on' + type]({...down, type, ...(type === 'pointerup' ? {clientX:100+i*60, clientY:200+i*80} : {})});
         win.fireResize();
         equal(at(), moved, type + ' keeps last position');
     }
     world.clock.advance(500);
     equal(world.native.of('startVoice').length, 0, 'drag never records');
+    const rect = mic.getBoundingClientRect();
+    mic.onpointerdown({pointerId: 8, clientX: rect.left + rect.width/2, clientY: rect.top + rect.height/2});
+    mic.onpointermove({pointerId: 8, clientX: 95, clientY: 290});
+    mic.onpointerup({type: 'pointerup', pointerId: 8, clientX: 2, clientY: 285});
+    equal(card.dataset.edge, 'left', 'last drag sample reaches the edge on release');
+    assert(card.classList.contains('snapping'), 'direct drag animates contact');
+    win.fireResize();
+    assert(!card.classList.contains('snapping'), 'position restoration never replays contact');
+
 });
 
 test('floating keyboard: toggle enters canvas mode, rect reports, dock exits (#55 spike)', () => {
