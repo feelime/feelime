@@ -377,16 +377,16 @@
       "sha256": "6bbe3a0c1eea008e834b914c178d56ea36d13095f9c11faa8e5081deaec37255"
     },
     "rime/stroke.dict.yaml": {
-      "bytes": 2448770,
-      "sha256": "2c8e681efe3e492f020534753b047d05d769cf7feaa28dace383efa68c1af3ba"
+      "bytes": 2463767,
+      "sha256": "0406818a1f93d0729cc7f07e87f1ac4e11de00cf3cc92bb947a4b39a86966fd7"
     },
     "rime/stroke.prism.bin": {
-      "bytes": 2285884,
-      "sha256": "164d9d8ba066cb7742fcbe4f47b6b5a0a21e69ccd92c70e00d562fbfd66d7733"
+      "bytes": 2299196,
+      "sha256": "b5915c65eec543f9dfed30042c80bc0fcbede8250f9198c3148b40462aa8ef20"
     },
     "rime/stroke.table.bin": {
-      "bytes": 3334340,
-      "sha256": "2936d4142c3d1db8039ba4211e7568e0a3695f15447e8a50a5148f0b025fc733"
+      "bytes": 3352900,
+      "sha256": "c27edadbc68cc7f3963af05b3956e913287a52de50cd541fbcf08683c2a65506"
     },
     "rime/ziranma_double_pinyin.prism.bin": {
       "bytes": 22344,

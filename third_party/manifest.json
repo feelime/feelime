@@ -408,9 +408,9 @@
     {
       "apkPath": "assets/engine-data/rime/stroke.dict.yaml",
       "buildRecipe": "cmake-native",
-      "bytes": 2448770,
+      "bytes": 2463767,
       "path": "app/src/main/engine-data/rime/stroke.dict.yaml",
-      "sha256": "2c8e681efe3e492f020534753b047d05d769cf7feaa28dace383efa68c1af3ba",
+      "sha256": "0406818a1f93d0729cc7f07e87f1ac4e11de00cf3cc92bb947a4b39a86966fd7",
       "sources": [
         "rime-prelude",
         "rime-essay",
@@ -422,7 +422,7 @@
     {
       "apkPath": "assets/engine-data/rime/stroke.prism.bin",
       "buildRecipe": "cmake-native",
-      "bytes": 2285884,
+      "bytes": 2299196,
       "path": "app/src/main/engine-data/rime/stroke.prism.bin",
       "sha256": "1f5ed4ecff70b27788b7167e691a5de06fa337c1b8d65d6da8877b623ca65072",
       "sources": [
@@ -436,9 +436,9 @@
     {
       "apkPath": "assets/engine-data/rime/stroke.table.bin",
       "buildRecipe": "cmake-native",
-      "bytes": 3334340,
+      "bytes": 3352900,
       "path": "app/src/main/engine-data/rime/stroke.table.bin",
-      "sha256": "2936d4142c3d1db8039ba4211e7568e0a3695f15447e8a50a5148f0b025fc733",
+      "sha256": "c27edadbc68cc7f3963af05b3956e913287a52de50cd541fbcf08683c2a65506",
       "sources": [
         "rime-prelude",
         "rime-essay",
@@ -596,7 +596,7 @@
       "licenseFiles": [
         "third_party/licenses/rime-stroke/LICENSE"
       ],
-      "modified": "host-compiled data only (GB2312 pruned, essay weights, single-wildcard derivation)",
+      "modified": "host-compiled data only (GB2312 plus common Cantonese characters, essay weights, single-wildcard derivation)",
       "name": "rime-stroke",
       "origin": "https://github.com/rime/rime-stroke",
       "revision": "1e8fff9b9494ddec23b0cbc526bcfd8171a6fd48"
