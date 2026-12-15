@@ -297,6 +297,7 @@ let panelClip = [
     { id: 'c3', text: 'https://example.com/pr/123', time: Date.now() - 86400e3 },
 ];
 let clipUndo = null;
+let typingTimer;
 let favSeq = 3;
 let panelFav = [
     { id: 'f1', text: '麻烦确认一下，谢谢', code: '', time: Date.now() - 86400e3 },
@@ -526,6 +527,22 @@ function makeBridge() {
             setTimeout(pushHello, 0);
         },
         reloadKeyboard() { log('reloadKeyboard', ''); },
+        typewriteText(text) {
+            log('typewriteText', esc(text));
+            const chars = Array.from(text);
+            let committed = 0;
+            clearInterval(typingTimer);
+            typingTimer = setInterval(() => {
+                hostCommit(chars[committed++]);
+                const active = committed < chars.length;
+                if (!active) clearInterval(typingTimer);
+                frame.contentWindow.Feelime.onTypewriteState({active, committed, total: chars.length});
+            }, 90);
+        },
+        stopTypewrite() {
+            clearInterval(typingTimer);
+            frame.contentWindow.Feelime.onTypewriteState({active: false});
+        },
         pasteText(text) {
             log('pasteText', esc(text));
             hostCommit(text);
@@ -550,6 +567,12 @@ function makeBridge() {
             log('clearClipboard', '');
             panelClip = []; clipUndo = null;
             pushPanelData('onClipboard', { items: [], canUndo: false });
+        },
+        removeClipboardItems(selected) {
+            const ids = new Set(selected.split(','));
+            panelClip = panelClip.filter(item => !ids.has(item.id));
+            clipUndo = null;
+            pushPanelData('onClipboard', { items: panelClip, canUndo: false });
         },
         removeClipboard(id) {
             log('removeClipboard', esc(id));
@@ -1022,7 +1045,7 @@ build();
     if (params.get('mode') === 'landscape') setMode('landscape');
     const touch = (win, el, type, x, y) => el.dispatchEvent(new win.TouchEvent(type, {
         bubbles: true, cancelable: true,
-        touches: [new win.Touch({ identifier: 1, target: el, clientX: x, clientY: y })],
+        touches: type === 'touchend' ? [] : [new win.Touch({ identifier: 1, target: el, clientX: x, clientY: y })],
         changedTouches: [new win.Touch({ identifier: 1, target: el, clientX: x, clientY: y })],
     }));
     const run = () => {
@@ -1095,11 +1118,22 @@ build();
         } else if (act === 'emoji') {
             win.Feelime.toolbarAdd('emoji', 'right');
             win.document.getElementById('toolEmoji').click();
-        } else if (['clipboard', 'clipedit', 'clipundo', 'private'].includes(act)) {
+        } else if (['clipboard', 'clipselect', 'clipedit', 'clipundo', 'private'].includes(act)) {
             win.document.getElementById('clipboardButton').click();
             setTimeout(() => {
                 const selector = act === 'clipedit' ? '.panel-edit' : act === 'clipundo' ? '.panel-remove' : null;
                 if (selector) win.document.querySelector(selector)?.click();
+                if (act === 'clipselect') {
+                    const rows = win.document.querySelectorAll('.panel-item');
+                    const target = rows[0].querySelector('.panel-text');
+                    const rect = target.getBoundingClientRect();
+                    const x = rect.left + rect.width / 2, y = rect.top + rect.height / 2;
+                    touch(win, target, 'touchstart', x, y);
+                    setTimeout(() => {
+                        touch(win, target, 'touchend', x, y);
+                        rows[2].click();
+                    }, 420);
+                }
             }, 250);
         } else if (act === 'toolbar-paste') {
             win.Feelime.toolbarAdd('paste', 'right');

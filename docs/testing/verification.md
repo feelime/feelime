@@ -250,7 +250,7 @@ import 其它套件当库（历史教训：height_card 曾被 6 个套件当库�
 | `device_gesture_verify` | 退格连删、上滑/下滑、长按弹层与拖远取消、光标滑动（语音长按在 `device_voice_hold_verify`） |
 | `device_extended_verify` | 法/俄/日、符号层、候选翻页与展开区真实滑动、主题切换 |
 | `device_editor_verify` | 多行 Enter、密码框、imeOptions、日语转换、宿主动作 |
-| `device_panel_verify` | 剪贴板显示/粘贴/删除、常用语增删、敏感编辑器置空 |
+| `device_panel_verify` | 键盘收起时连续复制两条并检查历史顺序、剪贴板粘贴/删除、常用语增删、敏感编辑器置空 |
 | `device_caps_flick` | 大写锁定隔离、中文 flick、标点墨迹居中、变体列存活、快捷切换 |
 | `device_settings_phrases` | 设置子页、常用语 CRUD、组合落地、preedit 不上屏 |
 | `device_keymap` | 自然码键位图、设置二级页、候选条横滑 |

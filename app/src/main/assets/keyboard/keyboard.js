@@ -250,7 +250,11 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
         "编辑剪贴板": "Edit clipboard entry",
         "剪贴板内容": "Clipboard text",
         "逐字输入": "Type char by char",
-        "长按剪贴板条目可直接逐字输入，适合微信朋友圈、验证码等场景。": "Hold a clipboard entry to type it character by character, for example in WeChat Moments or verification code fields.",
+        "直接粘贴": "Paste",
+        "批量删除": "Delete",
+        "确认删除": "Confirm",
+        "取消选中": "Cancel",
+        "长按剪贴板条目可多选，再点逐字输入，适合朋友圈、验证码等场景。": "Hold an entry to select multiple clips, then tap Type char by char, for example in WeChat Moments or verification code fields.",
         "删除常用语「{0}」？": "Delete the saved phrase “{0}”?",
         "正在逐字输入": "Typing…",
         "停止": "Stop",
@@ -524,7 +528,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
         });
     }
 
-    const KEYBOARD_VERSION = '3.76.23';
+    const KEYBOARD_VERSION = '3.76.24';
     const isShortCode = text => /^[0-9]{1,6}$/.test(text);
     const PAIR_OPEN_SYMBOLS = new Set(['(', '（', '[', '【', '{', '《', '「', '『']);
     // #39-12 收口：整屏级互斥视图注册表（单一事实源）。统计浮层、
@@ -2354,6 +2358,19 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             const favBtn = document.getElementById('favoritesButton');
             if (favBtn) favBtn.addEventListener('click', () => this.openPanel('favorites'));
             document.getElementById('panelClose').addEventListener('click', () => this.closePanel());
+            document.getElementById('clipType').addEventListener('click', () => this.inputSelectedClips(true));
+            document.getElementById('clipPaste').addEventListener('click', () => this.inputSelectedClips(false));
+            document.getElementById('clipCancel').addEventListener('click', () => this.resetClipSelection());
+            document.getElementById('clipDelete').addEventListener('click', () => {
+                if (!this.selectedClips?.size) return;
+                if (!this.clipDeleteTimer) {
+                    this.armClipDelete(true);
+                    return;
+                }
+                const ids = Array.from(this.selectedClips.keys());
+                this.resetClipSelection();
+                this.call(() => Native.removeClipboardItems(ids.join(','), this.token));
+            });
             document.getElementById('panelClear').addEventListener('click', () => {
                 if (this.panelTab !== 'clipboard') return;
                 // 清空是破坏性操作（#39 补充建议）：首击进入确认态（红字
@@ -2411,10 +2428,10 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             document.getElementById('phraseCardClose').addEventListener('click', () => this.closePanelEditor());
             document.getElementById('clipboardTypewriterCheck').addEventListener('change', event => {
                 this.typewriterManuallySet = true;
-                if (!event.target.checked || this.clipboardLongPressEdit ||
+                if (!event.target.checked ||
                     localStorage.getItem('clipboard-typewriter-hint')) return;
                 localStorage.setItem('clipboard-typewriter-hint', '1');
-                this.showToast(t('长按剪贴板条目可直接逐字输入，适合微信朋友圈、验证码等场景。'));
+                this.showToast(t('长按剪贴板条目可多选，再点逐字输入，适合朋友圈、验证码等场景。'));
             });
             const stopBtn = document.getElementById('typewriteStop');
             if (stopBtn) stopBtn.addEventListener('click', () => {
@@ -13442,6 +13459,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
         openPanel(tab, resetScroll = true) {
             if (!this.ready) return;
             const want = ['favorites', 'kaomoji'].includes(tab) ? tab : 'clipboard';
+            this.resetClipSelection();
             this.panelTab = want;
             this.panelOpen = true;
             this.hwNotifyPanelHeight(); // #H 面板占满=完整高度
@@ -13552,6 +13570,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
         }
 
         closePanel() {
+            this.resetClipSelection();
             if (this.deleteFavorite) this.closeConfirmCard();
             this.closeItemMenu();
             // 「清空」若停在确认态一并撤下，重开面板不能仍挂在确认态。
@@ -13590,6 +13609,64 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             }
         }
 
+        armClipDelete(on) {
+            clearTimeout(this.clipDeleteTimer);
+            this.clipDeleteTimer = on ? setTimeout(() => this.armClipDelete(false), 3000) : null;
+            const button = document.getElementById('clipDelete');
+            button.classList.toggle('danger', on);
+            button.textContent = on ? t('确认删除') : t('批量删除');
+        }
+
+        toggleClipSelection(item) {
+            if (!this.selectedClips) {
+                this.armPanelClear(false);
+                this.selectedClips = new Map();
+            }
+            if (!this.selectedClips.delete(item.id)) this.selectedClips.set(item.id, item.text);
+            this.syncClipSelection();
+        }
+
+        resetClipSelection() {
+            if (!this.selectedClips) return;
+            this.selectedClips.clear();
+            this.syncClipSelection();
+        }
+
+        syncClipSelection() {
+            this.armClipDelete(false);
+            const order = new Map();
+            for (const id of this.selectedClips.keys()) order.set(id, order.size + 1);
+            const active = order.size > 0;
+            if (!active) this.selectedClips = null;
+            document.getElementById('panelHead').hidden = active;
+            document.getElementById('clipActions').hidden = !active;
+            document.getElementById('privatePaste').hidden = active || !this.hasPrivateClip ||
+                this.editorSensitive || this.phraseCardOpen();
+            for (const row of document.getElementById('panelList').children) {
+                const index = order.get(row.dataset.itemId);
+                if (active) {
+                    row.setAttribute('role', 'checkbox');
+                    row.setAttribute('aria-checked', String(!!index));
+                    row.dataset.order = index || '';
+                } else {
+                    row.removeAttribute('role');
+                    row.removeAttribute('aria-checked');
+                    delete row.dataset.order;
+                }
+            }
+        }
+
+        inputSelectedClips(typewrite) {
+            if (!this.selectedClips?.size) return;
+            this.armClipDelete(false);
+            const text = Array.from(this.selectedClips.values()).join('\n');
+            if (text.length > 2 * this.clipboardPasteLimit || [...text].length > this.clipboardPasteLimit) {
+                return this.showToast(t('内容超过单次粘贴上限'));
+            }
+            this.pastePanelText(text, typewrite);
+            this.closePanel();
+        }
+
         pastePanelText(text, typewrite) {
             this.call(() => {
                 if (typewrite && typeof Native.typewriteText === 'function') Native.typewriteText(text, this.token);
@@ -13618,6 +13695,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             if (items.length) delete layer.dataset.empty;
             else layer.dataset.empty = '1';
             if (!items.length) {
+                this.resetClipSelection();
                 empty.textContent = this.panelTab === 'clipboard'
                     ? t("剪贴板已开启，复制的内容将在这里显示")
                     : t("暂无常用语，点右上角「＋添加」");
@@ -13631,7 +13709,8 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                 if (tooLong) row.classList.add('disabled');
 
                 const clipboard = this.panelTab === 'clipboard';
-                const commit = (typewrite = false) => {
+                const commit = () => {
+                    if (clipboard && this.selectedClips) return this.toggleClipSelection(item);
                     if (tooLong) return this.showToast(t('内容超过单次粘贴上限'));
                     // 编辑卡开着时面板是取材区：条目填充进「常用内容」
                     // 输入框而不是上屏（验收反馈 #19 的第三版语义）。
@@ -13639,7 +13718,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                         this.fillPhraseCardFromPanel(item.text);
                         return;
                     }
-                    this.pastePanelText(item.text, clipboard && (typewrite || isShortCode(item.text)));
+                    this.pastePanelText(item.text, clipboard && isShortCode(item.text));
                     this.closePanel();
                 };
 
@@ -13656,8 +13735,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                     edit.type = 'button'; edit.className = 'panel-edit';
                     edit.setAttribute('aria-label', t('编辑剪贴板'));
                     edit.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5 4 4M4 20l4-1 12-12a2.8 2.8 0 0 0-4-4L4 15z"/></svg>';
-                    const holdToEdit = canEdit && (this.clipboardLongPressEdit || typeof Native.typewriteText !== 'function');
-                    edit.hidden = !canEdit || !!this.clipboardLongPressEdit;
+                    edit.hidden = !canEdit;
                     edit.addEventListener('click', event => { event.stopPropagation(); this.openPanelEditor(item, 'clipboard'); });
                     const remove = document.createElement('button'); remove.type = 'button';
                     remove.className = 'panel-remove';
@@ -13669,10 +13747,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                     });
                     this.bindPressFeedback(edit); this.bindPressFeedback(remove);
                     row.append(preview, edit, remove);
-                    this.bindPanelPress(preview, row, commit, () => {
-                        if (holdToEdit) this.openPanelEditor(item, 'clipboard');
-                        else commit(true);
-                    });
+                    this.bindPanelPress(preview, row, commit, () => this.toggleClipSelection(item));
                     list.append(row);
                     return;
                 }
@@ -13700,6 +13775,13 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                 });
                 list.append(row);
             });
+            if (this.selectedClips) {
+                const current = new Map(items.map(item => [item.id, item.text]));
+                for (const [id, text] of this.selectedClips) {
+                    if (current.get(id) !== text) this.selectedClips.delete(id);
+                }
+                this.syncClipSelection();
+            }
             list.scrollTop = scrollTop;
         }
 
@@ -14620,11 +14702,6 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             if (typeof payload.clipboardSuggestion === 'boolean') {
                 this.clipboardSuggestion = payload.clipboardSuggestion;
                 if (!this.clipboardSuggestion) this.dismissClipboardSuggestion();
-            }
-            if (typeof payload.clipboardLongPressEdit === 'boolean' &&
-                this.clipboardLongPressEdit !== payload.clipboardLongPressEdit) {
-                this.clipboardLongPressEdit = payload.clipboardLongPressEdit;
-                if (this.panelOpen && this.panelTab === 'clipboard') this.renderPanel();
             }
             if (typeof payload.panelSmallIcons === 'boolean') {
                 document.body.classList.toggle('panel-small-icons', payload.panelSmallIcons);

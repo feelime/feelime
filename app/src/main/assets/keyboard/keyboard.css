@@ -1922,6 +1922,47 @@ body.landscape .panel-head { margin: var(--preedit-band, 18px) 0 4px; }
     pointer-events: none;
 }
 body.panel-no-separators .panel-item + .panel-item::before { display: none; }
+#panelHead[hidden], #clipActions[hidden] { display: none; }
+#clipActions { gap: 4px; }
+#clipActions button {
+    flex: 1 1 0;
+    min-width: 0;
+    height: 36px;
+    padding: 0 2px;
+    border: 0;
+    border-radius: 12px;
+    background: var(--key);
+    color: var(--text);
+    font-size: 13px;
+    line-height: 16px;
+}
+#clipActions button:active { background: var(--pressed); }
+#clipActions #clipDelete.danger {
+    color: var(--danger);
+    background: transparent;
+    box-shadow: inset 0 0 0 2px currentColor;
+    font-weight: 600;
+}
+#clipActions #clipCancel { background: transparent; }
+.panel-item[aria-checked] .panel-edit, .panel-item[aria-checked] .panel-remove { display: none; }
+.panel-item[aria-checked]::after {
+    content: attr(data-order);
+    flex: none;
+    min-width: 22px;
+    height: 22px;
+    border-radius: 12px;
+    box-shadow: inset 0 0 0 1px var(--muted);
+    text-align: center;
+    font-size: 12px;
+    line-height: 22px;
+}
+.panel-item[aria-checked="true"] { background: var(--pressed); }
+.panel-item[aria-checked="true"]::after {
+    background: var(--accent-strong);
+    color: var(--accent-ink);
+    box-shadow: none;
+    padding: 0 3px;
+}
 .panel-item:active { background: var(--pressed); }
 .panel-item.disabled { color: var(--muted); }
 .panel-text {

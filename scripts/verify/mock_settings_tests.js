@@ -4978,9 +4978,9 @@ test('1.5 input settings: mutually exclusive notices and independent feedback co
     equal(w.lastCall('setInputOption').args, ['numberFirst', '1', w.token], 'native saves both values');
     w.$('bottomSymSplit').checked = true; change('bottomSymSplit');
     equal(w.$('numberFirst').checked, false, 'enabling split clears numeric tap locally');
-    assert(!w.$('clipboardLongPressEdit').checked, 'hold to type by default');
-    w.$('clipboardLongPressEdit').checked = true; change('clipboardLongPressEdit');
-    equal(w.lastCall('setInputOption').args, ['clipboardLongPressEdit', '1', w.token], 'saves long press action');
+    assert(w.$('clipboardBackground').checked, 'background history defaults on');
+    w.$('clipboardBackground').checked = false; change('clipboardBackground');
+    equal(w.lastCall('setInputOption').args, ['clipboardBackground', '0', w.token], 'can disable background history');
     assert(!w.$('panelSmallIcons').checked && w.$('panelSeparators').checked, 'panel style defaults');
     w.$('panelSmallIcons').checked = true; change('panelSmallIcons');
     equal(w.lastCall('setInputOption').args, ['panelSmallIcons', '1', w.token], 'saves the small icons option');

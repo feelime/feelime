@@ -12931,7 +12931,7 @@ test('clipboard action uses visible text without waiting for a native flush or s
     equal(w.$('clipboardCardInput').value,'','late commit cannot reopen or alter closed editor');
 });
 
-test('clipboard defaults to typewriter on hold and on short digit taps', () => {
+test('clipboard hold selects and short digit taps still type character by character', () => {
     const w = touchWorld(), kb = w.context.testKeyboard;
     const open = text => {
         kb.onClipboard({items:[{id:'c1', text, time:1}]});
@@ -12944,7 +12944,10 @@ test('clipboard defaults to typewriter on hold and on short digit taps', () => {
     w.dispatch(preview, 'touchstart', 60, 120, {touches:[touchPoint(1,60,120)]});
     w.clock.advance(380);
     row.click();
-    equal(w.native.of('typewriteText').length,1,'one hold starts one job');
+    equal(w.native.of('typewriteText').length,0,'hold does not input');
+    assert(!w.$('clipActions').hidden && w.$('panelHead').hidden,'selection replaces header');
+    w.$('clipType').click();
+    equal(w.native.of('typewriteText').length,1,'explicit type starts one job');
     equal(w.native.of('pasteText').length,0,'no trailing bulk paste');
     assert(!kb.panelOpen && !kb.phraseCardOpen(), 'directly sends to editor');
     for (const text of ['0','001234','1234567','12 34','123\n','a1']) open(text).click();
@@ -12985,43 +12988,64 @@ test('favorite long press edits the original without pasting', () => {
     equal(w.native.of('pasteText').length,0,'trailing click suppressed');
 });
 
-test('long-pressing a clipboard item opens the editor without pasting (#128)', () => {
-    const w=touchWorld({clipboardLongPressEdit:true}), kb=w.context.testKeyboard;
-    kb.onClipboard({items:[{id:'c1',text:'hello clipboard',time:1}],canUndo:false});
+test('clipboard selection preserves tap order, single newlines and explicit paste mode', () => {
+    const w=touchWorld(), kb=w.context.testKeyboard;
+    const items=[{id:'a',text:'001'},{id:'b',text:'two'},{id:'c',text:'三'}];
+    kb.onClipboard({items,privateClip:true});
     kb.openPanel('clipboard');
-    const row = w.$('panelList').querySelector('.panel-item');
-    const preview = row.querySelector('.panel-text');
-    assert(row && preview, 'clipboard row and preview rendered');
-    assert(row.querySelector('.panel-edit').hidden, 'edit gesture hides pencil');
-    // Touchmove > 12px cancels long-press (preserves panel scrolling).
-    w.dispatch(preview, 'touchstart', 60, 120,
-        { changedTouches: [touchPoint(1, 60, 120)], touches: [touchPoint(1, 60, 120)] });
-    w.dispatch(preview, 'touchmove', 60, 150,
-        { changedTouches: [touchPoint(1, 60, 150)], touches: [touchPoint(1, 60, 150)] });
+    const rows=()=>w.$('panelList').children;
+    const preview=rows()[1].querySelector('.panel-text');
+    w.dispatch(preview,'touchstart',60,120,{touches:[touchPoint(1,60,120)]});
+    w.dispatch(preview,'touchmove',60,150,{touches:[touchPoint(1,60,150)]});
     w.clock.advance(400);
-    assert(!kb.phraseCardOpen(), 'scroll move cancels long-press edit');
-    w.dispatch(preview, 'touchend', 60, 150,
-        { changedTouches: [touchPoint(1, 60, 150)], touches: [] });
-    // Holding 380ms opens the clipboard editor and suppresses trailing click.
-    w.dispatch(preview, 'touchstart', 60, 120,
-        { changedTouches: [touchPoint(1, 60, 120)], touches: [touchPoint(1, 60, 120)] });
-    w.clock.advance(380);
-    assert(kb.phraseCardOpen(), 'long-press opens clipboard editor');
-    equal(w.$('clipboardCardInput').value, 'hello clipboard', 'editor prefilled with item text');
-    w.dispatch(preview, 'touchend', 60, 120,
-        { changedTouches: [touchPoint(1, 60, 120)], touches: [] });
-    row.click();
-    equal(w.native.of('pasteText').length, 0, 'trailing click after long-press does not paste');
-    // After closing the editor, a normal tap still pastes.
-    kb.closePanelEditor();
-    const rowAfter = w.$('panelList').querySelector('.panel-item');
-    const previewAfter = rowAfter.querySelector('.panel-text');
-    w.dispatch(previewAfter, 'touchstart', 60, 120,
-        { changedTouches: [touchPoint(1, 60, 120)], touches: [touchPoint(1, 60, 120)] });
-    w.dispatch(previewAfter, 'touchend', 60, 120,
-        { changedTouches: [touchPoint(1, 60, 120)], touches: [] });
-    rowAfter.click();
-    equal(w.native.of('pasteText').length, 1, 'normal tap pastes after closing editor');
+    assert(w.$('clipActions').hidden,'scroll does not select');
+    for (const [button,method] of [['clipPaste','pasteText'],['clipType','typewriteText']]) {
+        kb.onClipboard({items});
+        kb.openPanel('clipboard');
+        kb.toggleClipSelection(items[2]);
+        rows()[0].click();
+        rows()[1].click();
+        rows()[0].click();
+        rows()[0].click();
+        kb.onClipboard({items:[...items].reverse(),privateClip:true});
+        assert(w.$('privatePaste').hidden,'sensitive clip stays outside selection');
+        w.$(button).click();
+        equal(w.native.of(method).slice(-1)[0].args[0],'三\ntwo\n001','single newline by selection order');
+        assert(!kb.panelOpen && !kb.selectedClips,'input closes selection');
+    }
+    kb.openPanel('clipboard');
+    kb.toggleClipSelection(items[0]);
+    w.$('clipPaste').click();
+    equal(w.native.of('pasteText').slice(-1)[0].args[0],'001','explicit paste overrides short code');
+});
+
+test('batch deletion requires a second tap on the same selection', () => {
+    const w=touchWorld(), kb=w.context.testKeyboard;
+    const items=[{id:'a',text:'first'},{id:'b',text:'second'},{id:'c',text:'keep'}];
+    kb.onClipboard({items});
+    kb.openPanel('clipboard');
+    kb.toggleClipSelection(items[0]);
+    const del=()=>w.$('clipDelete').click();
+    del();
+    w.clock.advance(3001);
+    del();
+    kb.toggleClipSelection(items[1]);
+    del();
+    equal(w.native.of('removeClipboardItems').length,0,'timeout and selection changes disarm');
+    w.$('clipCancel').click();
+    assert(!kb.selectedClips && !w.$('panelHead').hidden,'cancel restores header');
+    kb.toggleClipSelection(items[0]);
+    kb.toggleClipSelection(items[1]);
+    del();
+    kb.onClipboard({items:items.slice(1)});
+    del();
+    equal(w.native.of('removeClipboardItems').length,0,'refresh invalidates confirmation');
+    kb.onClipboard({items});
+    kb.toggleClipSelection(items[0]);
+    del();del();
+    equal(w.native.of('removeClipboardItems').length,1,'single bridge call');
+    equal(w.native.of('removeClipboardItems')[0].args[0],'b,a','only selected ids');
+    assert(!kb.selectedClips && kb.panelOpen,'delete returns to list');
 });
 
 test('clipboard editor typewriter option defaults unchecked and dispatches typewriteText/stopTypewrite (#140)', () => {

@@ -11,10 +11,7 @@ import java.util.concurrent.atomic.AtomicLong
  *
  * - Single source of truth is a SharedPreferences string; all list algebra
  *   lives in [PanelStoreOps]/[PanelCodec] so the JVM tests cover the logic.
- * - The clip listener runs on the main-thread handler and reads the caller's
- *   sensitivity flag synchronously: [setEnabled] is true exactly while the
- *   focused editor is non-sensitive (set in onStartInput, reset in
- *   onFinishInputView — see FeelimeService).
+ * - Background collection follows the live setting. Sensitive editors always take priority.
  * - Items are stored in full (no truncation: a truncated copy would paste
  *   corrupted data). The 2000-code-point commit limit is enforced at the UI
  *   layer, where over-long items render disabled.
@@ -83,12 +80,15 @@ class ClipboardStore(private val context: Context) {
         else prefs.edit().putString(SUPPRESS_KEY, marker).apply()
     }.also { it.restore(prefs.getString(SUPPRESS_KEY, null)) }
 
-    /** Mirrors the service's current editor sensitivity; false = never record. */
-    @Volatile
-    var collectEnabled: Boolean = false
+    // Input sessions can outlive the visible keyboard, including password fields.
+    var sensitiveEditor = false
+    var viewVisible = false
+    internal val collectEnabled: Boolean
+        get() = !sensitiveEditor && (viewVisible ||
+            com.feelime.ime.InputExperiencePrefs.enabled(context, "clipboardBackground"))
 
     private val listener = ClipboardManager.OnPrimaryClipChangedListener {
-        mainHandler.post { onClipChanged() }
+        if (registered) onClipChanged()
     }
 
     private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
@@ -105,10 +105,7 @@ class ClipboardStore(private val context: Context) {
     }
 
     /**
-     * Reads the current primary clip into the history. Called by the listener
-     * and once when an editor gains focus : copies made while the
-     * keyboard was hidden never fired the listener with collectEnabled=true,
-     * so the first thing the user pastes would otherwise be missing.
+     * On show, pick up the latest clip even if the service missed a change.
      *
      * The suppression fingerprint is honoured on BOTH paths (mode-fallback
      * §5): right after the user cleared the history, the system clip still
@@ -119,6 +116,7 @@ class ClipboardStore(private val context: Context) {
      * that differs from the suppressed fingerprint is a REAL new recording.
      */
     fun captureCurrent(fromFocus: Boolean = true) {
+        if (!collectEnabled) return
         val clip = clipboard(context)?.primaryClip ?: return
         if (clip.itemCount == 0) return
         // The flag is also used for version reports copied by Settings.
@@ -263,24 +261,22 @@ class ClipboardStore(private val context: Context) {
         mainHandler.post { removeNow(id) }
     }
 
-    internal fun removeNow(id: String) {
+    internal fun removeNow(id: String) = removeNow(setOf(id))
+
+    internal fun removeNow(ids: Set<String>) {
         val removed = synchronized(prefs) {
-            val items = PanelCodec.parse(prefs.getString(KEY, "").orEmpty())
-            val next = PanelStoreOps.remove(items, id)
-            if (!prefs.edit().putString(KEY, PanelCodec.serialize(next)).commit()) return@synchronized null
-            items.firstOrNull { it.id == id }?.also {
-                deletedItem = it to items.indexOf(it)
-            }
+            val items = items()
+            val (removed, next) = items.partition { it.id in ids }
+            if (removed.size != ids.size || removed.isEmpty()) return
+            if (!prefs.edit().putString(KEY, PanelCodec.serialize(next)).commit()) return
+            // Only a single deletion can be undone. Never present a partial batch undo.
+            deletedItem = removed.singleOrNull()?.let { it to items.indexOf(it) }
+            removed.forEach { discardSuggestion(it) }
+            removed
         }
-        if (removed != null) {
-            suppress.invalidateCapture()
-            discardSuggestion(removed)
-        }
-        // Removing the entry that IS the current system clip would be undone
-        // at the next editor focus (captureCurrent) — suppress it too.
-        if (removed != null && currentClipText() == removed.text) {
-            suppress.snapshot(fingerprintOf(removed.text))
-        }
+        suppress.invalidateCapture()
+        val current = currentClipText() ?: return
+        if (removed.any { it.text == current }) suppress.snapshot(fingerprintOf(current))
     }
 
     /** See [remove] for the threading note. */

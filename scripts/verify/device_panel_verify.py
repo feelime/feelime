@@ -130,6 +130,12 @@ def main():
         raise SystemExit("clipboard seed tap did not produce a write")
     seed_text = "feelime-clip-" + seed_ids[-1]
 
+    # Copy again before showing the IME. A focus-only capture would lose the first entry.
+    second = seed_text + "-second"
+    seeded = d.debug_fixture_rpc("seed_clipboard", extra={"text": second})
+    record("P1b second copy while keyboard is hidden",
+           bool(seeded and seeded.get("seeded") == second and not d.input_shown()))
+
     # Re-raise the keyboard and open the panel.
     bounds = d.remember_field(d.visible_field_bounds())
     if bounds:
@@ -141,7 +147,7 @@ def main():
     items = []
     for _ in range(15):
         items = panel_items()
-        if seed_text in items:
+        if seed_text in items and second in items:
             break
         time.sleep(1.0)
         # The panel shows a one-shot getClipboard snapshot; reopening asks
@@ -149,8 +155,8 @@ def main():
         state = open_panel("clipboard") or state
     record(
         "P2 clipboard entry renders in panel",
-        state == "open" and seed_text in items,
-        f"state={state} items={items[:3]}"
+        state == "open" and items[:2] == [second, seed_text],
+        f"state={state} count={len(items)}"
         + ("" if seed_text in items
            else f" store={clipboard_store_state()}"),
     )

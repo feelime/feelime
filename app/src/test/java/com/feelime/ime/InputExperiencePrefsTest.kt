@@ -50,6 +50,39 @@ class InputExperiencePrefsTest {
         val state = JSONObject(); InputExperiencePrefs.writeState(state, context)
         assertFalse(state.getBoolean("inkPinyin"))
     }
+    @Test fun clipboardBackgroundFollowsLivePreferenceAndSensitiveEditor() {
+        val context = TestContext()
+        val store = ClipboardStore(context)
+        assertTrue(store.collectEnabled)
+        store.sensitiveEditor = true
+        assertFalse(store.collectEnabled)
+        store.viewVisible = true
+        assertFalse(store.collectEnabled)
+        store.viewVisible = false
+        assertFalse(store.collectEnabled)
+        store.sensitiveEditor = false
+        assertTrue(InputExperiencePrefs.set(context, "clipboardBackground", "0"))
+        assertFalse(store.collectEnabled)
+        store.viewVisible = true
+        assertTrue(store.collectEnabled)
+        store.viewVisible = false
+        assertFalse(store.collectEnabled)
+        assertTrue(InputExperiencePrefs.set(context, "clipboardBackground", "1"))
+        assertTrue(store.collectEnabled)
+    }
+
+    @Test fun batchDeletePreservesOtherItemsAndRejectsStaleSelection() {
+        val store = ClipboardStore(TestContext())
+        listOf("old", "keep", "new").forEach { store.record(it) }
+        val items = store.items()
+        store.removeNow(setOf(items.first().id, "missing"))
+        assertEquals(items, store.items())
+        store.removeNow(setOf(items.first().id, items.last().id))
+        assertEquals(listOf(items[1]), store.items())
+        assertFalse(store.canUndo())
+        assertNull(store.takeSuggestion())
+    }
+
     @Test fun clipboardEditAndUndoPreserveIdentityPositionAndExactText() {
         val context = TestContext(); val store = ClipboardStore(context)
         store.record("oldest"); store.record("middle"); store.record("newest")

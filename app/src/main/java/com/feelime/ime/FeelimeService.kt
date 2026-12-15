@@ -1839,6 +1839,8 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
     override fun onFinishInput() {
         clearInline()
         super.onFinishInput()
+        clipboardStore.viewVisible = false
+        clipboardStore.sensitiveEditor = false
         // 同编辑器收起再弹出不丢成对归属（2026-11-21）：暂存而非丢弃，
         // 由下一次 onStartInput 的编辑器身份判定是否复活。
         coordinator.onEditorViewHidden(editorIdentity(currentInputEditorInfo))
@@ -1899,8 +1901,8 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
         // while Android is handing us a new one, which would incorrectly
         // carry a password/Direct restriction into a normal text editor.
         val sensitive = isSensitiveEditor(attribute)
-        clipboardStore.collectEnabled = !sensitive
-        if (clipboardStore.collectEnabled) clipboardStore.captureCurrent()
+        clipboardStore.sensitiveEditor = sensitive
+        if (clipboardStore.viewVisible) clipboardStore.captureCurrent()
         // TYPE_NULL (terminal) editors: force the Direct engine there - see
  // TextInputCoordinator.onEditorStarted .
         val terminalLike = isTerminalLikeEditor(attribute)
@@ -2002,8 +2004,8 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
             coordinator.onEditorViewHidden(editorIdentity(currentInputEditorInfo))
         }
         stopVoice(discardResults = true)
-        // No focused editor: never record (password managers' copies stay out).
-        clipboardStore.collectEnabled = false
+        // Hiding the view does not end a password editor's input session.
+        clipboardStore.viewVisible = false
         composing = false
         // The system may hide the IME without delivering touchend/cancel to
         // the WebView. Clear its gesture-owned visual/timer state while the
@@ -2061,8 +2063,9 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
         // Showing the same editor after hiding may skip onStartInput.
         // Restore collection disabled by onFinishInputView and capture copies
         // made while hidden, except for sensitive editors.
-        clipboardStore.collectEnabled = !isSensitiveEditor()
-        if (clipboardStore.collectEnabled) clipboardStore.captureCurrent()
+        clipboardStore.viewVisible = true
+        clipboardStore.sensitiveEditor = isSensitiveEditor(editorInfo ?: currentInputEditorInfo)
+        clipboardStore.captureCurrent()
         // A fresh show always lands on the main view - a
         // keyboard hidden from the symbol layer must not come back there.
         if (!restarting) {
@@ -5856,6 +5859,18 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
             // main thread itself (same thread as the capture paths).
             clipboardStore.remove(id)
             main.post { pushClipboard() }
+        }
+
+        @JavascriptInterface
+        fun removeClipboardItems(ids: String, token: String) = guarded(token, limited = true) {
+            if (!isInputViewShown || isSensitiveEditor() || ids.length > 2000 * 17) return@guarded
+            val selected = ids.split(',')
+            if (selected.size > 2000 || !selected.all { isPanelId(it) }) {
+                rejectedCalls += 1
+                return@guarded
+            }
+            clipboardStore.removeNow(selected.toSet())
+            pushClipboard()
         }
 
         @JavascriptInterface

@@ -592,7 +592,11 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
     "\u7F16\u8F91\u526A\u8D34\u677F": "Edit clipboard entry",
     "\u526A\u8D34\u677F\u5185\u5BB9": "Clipboard text",
     "\u9010\u5B57\u8F93\u5165": "Type char by char",
-    "\u957F\u6309\u526A\u8D34\u677F\u6761\u76EE\u53EF\u76F4\u63A5\u9010\u5B57\u8F93\u5165\uFF0C\u9002\u5408\u5FAE\u4FE1\u670B\u53CB\u5708\u3001\u9A8C\u8BC1\u7801\u7B49\u573A\u666F\u3002": "Hold a clipboard entry to type it character by character, for example in WeChat Moments or verification code fields.",
+    "\u76F4\u63A5\u7C98\u8D34": "Paste",
+    "\u6279\u91CF\u5220\u9664": "Delete",
+    "\u786E\u8BA4\u5220\u9664": "Confirm",
+    "\u53D6\u6D88\u9009\u4E2D": "Cancel",
+    "\u957F\u6309\u526A\u8D34\u677F\u6761\u76EE\u53EF\u591A\u9009\uFF0C\u518D\u70B9\u9010\u5B57\u8F93\u5165\uFF0C\u9002\u5408\u670B\u53CB\u5708\u3001\u9A8C\u8BC1\u7801\u7B49\u573A\u666F\u3002": "Hold an entry to select multiple clips, then tap Type char by char, for example in WeChat Moments or verification code fields.",
     "\u5220\u9664\u5E38\u7528\u8BED\u300C{0}\u300D\uFF1F": "Delete the saved phrase \u201C{0}\u201D?",
     "\u6B63\u5728\u9010\u5B57\u8F93\u5165": "Typing\u2026",
     "\u505C\u6B62": "Stop",
@@ -866,7 +870,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
     });
   }
   __name(translateStaticUi, "translateStaticUi");
-  const KEYBOARD_VERSION = "3.76.23";
+  const KEYBOARD_VERSION = "3.76.24";
   const isShortCode = /* @__PURE__ */ __name((text) => /^[0-9]{1,6}$/.test(text), "isShortCode");
   const PAIR_OPEN_SYMBOLS = /* @__PURE__ */ new Set(["(", "\uFF08", "[", "\u3010", "{", "\u300A", "\u300C", "\u300E"]);
   const EXCLUSIVE_VIEWS = {
@@ -2642,6 +2646,20 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       const favBtn = document.getElementById("favoritesButton");
       if (favBtn) favBtn.addEventListener("click", () => this.openPanel("favorites"));
       document.getElementById("panelClose").addEventListener("click", () => this.closePanel());
+      document.getElementById("clipType").addEventListener("click", () => this.inputSelectedClips(true));
+      document.getElementById("clipPaste").addEventListener("click", () => this.inputSelectedClips(false));
+      document.getElementById("clipCancel").addEventListener("click", () => this.resetClipSelection());
+      document.getElementById("clipDelete").addEventListener("click", () => {
+        var _a;
+        if (!((_a = this.selectedClips) == null ? void 0 : _a.size)) return;
+        if (!this.clipDeleteTimer) {
+          this.armClipDelete(true);
+          return;
+        }
+        const ids = Array.from(this.selectedClips.keys());
+        this.resetClipSelection();
+        this.call(() => Native.removeClipboardItems(ids.join(","), this.token));
+      });
       document.getElementById("panelClear").addEventListener("click", () => {
         if (this.panelTab !== "clipboard") return;
         if (this.panelClearTimer) {
@@ -2684,9 +2702,9 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       document.getElementById("phraseCardClose").addEventListener("click", () => this.closePanelEditor());
       document.getElementById("clipboardTypewriterCheck").addEventListener("change", (event) => {
         this.typewriterManuallySet = true;
-        if (!event.target.checked || this.clipboardLongPressEdit || localStorage.getItem("clipboard-typewriter-hint")) return;
+        if (!event.target.checked || localStorage.getItem("clipboard-typewriter-hint")) return;
         localStorage.setItem("clipboard-typewriter-hint", "1");
-        this.showToast(t("\u957F\u6309\u526A\u8D34\u677F\u6761\u76EE\u53EF\u76F4\u63A5\u9010\u5B57\u8F93\u5165\uFF0C\u9002\u5408\u5FAE\u4FE1\u670B\u53CB\u5708\u3001\u9A8C\u8BC1\u7801\u7B49\u573A\u666F\u3002"));
+        this.showToast(t("\u957F\u6309\u526A\u8D34\u677F\u6761\u76EE\u53EF\u591A\u9009\uFF0C\u518D\u70B9\u9010\u5B57\u8F93\u5165\uFF0C\u9002\u5408\u670B\u53CB\u5708\u3001\u9A8C\u8BC1\u7801\u7B49\u573A\u666F\u3002"));
       });
       const stopBtn = document.getElementById("typewriteStop");
       if (stopBtn) stopBtn.addEventListener("click", () => {
@@ -11807,6 +11825,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
     openPanel(tab, resetScroll = true) {
       if (!this.ready) return;
       const want = ["favorites", "kaomoji"].includes(tab) ? tab : "clipboard";
+      this.resetClipSelection();
       this.panelTab = want;
       this.panelOpen = true;
       this.hwNotifyPanelHeight();
@@ -11877,6 +11896,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       list.append(grid);
     }
     closePanel() {
+      this.resetClipSelection();
       if (this.deleteFavorite) this.closeConfirmCard();
       this.closeItemMenu();
       this.armPanelClear(false);
@@ -11905,6 +11925,59 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
         btn.textContent = t("\u6E05\u7A7A");
       }
     }
+    armClipDelete(on) {
+      clearTimeout(this.clipDeleteTimer);
+      this.clipDeleteTimer = on ? setTimeout(() => this.armClipDelete(false), 3e3) : null;
+      const button = document.getElementById("clipDelete");
+      button.classList.toggle("danger", on);
+      button.textContent = on ? t("\u786E\u8BA4\u5220\u9664") : t("\u6279\u91CF\u5220\u9664");
+    }
+    toggleClipSelection(item) {
+      if (!this.selectedClips) {
+        this.armPanelClear(false);
+        this.selectedClips = /* @__PURE__ */ new Map();
+      }
+      if (!this.selectedClips.delete(item.id)) this.selectedClips.set(item.id, item.text);
+      this.syncClipSelection();
+    }
+    resetClipSelection() {
+      if (!this.selectedClips) return;
+      this.selectedClips.clear();
+      this.syncClipSelection();
+    }
+    syncClipSelection() {
+      this.armClipDelete(false);
+      const order = /* @__PURE__ */ new Map();
+      for (const id of this.selectedClips.keys()) order.set(id, order.size + 1);
+      const active = order.size > 0;
+      if (!active) this.selectedClips = null;
+      document.getElementById("panelHead").hidden = active;
+      document.getElementById("clipActions").hidden = !active;
+      document.getElementById("privatePaste").hidden = active || !this.hasPrivateClip || this.editorSensitive || this.phraseCardOpen();
+      for (const row of document.getElementById("panelList").children) {
+        const index = order.get(row.dataset.itemId);
+        if (active) {
+          row.setAttribute("role", "checkbox");
+          row.setAttribute("aria-checked", String(!!index));
+          row.dataset.order = index || "";
+        } else {
+          row.removeAttribute("role");
+          row.removeAttribute("aria-checked");
+          delete row.dataset.order;
+        }
+      }
+    }
+    inputSelectedClips(typewrite) {
+      var _a;
+      if (!((_a = this.selectedClips) == null ? void 0 : _a.size)) return;
+      this.armClipDelete(false);
+      const text = Array.from(this.selectedClips.values()).join("\n");
+      if (text.length > 2 * this.clipboardPasteLimit || [...text].length > this.clipboardPasteLimit) {
+        return this.showToast(t("\u5185\u5BB9\u8D85\u8FC7\u5355\u6B21\u7C98\u8D34\u4E0A\u9650"));
+      }
+      this.pastePanelText(text, typewrite);
+      this.closePanel();
+    }
     pastePanelText(text, typewrite) {
       this.call(() => {
         if (typewrite && typeof Native.typewriteText === "function") Native.typewriteText(text, this.token);
@@ -11930,6 +12003,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       if (items.length) delete layer.dataset.empty;
       else layer.dataset.empty = "1";
       if (!items.length) {
+        this.resetClipSelection();
         empty.textContent = this.panelTab === "clipboard" ? t("\u526A\u8D34\u677F\u5DF2\u5F00\u542F\uFF0C\u590D\u5236\u7684\u5185\u5BB9\u5C06\u5728\u8FD9\u91CC\u663E\u793A") : t("\u6682\u65E0\u5E38\u7528\u8BED\uFF0C\u70B9\u53F3\u4E0A\u89D2\u300C\uFF0B\u6DFB\u52A0\u300D");
         return;
       }
@@ -11940,13 +12014,14 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
         const tooLong = [...item.text].length > (this.panelTab === "clipboard" ? this.clipboardPasteLimit : MAX_COMMIT_CODE_POINTS);
         if (tooLong) row.classList.add("disabled");
         const clipboard = this.panelTab === "clipboard";
-        const commit = /* @__PURE__ */ __name((typewrite = false) => {
+        const commit = /* @__PURE__ */ __name(() => {
+          if (clipboard && this.selectedClips) return this.toggleClipSelection(item);
           if (tooLong) return this.showToast(t("\u5185\u5BB9\u8D85\u8FC7\u5355\u6B21\u7C98\u8D34\u4E0A\u9650"));
           if (this.phraseCardOpen()) {
             this.fillPhraseCardFromPanel(item.text);
             return;
           }
-          this.pastePanelText(item.text, clipboard && (typewrite || isShortCode(item.text)));
+          this.pastePanelText(item.text, clipboard && isShortCode(item.text));
           this.closePanel();
         }, "commit");
         if (this.panelTab === "clipboard") {
@@ -11959,8 +12034,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
           edit.className = "panel-edit";
           edit.setAttribute("aria-label", t("\u7F16\u8F91\u526A\u8D34\u677F"));
           edit.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5 4 4M4 20l4-1 12-12a2.8 2.8 0 0 0-4-4L4 15z"/></svg>';
-          const holdToEdit = canEdit && (this.clipboardLongPressEdit || typeof Native.typewriteText !== "function");
-          edit.hidden = !canEdit || !!this.clipboardLongPressEdit;
+          edit.hidden = !canEdit;
           edit.addEventListener("click", (event) => {
             event.stopPropagation();
             this.openPanelEditor(item, "clipboard");
@@ -11977,10 +12051,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
           this.bindPressFeedback(edit);
           this.bindPressFeedback(remove);
           row.append(preview2, edit, remove);
-          this.bindPanelPress(preview2, row, commit, () => {
-            if (holdToEdit) this.openPanelEditor(item, "clipboard");
-            else commit(true);
-          });
+          this.bindPanelPress(preview2, row, commit, () => this.toggleClipSelection(item));
           list.append(row);
           return;
         }
@@ -12007,6 +12078,13 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
         });
         list.append(row);
       });
+      if (this.selectedClips) {
+        const current = new Map(items.map((item) => [item.id, item.text]));
+        for (const [id, text] of this.selectedClips) {
+          if (current.get(id) !== text) this.selectedClips.delete(id);
+        }
+        this.syncClipSelection();
+      }
       list.scrollTop = scrollTop;
     }
     /** Focus tracking for panel inputs, shared with the
@@ -12789,10 +12867,6 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       if (typeof payload.clipboardSuggestion === "boolean") {
         this.clipboardSuggestion = payload.clipboardSuggestion;
         if (!this.clipboardSuggestion) this.dismissClipboardSuggestion();
-      }
-      if (typeof payload.clipboardLongPressEdit === "boolean" && this.clipboardLongPressEdit !== payload.clipboardLongPressEdit) {
-        this.clipboardLongPressEdit = payload.clipboardLongPressEdit;
-        if (this.panelOpen && this.panelTab === "clipboard") this.renderPanel();
       }
       if (typeof payload.panelSmallIcons === "boolean") {
         document.body.classList.toggle("panel-small-icons", payload.panelSmallIcons);

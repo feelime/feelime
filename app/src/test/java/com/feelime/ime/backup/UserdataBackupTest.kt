@@ -379,7 +379,7 @@ class UserdataBackupTest {
     fun inputExperiencePrefsRoundTripAndRejectInvalidTypesBeforeAnyWrite() {
         val values = mapOf<String, Any>(
             "input_numberFirst" to true, "input_inkPinyin" to true,
-            "input_clipboardSuggestion" to false, "input_cursorFeedback" to true,
+            "input_clipboardSuggestion" to false, "input_clipboardBackground" to false, "input_cursorFeedback" to true,
             "input_clipboardClearHaptic" to false, "input_clipboardMaxItems" to 2000,
             "input_panelSmallIcons" to true, "input_panelSeparators" to false,
             "input_clipboardLongPressEdit" to true,

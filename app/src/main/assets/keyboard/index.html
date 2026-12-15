@@ -395,7 +395,7 @@
     </section>
 
     <section id="panelLayer" hidden>
-        <div class="panel-head">
+        <div id="panelHead" class="panel-head">
             <div class="panel-tabs" role="tablist">
                 <button class="panel-tab active" data-panel-tab="clipboard" data-i18n="剪贴板">剪贴板</button>
                 <button class="panel-tab" data-panel-tab="favorites" data-i18n="常用语">常用语</button>
@@ -414,6 +414,12 @@
                     <path d="M6 6l12 12M18 6L6 18"/>
                 </svg>
             </button>
+        </div>
+        <div id="clipActions" class="panel-head" hidden>
+            <button id="clipType" data-i18n="逐字输入">逐字输入</button>
+            <button id="clipPaste" data-i18n="直接粘贴">直接粘贴</button>
+            <button id="clipDelete" data-i18n="批量删除">批量删除</button>
+            <button id="clipCancel" data-i18n="取消选中">取消选中</button>
         </div>
         <button id="privatePaste" type="button" hidden>
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg>

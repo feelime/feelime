@@ -434,6 +434,10 @@ class FakeElement {
         if (name === 'id') this.id = String(value);
         if (name === 'hidden') this.hidden = true;
     }
+    removeAttribute(name) {
+        delete this.attributes[name];
+        if (name === 'hidden') this.hidden = false;
+    }
     getAttribute(name) {
         return this.attributes[name] === undefined ? null : this.attributes[name];
     }
@@ -1010,6 +1014,9 @@ class MockNative {
     }
     getClipboard(token) {
         this._record('getClipboard', [token]);
+    }
+    removeClipboardItems(ids, token) {
+        this._record('removeClipboardItems', [ids, token]);
     }
     removeClipboard(id, token) {
         this._record('removeClipboard', [id, token]);

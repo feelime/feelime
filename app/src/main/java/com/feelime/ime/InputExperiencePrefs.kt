@@ -9,7 +9,7 @@ object InputExperiencePrefs {
     private val booleans = mapOf(
         "autoNumpad" to true, "numberFirst" to false, "inkPinyin" to true,
         "clipboardSuggestion" to true, "cursorFeedback" to false,
-        "clipboardClearHaptic" to true, "clipboardLongPressEdit" to false,
+        "clipboardClearHaptic" to true, "clipboardBackground" to true,
         "panelSmallIcons" to false, "panelSeparators" to true,
     )
     private val integers = mapOf(
