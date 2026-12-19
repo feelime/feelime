@@ -75,7 +75,7 @@ class UserdataBackupTest {
         prefs.put("feelime_keyboard", "paired_symbols_en", "(\"")
         prefs.put("feelime_custom_keys", "enabled", true)
         prefs.put("feelime_custom_keys", "json", """{"rows":[]}""")
-        prefs.put("feelime_favorites", "items", "f1\t1730000000000\tcode1\t常用语\\t细\t3")
+        prefs.put("feelime_favorites", "items", "f1\t1730000000000\tcode1\t常用语\\t细\t3\tprivate:提示")
         prefs.put("keyboard_update", "update_url", "https://example.com/kb.zip")
         prefs.put("keyboard_update", "update_source_url", "https://example.com/metainfo.json")
         prefs.put("keyboard_update", "update_auto_check_enabled", true)
@@ -135,6 +135,7 @@ class UserdataBackupTest {
         assertEquals("常用语\t细", restored[0].text)
         assertEquals("code1", restored[0].code)
         assertEquals(3, restored[0].rank)
+        assertEquals("提示", restored[0].privateHint)
     }
 
     @Test

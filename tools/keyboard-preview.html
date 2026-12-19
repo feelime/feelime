@@ -182,6 +182,7 @@ const esc = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;');
 /* ---- 假引擎：让候选条 / composing 工具栏可以在页面上走通 ---- */
 const FAKE_CANDS = {
     nihao: ['你好', '你号', '拟好', '妮号', '你豪', '泥嚎'],
+    dz: ['地址', '电子', '动作', '大众', '导致', '定制'],
     ni: ['你', '妮', '拟', '逆', '腻'],
     nih: ['你哈', '拟化'],
     niha: ['你哈'],
@@ -297,6 +298,8 @@ let panelClip = [
     { id: 'c3', text: 'https://example.com/pr/123', time: Date.now() - 86400e3 },
 ];
 let clipUndo = null;
+const previewAction = new URLSearchParams(location.search).get('act');
+let privateClip = ['private','password'].includes(previewAction);
 let typingTimer;
 let favSeq = 3;
 let panelFav = [
@@ -304,6 +307,9 @@ let panelFav = [
     { id: 'f2', text: '稍等，我看下', code: 'sd', time: Date.now() - 86400e3 * 2 },
     { id: 'f3', text: '收到', code: '', time: Date.now() - 86400e3 * 3 },
 ];
+if (['privatefav', 'privatecandidate', 'privateexpanded'].includes(previewAction)) {
+    panelFav.unshift({id:'fp', text:'演示用的地址内容', code:'dz', rank:2, private:true, hint:'收件地址', time:Date.now()});
+}
 function pushPanelData(callback, payload) {
     const win = frame.contentWindow;
     if (!win || !win.Feelime || !win.Feelime[callback]) return;
@@ -558,43 +564,69 @@ function makeBridge() {
         panelFlush(session) { frame.contentWindow.Feelime.onPanelFlushed({session}); },
         panelSelection(start, end, session) { log('panelSelection', `${start}, ${end}, ${session}`); },
         panelInput(active) { log('panelInput', String(active)); },
-        pastePrivateClip() { log('pastePrivateClip', '系统粘贴，不保存内容'); },
+        pastePrivateClip() {
+            log('pastePrivateClip', '系统粘贴，不保存内容');
+            hostCommit('演示文本');
+        },
+        dismissPrivateClip() {
+            privateClip = false;
+            pushPanelData('onClipboard', {items: previewAction === 'password' ? [] : panelClip,
+                canUndo: !!clipUndo, privateClip: false});
+        },
         getClipboard() {
             log('getClipboard', '<span class="dim">→ 回推演示数据</span>');
-            pushPanelData('onClipboard', { items: panelClip, canUndo: !!clipUndo, privateClip: new URLSearchParams(location.search).get('act') === 'private' });
+            const scene = new URLSearchParams(location.search).get('act');
+            pushPanelData('onClipboard', { items: scene === 'password' ? [] : panelClip,
+                canUndo: !!clipUndo, privateClip });
         },
         clearClipboard() {
             log('clearClipboard', '');
-            panelClip = []; clipUndo = null;
+            panelClip = []; clipUndo = null; privateClip = false;
             pushPanelData('onClipboard', { items: [], canUndo: false });
         },
         removeClipboardItems(selected) {
             const ids = new Set(selected.split(','));
             panelClip = panelClip.filter(item => !ids.has(item.id));
             clipUndo = null;
-            pushPanelData('onClipboard', { items: panelClip, canUndo: false });
+            pushPanelData('onClipboard', { items: panelClip, privateClip, canUndo: false });
         },
         removeClipboard(id) {
             log('removeClipboard', esc(id));
             const index = panelClip.findIndex(i => i.id === String(id));
             if (index >= 0) clipUndo = { item: panelClip[index], index };
             panelClip = panelClip.filter(i => i.id !== String(id));
-            pushPanelData('onClipboard', { items: panelClip, canUndo: !!clipUndo });
+            pushPanelData('onClipboard', { items: panelClip, privateClip, canUndo: !!clipUndo });
         },
         updateClipboard(id, text, requestId) {
             const item = panelClip.find(i => i.id === id);
             if (item) item.text = text;
-            pushPanelData('onClipboard', { items: panelClip, canUndo: !!clipUndo });
+            pushPanelData('onClipboard', { items: panelClip, privateClip, canUndo: !!clipUndo });
             pushPanelData('onClipboardEdited', { requestId, success: !!item });
         },
         undoClipboardDelete() {
             if (clipUndo) panelClip.splice(clipUndo.index, 0, clipUndo.item);
             clipUndo = null;
-            pushPanelData('onClipboard', { items: panelClip, canUndo: false });
+            pushPanelData('onClipboard', { items: panelClip, privateClip, canUndo: false });
         },
         getFavorites() {
             log('getFavorites', '<span class="dim">→ 回推演示数据</span>');
             pushPanelData('onFavorites', { items: panelFav });
+        },
+        clearComposing() {
+            rawInput = '';
+            pushEngineState('', false);
+        },
+        privatePhraseForEdit(id) { return panelFav.find(row => row.id === id && row.private)?.text || ''; },
+        commitPrivatePhrase(id) {
+            const item = panelFav.find(row => row.id === id && row.private);
+            if (item) hostCommit(item.text);
+        },
+        savePrivatePhrase(id, text, code, rank, hint) {
+            const item = { id: id || 'f' + (++favSeq), text, code, rank, private:true, hint, time:Date.now() };
+            const index = panelFav.findIndex(f => f.id === id);
+            if (index < 0) panelFav.unshift(item);
+            else panelFav[index] = item;
+            pushPanelData('onFavorites', {items:panelFav});
         },
         favoritesAdd(text, code) {
             log('favoritesAdd', esc(text) + ' ' + esc(code || ''));
@@ -605,7 +637,7 @@ function makeBridge() {
         favoritesUpdate(id, text, code) {
             log('favoritesUpdate', esc(id) + ' ' + esc(text) + ' ' + esc(code || ''));
             const hit = panelFav.find(i => i.id === String(id));
-            if (hit) { hit.text = String(text); hit.code = String(code || ''); }
+            if (hit) { hit.private = false; hit.hint = ''; hit.text = String(text); hit.code = String(code || ''); }
             pushPanelData('onFavorites', { items: panelFav });
         },
         favoritesRemove(id) {
@@ -1102,6 +1134,11 @@ build();
             const example = act === 'calculatorlarge' ? '999999999999999×9999' : '(0.1+0.2)×3';
             for (const key of example) win.document.querySelector('[data-calc="' + key + '"]').click();
             if (act === 'calculatorhistory') win.document.getElementById('calculatorHistoryToggle').click();
+        } else if (act === 'privatecandidate' || act === 'privateexpanded') {
+            win.Feelime.onFavorites({items:panelFav});
+            rawInput = 'dz';
+            pushEngineState(rawInput, true);
+            if (act === 'privateexpanded') setTimeout(() => win.document.getElementById('composeExpand').click(), 200);
         } else if (act === 'candidates' || act === 'expanded') {
             document.getElementById('actCompose').click();
             if (act === 'expanded') setTimeout(() => win.document.getElementById('composeExpand').click(), 200);
@@ -1112,13 +1149,21 @@ build();
                 touch(win, el, 'touchstart', r.x + r.width / 2, r.y + r.height / 2);
                 touch(win, el, 'touchend', r.x + r.width / 2, r.y + r.height / 2);
             }
-        } else if (act === 'favorites' || act === 'phraseadd') {
+        } else if (['favorites','phraseadd','privateadd','privatefav'].includes(act)) {
             win.document.getElementById('favoritesButton').click();
-            if (act === 'phraseadd') win.document.getElementById('panelManage').click();
+            if (act === 'phraseadd' || act === 'privateadd') win.document.getElementById('panelManage').click();
+            if (act === 'privateadd') {
+                win.document.getElementById('phrasePrivate').click();
+                win.document.getElementById('phraseCardInput').value = '演示用的地址内容';
+                win.document.getElementById('phraseHint').value = '收件地址';
+                win.document.getElementById('phraseCardCode').value = 'dz';
+                win.document.getElementById('phraseCardRankUp').click();
+            }
         } else if (act === 'emoji') {
             win.Feelime.toolbarAdd('emoji', 'right');
             win.document.getElementById('toolEmoji').click();
-        } else if (['clipboard', 'clipselect', 'clipedit', 'clipundo', 'private'].includes(act)) {
+        } else if (['clipboard', 'clipselect', 'clipedit', 'clipundo', 'private', 'password'].includes(act)) {
+            if (act === 'password') win.Feelime.onEditorInfo({sensitive: true, voiceViewId: 1, voiceFirst: false});
             win.document.getElementById('clipboardButton').click();
             setTimeout(() => {
                 const selector = act === 'clipedit' ? '.panel-edit' : act === 'clipundo' ? '.panel-remove' : null;

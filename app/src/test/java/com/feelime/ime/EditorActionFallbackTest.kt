@@ -5,6 +5,16 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class EditorActionFallbackTest {
+    @Test fun privatePasteUsesDirectTextOnlyForKnownNonPasswordEditors() {
+        for (pkg in listOf("bin.mt.plus", "bin.mt.plus.canary", "org.ironfoxoss.ironfox", "org.ironfoxoss.ironfox.nightly")) {
+            assertEquals(true, EditorActionFallback.directPrivatePaste(pkg, false))
+            assertEquals(false, EditorActionFallback.directPrivatePaste(pkg, true))
+        }
+        assertEquals(false, EditorActionFallback.directPrivatePaste("org.ironfoxoss.ironfox.other", false))
+        assertEquals(false, EditorActionFallback.directPrivatePaste(null, false))
+        assertEquals(false, EditorActionFallback.prefersDirectClipboard("org.ironfoxoss.ironfox"))
+    }
+
     private class FakePort(
         var contextMenuHandled: Boolean = false,
         var clipboard: String? = null,

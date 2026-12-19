@@ -41,6 +41,7 @@
   `feelime_asr` 只迁移用户设置，上次实际录音的引擎、时间和加载失败原因
   留在原设备。导入旧备份时会跳过这三个运行状态。
 - `favorites`：常用语，TSV（`items` 键）解码成 JSON 数组，方便人肉编辑；
+  隐私常用语带有 `privateHint` 字段（空字符串也表示隐私），备份仍含明文正文。
   导入时用 PanelCodec 重新编码写回（上限同 FavoritesStore：200 条）。
 - `customKeys`：自定义键位（feelime_custom_keys 的 json+enabled），随 settings 走。
 - `webviewStores`：键盘 WebView localStorage 里设置级的键（见 §1.4）。

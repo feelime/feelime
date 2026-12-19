@@ -115,7 +115,9 @@
         <div class="pc-head">
             <button id="phraseCardClose" class="pc-close" hidden aria-label="关闭" data-i18n-aria-label="关闭">×</button>
             <span id="phraseCardTitle" class="pc-title" data-i18n="添加常用语">添加常用语</span>
-            <span class="pc-head-pad" aria-hidden="true"></span>
+            <button type="button" id="phrasePrivate" role="switch" aria-checked="false">
+                <span data-i18n="隐私">隐私</span><span class="pc-switch" aria-hidden="true"></span>
+            </button>
         </div>
         <div class="pc-card">
             <textarea id="phraseCardInput" class="phrase-input pc-input" rows="2" maxlength="200"
@@ -124,18 +126,19 @@
                       placeholder="剪贴板内容" data-i18n-placeholder="剪贴板内容" aria-label="剪贴板内容" data-i18n-aria-label="剪贴板内容"></textarea>
             <!-- issue #19 的「从剪贴板粘贴」按钮已撤下：工具栏剪贴板面板
                  本就支持选历史条目上屏，编辑卡不再放第二条通道。 -->
-            <label class="pc-code-label" for="phraseCardCode"><span data-i18n="输入码">输入码</span> <small data-i18n="留空时自动生成">留空时自动生成</small></label>
-            <!-- The code field shares one row with the rank stepper -
-                 the code input narrows and the freed space holds 位次 -/+. -->
             <div class="pc-code-row">
+                <label for="phraseCardCode" data-i18n="输入码">输入码</label>
                 <input id="phraseCardCode" class="pc-code phrase-input" maxlength="12"
-                       placeholder="例如：nh" data-i18n-placeholder="例如：nh" aria-label="输入码" data-i18n-aria-label="输入码">
+                       placeholder="留空时自动生成" data-i18n-placeholder="留空时自动生成">
                 <span class="pc-rank" role="group" aria-label="位次" data-i18n-aria-label="位次">
                     <button id="phraseCardRankDown" class="pc-rank-btn" aria-label="位次减一" data-i18n-aria-label="位次减一">−</button>
                     <span id="phraseCardRankValue" class="pc-rank-value">1</span>
                     <button id="phraseCardRankUp" class="pc-rank-btn" aria-label="位次加一" data-i18n-aria-label="位次加一">＋</button>
                     <span class="pc-rank-label" data-i18n="位次">位次</span>
                 </span>
+                <label class="pc-hint" for="phraseHint" data-i18n="提示词">提示词</label>
+                <input id="phraseHint" class="pc-hint pc-code phrase-input" maxlength="24" autocomplete="off"
+                       placeholder="例如：收件地址" data-i18n-placeholder="例如：收件地址">
             </div>
             <div class="pc-actions">
                 <button id="phraseCardCancel" class="pc-btn pc-ghost" aria-label="取消" data-i18n-aria-label="取消" data-i18n="取消">取消</button>
@@ -421,12 +424,11 @@
             <button id="clipDelete" data-i18n="批量删除">批量删除</button>
             <button id="clipCancel" data-i18n="取消选中">取消选中</button>
         </div>
-        <button id="privatePaste" type="button" hidden>
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg>
-            <span data-i18n="粘贴敏感内容">粘贴敏感内容</span>
-            <small data-i18n="不存入历史">不存入历史</small>
-        </button>
-        <div id="panelList"></div>
+        <div id="panelList">
+            <div id="privatePaste" class="panel-item" hidden>
+                <button class="panel-text" type="button" aria-label="粘贴敏感内容" data-i18n-aria-label="粘贴敏感内容">[<span data-i18n="隐私">隐私</span>] ······</button>
+            </div>
+        </div>
         <div id="panelEmpty" hidden></div>
     </section>
 

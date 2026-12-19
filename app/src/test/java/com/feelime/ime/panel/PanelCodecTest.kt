@@ -8,6 +8,15 @@ import org.junit.Test
 
 class PanelCodecTest {
     @Test
+    fun privateHintsRoundTripAndCanBeRemoved() {
+        val rows = listOf(PanelItem("a", 1, "one", "aa", 2, ""), PanelItem("b", 2, "two", "bb", 3, "a\tb\nc"))
+        assertEquals(rows, PanelCodec.parse(PanelCodec.serialize(rows)))
+        val edited = PanelStoreOps.update(rows, "a", "new", "cc", 4)!!
+        assertNull(edited.first().privateHint)
+        assertEquals(rows.last(), edited.last())
+    }
+
+    @Test
     fun `round trips text with newlines tabs and backslashes`() {
         val items = listOf(
             PanelItem("a1", 1L, "hello\nworld\ttab\\slash"),

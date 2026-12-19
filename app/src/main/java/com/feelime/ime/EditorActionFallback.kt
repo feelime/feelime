@@ -9,6 +9,12 @@ internal object EditorActionFallback {
     fun prefersDirectClipboard(packageName: String?): Boolean =
         packageName == "bin.mt.plus" || packageName == "bin.mt.plus.canary"
 
+    // #142 Only the explicit private paste action needs this workaround in
+    // IronFox. Never redirect its regular copy/cut or password-field actions.
+    fun directPrivatePaste(packageName: String?, sensitiveEditor: Boolean): Boolean =
+        !sensitiveEditor && (prefersDirectClipboard(packageName) ||
+            packageName == "org.ironfoxoss.ironfox" || packageName == "org.ironfoxoss.ironfox.nightly")
+
     enum class Action { SELECT_ALL, CUT, COPY, PASTE }
 
     interface Port {

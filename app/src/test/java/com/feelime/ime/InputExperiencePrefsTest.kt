@@ -102,6 +102,20 @@ class InputExperiencePrefsTest {
         store.removeNow(middle.id); store.clearNow()
         assertFalse(store.canUndo()); assertFalse(store.undoRemoveNow())
     }
+    @Test fun clearDismissesOnlyTheCurrentPrivatePasteAcrossRestarts() {
+        val context = TestContext()
+        val store = ClipboardStore(context)
+        store.record("old")
+        assertTrue(store.privatePasteAvailable(100L))
+        store.clearNow(privateTimestamp = 100L)
+        assertTrue(store.items().isEmpty())
+        val reopened = ClipboardStore(context)
+        assertFalse(reopened.privatePasteAvailable(null))
+        assertFalse(reopened.privatePasteAvailable(100L))
+        assertTrue(reopened.privatePasteAvailable(101L))
+        assertNull(reopened.takeSuggestion())
+    }
+
     @Test fun clipboardFailedEditIsAtomicAndUndoDoesNotDuplicateRecapturedText() {
         val context = TestContext(); val store = ClipboardStore(context)
         store.record("first"); store.record("second")

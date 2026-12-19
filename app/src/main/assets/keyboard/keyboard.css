@@ -1841,17 +1841,17 @@ body[data-one-hand] .panel-head { gap: 5px; }
 .panel-head { height: 40px; padding: 0; margin: 2px 0 10px; }
 body.landscape .panel-head { margin: var(--preedit-band, 18px) 0 4px; }
 .panel-tabs { margin: 0; }
+#panelClear[hidden] + #panelManage[hidden] + #panelClose { margin-left: auto; }
 .panel-action { color: var(--text); height: 30px; margin-left: auto; }
 /* 「清空」确认态（#39 两击确认） */
 .panel-action.danger { color: var(--danger); font-weight: 600; }
-#privatePaste:not([hidden]) {
-    display: flex; flex: none; align-items: center; gap: 7px;
-    background: var(--key); color: var(--accent-text); border: 0;
-    padding: 0 12px; height: 40px; border-radius: 10px; margin-bottom: 5px;
-    font-size: 14px; font-weight: 600;
+#privatePaste[hidden], #privatePaste[hidden] + .panel-item::before { display: none; }
+#privatePaste .panel-text {
+    padding: 0; border: 0; background: transparent; color: inherit;
+    font: inherit; text-align: left; align-self: stretch;
 }
-#privatePaste small { margin-left: auto; font-weight: 400; color: var(--muted); }
-#privatePaste:active { opacity: .7; }
+#privatePaste .panel-edit:disabled { opacity: .32; background: transparent; }
+#panelLayer[data-private-only] #panelList { flex: none; }
 #panelList {
     flex: 1;
     min-height: 0;
@@ -3353,14 +3353,14 @@ html.theme-light .qs-big { background: var(--key); }
 .pc-btn { min-height: 34px; padding: 8px 0; }
 .pc-main, .kp-item.sel { color: var(--accent-ink); }
 #phraseCard .pc-input { min-height: 44px; height: 44px; padding: 7px 9px; }
-.pc-code-label { display: flex; gap: 8px; align-items: baseline; margin-top: 6px;
-    font-size: 12px; color: var(--text); }
-.pc-code-label small { font-size: 11px; color: var(--muted); }
-#phraseCard .pc-code { margin-top: 4px; padding: 7px 9px; }
-/* 位次 stepper shares the code row - the code field narrows and the
- * freed space holds the -/+ pair (min 1; a rank past the pool tail clamps). */
-.pc-code-row { display: flex; gap: 8px; align-items: stretch; margin-top: 4px; }
-.pc-code-row #phraseCardCode { flex: 1 1 auto; min-width: 0; width: auto; margin-top: 0; }
+#phraseCard .pc-code { margin: 0; min-width: 0; padding: 7px 9px; }
+#phraseCard .pc-code:not(:focus) { box-shadow: inset 0 0 0 1px var(--line); }
+.pc-code-row {
+    display: grid; grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 6px 8px; align-items: center; margin-top: 6px;
+    font-size: 13px; color: var(--text);
+}
+#phraseHint { grid-column: 2 / -1; }
 .pc-rank { display: flex; align-items: center; gap: 4px; flex: 0 0 auto; }
 .pc-rank-btn {
     min-width: 30px; min-height: 30px; padding: 0 8px;
@@ -3380,11 +3380,9 @@ button:disabled { cursor: default; }
 .pc-btn:disabled { opacity: .5; }
 @media (max-height: 420px) {
     body.landscape #phraseCard { width: min(600px, calc(100% - 16px)); }
-    body.landscape #phraseCard .pc-card { display: grid; grid-template-columns: 1.4fr 1fr 100px; gap: 4px 8px; }
-    body.landscape #phraseCard .pc-input { grid-column: 1; grid-row: 1 / 3; height: 50px; }
-    body.landscape #phraseCard .pc-code-label { grid-column: 2; margin: 0; font-size: 11px; }
-    body.landscape #phraseCard .pc-code-label small { font-size: 10px; }
-    body.landscape #phraseCard .pc-code { grid-column: 2; margin: 0; min-width: 0; }
+    body.landscape #phraseCard .pc-card { display: grid; grid-template-columns: 1fr 1.6fr 90px; gap: 4px 8px; }
+    body.landscape #phraseCard .pc-input { grid-column: 1; grid-row: 1 / 3; height: 100%; }
+    body.landscape #phraseCard .pc-code-row { grid-column: 2; grid-row: 1 / 3; margin: 0; align-content: center; }
     body.landscape #phraseCard .pc-actions { grid-column: 3; grid-row: 1 / 3;
         flex-direction: column; gap: 4px; margin: 0; }
     body.landscape #phraseCard .pc-btn { min-height: 32px; padding: 6px 0; }
@@ -3565,7 +3563,6 @@ body.panel-small-icons .panel-remove svg { width: 10px; height: 10px; }
 #phraseCard[data-editor="clipboard"] .pc-title { grid-column: 1 / 3; grid-row: 1; text-align: left; }
 #phraseCard[data-editor="clipboard"] .pc-head-pad,
 #phraseCard[data-editor="clipboard"] #phraseCardInput,
-#phraseCard[data-editor="clipboard"] .pc-code-label,
 #phraseCard[data-editor="clipboard"] .pc-code-row { display: none; }
 #phraseCard[data-editor="clipboard"] .pc-card { display: block; }
 #phraseCard[data-editor="clipboard"] #clipboardCardInput { height: 96px; min-height: 60px; resize: none; }
@@ -3726,3 +3723,20 @@ body.voice-first #voiceDock.voice-dock[data-edge] { padding:3px 0 14px; }
     from { transform:scale(.72, .86); }
     65% { transform:scale(1.04, .98); }
 }
+
+#phraseCard[data-editor="favorites"] .pc-head { grid-template-columns: 82px 1fr 82px; }
+#phrasePrivate[hidden] { display: none; }
+#phrasePrivate {
+    grid-column: 3; display: flex; align-items: center; justify-self: end; gap: 6px;
+    background: transparent; border: 0; padding: 0 2px; min-height: 30px;
+    font-size: 13px; color: var(--text);
+}
+.pc-switch { width: 32px; height: 19px; border-radius: 12px; background: var(--muted); }
+.pc-switch::after {
+    content: ""; display: block; width: 15px; height: 15px; margin: 2px;
+    border-radius: 50%; background: white;
+}
+#phrasePrivate[aria-checked="true"] .pc-switch { background: var(--accent-strong); }
+#phrasePrivate[aria-checked="true"] .pc-switch::after { transform: translateX(13px); }
+#phraseCard:not([data-editor="favorites"]) #phrasePrivate,
+#phraseCard:not([data-private]) .pc-hint { display: none; }

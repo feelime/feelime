@@ -12988,6 +12988,47 @@ test('favorite long press edits the original without pasting', () => {
     equal(w.native.of('pasteText').length,0,'trailing click suppressed');
 });
 
+test('private phrase masks list and candidates and commits only by id', () => {
+    const w = touchWorld(), kb = w.context.testKeyboard;
+    kb.onFavorites({items:[{id:'aa', private:true, text:'secret', hint:'地址', code:'dz', rank:1}]});
+    kb.openPanel('favorites');
+    const row = w.$('panelList').children[0].querySelector('.panel-text');
+    equal(row.textContent, '地址 ······', 'masked row');
+    row.click();
+    kb.lastRawInput = 'dz';
+    kb.injectFavoriteCandidates();
+    const candidate = kb.expandCandidates[0];
+    equal(candidate.text, '地址 ······', 'masked candidate');
+    kb.choosePoolCandidate(candidate);
+    equal(w.native.of('commitPrivatePhrase').map(call => call.args[0]).join(','), 'aa,aa', 'id only');
+    equal(w.native.of('commitText').length + w.native.of('pasteText').length, 0, 'no literal');
+    kb.openPanel('favorites');
+    w.$('panelManage').click();
+    assert(!w.$('phraseCard').hasAttribute('data-private'), 'public by default');
+    w.$('phrasePrivate').click();
+    assert(w.$('phraseCard').hasAttribute('data-private'), 'show hint');
+    w.$('phraseCardInput').value = 'secret';
+    w.$('phraseCardCode').value = 'dz';
+    w.$('phraseHint').value = '地址';
+    kb.savePanelEditor();
+    w.context.Feelime.onPanelFlushed({session:kb.panelSession});
+    equal(w.native.of('savePrivatePhrase')[0].args.slice(0,5).join(','), ',secret,dz,1,地址', 'save fields');
+});
+
+test('private clipboard row coexists with history and dismisses separately', () => {
+    const w = touchWorld(), kb = w.context.testKeyboard;
+    kb.openPanel('clipboard');
+    kb.onClipboard({items:[{id:'aa',text:'old'}], privateClip:true});
+    const row = w.$('panelList').children[0];
+    assert(row === w.$('privatePaste') && !row.hidden && row.querySelector('.panel-edit').disabled, 'disabled edit');
+    equal(w.$('panelList').children[1].dataset.itemId, 'aa', 'history retained');
+    row.querySelector('.panel-remove').click();
+    equal(w.native.of('dismissPrivateClip').length, 1, 'dismiss only');
+    equal(w.native.of('removeClipboard').length, 0, 'no history removal');
+    row.querySelector('.panel-text').click();
+    equal(w.native.of('pastePrivateClip').length, 1, 'system paste');
+});
+
 test('clipboard selection preserves tap order, single newlines and explicit paste mode', () => {
     const w=touchWorld(), kb=w.context.testKeyboard;
     const items=[{id:'a',text:'001'},{id:'b',text:'two'},{id:'c',text:'三'}];

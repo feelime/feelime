@@ -358,7 +358,10 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
         "按键振动": "Key vibration",
         "单手模式": "One-handed",
         "粘贴敏感内容": "Paste private text",
-        "不存入历史": "Not saved",
+        "移除隐私项": "Dismiss private item",
+        "隐私": "Private",
+        "提示词": "Hint",
+        "隐私常用语": "Private phrase",
         "数字键盘": "Number pad",
         "Emoji": "Emoji",
         "左手": "Left hand",
@@ -447,7 +450,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
         "输入常用内容": "Enter a phrase",
         "输入码": "Shortcut",
         "留空时自动生成": "Leave blank to generate",
-        "例如：nh": "e.g. hello",
+        "例如：收件地址": "e.g. Delivery address",
         "位次": "Rank",
         "位次减一": "Rank down",
         "位次加一": "Rank up",
@@ -2347,9 +2350,11 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             // Clipboard/favorites moved into the quick panel rows.
             // 面板打开时工具栏整条隐藏，这两颗只在面板关闭态可点
             // （#39-4 定稿：面板头不再携带工具栏图标，切换交给 tab）。
-            document.getElementById('privatePaste').addEventListener('click', () => {
-                if (!this.panelOpen || this.panelTab !== 'clipboard' || this.editorSensitive ||
-                    !this.hasPrivateClip || this.phraseCardOpen()) return;
+            this.privatePaste = document.getElementById('privatePaste');
+            this.appendClipboardActions(this.privatePaste, null);
+            this.privatePaste.querySelector('.panel-text').addEventListener('click', () => {
+                if (!this.panelOpen || this.panelTab !== 'clipboard' ||
+                    !this.hasPrivateClip || this.selectedClips || this.phraseCardOpen()) return;
                 this.call(() => Native.pastePrivateClip(String(this.numericViewId), this.token));
                 this.closePanel();
             });
@@ -2420,6 +2425,12 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             document.getElementById('panelEditorSave').addEventListener('click', () => this.savePanelEditor());
             document.getElementById('panelEditorCancel').addEventListener('click', () => this.closePanelEditor());
             // Floating phrase card buttons + reflow on resize.
+            document.getElementById('phrasePrivate').hidden = typeof Native.savePrivatePhrase !== 'function';
+            document.getElementById('phrasePrivate').addEventListener('click', () => {
+                const card = document.getElementById('phraseCard');
+                this.setPhrasePrivacy(!card.hasAttribute('data-private'));
+                this.placePhraseCard();
+            });
             document.getElementById('phraseCardSave').addEventListener('click', () => this.savePanelEditor());
             document.getElementById('phraseCardCancel').addEventListener('click', () => {
                 if (this.editorMode === 'clipboard') this.savePanelEditor('paste');
@@ -12104,9 +12115,10 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                 (this.favoriteItems || []).forEach(item => {
                     const code = this.groupCode((item.code || '').toLowerCase());
                     if (!code || !raw.startsWith(code)) return;
-                    if (engineTexts.has(item.text)) return;
+                    if (item.private ? this.settingsInputFocus : engineTexts.has(item.text)) return;
                     (raw === code ? exact : prefix).push({
-                        id: `fav:${item.id}`, text: item.text, favorite: true,
+                        id: `fav:${item.id}`, text: this.favoriteLabel(item), favorite: true,
+                        private: item.private,
                         rank: item.rank || 1,
                     });
                 });
@@ -12174,6 +12186,14 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
          * composition alive - pick é on "ete" and it becomes "éte",
          * still composing (iOS-style, via the atomic setComposition). */
         choosePoolCandidate(candidate, hwSeq, hwGen) {
+            // Resolve a masked favorite by ID before any case conversion or literal commit.
+            if (candidate?.private && String(candidate.id).startsWith('fav:')) {
+                const id = candidate.id.slice(4);
+                if (!this.favoriteItems.some(item => item.id === id && item.private)) return;
+                this.call(() => Native.clearComposing(this.token));
+                this.call(() => Native.commitPrivatePhrase(id, this.token));
+                return;
+            }
             // 法语大小写循环：变形提交绕过引擎 Choose（引擎提交原词+空格，
             // 替换不了文本）；clearComposing + commitText 同 dyn:/fav: 通道，
             // 尾空格与引擎 Choose 的提交形态一致。
@@ -13517,7 +13537,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                 button.classList.toggle('active', button.dataset.panelTab === this.panelTab);
             });
             this.hasPrivateClip = false;
-            document.getElementById('panelClear').hidden = this.panelTab !== 'clipboard';
+            document.getElementById('panelClear').hidden = this.panelTab !== 'clipboard' || this.editorSensitive;
             document.getElementById('panelManage').hidden = this.panelTab !== 'favorites';
             this.renderPanel();
             // A fresh entry always starts at the newest item; live mutations keep position.
@@ -13640,9 +13660,10 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             if (!active) this.selectedClips = null;
             document.getElementById('panelHead').hidden = active;
             document.getElementById('clipActions').hidden = !active;
-            document.getElementById('privatePaste').hidden = active || !this.hasPrivateClip ||
-                this.editorSensitive || this.phraseCardOpen();
+            this.privatePaste.hidden = active || this.panelTab !== 'clipboard' || !this.hasPrivateClip ||
+                this.phraseCardOpen();
             for (const row of document.getElementById('panelList').children) {
+                if (row === this.privatePaste) continue;
                 const index = order.get(row.dataset.itemId);
                 if (active) {
                     row.setAttribute('role', 'checkbox');
@@ -13675,9 +13696,41 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             });
         }
 
+        favoriteLabel(item) {
+            return item.private ? (item.hint || t('隐私常用语')) + ' ······' : item.text;
+        }
+
+        appendClipboardActions(row, item) {
+            const canEdit = typeof Native.updateClipboard === 'function';
+            const edit = document.createElement('button');
+            edit.type = 'button'; edit.className = 'panel-edit';
+            edit.setAttribute('aria-label', t('编辑剪贴板'));
+            edit.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5 4 4M4 20l4-1 12-12a2.8 2.8 0 0 0-4-4L4 15z"/></svg>';
+            edit.hidden = !!item && !canEdit;
+            edit.disabled = !item;
+            if (item) edit.addEventListener('click', event => { event.stopPropagation(); this.openPanelEditor(item, 'clipboard'); });
+            const remove = document.createElement('button'); remove.type = 'button';
+            remove.className = 'panel-remove';
+            remove.hidden = !item && typeof Native.dismissPrivateClip !== 'function';
+            remove.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M4 4l16 16M20 4L4 20"/></svg>';
+            remove.setAttribute('aria-label', t(item ? "删除" : "移除隐私项"));
+            remove.addEventListener('click', event => {
+                event.stopPropagation();
+                if (item) this.call(() => Native.removeClipboard(item.id, this.token));
+                else if (this.panelOpen && this.panelTab === 'clipboard' && this.hasPrivateClip &&
+                    !this.selectedClips && !this.phraseCardOpen()) {
+                    this.call(() => Native.dismissPrivateClip(String(this.numericViewId), this.token));
+                }
+            });
+            if (item) this.bindPressFeedback(edit);
+            this.bindPressFeedback(remove);
+            row.append(edit, remove);
+        }
+
         renderPanel() {
-            document.getElementById('privatePaste').hidden = this.panelTab !== 'clipboard' ||
-                !this.hasPrivateClip || this.editorSensitive || this.phraseCardOpen();
+            this.privatePaste.hidden = this.panelTab !== 'clipboard' || !this.hasPrivateClip ||
+                !!this.selectedClips || this.phraseCardOpen();
+            delete document.getElementById('panelLayer').dataset.privateOnly;
             if (this.deleteFavorite) this.closeConfirmCard();
             document.getElementById('panelUndoDelete').hidden = this.panelTab !== 'clipboard' || !this.clipboardCanUndo;
             const list = document.getElementById('panelList');
@@ -13689,10 +13742,13 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             list.replaceChildren();
             const layer = document.getElementById('panelLayer');
             const items = this.panelTab === 'clipboard' ? this.clipboardItems : this.favoriteItems;
-            empty.hidden = items.length > 0;
+            const privateRow = this.panelTab === 'clipboard' && this.hasPrivateClip && !this.phraseCardOpen();
+            if (privateRow) list.append(this.privatePaste);
+            if (privateRow && !items.length) layer.dataset.privateOnly = '1';
+            empty.hidden = items.length > 0 || privateRow;
             // 空态不铺整块列表背景（验收反馈）：列表收起、提示只占一行，
             // 其余空间透出键盘背景，不再是一大块空面板。
-            if (items.length) delete layer.dataset.empty;
+            if (items.length || privateRow) delete layer.dataset.empty;
             else layer.dataset.empty = '1';
             if (!items.length) {
                 this.resetClipSelection();
@@ -13718,7 +13774,8 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                         this.fillPhraseCardFromPanel(item.text);
                         return;
                     }
-                    this.pastePanelText(item.text, clipboard && isShortCode(item.text));
+                    if (item.private) this.call(() => Native.commitPrivatePhrase(item.id, this.token));
+                    else this.pastePanelText(item.text, clipboard && isShortCode(item.text));
                     this.closePanel();
                 };
 
@@ -13730,23 +13787,8 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                     preview.textContent = tooLong
                         ? Array.from(item.text).slice(0, 400).join('') + t("…（内容过长）")
                         : item.text;
-                    const canEdit = typeof Native.updateClipboard === 'function';
-                    const edit = document.createElement('button');
-                    edit.type = 'button'; edit.className = 'panel-edit';
-                    edit.setAttribute('aria-label', t('编辑剪贴板'));
-                    edit.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5 4 4M4 20l4-1 12-12a2.8 2.8 0 0 0-4-4L4 15z"/></svg>';
-                    edit.hidden = !canEdit;
-                    edit.addEventListener('click', event => { event.stopPropagation(); this.openPanelEditor(item, 'clipboard'); });
-                    const remove = document.createElement('button'); remove.type = 'button';
-                    remove.className = 'panel-remove';
-                    remove.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M4 4l16 16M20 4L4 20"/></svg>';
-                    remove.setAttribute('aria-label', t("删除"));
-                    remove.addEventListener('click', event => {
-                        event.stopPropagation();
-                        this.call(() => Native.removeClipboard(item.id, this.token));
-                    });
-                    this.bindPressFeedback(edit); this.bindPressFeedback(remove);
-                    row.append(preview, edit, remove);
+                    row.append(preview);
+                    this.appendClipboardActions(row, item);
                     this.bindPanelPress(preview, row, commit, () => this.toggleClipSelection(item));
                     list.append(row);
                     return;
@@ -13758,7 +13800,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                 handle.textContent = '≡';
                 const preview = document.createElement('span');
                 preview.className = 'panel-text';
-                preview.textContent = item.text;
+                preview.textContent = this.favoriteLabel(item);
                 this.bindPanelPress(preview, preview, commit, () => this.openPanelEditor(item));
                 const more = document.createElement('button');
                 more.className = 'panel-more';
@@ -14064,6 +14106,13 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             document.getElementById('clipboardCardInput').focus();
         }
 
+        setPhrasePrivacy(enabled) {
+            const card = document.getElementById('phraseCard');
+            if (enabled) card.setAttribute('data-private', '');
+            else card.removeAttribute('data-private');
+            document.getElementById('phrasePrivate').setAttribute('aria-checked', String(enabled));
+        }
+
         openPanelEditor(item, kind = 'favorites') {
             this.panelEditorScrollTop = document.getElementById('panelList').scrollTop;
             this.panelEditItem = item || null;
@@ -14074,6 +14123,8 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             this.clipboardEditPending = null;
             const card = document.getElementById('phraseCard');
             card.dataset.editor = kind;
+            this.setPhrasePrivacy(kind === 'favorites' && !!item?.private);
+            document.getElementById('phraseHint').value = item?.hint || '';
             const input = document.getElementById(kind === 'clipboard' ? 'clipboardCardInput' : 'phraseCardInput');
             document.getElementById('clipboardCardInput').hidden = kind !== 'clipboard';
             const code = document.getElementById('phraseCardCode');
@@ -14081,7 +14132,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             this.typewriterManuallySet = false;
             if (twCheck) twCheck.checked = kind === 'clipboard' && !!item && isShortCode(item.text);
             this.renderPanelEditorLabels();
-            input.value = item ? item.text : '';
+            input.value = item?.private ? Native.privatePhraseForEdit(item.id, this.token) : (item?.text || '');
             code.value = (item && item.code) || '';
             input.__imeDeleteSnapshot = null;
             code.__imeDeleteSnapshot = null;
@@ -14145,6 +14196,8 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             card.hidden = true;
             document.getElementById('phraseCardInput').value = '';
             document.getElementById('phraseCardCode').value = '';
+            document.getElementById('phraseHint').value = '';
+            this.setPhrasePrivacy(false);
             document.getElementById('phraseCardRankValue').textContent = '1';
             input.value = '';
             input.hidden = false;
@@ -14232,9 +14285,13 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             const text = input.value.trim();
             const code = codeEl.value.trim();
             if (!text) return;
-            if (this.panelEditItem) {
+            if (document.getElementById('phraseCard').hasAttribute('data-private')) {
+                const hint = document.getElementById('phraseHint').value.trim();
+                if (typeof Native.savePrivatePhrase !== 'function') return;
+                this.call(() => Native.savePrivatePhrase(this.panelEditItem?.id || '', text, code, rank, hint, this.token));
+            } else if (this.panelEditItem) {
                 const id = this.panelEditItem.id;
-                if (text !== this.panelEditItem.text ||
+                if (this.panelEditItem.private || text !== this.panelEditItem.text ||
                     code !== (this.panelEditItem.code || '') ||
                     rank !== (this.panelEditItem.rank || 1)) {
                     this.call(() => Native.favoritesUpdate(id, text, code, rank, this.token));
@@ -14266,7 +14323,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             build(t("编辑"), '', () => this.openPanelEditor(item));
             build(t("删除"), 'danger', () => {
                 this.deleteFavorite = item;
-                const chars = Array.from(item.text.replace(/\s+/g, ' '));
+                const chars = Array.from(this.favoriteLabel(item).replace(/\s+/g, ' '));
                 const preview = chars.slice(0, 24).join('') + (chars.length > 24 ? '…' : '');
                 document.getElementById('confirmText').textContent = t("删除常用语「{0}」？", preview);
                 document.getElementById('favoriteScrim').hidden = false;
@@ -14519,6 +14576,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
         onFavorites(payload) {
             this.favoriteItems = (payload.items || []).map(item => ({
                 id: String(item.id), text: String(item.text), time: Number(item.time) || 0,
+                private: item.private === true, hint: String(item.hint || ''),
                 code: String(item.code || ''),
                 rank: Math.min(Math.max(Number(item.rank) || 1, 1), 99),
             }));
@@ -15647,10 +15705,13 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             }
             if (this.editorSensitive) {
                 this.dismissClipboardSuggestion();
-                this.hasPrivateClip = false;
-                document.getElementById('privatePaste').hidden = true;
+                this.clipboardItems = [];
+                this.clipboardCanUndo = false;
             }
             if (sensitivityChanged) {
+                this.hasPrivateClip = false;
+                this.privatePaste.hidden = true;
+                if (this.panelOpen && this.panelTab === 'clipboard') this.openPanel('clipboard');
                 this.setCalculatorHistoryOpen(false);
                 this.setCalculatorExpression('', 0);
             }

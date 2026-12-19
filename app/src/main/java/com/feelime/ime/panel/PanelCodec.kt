@@ -13,6 +13,8 @@ data class PanelItem(
     val code: String = "",
     /** 1-based candidate slot for exact code matches (default head). */
     val rank: Int = 1,
+    /** Absent for public phrases. An empty hint still means private. */
+    val privateHint: String? = null,
 )
 
 object PanelCodec {
@@ -23,7 +25,8 @@ object PanelCodec {
         // An optional 4th field carries the phrase input code
         // (empty for clipboard rows and for phrases without one).
         // A 5th field carries the candidate rank (default 1).
-        "${item.id}$FIELD_SEPARATOR${item.time}$FIELD_SEPARATOR${escape(item.code)}$FIELD_SEPARATOR${escape(item.text)}$FIELD_SEPARATOR${item.rank}"
+        "${item.id}$FIELD_SEPARATOR${item.time}$FIELD_SEPARATOR${escape(item.code)}$FIELD_SEPARATOR${escape(item.text)}$FIELD_SEPARATOR${item.rank}" +
+            (item.privateHint?.let { FIELD_SEPARATOR + "private:" + escape(it) } ?: "")
     }
 
     fun parse(raw: String): List<PanelItem> = raw.split(RECORD_SEPARATOR)
@@ -45,6 +48,7 @@ object PanelCodec {
                     unescape(fields[3]),
                     unescape(fields[2]),
                     fields[4].trim().toIntOrNull()?.coerceIn(1, 99) ?: 1,
+                    fields.getOrNull(5)?.takeIf { it.startsWith("private:") }?.let { unescape(it.removePrefix("private:")) },
                 )
             }
         }
@@ -147,13 +151,14 @@ object PanelStoreOps {
         text: String,
         code: String = "",
         rank: Int = 1,
+        privateHint: String? = null,
     ): List<PanelItem>? {
         val trimmed = text.trim()
         if (trimmed.isEmpty() || items.none { it.id == id }) return null
         val kept = items.filter { it.id != id && it.text != trimmed }
         val target = items.first { it.id == id }
         val at = items.indexOfFirst { it.id == id }.coerceAtMost(kept.size)
-        return kept.subList(0, at) + target.copy(text = trimmed, code = code, rank = rank) +
+        return kept.subList(0, at) + target.copy(text = trimmed, code = code, rank = rank, privateHint = privateHint) +
             kept.subList(at, kept.size)
     }
 

@@ -183,7 +183,7 @@ def main():
            else f" store={clipboard_store_state()}"),
     )
 
-    # --- P4: sensitive editor yields an empty clipboard list ----------------
+    # --- P4: password editor allows only the masked system paste row ----------------
     kb = d.fresh_kb(refocus=False) or kb
     d.switch_mode(kb, "英文 Direct")
     # Focus the debug password fixture (device_editor_verify's route). The
@@ -218,7 +218,7 @@ def main():
         d.shell("input swipe 540 1650 540 420 450")
         time.sleep(0.5)
     if kb is None:
-        record("P4 sensitive editor hides clipboard and disables voice", False, "fixture unreachable")
+        record("P4 password editor shows only masked paste and disables voice", False, "fixture unreachable")
         sys.exit(1)
     binding, ime = d.wait_password_binding()
     if binding == "claimed":
@@ -231,7 +231,7 @@ def main():
         # 取证（2026-11-17）：unknown 有两条出口（129 缺席 / IME 或可见性
         # 不满足），失败轮当场分清，不再盲修。
         n129 = d.shell("logcat -d -s FeelimePanel:* | grep -c 'onStartInput type=129'").strip()
-        record("P4 sensitive editor hides clipboard and disables voice", False,
+        record("P4 password editor shows only masked paste and disables voice", False,
                f"password editor binding not established: {binding}; {ime}; "
                f"shown={d.input_shown()} n129={n129}")
         d.ensure_keyboard_down()
@@ -244,19 +244,23 @@ def main():
         time.sleep(0.8)
         mic_disabled = d.devtools_eval("document.getElementById('mic').disabled")
         open_panel("clipboard")
-        sensitive_items = []
+        masked_only = False
         for _ in range(4):
-            sensitive_items = panel_items()
-            if sensitive_items == [] and mic_disabled is True:
+            masked_only = d.devtools_eval(
+                "document.querySelectorAll('#panelList .panel-item').length === 1 && "
+                "document.querySelector('#panelList #privatePaste:not([hidden]) .panel-edit')?.disabled && "
+                "document.querySelector('#privatePaste .panel-text').textContent.endsWith('······')"
+            )
+            if masked_only is True and mic_disabled is True:
                 break
             mic_disabled = (
                 d.devtools_eval("document.getElementById('mic').disabled") or mic_disabled
             )
             time.sleep(0.5)
         record(
-            "P4 sensitive editor hides clipboard and disables voice",
-            sensitive_items == [] and mic_disabled is True,
-            f"items={sensitive_items[:2]} mic.disabled={mic_disabled}",
+            "P4 password editor shows only masked paste and disables voice",
+            masked_only is True and mic_disabled is True,
+            f"maskedOnly={masked_only} mic.disabled={mic_disabled}",
         )
         d.ensure_keyboard_down()
 

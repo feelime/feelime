@@ -700,7 +700,10 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
     "\u6309\u952E\u632F\u52A8": "Key vibration",
     "\u5355\u624B\u6A21\u5F0F": "One-handed",
     "\u7C98\u8D34\u654F\u611F\u5185\u5BB9": "Paste private text",
-    "\u4E0D\u5B58\u5165\u5386\u53F2": "Not saved",
+    "\u79FB\u9664\u9690\u79C1\u9879": "Dismiss private item",
+    "\u9690\u79C1": "Private",
+    "\u63D0\u793A\u8BCD": "Hint",
+    "\u9690\u79C1\u5E38\u7528\u8BED": "Private phrase",
     "\u6570\u5B57\u952E\u76D8": "Number pad",
     "Emoji": "Emoji",
     "\u5DE6\u624B": "Left hand",
@@ -789,7 +792,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
     "\u8F93\u5165\u5E38\u7528\u5185\u5BB9": "Enter a phrase",
     "\u8F93\u5165\u7801": "Shortcut",
     "\u7559\u7A7A\u65F6\u81EA\u52A8\u751F\u6210": "Leave blank to generate",
-    "\u4F8B\u5982\uFF1Anh": "e.g. hello",
+    "\u4F8B\u5982\uFF1A\u6536\u4EF6\u5730\u5740": "e.g. Delivery address",
     "\u4F4D\u6B21": "Rank",
     "\u4F4D\u6B21\u51CF\u4E00": "Rank down",
     "\u4F4D\u6B21\u52A0\u4E00": "Rank up",
@@ -2636,8 +2639,10 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
           }
         });
       });
-      document.getElementById("privatePaste").addEventListener("click", () => {
-        if (!this.panelOpen || this.panelTab !== "clipboard" || this.editorSensitive || !this.hasPrivateClip || this.phraseCardOpen()) return;
+      this.privatePaste = document.getElementById("privatePaste");
+      this.appendClipboardActions(this.privatePaste, null);
+      this.privatePaste.querySelector(".panel-text").addEventListener("click", () => {
+        if (!this.panelOpen || this.panelTab !== "clipboard" || !this.hasPrivateClip || this.selectedClips || this.phraseCardOpen()) return;
         this.call(() => Native.pastePrivateClip(String(this.numericViewId), this.token));
         this.closePanel();
       });
@@ -2694,6 +2699,12 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       });
       document.getElementById("panelEditorSave").addEventListener("click", () => this.savePanelEditor());
       document.getElementById("panelEditorCancel").addEventListener("click", () => this.closePanelEditor());
+      document.getElementById("phrasePrivate").hidden = typeof Native.savePrivatePhrase !== "function";
+      document.getElementById("phrasePrivate").addEventListener("click", () => {
+        const card = document.getElementById("phraseCard");
+        this.setPhrasePrivacy(!card.hasAttribute("data-private"));
+        this.placePhraseCard();
+      });
       document.getElementById("phraseCardSave").addEventListener("click", () => this.savePanelEditor());
       document.getElementById("phraseCardCancel").addEventListener("click", () => {
         if (this.editorMode === "clipboard") this.savePanelEditor("paste");
@@ -10817,11 +10828,12 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
         (this.favoriteItems || []).forEach((item) => {
           const code = this.groupCode((item.code || "").toLowerCase());
           if (!code || !raw.startsWith(code)) return;
-          if (engineTexts.has(item.text)) return;
+          if (item.private ? this.settingsInputFocus : engineTexts.has(item.text)) return;
           (raw === code ? exact : prefix).push({
             id: `fav:${item.id}`,
-            text: item.text,
+            text: this.favoriteLabel(item),
             favorite: true,
+            private: item.private,
             rank: item.rank || 1
           });
         });
@@ -10866,6 +10878,13 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
      * composition alive - pick é on "ete" and it becomes "éte",
      * still composing (iOS-style, via the atomic setComposition). */
     choosePoolCandidate(candidate, hwSeq, hwGen) {
+      if ((candidate == null ? void 0 : candidate.private) && String(candidate.id).startsWith("fav:")) {
+        const id = candidate.id.slice(4);
+        if (!this.favoriteItems.some((item) => item.id === id && item.private)) return;
+        this.call(() => Native.clearComposing(this.token));
+        this.call(() => Native.commitPrivatePhrase(id, this.token));
+        return;
+      }
       if (this.mode === "french" && this.caseMode && this.composing && candidate && !String(candidate.id).startsWith("alt:")) {
         const text = this.caseifyText(candidate.text);
         if (text !== candidate.text) {
@@ -11850,7 +11869,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
         button.classList.toggle("active", button.dataset.panelTab === this.panelTab);
       });
       this.hasPrivateClip = false;
-      document.getElementById("panelClear").hidden = this.panelTab !== "clipboard";
+      document.getElementById("panelClear").hidden = this.panelTab !== "clipboard" || this.editorSensitive;
       document.getElementById("panelManage").hidden = this.panelTab !== "favorites";
       this.renderPanel();
       if (this.panelTab === "clipboard" && resetScroll) document.getElementById("panelList").scrollTop = 0;
@@ -11953,8 +11972,9 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       if (!active) this.selectedClips = null;
       document.getElementById("panelHead").hidden = active;
       document.getElementById("clipActions").hidden = !active;
-      document.getElementById("privatePaste").hidden = active || !this.hasPrivateClip || this.editorSensitive || this.phraseCardOpen();
+      this.privatePaste.hidden = active || this.panelTab !== "clipboard" || !this.hasPrivateClip || this.phraseCardOpen();
       for (const row of document.getElementById("panelList").children) {
+        if (row === this.privatePaste) continue;
         const index = order.get(row.dataset.itemId);
         if (active) {
           row.setAttribute("role", "checkbox");
@@ -11985,8 +12005,42 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
         else Native.commitText(text, this.token);
       });
     }
+    favoriteLabel(item) {
+      return item.private ? (item.hint || t("\u9690\u79C1\u5E38\u7528\u8BED")) + " \xB7\xB7\xB7\xB7\xB7\xB7" : item.text;
+    }
+    appendClipboardActions(row, item) {
+      const canEdit = typeof Native.updateClipboard === "function";
+      const edit = document.createElement("button");
+      edit.type = "button";
+      edit.className = "panel-edit";
+      edit.setAttribute("aria-label", t("\u7F16\u8F91\u526A\u8D34\u677F"));
+      edit.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5 4 4M4 20l4-1 12-12a2.8 2.8 0 0 0-4-4L4 15z"/></svg>';
+      edit.hidden = !!item && !canEdit;
+      edit.disabled = !item;
+      if (item) edit.addEventListener("click", (event) => {
+        event.stopPropagation();
+        this.openPanelEditor(item, "clipboard");
+      });
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "panel-remove";
+      remove.hidden = !item && typeof Native.dismissPrivateClip !== "function";
+      remove.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M4 4l16 16M20 4L4 20"/></svg>';
+      remove.setAttribute("aria-label", t(item ? "\u5220\u9664" : "\u79FB\u9664\u9690\u79C1\u9879"));
+      remove.addEventListener("click", (event) => {
+        event.stopPropagation();
+        if (item) this.call(() => Native.removeClipboard(item.id, this.token));
+        else if (this.panelOpen && this.panelTab === "clipboard" && this.hasPrivateClip && !this.selectedClips && !this.phraseCardOpen()) {
+          this.call(() => Native.dismissPrivateClip(String(this.numericViewId), this.token));
+        }
+      });
+      if (item) this.bindPressFeedback(edit);
+      this.bindPressFeedback(remove);
+      row.append(edit, remove);
+    }
     renderPanel() {
-      document.getElementById("privatePaste").hidden = this.panelTab !== "clipboard" || !this.hasPrivateClip || this.editorSensitive || this.phraseCardOpen();
+      this.privatePaste.hidden = this.panelTab !== "clipboard" || !this.hasPrivateClip || !!this.selectedClips || this.phraseCardOpen();
+      delete document.getElementById("panelLayer").dataset.privateOnly;
       if (this.deleteFavorite) this.closeConfirmCard();
       document.getElementById("panelUndoDelete").hidden = this.panelTab !== "clipboard" || !this.clipboardCanUndo;
       const list = document.getElementById("panelList");
@@ -11999,8 +12053,11 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       list.replaceChildren();
       const layer = document.getElementById("panelLayer");
       const items = this.panelTab === "clipboard" ? this.clipboardItems : this.favoriteItems;
-      empty.hidden = items.length > 0;
-      if (items.length) delete layer.dataset.empty;
+      const privateRow = this.panelTab === "clipboard" && this.hasPrivateClip && !this.phraseCardOpen();
+      if (privateRow) list.append(this.privatePaste);
+      if (privateRow && !items.length) layer.dataset.privateOnly = "1";
+      empty.hidden = items.length > 0 || privateRow;
+      if (items.length || privateRow) delete layer.dataset.empty;
       else layer.dataset.empty = "1";
       if (!items.length) {
         this.resetClipSelection();
@@ -12021,36 +12078,16 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
             this.fillPhraseCardFromPanel(item.text);
             return;
           }
-          this.pastePanelText(item.text, clipboard && isShortCode(item.text));
+          if (item.private) this.call(() => Native.commitPrivatePhrase(item.id, this.token));
+          else this.pastePanelText(item.text, clipboard && isShortCode(item.text));
           this.closePanel();
         }, "commit");
         if (this.panelTab === "clipboard") {
           const preview2 = document.createElement("span");
           preview2.className = "panel-text";
           preview2.textContent = tooLong ? Array.from(item.text).slice(0, 400).join("") + t("\u2026\uFF08\u5185\u5BB9\u8FC7\u957F\uFF09") : item.text;
-          const canEdit = typeof Native.updateClipboard === "function";
-          const edit = document.createElement("button");
-          edit.type = "button";
-          edit.className = "panel-edit";
-          edit.setAttribute("aria-label", t("\u7F16\u8F91\u526A\u8D34\u677F"));
-          edit.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5 4 4M4 20l4-1 12-12a2.8 2.8 0 0 0-4-4L4 15z"/></svg>';
-          edit.hidden = !canEdit;
-          edit.addEventListener("click", (event) => {
-            event.stopPropagation();
-            this.openPanelEditor(item, "clipboard");
-          });
-          const remove = document.createElement("button");
-          remove.type = "button";
-          remove.className = "panel-remove";
-          remove.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M4 4l16 16M20 4L4 20"/></svg>';
-          remove.setAttribute("aria-label", t("\u5220\u9664"));
-          remove.addEventListener("click", (event) => {
-            event.stopPropagation();
-            this.call(() => Native.removeClipboard(item.id, this.token));
-          });
-          this.bindPressFeedback(edit);
-          this.bindPressFeedback(remove);
-          row.append(preview2, edit, remove);
+          row.append(preview2);
+          this.appendClipboardActions(row, item);
           this.bindPanelPress(preview2, row, commit, () => this.toggleClipSelection(item));
           list.append(row);
           return;
@@ -12060,7 +12097,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
         handle.textContent = "\u2261";
         const preview = document.createElement("span");
         preview.className = "panel-text";
-        preview.textContent = item.text;
+        preview.textContent = this.favoriteLabel(item);
         this.bindPanelPress(preview, preview, commit, () => this.openPanelEditor(item));
         const more = document.createElement("button");
         more.className = "panel-more";
@@ -12340,6 +12377,12 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       } else this.showToast(t("\u526A\u8D34\u677F\u4FDD\u5B58\u5931\u8D25"));
       document.getElementById("clipboardCardInput").focus();
     }
+    setPhrasePrivacy(enabled) {
+      const card = document.getElementById("phraseCard");
+      if (enabled) card.setAttribute("data-private", "");
+      else card.removeAttribute("data-private");
+      document.getElementById("phrasePrivate").setAttribute("aria-checked", String(enabled));
+    }
     openPanelEditor(item, kind = "favorites") {
       this.panelEditorScrollTop = document.getElementById("panelList").scrollTop;
       this.panelEditItem = item || null;
@@ -12350,6 +12393,8 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       this.clipboardEditPending = null;
       const card = document.getElementById("phraseCard");
       card.dataset.editor = kind;
+      this.setPhrasePrivacy(kind === "favorites" && !!(item == null ? void 0 : item.private));
+      document.getElementById("phraseHint").value = (item == null ? void 0 : item.hint) || "";
       const input = document.getElementById(kind === "clipboard" ? "clipboardCardInput" : "phraseCardInput");
       document.getElementById("clipboardCardInput").hidden = kind !== "clipboard";
       const code = document.getElementById("phraseCardCode");
@@ -12357,7 +12402,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       this.typewriterManuallySet = false;
       if (twCheck) twCheck.checked = kind === "clipboard" && !!item && isShortCode(item.text);
       this.renderPanelEditorLabels();
-      input.value = item ? item.text : "";
+      input.value = (item == null ? void 0 : item.private) ? Native.privatePhraseForEdit(item.id, this.token) : (item == null ? void 0 : item.text) || "";
       code.value = item && item.code || "";
       input.__imeDeleteSnapshot = null;
       code.__imeDeleteSnapshot = null;
@@ -12401,6 +12446,8 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       card.hidden = true;
       document.getElementById("phraseCardInput").value = "";
       document.getElementById("phraseCardCode").value = "";
+      document.getElementById("phraseHint").value = "";
+      this.setPhrasePrivacy(false);
       document.getElementById("phraseCardRankValue").textContent = "1";
       input.value = "";
       input.hidden = false;
@@ -12474,9 +12521,16 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       const text = input.value.trim();
       const code = codeEl.value.trim();
       if (!text) return;
-      if (this.panelEditItem) {
+      if (document.getElementById("phraseCard").hasAttribute("data-private")) {
+        const hint = document.getElementById("phraseHint").value.trim();
+        if (typeof Native.savePrivatePhrase !== "function") return;
+        this.call(() => {
+          var _a;
+          return Native.savePrivatePhrase(((_a = this.panelEditItem) == null ? void 0 : _a.id) || "", text, code, rank, hint, this.token);
+        });
+      } else if (this.panelEditItem) {
         const id = this.panelEditItem.id;
-        if (text !== this.panelEditItem.text || code !== (this.panelEditItem.code || "") || rank !== (this.panelEditItem.rank || 1)) {
+        if (this.panelEditItem.private || text !== this.panelEditItem.text || code !== (this.panelEditItem.code || "") || rank !== (this.panelEditItem.rank || 1)) {
           this.call(() => Native.favoritesUpdate(id, text, code, rank, this.token));
         }
       } else {
@@ -12504,7 +12558,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       build(t("\u7F16\u8F91"), "", () => this.openPanelEditor(item));
       build(t("\u5220\u9664"), "danger", () => {
         this.deleteFavorite = item;
-        const chars = Array.from(item.text.replace(/\s+/g, " "));
+        const chars = Array.from(this.favoriteLabel(item).replace(/\s+/g, " "));
         const preview = chars.slice(0, 24).join("") + (chars.length > 24 ? "\u2026" : "");
         document.getElementById("confirmText").textContent = t("\u5220\u9664\u5E38\u7528\u8BED\u300C{0}\u300D\uFF1F", preview);
         document.getElementById("favoriteScrim").hidden = false;
@@ -12734,6 +12788,8 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
         id: String(item.id),
         text: String(item.text),
         time: Number(item.time) || 0,
+        private: item.private === true,
+        hint: String(item.hint || ""),
         code: String(item.code || ""),
         rank: Math.min(Math.max(Number(item.rank) || 1, 1), 99)
       }));
@@ -13492,10 +13548,13 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       }
       if (this.editorSensitive) {
         this.dismissClipboardSuggestion();
-        this.hasPrivateClip = false;
-        document.getElementById("privatePaste").hidden = true;
+        this.clipboardItems = [];
+        this.clipboardCanUndo = false;
       }
       if (sensitivityChanged) {
+        this.hasPrivateClip = false;
+        this.privatePaste.hidden = true;
+        if (this.panelOpen && this.panelTab === "clipboard") this.openPanel("clipboard");
         this.setCalculatorHistoryOpen(false);
         this.setCalculatorExpression("", 0);
       }

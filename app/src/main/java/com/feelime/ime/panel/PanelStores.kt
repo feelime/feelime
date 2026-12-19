@@ -95,8 +95,11 @@ class ClipboardStore(private val context: Context) {
 
     /** Runs on the main thread; reads the volatile sensitivity flag once. */
     private fun onClipChanged() {
-        if (!collectEnabled) return
-        if (hasPrivateClip() || runCatching { clipboard(context)?.hasPrimaryClip() }.getOrNull() != true) {
+        if (!collectEnabled) {
+            if (viewVisible && sensitiveEditor) onChanged?.invoke()
+            return
+        }
+        if (privateClipTimestamp() != null || runCatching { clipboard(context)?.hasPrimaryClip() }.getOrNull() != true) {
             suggestionPrefs.edit().remove("suggestion_pending").apply()
             onChanged?.invoke()
             return
@@ -139,11 +142,35 @@ class ClipboardStore(private val context: Context) {
         }
     }
 
-    fun hasPrivateClip(): Boolean = runCatching {
-        val description = clipboard(context)?.primaryClipDescription ?: return false
-        description.hasMimeType("text/*") &&
-            description.extras?.getBoolean("android.content.extra.IS_SENSITIVE", false) == true
-    }.getOrDefault(false)
+    // A dismissed sensitive clip is still sensitive. Only the paste action
+    // uses the dismissal marker. Capture and suggestion checks use the raw flag.
+    private fun privateClipTimestamp(password: Boolean = false): Long? = runCatching {
+        val description = clipboard(context)?.primaryClipDescription ?: return null
+        description.timestamp.takeIf {
+            description.hasMimeType("text/*") &&
+                (password || description.extras?.getBoolean("android.content.extra.IS_SENSITIVE", false) == true)
+        }
+    }.getOrNull()
+
+    fun hasPrivateClip(password: Boolean = false): Boolean = privatePasteAvailable(privateClipTimestamp(password))
+
+    fun dismissPrivateClip(password: Boolean) {
+        val stamp = privateClipTimestamp(password) ?: return
+        suggestionPrefs.edit().putLong(DISMISSED_PRIVATE, stamp).apply()
+    }
+
+    internal fun privatePasteAvailable(timestamp: Long?): Boolean =
+        timestamp != null && timestamp != suggestionPrefs.getLong(DISMISSED_PRIVATE, -1L)
+
+    // Called only for an explicit paste in a host that ignores menu commands.
+    // Check the actual item too, since the clipboard can change after the panel opens.
+    internal fun privateTextForPaste(): String? = runCatching {
+        val clip = clipboard(context)?.primaryClip ?: return null
+        if (clip.itemCount != 1 || !clip.description.hasMimeType("text/*") ||
+            clip.description.extras?.getBoolean("android.content.extra.IS_SENSITIVE", false) != true ||
+            !privatePasteAvailable(clip.description.timestamp)) return null
+        clip.getItemAt(0).text?.toString()
+    }.getOrNull()
 
     private var registered = false
 
@@ -204,7 +231,7 @@ class ClipboardStore(private val context: Context) {
 
     /** Consume the newest capture once, only when the keyboard is actually shown. */
     fun takeSuggestion(): PanelItem? = synchronized(prefs) {
-        if (hasPrivateClip()) return@synchronized null
+        if (privateClipTimestamp() != null) return@synchronized null
         val pending = suggestionPrefs.getString("suggestion_pending", null) ?: return@synchronized null
         val item = PanelCodec.parse(prefs.getString(KEY, "").orEmpty().substringBefore('\n'))
             .firstOrNull() ?: return@synchronized null
@@ -284,16 +311,19 @@ class ClipboardStore(private val context: Context) {
         mainHandler.post { clearNow() }
     }
 
-    internal fun clearNow() {
+    internal fun clearNow(privateTimestamp: Long? = privateClipTimestamp()) {
         synchronized(prefs) {
             deletedItem = null
-            suggestionPrefs.edit().remove("suggestion_pending").apply()
+            val meta = suggestionPrefs.edit().remove("suggestion_pending")
+            if (privateTimestamp != null) meta.putLong(DISMISSED_PRIVATE, privateTimestamp)
+            else meta.remove(DISMISSED_PRIVATE)
+            meta.apply()
             prefs.edit().putString(KEY, "").apply()
         }
         // Suppress whatever the system clipboard still holds so a focus
         // re-capture cannot resurrect the wiped history. Only the fingerprint
         // is stored — sensitive clips never persist their text (§5).
-        suppress.snapshot(currentClipText()?.let { fingerprintOf(it) })
+        suppress.snapshot(if (privateTimestamp == null) currentClipText()?.let { fingerprintOf(it) } else null)
     }
 
     /** Runs on the main thread; null when there is no usable clip text. */
@@ -320,6 +350,7 @@ class ClipboardStore(private val context: Context) {
 
     private companion object {
         const val KEY = "items"
+        const val DISMISSED_PRIVATE = "dismissed_private_timestamp"
         const val SUPPRESS_KEY = "suppress_fingerprint"
 
     }
@@ -372,7 +403,7 @@ class FavoritesStore(context: Context) {
 
     fun items(): List<PanelItem> = synchronized(prefs) {
         val stored = PanelCodec.parse(prefs.getString(KEY, "").orEmpty())
-        val resolved = stored.map { if (it.code.isBlank()) it.copy(code = inputCode(it.text, "")) else it }
+        val resolved = stored.map { if (it.code.isBlank()) it.copy(code = inputCode(it.privateHint ?: it.text, "")) else it }
         if (resolved != stored) prefs.edit().putString(KEY, PanelCodec.serialize(resolved)).apply()
         resolved
     }
@@ -380,7 +411,7 @@ class FavoritesStore(context: Context) {
     /** Returns false when the text is empty or exceeds the per-item limit.
      * [code] is the optional phrase input code.
      * [rank] is the 1-based candidate slot for exact code matches. */
-    fun add(text: String, code: String = "", rank: Int = 1): Boolean {
+    fun add(text: String, code: String = "", rank: Int = 1, privateHint: String? = null): Boolean {
         val trimmed = text.trim()
         if (trimmed.isEmpty() || trimmed.length > MAX_TEXT_CHARS) return false
         synchronized(prefs) {
@@ -389,10 +420,10 @@ class FavoritesStore(context: Context) {
                 TEXT_BUDGET_BYTES, MAX_ITEMS,
             ) ?: return false
             // insert() puts the new row first; stamp the code onto it.
-            val resolvedCode = inputCode(trimmed, code)
+            val resolvedCode = inputCode(privateHint ?: trimmed, code)
             val resolvedRank = rank.coerceIn(1, 99)
             val next = inserted.map {
-                if (it.id == inserted[0].id) it.copy(code = resolvedCode, rank = resolvedRank) else it
+                if (it.id == inserted[0].id) it.copy(code = resolvedCode, rank = resolvedRank, privateHint = privateHint) else it
             }
             prefs.edit().putString(KEY, PanelCodec.serialize(next)).commit()
         }
@@ -410,11 +441,11 @@ class FavoritesStore(context: Context) {
 
     /** Phrase manager: rewrite one phrase (same limits as add).
      * [code] rides along. [rank] rides along too. */
-    fun update(id: String, text: String, code: String = "", rank: Int = 1): Boolean {
+    fun update(id: String, text: String, code: String = "", rank: Int = 1, privateHint: String? = null): Boolean {
         val trimmed = text.trim()
         if (trimmed.isEmpty() || trimmed.length > MAX_TEXT_CHARS) return false
         synchronized(prefs) {
-            val next = PanelStoreOps.update(items(), id, trimmed, inputCode(trimmed, code), rank.coerceIn(1, 99))
+            val next = PanelStoreOps.update(items(), id, trimmed, inputCode(privateHint ?: trimmed, code), rank.coerceIn(1, 99), privateHint)
                 ?: return false
             prefs.edit().putString(KEY, PanelCodec.serialize(next)).commit()
         }

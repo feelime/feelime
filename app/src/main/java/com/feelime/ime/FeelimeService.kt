@@ -3542,7 +3542,7 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
             clipboardStore.takeSuggestion() else null
         val payload = JSONObject()
         if (sensitive) {
-            payload.put("items", JSONArray()).put("canUndo", false).put("suggestion", JSONObject.NULL)
+            payload.put("items", JSONArray()).put("privateClip", clipboardStore.hasPrivateClip(true)).put("canUndo", false).put("suggestion", JSONObject.NULL)
         } else {
             if (refreshPanel) payload.put("refreshPanel", true)
             if (item == null && (refreshPanel || clipboardStore.hasPrivateClip())) payload.put("suggestion", JSONObject.NULL)
@@ -3573,7 +3573,7 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
                 }
             },
         )
-        payload.put("privateClip", !sensitive && clipboardStore.hasPrivateClip())
+        payload.put("privateClip", clipboardStore.hasPrivateClip(sensitive))
         payload.put("canUndo", !sensitive && clipboardStore.canUndo())
         if (suggest && pageReady) {
             val item = if (!sensitive && InputExperiencePrefs.enabled(this, "clipboardSuggestion")) clipboardStore.takeSuggestion() else null
@@ -3589,7 +3589,8 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
             JSONArray().apply {
                 favoritesStore.items().forEach { item ->
                     put(JSONObject().put("id", item.id).put("time", item.time)
-                        .put("text", item.text).put("code", item.code).put("rank", item.rank))
+                        .put("private", item.privateHint != null).put("hint", item.privateHint)
+                        .put("text", if (item.privateHint == null) item.text else "").put("code", item.code).put("rank", item.rank))
                 }
             },
         )
@@ -5653,6 +5654,32 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
          * [rank] is the 1-based candidate slot for exact code
          * matches (default 1 = pool head, as before rank slots existed). */
         @JavascriptInterface
+        fun savePrivatePhrase(id: String, text: String, code: String, rank: Int, hint: String, token: String) =
+            guarded(token, limited = false) {
+                if (id.length > 64 || text.isBlank() || text.length > 200 || code.length > 12 ||
+                    rank !in 1..99 || hint.length > 24) {
+                    rejectedCalls += 1
+                    return@guarded
+                }
+                if (id.isEmpty()) favoritesStore.add(text, code, rank, hint.trim())
+                else favoritesStore.update(id, text, code, rank, hint.trim())
+            }
+
+        @JavascriptInterface
+        fun privatePhraseForEdit(id: String, token: String): String = guardedStore(token) {
+            favoritesStore.items().firstOrNull { it.id == id && it.privateHint != null }?.text.orEmpty()
+        }
+
+        @JavascriptInterface
+        fun commitPrivatePhrase(id: String, token: String) = guarded(token, limited = false) {
+            if (!isInputViewShown || panelInputActive) return@guarded
+            val item = favoritesStore.items().firstOrNull { it.id == id && it.privateHint != null } ?: return@guarded
+            if (!isValidCommitPayload(item.text, InputExperiencePrefs.PASTE_CODE_POINTS)) return@guarded
+            stopTypewriterForUserAction()
+            coordinator.pasteExternal(item.text, countStats = false)
+        }
+
+        @JavascriptInterface
         fun favoritesAdd(text: String, code: String, rank: Int, token: String) = guarded(token, limited = false) {
             if (text.isEmpty() || text.length > MAX_JSON_CHARS || code.length > 12 ||
                 rank < 1 || rank > 99
@@ -5820,14 +5847,30 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
         }
 
         @JavascriptInterface
+        fun dismissPrivateClip(viewId: String, token: String) = guarded(token, limited = true) {
+            if (viewId != voiceViewId.toString() || !isInputViewShown || panelInputActive) return@guarded
+            clipboardStore.dismissPrivateClip(isSensitiveEditor())
+            pushClipboard()
+        }
+
+        @JavascriptInterface
         fun pastePrivateClip(viewId: String, token: String) = guarded(token, limited = true) {
-            if (viewId != voiceViewId.toString() || !isInputViewShown || isSensitiveEditor() ||
-                panelInputActive || !clipboardStore.hasPrivateClip()) return@guarded
-            // Only the host consumes the system clip. Never copy its contents into JS or the engine.
+            if (viewId != voiceViewId.toString() || !isInputViewShown ||
+                panelInputActive || !clipboardStore.hasPrivateClip(isSensitiveEditor())) return@guarded
+            // Do not retry a menu command: delivery does not imply insertion.
+            // Keep private text out of JS, the engine, history and statistics.
             val connection = currentInputConnection ?: return@guarded
             stopTypewriterForUserAction()
             coordinator.onUntrackedEditorMutation()
-            runCatching { connection.performContextMenuAction(android.R.id.paste) }
+            val direct = EditorActionFallback.directPrivatePaste(currentInputEditorInfo?.packageName, isSensitiveEditor())
+            val text = if (direct) clipboardStore.privateTextForPaste() else null
+            runCatching {
+                if (text != null && isValidCommitPayload(text, InputExperiencePrefs.PASTE_CODE_POINTS)) {
+                    connection.commitText(text, 1)
+                } else {
+                    connection.performContextMenuAction(android.R.id.paste)
+                }
+            }
         }
 
         @JavascriptInterface

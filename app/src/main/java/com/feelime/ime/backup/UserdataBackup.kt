@@ -76,7 +76,8 @@ class UserdataBackup(
                     .put("time", item.time)
                     .put("text", item.text)
                     .put("code", item.code)
-                    .put("rank", item.rank),
+                    .put("rank", item.rank)
+                    .put("privateHint", item.privateHint),
             )
         }
         // userdb / favorites / webviewStores 即使为空也要写出：备份表达
@@ -150,6 +151,7 @@ class UserdataBackup(
                     text = text.take(200),
                     code = entry.optString("code"),
                     rank = entry.optInt("rank", 1).coerceIn(1, 99),
+                    privateHint = if (entry.isNull("privateHint")) null else entry.optString("privateHint").take(24),
                 ),
             )
         }

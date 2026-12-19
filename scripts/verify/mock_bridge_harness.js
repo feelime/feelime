@@ -434,6 +434,7 @@ class FakeElement {
         if (name === 'id') this.id = String(value);
         if (name === 'hidden') this.hidden = true;
     }
+    hasAttribute(name) { return this.getAttribute(name) !== null; }
     removeAttribute(name) {
         delete this.attributes[name];
         if (name === 'hidden') this.hidden = false;
@@ -1012,6 +1013,10 @@ class MockNative {
     clearComposing(token) {
         this._record('clearComposing', [token]);
     }
+    savePrivatePhrase(...args) { this._record('savePrivatePhrase', args); }
+    commitPrivatePhrase(...args) { this._record('commitPrivatePhrase', args); }
+    pastePrivateClip(...args) { this._record('pastePrivateClip', args); }
+    dismissPrivateClip(...args) { this._record('dismissPrivateClip', args); }
     getClipboard(token) {
         this._record('getClipboard', [token]);
     }
