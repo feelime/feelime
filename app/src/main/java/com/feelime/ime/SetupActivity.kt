@@ -427,10 +427,18 @@ class SetupActivity : AppCompatActivity() {
                         && url.path?.startsWith("/android_asset/keyboard/") == true)
                 }
                 override fun onPageFinished(view: WebView?, url: String?) {
+                    if (!canTouchWebView() || view !== webView) return
                     Log.i(TAG, "settings page finished: $url")
                     pushHello()
                     routeToSetupTarget()
                 }
+
+                // 与键盘共用渲染进程：这里不处理，系统会连同输入法服务
+                // 一起结束。
+                override fun onRenderProcessGone(
+                    view: WebView,
+                    detail: android.webkit.RenderProcessGoneDetail,
+                ): Boolean = recoverSettingsRenderer(view, detail)
             }
             webChromeClient = object : android.webkit.WebChromeClient() {
                 // FileChooserParams is an inner class of WebChromeClient -
@@ -585,9 +593,8 @@ class SetupActivity : AppCompatActivity() {
 
     /** #60 的 insets 注入（空脚本直接跳过）。 */
     private fun pushScript(script: String?) {
-        if (script == null) return
-        val view = webView ?: return
-        runCatching { view.evaluateJavascript(script, null) }
+        if (script == null || !canTouchWebView()) return
+        runCatching { webView.evaluateJavascript(script, null) }
             .onFailure { Log.w(TAG, "inset css push failed", it) }
     }
 
@@ -873,6 +880,25 @@ class SetupActivity : AppCompatActivity() {
         }
     }
 
+    /** 旧 WebView 已不可用：销毁并重建 Activity，页面从头加载。 */
+    private fun recoverSettingsRenderer(
+        view: WebView,
+        detail: android.webkit.RenderProcessGoneDetail,
+    ): Boolean {
+        val recover = destroyed || isFinishing ||
+            rendererRecovery.tryAcquire(android.os.SystemClock.elapsedRealtime())
+        Diagnostics.log("bridge", "settingsRendererGone crash=${detail.didCrash()} recover=$recover")
+        if (!recover) return false
+        val rebuild = !destroyed && !isFinishing
+        // 重建前到达的回调不得再碰已销毁的 WebView（canTouchWebView）。
+        destroyed = true
+        pendingFileChooser = null
+        (view.parent as? ViewGroup)?.removeView(view)
+        view.destroy()
+        if (rebuild) recreate()
+        return true
+    }
+
     private fun canTouchWebView(): Boolean =
         !destroyed && !isFinishing && !isDestroyed && ::webView.isInitialized
 
@@ -1078,11 +1104,13 @@ class SetupActivity : AppCompatActivity() {
         val target = pendingSetupTarget
         if (target.isEmpty()) return
         runOnUiThread {
+            if (!canTouchWebView()) return@runOnUiThread
             runCatching {
                 webView.evaluateJavascript(
                     "(window.FeelimeSettings&&window.FeelimeSettings.focusSetting)?" +
                         "window.FeelimeSettings.focusSetting('" + target + "'):'pending'",
                 ) { r ->
+                    if (!canTouchWebView()) return@evaluateJavascript
                     when {
                         r == "true" -> {
                             pendingSetupTarget = ""
@@ -1306,6 +1334,8 @@ class SetupActivity : AppCompatActivity() {
 
     companion object {
         private const val TAG = "FeelimeSettingsShell"
+        /** 进程级：recreate() 会换 Activity 实例，限流计数必须跨实例保留。 */
+        private val rendererRecovery = RendererRecoveryPolicy()
         const val TEST_INPUT_DESCRIPTION = "feelime-test-input"
         /** Suites expand the collapsed debug fixtures through this desc. */
         const val SELECTION_INPUT_DESCRIPTION = "feelime-selection-input"

@@ -24,6 +24,7 @@ import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputMethodManager
 import android.webkit.JavascriptInterface
 import android.webkit.WebResourceRequest
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
@@ -62,6 +63,7 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
     private var associationContextGeneration = 0L
     private var cancelAssociation: (() -> Unit)? = null
     private var keyboardView: WebView? = null
+    private val rendererRecovery = RendererRecoveryPolicy()
     /** 按键音（issue #5 问题 2）合成器：实例化开销高，懒加载复用，
      *  onDestroy 释放。 */
     private var keyTone: ToneGenerator? = null
@@ -1482,8 +1484,11 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
                 }
 
                 override fun onPageFinished(view: WebView, url: String) {
-                    pushBridgeHello()
+                    if (view === keyboardView) pushBridgeHello()
                 }
+
+                override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean =
+                    recoverKeyboardRenderer(view, detail)
             }
             WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
             // 首帧几何注入（query）：--band/--safe-bottom 的 CSS 初值。
@@ -1514,6 +1519,37 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
         }
         inputViewHost = host
         return host
+    }
+
+    /**
+     * 渲染进程崩溃或被系统回收：旧 WebView 已不可用，销毁后重建输入视图。
+     * 不处理（返回 false）时系统会结束整个应用进程。新页面沿用冷启动的
+     * token/hello/ready 握手；引擎会话在原生侧，不受影响。
+     */
+    private fun recoverKeyboardRenderer(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+        val current = view === keyboardView
+        val recover = !current || rendererRecovery.tryAcquire(android.os.SystemClock.elapsedRealtime())
+        Diagnostics.log("bridge", "rendererGone crash=${detail.didCrash()} current=$current recover=$recover")
+        if (!recover) return false
+        if (current) {
+            keyboardView = null
+            inputViewHost = null
+            pageReady = false
+            // 停止键随旧页面消失，不能让麦克风继续录；已识别的文本照常落屏。
+            stopVoice()
+            endBackspaceGestureSession(executeQueued = false)
+            stopTypewriterForUserAction()
+            // 面板里的未完成拼音不能随重建带到宿主编辑器。
+            if (panelInputActive) coordinator.onInputTargetSelection(hostSelectionStart, hostSelectionEnd)
+            pendingPanelSelection = null
+            panelInputActive = false
+            panelInputRequested = false
+            panelRouteGeneration += 1
+        }
+        (view.parent as? ViewGroup)?.removeView(view)
+        view.destroy()
+        if (current) setInputView(onCreateInputView())
+        return true
     }
 
     /** #H 显示策略三档（design §7）：candidates/full 保持恒显（现行为，
