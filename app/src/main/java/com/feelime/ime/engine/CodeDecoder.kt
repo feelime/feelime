@@ -9,6 +9,7 @@ internal interface CodeDecoder {
     fun ensureChoices(count: Int) {}
     fun accepts(key: Char): Boolean = key in 'a'..'z'
     fun display(keys: String): String = keys
+    fun visibleText(raw: String): String = raw
     fun punctuation(key: Char): String = key.toString()
     val maxCodeLength: Int get() = 256
     val separator: Boolean get() = true

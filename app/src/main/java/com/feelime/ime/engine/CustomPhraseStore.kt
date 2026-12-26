@@ -29,6 +29,24 @@ import java.io.File
  * 多音节词的完整拼音串更长；派生规则同 items（单音节展开双拼变体）。
  */
 object CustomPhraseStore {
+    private data class SnapshotKey(
+        val path: String, val size: Long, val modified: Long, val nineKey: Boolean, val projection: String?,
+    )
+    private var cachedIndex: Pair<SnapshotKey, PhraseIndex>? = null
+
+    @Synchronized
+    internal fun phraseIndex(context: Context, nineKey: Boolean, projection: String?): PhraseIndex? {
+        val file = txtFile(context)
+        if (!file.isFile) {
+            cachedIndex = null
+            return null
+        }
+        val key = SnapshotKey(file.path, file.length(), file.lastModified(), nineKey, projection)
+        cachedIndex?.let { if (it.first == key) return it.second }
+        return file.bufferedReader().use { PhraseIndex(it, nineKey, projection) }
+            .also { cachedIndex = key to it }
+    }
+
     private const val JSON_FILE = "custom-phrases.json"
     const val TXT_FILE = "custom_phrase.txt"
     const val MAX_SYMBOL_ITEMS = 200
@@ -430,6 +448,7 @@ object CustomPhraseStore {
             .put("symbolFreqSort", symbolFreqSort)
         val dir = jsonFile(context).parentFile
         dir?.mkdirs()
+        cachedIndex = null
         deriveTxt(context, enabled, items, imported, user, englishEnabled)
         jsonFile(context).writeText(root.toString())
         android.util.Log.i(

@@ -43,7 +43,7 @@ object EngineDataStore {
     fun isModeReady(context: Context, mode: InputMode): Boolean {
         if (PinyinBackend.current(context) == "feelime") {
             when (mode) {
-                InputMode.PINYIN, InputMode.DOUBLE_PINYIN, InputMode.STROKE -> return true
+                InputMode.PINYIN, InputMode.DOUBLE_PINYIN, InputMode.T9, InputMode.STROKE -> return true
                 InputMode.FLYPY -> return PinyinBackend.shapeTable(context).isFile
                 else -> Unit
             }

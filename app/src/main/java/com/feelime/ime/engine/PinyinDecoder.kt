@@ -9,9 +9,18 @@ internal data class PinyinChoice(val consumed: Int, val text: String, val score:
 internal class PinyinDecoder @JvmOverloads constructor(
     private val mappings: (() -> ByteArray)? = null,
     private val semicolon: Boolean = false,
+    private val nineKey: Boolean = false,
+    private val marker: String? = null,
     private val map: () -> ByteBuffer,
 ) : CodeDecoder {
-    override fun accepts(key: Char) = super.accepts(key) || (semicolon && key == ';')
+    override fun accepts(key: Char) = super.accepts(key) || (semicolon && key == ';') ||
+        (nineKey && key in '2'..'9') || (marker == "X" && key == 'X')
+
+    override fun visibleText(raw: String): String = when (marker) {
+        "X" -> raw.replace("X", "")
+        "vv" -> raw.split('\'').joinToString("'") { it.removePrefix("vv") }
+        else -> raw
+    }
     private var handle = 0L
 
     @Synchronized
@@ -19,14 +28,14 @@ internal class PinyinDecoder @JvmOverloads constructor(
         check(handle == 0L)
         System.loadLibrary("feelime_pinyin")
         val buffer = verified(map)
-        handle = createMapped(buffer, mappings?.invoke()?.also { check(it.isNotEmpty()) } ?: ByteArray(0))
+        handle = createSpelling(buffer, nineKey, mappings?.invoke()?.also { check(it.isNotEmpty()) } ?: ByteArray(0))
         check(handle != 0L)
     }
 
     @Synchronized
     override fun query(keys: String): List<PinyinChoice> {
         check(handle != 0L)
-        val bytes = checkNotNull(decode(handle, keys.toByteArray(Charsets.US_ASCII)))
+        val bytes = checkNotNull(decodeKeys(handle, keys.toByteArray(Charsets.US_ASCII), marker != null))
         return bytes.toString(Charsets.UTF_8).lineSequence().filter { it.isNotEmpty() }.map {
             val parts = it.split('\t', limit = 4)
             PinyinChoice(parts[0].toInt(), parts[3], parts[1].toDouble(), parts[2] == "1")
@@ -39,8 +48,8 @@ internal class PinyinDecoder @JvmOverloads constructor(
         handle = 0L
     }
 
-    private external fun createMapped(buffer: ByteBuffer, mappings: ByteArray): Long
-    private external fun decode(handle: Long, keys: ByteArray): ByteArray?
+    private external fun createSpelling(buffer: ByteBuffer, nineKey: Boolean, mappings: ByteArray): Long
+    private external fun decodeKeys(handle: Long, keys: ByteArray, grouped: Boolean): ByteArray?
     private external fun destroy(handle: Long)
 
     companion object {

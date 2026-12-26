@@ -9,7 +9,10 @@ internal fun interface PinyinRanking {
 internal class FeelimeTextEngine @JvmOverloads constructor(
     decoder: CodeDecoder,
     ranking: PinyinRanking? = null,
+    private val schema: String? = null,
 ) : TextEngine {
+    override fun schemaId(): String? = schema
+
     private val session = CodeSession(decoder, ranking)
 
     // Cover the stamp and revision checks as well as the native handle.
@@ -75,9 +78,10 @@ private class CodeSession(
             // The WebView keys its accumulated pages by rawInput. A partial choice
             // changes the displayed preedit, but not the original inputKeys.
             composing = display, rawInput = display, inputKeys = keys,
+            displayComposing = prefix + decoder.visibleText(decoder.display(keys.substring(offset))),
             candidates = items, hasPreviousPage = page > 0,
             hasNextPage = start + items.size < choices.size, commit = commit,
-            inputCaret = caret, preeditCaret = prefix.length + caret - offset,
+            inputCaret = caret, preeditCaret = prefix.length + decoder.visibleText(keys.substring(offset, caret)).length,
         )
     }
 
@@ -116,8 +120,8 @@ private class CodeSession(
                     }
                 } else {
                     val top = choices.firstOrNull()
-                    val text = if (top == null) keys.substring(offset)
-                        else top.text + keys.substring(offset + top.consumed)
+                    val text = if (top == null) decoder.visibleText(keys.substring(offset))
+                        else top.text + decoder.visibleText(keys.substring(offset + top.consumed))
                     val symbol = if (cp < 128) decoder.punctuation(cp.toChar()) else String(Character.toChars(cp))
                     commit = finish(prefix + text + symbol)
                 }
@@ -148,10 +152,10 @@ private class CodeSession(
             }
             EngineCommand.Space -> {
                 val top = choices.firstOrNull()
-                commit = if (top == null) finish((prefix + keys.substring(offset)).ifEmpty { " " })
+                commit = if (top == null) finish((prefix + decoder.visibleText(keys.substring(offset))).ifEmpty { " " })
                     else select(top)
             }
-            EngineCommand.EnterRaw -> if (keys.isNotEmpty()) commit = finish(keys) else consumed = false
+            EngineCommand.EnterRaw -> if (keys.isNotEmpty()) commit = finish(decoder.visibleText(keys)) else consumed = false
             is EngineCommand.Choose -> {
                 // Prefetch advances the revision, so a tap may reference an earlier visible page.
                 if (command.expectedRevision > currentRevision()) return staleRevision()

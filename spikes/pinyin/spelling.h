@@ -10,11 +10,15 @@
 // Walk the dictionary backwards by syllable. Never materialize all possible
 // full-pinyin strings for an ambiguous input.
 class Spelling {
-    struct Alias { std::string syllable; float cost; };
+    struct Alias { std::string spelling, syllable; float cost; };
+    bool nineKey;
+    static char digit(char c) {
+        return c >= 'a' && c <= 'z' ? "22233344455566677778889999"[c-'a'] : c;
+    }
     std::map<std::string, std::vector<Alias>, std::less<>> aliases;
     size_t longest = 0;
 public:
-    explicit Spelling(std::string_view table) {
+    Spelling(std::string_view table, bool t9) : nineKey(t9) {
         std::string key;
         while (!table.empty()) {
             auto line = table.substr(0, table.find('\n'));
@@ -30,7 +34,10 @@ public:
             if (!code.empty()) key = code;
             if (key.empty() || key.size() > 16 || syllable.empty() || syllable.size() > 16)
                 throw std::invalid_argument("spelling");
-            aliases[key].push_back({std::string(syllable), tag == "c" ? 7.f : 0.f});
+            auto bucket = key;
+            if (nineKey) std::transform(key.begin(), key.end(), bucket.begin(), digit);
+            float cost = tag == "c" ? 7.f : tag == "fuzzy" ? 1.5f : tag == "typo" ? 5.f : 0.f;
+            aliases[bucket].push_back({key, std::string(syllable), cost});
             longest = std::max(longest, key.size());
         }
     }
@@ -50,12 +57,19 @@ public:
                 return pos > b.pos;
             }
         };
+        std::string digits;
+        std::string_view lookup = keys;
+        if (nineKey) {
+            digits.resize(keys.size());
+            std::transform(keys.begin(), keys.end(), digits.begin(), digit);
+            lookup = digits;
+        }
         std::priority_queue<State> pending;
         pending.push({words.begin(), words.end(), keys.size(), 0, 0, 0});
         // Failed probes are bounded by longest and the finite spelling
         // table. Reserve independent space for complete syllables so many
         // abbreviation matches cannot starve the exact path.
-        int exact = 4096, abbreviated = 1024;
+        int exact = 4096, fuzzy = 1024, abbreviated = 1024;
         while (!pending.empty()) {
             auto s = pending.top();
             pending.pop();
@@ -64,15 +78,20 @@ public:
                 const auto& w = *s.lo++;
                 if (w.starts == s.mask && ++count <= 32) visit(s.pos, w, s.cost);
             }
-            if (!s.pos || s.lo == s.hi || (exact == 0 && abbreviated == 0)) continue;
+            if (!s.pos || s.lo == s.hi || (exact == 0 && fuzzy == 0 && abbreviated == 0)) continue;
             size_t maxLen = 1;
             while (maxLen < std::min(s.pos, longest) && !bounds[s.pos-maxLen]) ++maxLen;
             for (size_t len = maxLen; len; --len) {
                 size_t pos = s.pos-len;
-                auto found = aliases.find(keys.substr(pos, len));
+                auto found = aliases.find(lookup.substr(pos, len));
                 if (found == aliases.end()) continue;
                 for (const auto& a : found->second) {
-                    int& budget = s.cost + a.cost > 0 ? abbreviated : exact;
+                    // A side-strip pick replaces digits with letters. Only
+                    // those positions are constrained within this bucket.
+                    if (nineKey && !std::equal(a.spelling.begin(), a.spelling.end(), keys.begin()+pos,
+                            [](char spelling, char typed) { return typed < 'a' || typed == spelling; })) continue;
+                    const float cost = s.cost + a.cost;
+                    int& budget = cost >= 7 ? abbreviated : cost > 0 ? fuzzy : exact;
                     if (budget == 0) continue;
                     if (s.bytes+a.syllable.size() > 63) continue;
                     auto lo = s.lo, hi = s.hi;

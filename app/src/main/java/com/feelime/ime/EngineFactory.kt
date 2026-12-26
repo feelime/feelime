@@ -38,6 +38,7 @@ object EngineFactory {
                 if (resolved.mode == InputMode.DIRECT) return DirectTextEngine()
                 throw IllegalStateException("keyboard ${resolved.id} has no schema")
             }
+            if (PinyinBackend.current(context) == "feelime") return PinyinBackend.addon(context, resolved)
             return RimeTextEngine(
                 context,
                 schema,

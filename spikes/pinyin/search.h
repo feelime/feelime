@@ -34,7 +34,7 @@ struct Path {
     bool single = false;
 };
 
-template<class Dictionary>
+template<class Dictionary, bool unigram = false>
 class Search {
     using Entry = typename Dictionary::Word;
     const Dictionary& dict;
@@ -43,23 +43,45 @@ class Search {
     std::vector<std::vector<Path>> columns{{{0, -1, Dictionary::bos, ""}}};
 
     void extend() {
-        struct Edge { float score; const Path* parent; const Entry* word; };
+        // A unigram adds a constant to every sorted path in a column.
+        // Put only its best path in the heap and advance that column lazily.
+        // Context-dependent scores still require comparing all parents.
+        struct Edge {
+            float score, delta;
+            const Path *parent, *end;
+            const Entry* word;
+            size_t order;
+            bool operator<(const Edge& other) const {
+                return score == other.score ? order > other.order : score < other.score;
+            }
+        };
         std::vector<Edge> edges;
         dict.endingAt(keys, boundary, [&](size_t pos, const Entry& w, float cost = 0) {
-            for (const auto& p : columns[pos]) {
-                float delta = dict.score(p.a, p.b, w);
-                edges.push_back({p.score + delta - cost, &p, &w});
+            const auto& parents = columns[pos];
+            for (const auto& p : parents) {
+                float delta = dict.score(p.a, p.b, w) - cost;
+                edges.push_back({p.score + delta, delta, &p, parents.data()+parents.size(), &w, edges.size()});
+                if constexpr (unigram) break;
             }
         });
-        std::stable_sort(edges.begin(), edges.end(),
-                         [](auto x, auto y) { return x.score > y.score; });
+        std::make_heap(edges.begin(), edges.end());
         std::vector<Path> beam;
-        for (auto e : edges) {
+        while (!edges.empty()) {
+            std::pop_heap(edges.begin(), edges.end());
+            auto e = edges.back();
+            edges.pop_back();
             auto text = e.parent->text + dict.text(*e.word);
-            if (std::any_of(beam.begin(), beam.end(),
-                            [&](const Path& p) { return p.text == text; })) continue;
-            beam.push_back({e.score, e.parent->b, dict.id(*e.word), std::move(text), e.parent->text.empty()});
-            if (beam.size() == 24) break;
+            if (std::none_of(beam.begin(), beam.end(), [&](const Path& p) { return p.text == text; })) {
+                beam.push_back({e.score, e.parent->b, dict.id(*e.word), std::move(text), e.parent->text.empty()});
+                if (beam.size() == 24) break;
+            }
+            if constexpr (unigram) {
+                if (++e.parent != e.end) {
+                    e.score = e.parent->score + e.delta;
+                    edges.push_back(e);
+                    std::push_heap(edges.begin(), edges.end());
+                }
+            }
         }
         columns.push_back(std::move(beam));
     }
@@ -70,7 +92,7 @@ public:
             if (keys.empty() || boundary.back()) return false;
             boundary.back() = true;
         } else {
-            if (((key < 'a' || key > 'z') && !(mapped && key == ';')) || keys.size() == 256) return false;
+            if (((key < 'a' || key > 'z') && !(mapped && (key == ';' || key == 'X' || (key >= '2' && key <= '9')))) || keys.size() == 256) return false;
             keys += key;
             boundary.push_back(false);
             extend();
@@ -89,11 +111,11 @@ public:
     }
     // Return complete suggestions and selectable shorter prefixes.
     template<class Visit>
-    void menu(Visit visit, bool mapped = false) const {
+    void menu(Visit visit, bool mapped = false, size_t leading = 4) const {
         size_t n = covered();
         if (!n) return;
         const auto& full = columns[n];
-        for (size_t i = 0; i < std::min<size_t>(4, full.size()); ++i)
+        for (size_t i = 0; i < std::min(leading, full.size()); ++i)
             visit(n, full[i]);
         // With abbreviations, the longest prefix may end on a partial
         // syllable. Give an exact prefix a chance on the first page.
@@ -111,7 +133,7 @@ public:
         });
         for (size_t i = 0; i < std::min<size_t>(6, prefixes.size()); ++i)
             visit(prefixes[i].first, *prefixes[i].second);
-        for (size_t i = 4; i < full.size(); ++i) visit(n, full[i]);
+        for (size_t i = leading; i < full.size(); ++i) visit(n, full[i]);
     }
     size_t covered() const {
         size_t n = keys.size();

@@ -17,7 +17,7 @@ struct Packed {
     std::span<const Word> words;
     const char* pool;
     Spelling spelling;
-    Packed(const char* bytes, std::string_view table) : spelling(table) {
+    Packed(const char* bytes, std::string_view table, bool nineKey) : spelling(table, nineKey) {
         uint32_t count;
         std::memcpy(&count, bytes+4, 4);
         if (std::memcmp(bytes, "FPY1", 4) || count != 654012)
@@ -41,11 +41,11 @@ struct Packed {
 
 struct Decoder {
     Packed dict;
-    Search<Packed> session;
+    Search<Packed, true> session;
     std::string raw;
-    Decoder(const char* bytes, std::string_view table) : dict(bytes, table), session(dict) {}
+    Decoder(const char* bytes, std::string_view table, bool nineKey) : dict(bytes, table, nineKey), session(dict) {}
 
-    std::string query(const std::string& next) {
+    std::string query(const std::string& next, bool grouped) {
         size_t keep = 0;
         while (keep < raw.size() && keep < next.size() && raw[keep] == next[keep]) ++keep;
         while (raw.size() > keep) {
@@ -63,31 +63,31 @@ struct Decoder {
             if (consumed < raw.size() && raw[consumed] == '\'') ++consumed;
             result += std::to_string(consumed) + "\t" + std::to_string(path.score) +
                       (path.single ? "\t1\t" : "\t0\t") + path.text + "\n";
-        }, !dict.spelling.empty());
+        }, !dict.spelling.empty(), grouped ? 5 : 4);
         return result;
     }
 };
 
 extern "C" JNIEXPORT jlong JNICALL
-Java_com_feelime_ime_engine_PinyinDecoder_createMapped(JNIEnv* env, jobject, jobject buffer, jbyteArray mappings) {
+Java_com_feelime_ime_engine_PinyinDecoder_createSpelling(JNIEnv* env, jobject, jobject buffer, jboolean nineKey, jbyteArray mappings) {
     const auto* bytes = static_cast<const char*>(env->GetDirectBufferAddress(buffer));
     if (!bytes || env->GetDirectBufferCapacity(buffer) != 25022463) return 0;
     try {
         std::string table(env->GetArrayLength(mappings), '\0');
         if (!table.empty()) env->GetByteArrayRegion(mappings, 0, table.size(), reinterpret_cast<jbyte*>(table.data()));
         if (env->ExceptionCheck()) return 0;
-        return reinterpret_cast<jlong>(new Decoder(bytes, table));
+        return reinterpret_cast<jlong>(new Decoder(bytes, table, nineKey));
     }
     catch (...) { return 0; }
 }
 
 extern "C" JNIEXPORT jbyteArray JNICALL
-Java_com_feelime_ime_engine_PinyinDecoder_decode(JNIEnv* env, jobject, jlong handle, jbyteArray keys) {
+Java_com_feelime_ime_engine_PinyinDecoder_decodeKeys(JNIEnv* env, jobject, jlong handle, jbyteArray keys, jboolean grouped) {
     try {
         std::string next(env->GetArrayLength(keys), '\0');
         env->GetByteArrayRegion(keys, 0, next.size(), reinterpret_cast<jbyte*>(next.data()));
         if (env->ExceptionCheck()) return nullptr;
-        auto result = reinterpret_cast<Decoder*>(handle)->query(next);
+        auto result = reinterpret_cast<Decoder*>(handle)->query(next, grouped);
         // NewStringUTF uses modified UTF-8, incompatible with non-BMP characters.
         auto out = env->NewByteArray(result.size());
         if (out) env->SetByteArrayRegion(out, 0, result.size(), reinterpret_cast<const jbyte*>(result.data()));

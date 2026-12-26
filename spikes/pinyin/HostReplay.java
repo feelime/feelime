@@ -102,6 +102,118 @@ public class HostReplay {
         send(EngineCommand.Close.INSTANCE);
     }
 
+    void contains(String keys, String word) {
+        send(EngineCommand.Reset.INSTANCE);
+        var state = type(keys);
+        assert state.getInputKeys().equals(keys);
+        assert state.getCandidates().stream().anyMatch(c -> c.getText().equals(word)) :
+            keys + " needs " + word + " in " + state.getCandidates();
+    }
+
+    static void mixed(java.nio.ByteBuffer buffer) throws Exception {
+        byte[] source = Files.readAllBytes(Path.of("../../app/src/main/assets/engine-data/rime/luna_pinyin.prism.txt"));
+        for (boolean t9 : new boolean[]{false, true}) {
+            for (int mask = 0; mask <= 31; ++mask) {
+                byte[] table = SpellingTable.INSTANCE.build(source, mask, t9);
+                var decoder = new PinyinDecoder(() -> table, false, t9, () -> buffer);
+                var replay = new HostReplay(decoder, t9 ? InputMode.T9 : InputMode.PINYIN);
+                replay.send(EngineCommand.Start.INSTANCE);
+                if (mask == 0 && t9) {
+                    assert replay.type("3").getCandidates().get(0).getText().equals("的");
+                    replay.contains("94664", "中");
+                    replay.contains("9426", "先");
+                    replay.contains("64426", "你好");
+                    replay.contains("ni426", "你好");
+                    replay.contains("f364", "风");
+                    replay.contains("h26", "好");
+                    replay.contains("q826", "全");
+                    replay.contains("n26", "南");
+                    replay.contains("94'26", "西安");
+                    var locked = decoder.query("feng");
+                    assert locked.stream().noneMatch(c -> c.getText().equals("等"));
+                    assert decoder.query("d364").stream().anyMatch(c -> c.getText().equals("等"));
+                    assert decoder.query("f364").stream().noneMatch(c -> c.getText().equals("等"));
+                    assert !decoder.accepts('1') && !decoder.accepts('0');
+                } else if (mask == 0) {
+                    replay.contains("nihao", "你好");
+                    replay.contains("nh", "女孩");
+                    replay.contains("nih", "你好");
+                    replay.contains("nhao", "你好");
+                    replay.contains("zg", "中国");
+                    replay.contains("zhg", "中国");
+                    replay.contains("xi'an", "西安");
+                    replay.contains("woxiangqubeijing", "我想去北京");
+                    assert !decoder.accepts('2');
+                }
+                String[][] fuzzy = {{"zongguo", "中国"}, {"lihao", "你好"}, {"feiping", "黑屏"},
+                    {"lenmin", "人民"}, {"beijin", "北京"}};
+                for (int bit = 0; bit < fuzzy.length; ++bit) {
+                    var pair = fuzzy[bit];
+                    boolean matched = decoder.query(pair[0]).stream()
+                        .anyMatch(c -> c.getConsumed() == pair[0].length() && c.getText().equals(pair[1]));
+                    assert matched == ((mask & (1 << bit)) != 0) : "t9=" + t9 + " mask=" + mask + " " + pair[0];
+                }
+                replay.send(EngineCommand.Close.INSTANCE);
+            }
+        }
+        System.out.println("PASS mixed spellings, T9, all 32 fuzzy masks");
+    }
+
+    static void grouped(java.nio.ByteBuffer buffer) throws Exception {
+        StringBuilder layout = new StringBuilder("abcdefghijklmnopqrstuvwxyz");
+        for (String group : "qw er ty ui op as df gh jk l zx cv bn m".split(" ")) {
+            for (char c : group.toCharArray()) layout.setCharAt(c - 'a', group.charAt(0));
+        }
+        for (String id : List.of("luna_pinyin", "ziranma_double_pinyin", "double_pinyin_flypy",
+                "double_pinyin_sogou", "double_pinyin_ziguang")) {
+            boolean full = id.equals("luna_pinyin");
+            byte[] source = Files.readAllBytes(Path.of("../../app/src/main/assets/engine-data/rime/" + id + ".prism.txt"));
+            byte[] base = full ? SpellingTable.INSTANCE.build(source, 0, false) : source;
+            for (String prefix : List.of("X", "vv")) {
+                var table = SpellingTable.INSTANCE.project(base, layout.toString(), prefix);
+                var decoder = new PinyinDecoder(() -> table, false, false, prefix, () -> buffer);
+                var replay = new HostReplay(decoder, full ? InputMode.PINYIN : InputMode.DOUBLE_PINYIN);
+                replay.send(EngineCommand.Start.INSTANCE);
+                String code = full ? "bugao" : id.endsWith("flypy") ? "bugc" : id.endsWith("ziguang") ? "bugq" : "bugj";
+                replay.contains(code, "你好");
+                replay.contains(prefix + "ni'" + code.substring(2), "你好");
+                var state = replay.last.getState();
+                assert !state.getDisplayComposing().contains(prefix);
+                replay.contains(prefix + "ni'" + prefix + "hao", "你好");
+                assert replay.send(EngineCommand.Space.INSTANCE).getCommit().equals("你好");
+                replay.type(prefix + "ni'" + prefix + "hao");
+                assert replay.send(EngineCommand.EnterRaw.INSTANCE).getCommit().equals("ni'hao");
+                replay.send(EngineCommand.Close.INSTANCE);
+            }
+        }
+        System.out.println("PASS grouped keyboards and exact picks");
+    }
+
+    static void phrases(java.nio.ByteBuffer buffer) {
+        String data = "霏灵\tfeiling\t1\n霏灵\tfeiling\t1\n霏灵\tfzly\t1\n" +
+            "GitHub\tgithub\t1\n自造词\tzizaoci\t1\n星\txing\t1\n★\txing\t1\n";
+        var index = new PhraseIndex(new java.io.StringReader(data), false, null);
+        assert index.match("feiling").equals(List.of("霏灵"));
+        assert index.match("fzly").equals(List.of("霏灵"));
+        var grouped = new PhraseIndex(new java.io.StringReader(data), false, "abcdefghijklmnopqrstuvwxyz".replace('f','d'));
+        assert grouped.match("deiling").equals(List.of("霏灵"));
+        var t9 = new PhraseIndex(new java.io.StringReader(data), true, null);
+        assert t9.match("3345464").equals(List.of("霏灵"));
+        assert t9.match("fe45464").equals(List.of("霏灵"));
+        assert t9.match("de45464").isEmpty();
+        var decoder = new PhraseDecoder(new PinyinDecoder(() -> buffer), () -> index);
+        var replay = new HostReplay(decoder, InputMode.PINYIN);
+        replay.send(EngineCommand.Start.INSTANCE);
+        replay.contains("feiling", "霏灵");
+        assert replay.send(EngineCommand.Space.INSTANCE).getCommit().equals("霏灵");
+        replay.contains("fei'ling", "霏灵");
+        replay.contains("xing", "★");
+        replay.contains("github", "GitHub");
+        replay.contains("zizaoci", "自造词");
+        replay.send(EngineCommand.Close.INSTANCE);
+        System.out.println("PASS imported phrases, projected codes, literal English, symbols and user words");
+    }
+
     static void doublePinyin(java.nio.ByteBuffer buffer) throws Exception {
         String[][] schemes = {
             {"ziranma_double_pinyin", "nihk", "mytm", "vsgo", "al"},
@@ -178,6 +290,9 @@ public class HostReplay {
         shapes();
         try (var file = FileChannel.open(Path.of(args[0]))) {
             var buffer = file.map(FileChannel.MapMode.READ_ONLY, 0, file.size());
+            phrases(buffer);
+            mixed(buffer);
+            grouped(buffer);
             doublePinyin(buffer);
             var decoder = new PinyinDecoder(() -> buffer);
             new HostReplay(decoder).check();

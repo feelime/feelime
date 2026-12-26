@@ -24,7 +24,7 @@ internal object PinyinBackend {
         java.io.File(context.filesDir, "rime-flypy-source/" + BaseDictFiles.FLYPY_DICT)
 
     fun create(context: Context, mode: InputMode): TextEngine? = when (mode) {
-        InputMode.PINYIN -> pinyin(context)
+        InputMode.PINYIN, InputMode.T9 -> pinyin(context, nineKey = mode == InputMode.T9)
         InputMode.DOUBLE_PINYIN -> pinyin(context, DoublePinyinScheme.schemaId(context))
         InputMode.STROKE -> FeelimeTextEngine(StrokeDecoder {
             context.assets.open("engine-data/rime/stroke.dict.yaml")
@@ -35,12 +35,28 @@ internal object PinyinBackend {
         else -> null
     }
 
-    private fun pinyin(context: Context, schema: String? = null): TextEngine {
-        val mappings = schema?.let { id ->
-            { context.assets.open("engine-data/rime/$id.prism.txt").use { it.readBytes() } }
+    fun addon(context: Context, resolved: ResolvedKeyboard): TextEngine {
+        val addon = checkNotNull(resolved.addon)
+        val schema = if (resolved.mode == InputMode.DOUBLE_PINYIN) {
+            checkNotNull(DeclarativeKeyboard.baseFor(resolved.mode, checkNotNull(resolved.scheme)))
+        } else null
+        val marker = if (resolved.mode == InputMode.T9) null else DeclarativeKeyboard.pickPrefix(addon)
+        val projection = marker?.let { DeclarativeKeyboard.mapping(addon.rows) }
+        return pinyin(context, schema, resolved.mode == InputMode.T9, projection, marker, resolved.schemaId)
+    }
+
+    private fun pinyin(
+        context: Context, schema: String? = null, nineKey: Boolean = false,
+        projection: String? = null, marker: String? = null, sessionSchema: String? = null,
+    ): TextEngine {
+        val mappings = {
+            val id = schema ?: FuzzyPinyin.STRICT_SCHEMA_ID
+            val text = context.assets.open("engine-data/rime/$id.prism.txt").use { it.readBytes() }
+            val base = if (schema == null) SpellingTable.build(text, FuzzyPinyin.mask(context), nineKey) else text
+            if (projection != null && marker != null) SpellingTable.project(base, projection, marker) else base
         }
         val semicolon = schema == "double_pinyin_sogou" || schema == "double_pinyin_ziguang"
-        val decoder = PinyinDecoder(mappings, semicolon) {
+        val decoder = PinyinDecoder(mappings, semicolon, nineKey, marker) {
             context.assets.openFd("pinyin.fpy").use { asset ->
                 FileInputStream(asset.fileDescriptor).use { stream ->
                     stream.channel.map(FileChannel.MapMode.READ_ONLY, asset.startOffset, asset.length)
@@ -48,6 +64,7 @@ internal object PinyinBackend {
             }
         }
         val ranking = if (BuildConfig.PINYIN_NEURAL) AndroidPinyinRanking(context.assets) else null
-        return FeelimeTextEngine(decoder, ranking)
+        val phrases = PhraseDecoder(decoder) { CustomPhraseStore.phraseIndex(context, nineKey, projection) }
+        return FeelimeTextEngine(phrases, ranking, sessionSchema)
     }
 }
