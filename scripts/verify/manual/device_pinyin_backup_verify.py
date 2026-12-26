@@ -59,6 +59,45 @@ def ranked(word):
     clear()
 
 
+def privacy(cleanup, previous):
+    # Requires scripts/verify/cursor-host/build.sh's test APK on the same AVD.
+    native("setPinyinEngine", "feelime")
+    expect(backend, lambda v: v == "feelime", "启用自研引擎")
+    day = int(d.shell("date +%s").strip()) // 86400
+    saved = {"pinyin|tianqi|天启": (day << 32) + 3072, "pinyin|tianqi|天气": (day << 32) + 1024}
+    check(not previous or previous == saved, "仅允许空库或同一测试数据")
+    restore(cleanup, "privacy", {"feelime": [[k, str(v)] for k, v in saved.items()]})
+    ranked("天启")
+    d.shell("am start -W -n org.example.feelimecursorprobe/.MainActivity --ez noPersonalizedLearning true")
+    def restricted():
+        info = d.shell("dumpsys input_method | grep -A6 mCurrentEditorInfo")
+        options = re.search(r"imeOptions=0x([0-9a-fA-F]+)", info)
+        return "packageName=org.example.feelimecursorprobe" in info and options and int(options[1], 16) & 0x01000000
+
+    expect(restricted, bool, "受限编辑器获得焦点且已设置禁止学习")
+    expect(lambda: ui.ev("window.Feelime?.debugState().mode"), lambda v: v == "pinyin", "全拼")
+    expect(lambda: ui.ev("Feelime.debugState().warm"), lambda v: v == 0, "引擎就绪")
+    check(ui.ev("!Feelime.debugState().degraded"), "未降级")
+    tap_code("tianqi")
+    first("天气")
+    ui.ev("FeelimeNative.deleteHighlightedCandidate(Feelime.debugState().token); true")
+    ui.ev("FeelimeNative.clearComposing(Feelime.debugState().token); true")
+    expect(lambda: ui.ev("Feelime.debugState().comp"), lambda v: v == 0, "已清空预编辑")
+    tap_code("tianqi")
+    first("天气")
+    ui.keyboard_text_tap("天启", "#candidates .candidate")
+    expect(lambda: ui.ev("Feelime.debugState().comp"), lambda v: v == 0, "受限框选词完成")
+    from device_cursor_host_verify import HOST_UI_XML, host_ui_dump, node_by_id
+    cleanup.callback(d.shell, "rm -f " + shlex.quote(HOST_UI_XML))
+    editor = node_by_id(host_ui_dump(), "probe_editor")
+    check(editor is not None and editor.attrib.get("text", "").endswith("天启"), "受限框已上屏")
+    check(ui.launch_settings(False), "回到设置")
+    ranked("天启")
+    with sqlite3.connect(":memory:") as db:
+        db.deserialize(d.adb("exec-out", "run-as", d.PKG, "cat", "no_backup/feelime-selections.db"))
+        check(dict(db.execute("SELECT entry,score FROM selections")) == saved, "受限框未删除或更新学习记录")
+
+
 def migration(cleanup):
     native("setPinyinEngine", "rime")
     expect(backend, lambda v: v == "rime", "启用 Rime")
@@ -120,12 +159,17 @@ def run():
         version = d.shell(f"run-as {d.PKG} cat files/keyboard/built-in/VERSION").strip()
         check(version == (Path(__file__).resolve().parents[3] / "app/src/main/assets/keyboard/VERSION").read_text().strip(),
               "键盘版本")
+        previous = {}
         if d.shell(f"run-as {d.PKG} test -e no_backup/feelime-selections.db && echo present").strip() == "present":
             with sqlite3.connect(":memory:") as db:
                 db.deserialize(d.adb("exec-out", "run-as", d.PKG, "cat", "no_backup/feelime-selections.db"))
-                check(not db.execute("SELECT 1 FROM selections LIMIT 1").fetchone(), "无历史学习记录")
+                previous = dict(db.execute("SELECT entry,score FROM selections"))
+                check(not previous or "--privacy" in sys.argv, "检查历史学习记录")
         native("setHwkbForm", "full")
         native("selectKeyboard", "pinyin")
+        if "--privacy" in sys.argv:
+            privacy(cleanup, previous)
+            return
         if "--migration" in sys.argv:
             migration(cleanup)
             return

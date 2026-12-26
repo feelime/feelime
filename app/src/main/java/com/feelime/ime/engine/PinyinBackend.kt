@@ -22,9 +22,9 @@ internal object PinyinBackend {
     fun shapeTable(context: Context) =
         BaseDictInstaller.shapeTable(context)
 
-    fun create(context: Context, mode: InputMode): TextEngine? = when (mode) {
-        InputMode.PINYIN, InputMode.T9 -> pinyin(context, nineKey = mode == InputMode.T9)
-        InputMode.DOUBLE_PINYIN -> pinyin(context, DoublePinyinScheme.schemaId(context))
+    fun create(context: Context, mode: InputMode, allowPersonalization: Boolean): TextEngine? = when (mode) {
+        InputMode.PINYIN, InputMode.T9 -> pinyin(context, allowPersonalization, nineKey = mode == InputMode.T9)
+        InputMode.DOUBLE_PINYIN -> pinyin(context, allowPersonalization, DoublePinyinScheme.schemaId(context))
         InputMode.STROKE -> FeelimeTextEngine(StrokeDecoder {
             context.assets.open("engine-data/rime/stroke.dict.yaml")
         })
@@ -34,14 +34,14 @@ internal object PinyinBackend {
         else -> null
     }
 
-    fun addon(context: Context, resolved: ResolvedKeyboard): TextEngine {
+    fun addon(context: Context, resolved: ResolvedKeyboard, allowPersonalization: Boolean): TextEngine {
         val addon = checkNotNull(resolved.addon)
         val schema = if (resolved.mode == InputMode.DOUBLE_PINYIN) {
             checkNotNull(DeclarativeKeyboard.baseFor(resolved.mode, checkNotNull(resolved.scheme)))
         } else null
         val marker = DeclarativeKeyboard.pickPrefix(addon, resolved.schemaId)
         val projection = marker?.let { DeclarativeKeyboard.mapping(addon.rows) }
-        return pinyin(context, schema, resolved.mode == InputMode.T9, projection, marker, resolved.schemaId)
+        return pinyin(context, allowPersonalization, schema, resolved.mode == InputMode.T9, projection, marker, resolved.schemaId)
     }
 
     fun prepareBase(context: Context, slot: java.io.File) = CompiledBase.open(slot) {
@@ -49,7 +49,7 @@ internal object PinyinBackend {
     }
 
     private fun pinyin(
-        context: Context, schema: String? = null, nineKey: Boolean = false,
+        context: Context, allowPersonalization: Boolean, schema: String? = null, nineKey: Boolean = false,
         projection: String? = null, marker: String? = null, sessionSchema: String? = null,
     ): TextEngine {
         val mappings = {
@@ -74,7 +74,9 @@ internal object PinyinBackend {
         }
         val ranking = if (BuildConfig.PINYIN_NEURAL) AndroidPinyinRanking(context.assets) else null
         val scheme = sessionSchema ?: schema ?: if (nineKey) "t9" else "pinyin"
-        val personalized = LearnedDecoder(decoder, scheme) { SelectionStore.open(context) }
+        val personalized = if (allowPersonalization) {
+            LearnedDecoder(decoder, scheme) { SelectionStore.open(context) }
+        } else decoder
         val phrases = PhraseDecoder(personalized) { CustomPhraseStore.phraseIndex(context, nineKey, projection) }
         return FeelimeTextEngine(phrases, ranking, sessionSchema)
     }

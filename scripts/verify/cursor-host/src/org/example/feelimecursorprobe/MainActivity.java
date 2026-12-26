@@ -72,6 +72,9 @@ public final class MainActivity extends Activity {
         editor.setId(R.id.probe_editor);
         editor.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
         editor.setSingleLine(false);
+        if (getIntent().getBooleanExtra("noPersonalizedLearning", false)) {
+            editor.setImeOptions(editor.getImeOptions() | EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
+        }
         editor.setMinLines(3);
         editor.setMaxLines(5);
         editor.setGravity(Gravity.TOP | Gravity.START);

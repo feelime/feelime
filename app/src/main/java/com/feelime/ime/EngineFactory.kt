@@ -23,7 +23,7 @@ object EngineFactory {
      * 外挂键盘必须解析出本次会话实际使用的 schema；解析失败直接抛错，由
      * 上层保留上一块可用键盘——不能键面显示分组键、引擎却静默用内置 schema。
      */
-    fun create(context: Context, mode: InputMode, keyboardId: String? = null): TextEngine {
+    fun create(context: Context, mode: InputMode, keyboardId: String?, allowPersonalization: Boolean): TextEngine {
         if (KeyboardCatalog.isAddonId(keyboardId)) {
             val resolved = KeyboardCatalog.resolve(
                 context, keyboardId!!, DoublePinyinScheme.resolve(context),
@@ -38,7 +38,7 @@ object EngineFactory {
                 if (resolved.mode == InputMode.DIRECT) return DirectTextEngine()
                 throw IllegalStateException("keyboard ${resolved.id} has no schema")
             }
-            if (PinyinBackend.current(context) == "feelime") return PinyinBackend.addon(context, resolved)
+            if (PinyinBackend.current(context) == "feelime") return PinyinBackend.addon(context, resolved, allowPersonalization)
             return RimeTextEngine(
                 context,
                 schema,
@@ -48,7 +48,7 @@ object EngineFactory {
             )
         }
         if (PinyinBackend.current(context) == "feelime") {
-            PinyinBackend.create(context, mode)?.let { return it }
+            PinyinBackend.create(context, mode, allowPersonalization)?.let { return it }
         }
         return when (mode) {
             InputMode.DIRECT -> DirectTextEngine()

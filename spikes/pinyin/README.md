@@ -144,6 +144,8 @@ CPH2423 真机、内置键盘 3.76.25、启用神经模型的实验包通过以�
 
 学习记录专项使用同样的独立调试包、设备锁和全新模拟器。用 `scripts/verify/ui-dump/build.sh` 构建测试 jar，推送到模拟器可读路径并通过 `FEELIME_UI_DUMP_JAR` 指定。运行 `PYTHONPATH=scripts/verify python3 scripts/verify/manual/device_pinyin_backup_verify.py`，主机 Python 需支持 sqlite3.deserialize。脚本通过系统文件选择器导出，取出学习记录后依次导入空数组、导出的记录和缺少该字段的旧格式，再核对进程内排序与 SQLite 内容。只在临时模拟器上运行，备份恢复会覆盖设置和用户数据。
 
+在空白模拟器上安装 `scripts/verify/cursor-host/build.sh` 生成的测试应用，为学习记录专项加 `--privacy`。脚本先导入两条已知权重的记录，再依次进入普通框、声明禁止个性化学习的输入框和普通框。检查同一串 tianqi 的首选依次是「天启」「天气」「天启」，并核对受限框中尝试删除和选词上屏后两条记录的权重均未改变。
+
 在另一个空白模拟器上为上述命令加 `--migration`，主机需安装 `rime_dict_manager`。专项通过 Rime 全拼和自然码实际选词，切到 Feelime 后确认没有自动带入学习记录。导出后调用[离线迁移工具](../../docs/design/userdata.md)，连续两次导入同一个文件，核对全拼、九宫格和四种双拼的首选以及 SQLite 中的权重。
 
 常规 APK 新增 25,022,463 字节的词库和 124,416 字节的 arm64 库（压缩前）。直装调试 APK 中两份文件的摘要、直装与 Play 两种 release 合并结果均与清单一致。直装 release 的 R8 保留了 PinyinDecoder 的类名及三个 JNI 方法。合并与混淆检查不等同于安装签名发布版后的完整设备回归。

@@ -221,6 +221,11 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
     private var voiceRequestId = 0L
     private var voiceStartRequestId = 0L
     private var inputConnectionGeneration = 0L
+    private var allowPersonalization = false
+
+    private fun allowsPersonalization(info: EditorInfo?) =
+        com.feelime.ime.engine.InputSensitivity.allowsPersonalization(info?.inputType, info?.imeOptions)
+
     private val clipboardTypewriter: ClipboardTypewriter by lazy {
         ClipboardTypewriter(
             schedule = { delayMs, action ->
@@ -1103,9 +1108,9 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
                         return
                     }
                     val info = currentInputEditorInfo
-                    val allowed = info != null && !isSensitiveEditor(info) && !isTerminalLikeEditor(info) &&
-                        info.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING == 0
-                    learningReceipt = editorPort.commitEngineText(text) && allowed && info === currentInputEditorInfo
+                    val generation = inputConnectionGeneration
+                    learningReceipt = editorPort.commitEngineText(text) && generation == inputConnectionGeneration &&
+                        allowPersonalization && info === currentInputEditorInfo && allowsPersonalization(info)
                 }
 
                 override fun takeLearningReceipt() = learningReceipt.also { learningReceipt = false }
@@ -1330,7 +1335,7 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
                 // 诊断埋点（issue #12）：会话生命周期起点，与 startEngine/
                 // engineReady 对账（快速切换后 schema 绑定错位的排查）。
                 Diagnostics.log("engine", "factory mode=${mode.wireName} kb=$keyboardId")
-                EngineFactory.create(applicationContext, mode, keyboardId)
+                EngineFactory.create(applicationContext, mode, keyboardId, allowPersonalization)
             },
             asrGuard = { stopVoice(discardResults = true) },
             mainPoster = { block -> main.post(block) },
@@ -1883,6 +1888,7 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
     }
 
     override fun onFinishInput() {
+        allowPersonalization = false
         clearInline()
         super.onFinishInput()
         clipboardStore.viewVisible = false
@@ -1896,6 +1902,7 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
     }
 
     override fun onUnbindInput() {
+        allowPersonalization = false
         clearInline()
         super.onUnbindInput()
         coordinator.onUntrackedEditorMutation()
@@ -1909,6 +1916,7 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
     override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
         clearInline()
         super.onStartInput(attribute, restarting)
+        allowPersonalization = allowsPersonalization(attribute)
         if (!restarting) voiceViewId++
         inputConnectionGeneration += 1
         if (clipboardTypewriter.isActive) clipboardTypewriter.stop("editor_changed")
@@ -2077,6 +2085,15 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
 
     override fun onStartInputView(editorInfo: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(editorInfo, restarting)
+        // A reshow may carry stricter options. Only onStartInput can grant access.
+        if (allowPersonalization && !allowsPersonalization(editorInfo)) {
+            allowPersonalization = false
+            coordinator.onEditorStarted(
+                isSensitiveEditor(editorInfo), isTerminalLikeEditor(editorInfo), hostSelectionStart, hostSelectionEnd,
+                hasEditor = editorInfo != null && editorInfo.inputType != 0,
+                editorIdentity = editorIdentity(editorInfo),
+            )
+        }
         // v3 埋点（issue #13）：「调出键盘」的 UI 侧时刻（engine 侧的
         // editorStart 在 onStartInput，两件事不总同拍）。
         Diagnostics.log("ui", "inputViewShown restarting=$restarting type=${editorInfo?.inputType}")

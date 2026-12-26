@@ -1,6 +1,7 @@
 package com.feelime.ime.engine
 
 import android.text.InputType
+import android.view.inputmethod.EditorInfo
 
 /**
  * Editor-sensitivity policy shared by every gated surface: clipboard history
@@ -12,6 +13,12 @@ import android.text.InputType
  * suites degrade to checking that claim instead - see verification-plan.md).
  */
 object InputSensitivity {
+    fun allowsPersonalization(inputType: Int?, imeOptions: Int?): Boolean =
+        inputType != null && imeOptions != null &&
+            inputType and InputType.TYPE_MASK_CLASS != InputType.TYPE_NULL &&
+            !isSensitive(inputType) &&
+            imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING == 0
+
     fun isSensitive(inputType: Int?): Boolean {
         if (inputType == null) return false
         return when (inputType and InputType.TYPE_MASK_CLASS) {
