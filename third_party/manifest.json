@@ -21,6 +21,16 @@
       "script": "spikes/pinyin/prepare-android.sh",
       "scriptSha256": "c4c72bfa2c2cec3c6b274256304f40d9e989b60fcb079e6d5c87dc84301e2498"
     },
+    "hunspell-jni": {
+      "androidNdkVersion": "28.0.13004108",
+      "command": "ANDROID_HOME=<sdk-with-ndk-28.0.13004108> scripts/research/build-hunspell-jni.sh <output.so>",
+      "inputSha256": {
+        "app/src/main/jniLibs/arm64-v8a/libfeelime_hunspell.so": "def5ffac7793232b53e32762d4c05f1dbc2f27fdce87243af8b7b00bc5dcdc15",
+        "spikes/native-engine-smoke/native-src/hunspell/hunspell_jni.c": "280bbd10810267b2c731322e1633075242e0641492b4b51cd82f0280d55bf87b"
+      },
+      "script": "scripts/research/build-hunspell-jni.sh",
+      "scriptSha256": "f0c95fb50697c083545eccf11ded20f7c866b0f7283a01f75992c852d0d89f1d"
+    },
     "mozc-android": {
       "command": "FEELIME_M0_INPUTS=<verified-inputs> FEELIME_M0_NDK=<verified-r29> FEELIME_M0_NDK_ARCHIVE=<verified-r29-archive> FEELIME_M0_BAZELISK=<verified-bazelisk> FEELIME_M0_REPOSITORY_CACHE_SEED=<verified-cache> FEELIME_M0_REPOSITORY_CACHE_MANIFEST=<verified-cache-manifest> FEELIME_M0_WORK=<new-empty-dir> scripts/research/build-mozc-android.sh",
       "script": "scripts/research/build-mozc-android.sh",
@@ -67,7 +77,8 @@
     {
       "buildRecipes": [
         "cmake-native",
-        "mozc-android"
+        "mozc-android",
+        "hunspell-jni"
       ],
       "license": "Feelime project license",
       "name": "feelime-original-adapters",
@@ -81,7 +92,8 @@
         "spikes/native-engine-smoke/app/src/main/java/com/feelime/ime/nativeengine/ProtoWire.kt",
         "spikes/native-engine-smoke/app/src/main/java/com/feelime/ime/nativeengine/MozcSmoke.kt",
         "spikes/native-engine-smoke/app/src/main/java/com/feelime/ime/nativeengine/NativeContractSmoke.kt",
-        "spikes/native-engine-smoke/app/src/main/java/com/feelime/ime/nativeengine/PrefixIndex.kt"
+        "spikes/native-engine-smoke/app/src/main/java/com/feelime/ime/nativeengine/PrefixIndex.kt",
+        "spikes/native-engine-smoke/native-src/hunspell/hunspell_jni.c"
       ]
     },
     {
@@ -504,6 +516,17 @@
       "sources": [
         "feelime-pinyin",
         "android-ndk"
+      ]
+    },
+    {
+      "apkPath": "lib/arm64-v8a/libfeelime_hunspell_jni.so",
+      "buildRecipe": "hunspell-jni",
+      "bytes": 5592,
+      "path": "app/src/main/jniLibs/arm64-v8a/libfeelime_hunspell_jni.so",
+      "sha256": "55d6376b25e5c93633616c801b0879ddca1b962847286e075cd04bbac0e0bb7b",
+      "sources": [
+        "feelime-original-adapters",
+        "hunspell"
       ]
     }
   ],

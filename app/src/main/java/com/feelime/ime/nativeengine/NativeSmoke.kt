@@ -54,8 +54,4 @@ object NativeSmoke {
     @JvmStatic external fun rimeCommit(session: Long): String
     @JvmStatic external fun rimeDestroySession(session: Long)
     @JvmStatic external fun rimeFinalize()
-    @JvmStatic external fun hunspellCreate(affPath: String, dicPath: String): Long
-    @JvmStatic external fun hunspellSpell(handle: Long, word: String): Int
-    @JvmStatic external fun hunspellSuggest(handle: Long, word: String): String
-    @JvmStatic external fun hunspellDestroy(handle: Long)
 }

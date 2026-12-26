@@ -187,6 +187,41 @@ def other_modes():
             grouped()
 
 
+def languages():
+    original = d.shell("settings get secure default_input_method").strip()
+    check("/" in original and d.IME_SVC in d.shell("ime list -s").splitlines(), "读取系统输入法")
+    with ExitStack() as cleanup:
+        cleanup.callback(restore_ime, original)
+        d.shell("ime set " + shlex.quote(d.IME_SVC))
+        check(ui.launch_settings(False), "启动设置")
+        cleanup.callback(restore_pref, "selectKeyboard", current_keyboard(), current_keyboard)
+        cleanup.callback(restore_pref, "setPinyinEngine", backend(), backend)
+        native("setPinyinEngine", "feelime")
+        expect(backend, lambda v: v == "feelime", "启用自研引擎")
+        mode("pinyin")
+        version = d.shell(f"run-as {d.PKG} cat files/keyboard/built-in/VERSION").strip()
+        check(version == (Path(__file__).resolve().parents[3] / "app/src/main/assets/keyboard/VERSION").read_text().strip(),
+              "键盘版本")
+        tap_code("nihao")
+        first("你好")
+        commit("你好")
+        for language, keys, word in [("french", "bonjor", "bonjour"), ("russian", "превет", "привет"),
+                                     ("french", "etre", "être")]:
+            mode(language)
+            tap_code(keys)
+            expect(candidates, lambda v: word in v, language + " 纠错 " + word)
+            ui.keyboard_text_tap(word, "#candidates .candidate")
+            expect(lambda: ui.sev("document.getElementById('testInput').value"),
+                   lambda v: v == word + " ", language + " 选词上屏")
+        mode("pinyin")
+        if "--isolated" not in sys.argv:
+            switch("rime")
+        clear()
+        tap_code("nihao")
+        first("你好")
+        commit("你好")
+
+
 def run():
     original = d.shell("settings get secure default_input_method").strip()
     check("/" in original, "读取系统输入法")
@@ -259,7 +294,8 @@ def run():
 
 
 if __name__ == "__main__":
+    suite = languages if "--languages" in sys.argv else run
     if "--isolated" in sys.argv:
-        run_isolated(run)
+        run_isolated(suite)
     else:
-        run()
+        suite()

@@ -154,14 +154,14 @@ CPH2423 真机、内置键盘 3.76.25、启用神经模型的实验包通过以�
 
 ### 移除 Rime 动态库的隔离测试
 
-用独立调试包验证中文输入不依赖 Rime 运行库。常规包仍然保留两个引擎。下列工具只接受带数字后缀的独立 debug 包，复制后移除 libfeelime_rime.so 和依赖它的 libfeelime_smoke.so，再用一次性密钥签名。输入 APK 不变。法语和俄语的 Hunspell 仍通过 smoke 调用，不能用此包验证。保留原有文本拼写表和笔画码表等数据资产。
+用独立调试包验证中文输入不依赖 Rime 运行库。常规包仍然保留两个引擎。下列工具只接受带数字后缀的独立 debug 包，复制后移除 libfeelime_rime.so 和依赖它的 libfeelime_smoke.so，再用一次性密钥签名。输入 APK 不变。法语和俄语通过独立的 Hunspell 接口加载。保留原有文本拼写表和笔画码表等数据资产。
 
 ```bash
 export TMPDIR="$HOME/tmp/feelime-isolated"
 mkdir -p "$TMPDIR"
 export FEELIME_APP_ID_SUFFIX=.dev35 FEELIME_PKG=com.feelime.ime.dev35
 ./gradlew :app:assembleDirectDebug -PfeelimeModels=thin
-scripts/verify/manual/isolate-chinese-apk.sh   app/build/outputs/apk/direct/debug/app-direct-debug.apk "$TMPDIR/isolated.apk"
+scripts/verify/manual/isolate-chinese-apk.sh app/build/outputs/apk/direct/debug/app-direct-debug.apk "$TMPDIR/isolated.apk"
 OUT_DIR="$TMPDIR/ui-dump" bash scripts/verify/ui-dump/build.sh
 ```
 
@@ -179,9 +179,10 @@ python3 scripts/verify/manual/device_pinyin_base_verify.py --isolated --document
 # 第二台临时模拟器先重复上面的安装、推送和启用步骤，确保学习记录为空
 python3 scripts/verify/manual/device_pinyin_backup_verify.py --isolated
 python3 scripts/verify/manual/device_pinyin_addon_verify.py --isolated
+python3 scripts/verify/manual/device_pinyin_engine_verify.py --isolated --languages
 ```
 
-脚本会读回已安装的 APK，核对独立引擎和未压缩的拼音词库，在切换系统输入法前先选择 Feelime。不要在此包里切回 Rime。迁移和回切测试仍使用原双引擎包。测试结束后关闭临时模拟器并清理临时目录。
+脚本会读回已安装的 APK，核对独立引擎和未压缩的拼音词库，在切换系统输入法前先选择 Feelime。不要在此包里切回 Rime。迁移和回切测试仍使用原双引擎包。在双引擎包上单独传入 `--languages` 可以检查自研中文、法语、俄语、法语重音和 Rime 中文之间的切换。测试结束后关闭临时模拟器并清理临时目录。
 
 ### 分组键盘真机回归
 

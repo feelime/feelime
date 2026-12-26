@@ -52,7 +52,7 @@ def clear():
 
 def tap_code(code):
     for char in code:
-        ui.keyboard_tap('[data-key=' + json.dumps(char) + ']', wait=0.08)
+        ui.keyboard_tap('[data-key=' + json.dumps(char, ensure_ascii=False) + ']', wait=0.08)
 
 
 def candidates():

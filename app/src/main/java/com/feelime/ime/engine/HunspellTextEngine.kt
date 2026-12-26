@@ -1,7 +1,7 @@
 package com.feelime.ime.engine
 
 import android.content.Context
-import com.feelime.ime.nativeengine.NativeSmoke
+import com.feelime.ime.nativeengine.HunspellNative
 import com.feelime.ime.nativeengine.PrefixIndex
 import java.io.File
 
@@ -39,9 +39,9 @@ class HunspellTextEngine(
             )
         val dir = File(dataRoot, "hunspell")
         synchronized(gate) {
-            handle = NativeSmoke.hunspellCreate(File(dir, "$locale.aff").path, File(dir, "$locale.dic").path)
+            handle = HunspellNative.create(File(dir, "$locale.aff").path, File(dir, "$locale.dic").path)
             if (handle == 0L) throw EngineFailure(EngineCode.ENGINE_INIT_FAILED)
-            if (NativeSmoke.hunspellSpell(handle, probeWord) != 1) {
+            if (HunspellNative.spell(handle, probeWord) != 1) {
                 throw EngineFailure(EngineCode.ENGINE_INIT_FAILED)
             }
             prefixIndex = PrefixIndex.load(File(dir, "$locale.prefix.txt"))
@@ -146,7 +146,7 @@ class HunspellTextEngine(
             allCandidates = emptyList()
             return
         }
-        val suggested = NativeSmoke.hunspellSuggest(handle, composing)
+        val suggested = HunspellNative.suggest(handle, composing)
             .lineSequence().filter { it.isNotEmpty() }.toMutableList()
         suggested += prefixIndex?.find(composing, PAGE_SIZE * 3).orEmpty()
         // 重音折叠前缀（eclate → éclater/éclatement…，长度升序取近者）：
@@ -177,7 +177,7 @@ class HunspellTextEngine(
             var formsProbed = 0
             for (form in accentVariantForms(composing.lowercase())) {
                 formsProbed += 1
-                if (form !in seen && NativeSmoke.hunspellSpell(handle, form) == 1) {
+                if (form !in seen && HunspellNative.spell(handle, form) == 1) {
                     variants.add(form)
                     if (variants.size == 4) break
                 }
@@ -191,7 +191,7 @@ class HunspellTextEngine(
                 suggested.addAll(at, variants)
             }
         }
-        if (NativeSmoke.hunspellSpell(handle, composing) == 1) suggested.add(0, composing)
+        if (HunspellNative.spell(handle, composing) == 1) suggested.add(0, composing)
         allCandidates = suggested.distinct().mapIndexed { index, value ->
             Candidate(stableCandidateId("hunspell-$locale", 0, index, value), value)
         }
@@ -217,7 +217,7 @@ class HunspellTextEngine(
         // whole → 排序键：整词档 = 词根重音数，拼装档 = STITCHED_RANK +
         // 重音数（永远落后整词档）。
         val found = LinkedHashMap<String, Int>()
-        fun spell(word: String) = NativeSmoke.hunspellSpell(handle, word) == 1
+        fun spell(word: String) = HunspellNative.spell(handle, word) == 1
         fun offer(head: String, rest: String, minRest: Int = 2) {
             if (rest.length < minRest) return
             // 省音只在元音（或哑音 h）前。
@@ -255,7 +255,7 @@ class HunspellTextEngine(
 
     override fun closeNative() {
         synchronized(gate) {
-            if (handle != 0L) NativeSmoke.hunspellDestroy(handle)
+            if (handle != 0L) HunspellNative.destroy(handle)
             handle = 0
         }
     }

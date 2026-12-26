@@ -969,6 +969,8 @@ tile 点按 no-op（typeof 守卫），绝不画假状态。二级内容（快�
 
 ### 9.2 法语 / 俄语（Hunspell）
 
+法俄键盘通过 `libfeelime_hunspell_jni.so` 调用原有 Hunspell C 接口，启动时无需加载 Rime。词和候选以 UTF-8 字节传递。构建脚本为 `scripts/research/build-hunspell-jni.sh`，使用 NDK 28.0.13004108，产物和依赖的摘要由 `third_party/manifest.json` 校验。
+
 - 离线词典候选（`bonjor`→`bonjour`；`превет`→`привет`）；未知词原样
   提交（原词+空格），不阻塞。
 - 选词提交**词+空格**；已选词后的退格吞自动空格回编辑态（§5.2 整词
