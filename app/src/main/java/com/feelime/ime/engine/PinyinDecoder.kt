@@ -3,7 +3,7 @@ package com.feelime.ime.engine
 import java.nio.ByteBuffer
 import java.security.MessageDigest
 
-internal data class PinyinChoice(val consumed: Int, val text: String)
+internal data class PinyinChoice(val consumed: Int, val text: String, val score: Double, val single: Boolean)
 
 /** The verified, read-only mapping must outlive every native access. */
 internal class PinyinDecoder(private val map: () -> ByteBuffer) {
@@ -23,7 +23,8 @@ internal class PinyinDecoder(private val map: () -> ByteBuffer) {
         check(handle != 0L)
         val bytes = checkNotNull(decode(handle, keys.toByteArray(Charsets.US_ASCII)))
         return bytes.toString(Charsets.UTF_8).lineSequence().filter { it.isNotEmpty() }.map {
-            PinyinChoice(it.substringBefore('\t').toInt(), it.substringAfter('\t'))
+            val parts = it.split('\t', limit = 4)
+            PinyinChoice(parts[0].toInt(), parts[3], parts[1].toDouble(), parts[2] == "1")
         }.toList()
     }
 

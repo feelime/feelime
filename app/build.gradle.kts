@@ -592,6 +592,7 @@ android {
         minSdk = 26
         targetSdk = 36
         buildConfigField("boolean", "EXPERIMENTAL_PINYIN", "false")
+        buildConfigField("boolean", "PINYIN_NEURAL", "false")
         versionCode = 89
         // versionName 在 debug 构建追加 commit 后缀（androidComponents
         // 段）：测试包连续重装时 OS/安装器不再识别成同一版本（用户
@@ -660,6 +661,9 @@ android {
                     "Run spikes/pinyin/prepare-android.sh before enabling FEELIME_PINYIN_DIR"
                 }
                 buildConfigField("boolean", "EXPERIMENTAL_PINYIN", "true")
+                val neural = dir.resolve("assets/pinyin.onnx").isFile
+                check(neural == dir.resolve("assets/pinyin.vocab").isFile) { "Incomplete pinyin model" }
+                buildConfigField("boolean", "PINYIN_NEURAL", neural.toString())
                 sourceSets.getByName("debug").apply {
                     assets.srcDir(dir.resolve("assets"))
                     jniLibs.srcDir(dir.resolve("jniLibs"))

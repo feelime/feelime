@@ -4,6 +4,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import kotlin.Unit;
+import kotlin.jvm.functions.Function1;
 
 // Run the exact Android adapter against the Linux build of the JNI library.
 public class HostReplay {
@@ -23,6 +24,47 @@ public class HostReplay {
     EngineState type(String keys) {
         for (char c : keys.toCharArray()) send(new EngineCommand.Key(c, 0, false));
         return last.getState();
+    }
+
+    // A controlled callback simulates a worker result, a timeout and a late delivery.
+    private static class Deferred implements PinyinRanking {
+        Function1<? super Integer, Unit> callback;
+        String second;
+        boolean armed;
+        public boolean submit(List<PinyinChoice> items, Function1<? super Integer, Unit> publish) {
+            if (!armed) return false;
+            second = items.get(1).getText();
+            callback = publish;
+            return true;
+        }
+    }
+
+    HostReplay(PinyinDecoder decoder, Deferred worker) {
+        engine = new FeelimeTextEngine(decoder, worker);
+    }
+
+    void checkRanking(Deferred worker, int winner, boolean close) {
+        send(EngineCommand.Start.INSTANCE);
+        type("hunanyongxingfayuanjinrichen");
+        worker.armed = true;
+        var events = new java.util.ArrayList<EngineEvent>();
+        engine.dispatch(new EngineRequest(stamp, new EngineCommand.Key('g', 0, false)),
+            e -> { events.add(e); return Unit.INSTANCE; });
+        assert worker.callback != null && events.isEmpty();
+        if (close) send(EngineCommand.Close.INSTANCE);
+        worker.callback.invoke(winner);
+        worker.callback.invoke(1 - winner);
+        if (close) {
+            assert events.isEmpty();
+            return;
+        }
+        assert events.size() == 1;
+        var page = events.get(0);
+        String expected = winner == 0 ? "湖南永兴法院金日成" : worker.second;
+        assert page.getState().getCandidates().get(0).getText().equals(expected);
+        send(new EngineCommand.PageNext(page.getRevision()));
+        assert send(EngineCommand.Space.INSTANCE).getCommit().equals(expected);
+        send(EngineCommand.Close.INSTANCE);
     }
 
     void check() {
@@ -60,13 +102,25 @@ public class HostReplay {
             var buffer = file.map(FileChannel.MapMode.READ_ONLY, 0, file.size());
             var decoder = new PinyinDecoder(() -> buffer);
             new HostReplay(decoder).check();
+            for (int i = 0; i < 3; ++i) {
+                var pending = new Deferred();
+                new HostReplay(decoder, pending).checkRanking(pending, i % 2, i == 2);
+            }
             decoder.open();
             List<String> reference = Files.readAllLines(Path.of(args[1]));
-            for (String row : reference) {
-                String[] pair = row.split("\t");
-                var top = decoder.query(pair[0]).get(0);
-                if (!top.getText().equals(pair[1]) || top.getConsumed() != pair[0].length())
-                    throw new AssertionError(pair[0] + ": " + top);
+            try (var out = Files.newBufferedWriter(Path.of(args[2]))) {
+                for (String row : reference) {
+                    String[] pair = row.split("\t");
+                    var menu = decoder.query(pair[0]);
+                    var top = menu.get(0);
+                    if (!top.getText().equals(pair[1]) || top.getConsumed() != pair[0].length())
+                        throw new AssertionError(pair[0] + ": " + top);
+                    out.write(top.getConsumed() + "\t\t" + (top.getSingle() ? "1" : "0"));
+                    for (var c : menu) {
+                        if (c.getConsumed() == top.getConsumed()) out.write("\t" + c.getScore() + ":" + c.getText());
+                    }
+                    out.newLine();
+                }
             }
             decoder.close();
             System.out.println("OK: adapter and " + reference.size() + " decoder comparisons");

@@ -58,7 +58,8 @@ struct Decoder {
             size_t consumed = 0;
             while (n) if (raw[consumed++] != '\'') --n;
             if (consumed < raw.size() && raw[consumed] == '\'') ++consumed;
-            result += std::to_string(consumed) + "\t" + path.text + "\n";
+            result += std::to_string(consumed) + "\t" + std::to_string(path.score) +
+                      (path.single ? "\t1\t" : "\t0\t") + path.text + "\n";
         });
         return result;
     }

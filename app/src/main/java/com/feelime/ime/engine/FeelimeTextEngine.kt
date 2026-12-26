@@ -1,7 +1,27 @@
 package com.feelime.ime.engine
 
+internal fun interface PinyinRanking {
+    /** Return false for immediate statistical results, or publish exactly one index later. */
+    fun submit(choices: List<PinyinChoice>, publish: (Int) -> Unit): Boolean
+}
+
 /** A session owns its editing state. The native search caches only the unselected suffix. */
-internal class FeelimeTextEngine(private val decoder: PinyinDecoder) : NativeTextEngine() {
+internal class FeelimeTextEngine @JvmOverloads constructor(
+    decoder: PinyinDecoder,
+    ranking: PinyinRanking? = null,
+) : TextEngine {
+    private val session = PinyinSession(decoder, ranking)
+
+    // Cover the stamp and revision checks as well as the native handle.
+    // A background Close and a delayed first-page result use the same monitor.
+    override fun dispatch(request: EngineRequest, emit: (EngineEvent) -> Unit): DispatchAck =
+        synchronized(session) { session.dispatch(request, emit) }
+}
+
+private class PinyinSession(
+    private val decoder: PinyinDecoder,
+    private val ranking: PinyinRanking?,
+) : NativeTextEngine() {
     private var keys = ""
     private var caret = 0
     private val selected = mutableListOf<PinyinChoice>()
@@ -13,10 +33,8 @@ internal class FeelimeTextEngine(private val decoder: PinyinDecoder) : NativeTex
     private val offset get() = selected.sumOf { it.consumed }
     private val prefix get() = selected.joinToString("") { it.text }
 
-    @Synchronized
     override fun startNative() = decoder.open()
 
-    @Synchronized
     override fun closeNative() = decoder.close()
 
     private fun refresh() {
@@ -53,15 +71,17 @@ internal class FeelimeTextEngine(private val decoder: PinyinDecoder) : NativeTex
         }
         val display = prefix + keys.substring(offset)
         return EngineState(
-            composing = display, rawInput = keys, inputKeys = keys,
+            // The WebView keys its accumulated pages by rawInput. A partial choice
+            // changes the displayed preedit, but not the original inputKeys.
+            composing = display, rawInput = display, inputKeys = keys,
             candidates = items, hasPreviousPage = page > 0,
             hasNextPage = start + items.size < choices.size, commit = commit,
             inputCaret = caret, preeditCaret = prefix.length + caret - offset,
         )
     }
 
-    @Synchronized
     override fun handle(request: EngineRequest, emit: (EngineEvent) -> Unit): DispatchAck {
+        val before = generation
         var commit: String? = null
         var consumed = true
         var code = EngineCode.OK
@@ -144,6 +164,25 @@ internal class FeelimeTextEngine(private val decoder: PinyinDecoder) : NativeTex
                 consumed = false
             }
             else -> return DispatchAck.Rejected(EngineCode.INVALID_COMMAND)
+        }
+        // The coordinator queues the next command until this event. Never
+        // replace a displayed page, including on a late result after timeout.
+        if (ranking != null && before != generation && commit == null &&
+            choices.firstOrNull()?.single == false && choices.first().consumed == keys.length - offset
+        ) {
+            val full = choices.filter { it.consumed == keys.length - offset }
+            val expected = currentRevision()
+            if (full.size > 1 && ranking.submit(full) { index ->
+                synchronized(this) {
+                    if (currentRevision() == expected) {
+                        if (index in 1 until full.size) {
+                            val best = full[index]
+                            choices = listOf(best) + choices.filterNot { it === best }
+                        }
+                        emit(event(Phase.READY, state(null)))
+                    }
+                }
+            }) return DispatchAck.Accepted
         }
         emit(event(Phase.READY, state(commit), consumed, code))
         return DispatchAck.Accepted

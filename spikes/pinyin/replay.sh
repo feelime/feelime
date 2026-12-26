@@ -9,8 +9,9 @@ stdlib=$(find "$HOME/.gradle/caches/modules-2/files-2.1/org.jetbrains.kotlin/kot
 cp="../../app/build/tmp/kotlin-classes/directDebug:$stdlib:$d"
 javac -cp "$cp" -d "$d" HostReplay.java
 make
+echo "29a7859b5b6ac4c95cb4eca065a87d9398499b90696a297fba11c72e0f61566b  $d/nova.tsv" | sha256sum -c -
 awk -F '\t' 'NR>1 {gsub(/ /,"",$6); print $6}' "$d/nova.tsv" > "$d/keys"
 ./pinyin "$d/lex.tsv" < "$d/keys" | cut -f4 | cut -d: -f2- > "$d/best"
 paste "$d/keys" "$d/best" > "$d/reference"
 test "$(wc -l < "$d/reference")" = 5736
-java -ea -Xcheck:jni -Djava.library.path="$d" -cp "$cp" HostReplay "$d/android/assets/pinyin.fpy" "$d/reference"
+java -ea -Xcheck:jni -Djava.library.path="$d" -cp "$cp" HostReplay "$d/android/assets/pinyin.fpy" "$d/reference" "$d/rank.jni"

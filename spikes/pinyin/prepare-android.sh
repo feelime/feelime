@@ -14,3 +14,14 @@ echo "e771be5b71d37894ea84675bb043da62f8f388c07c44ccca66a61e024e0a5819  $out/ass
 "$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android26-clang++" \
   -std=c++20 -O3 -Wall -Wextra -fPIC -fvisibility=hidden -shared -Wl,-z,max-page-size=16384 \
   -Wl,--no-undefined -Wl,-s android.cpp -o "$out/jniLibs/arm64-v8a/libfeelime_pinyin.so"
+
+# Keep models in a separate opt-in directory. Ordinary debug experiments keep the small pack.
+if [[ "${2:-}" == "--neural" ]]; then
+    echo "7cd96bf53a456873062e729cfd3f914928b93bf06d3e6b896a3031b46a759bb8  $d/t9_rerank-rs1-dr5.onnx" | sha256sum -c -
+    echo "19dcc77a208c458ef8a17593e642fb2ab560e6f2bbbef6f3190acbcb7826da43  $d/t9_rerank-v1.vocab" | sha256sum -c -
+    mkdir -p "$d/neural/assets"
+    cp "$d/t9_rerank-rs1-dr5.onnx" "$d/neural/assets/pinyin.onnx"
+    cp "$d/t9_rerank-v1.vocab" "$d/neural/assets/pinyin.vocab"
+    cp "$out/assets/pinyin.fpy" "$d/neural/assets/"
+    cp -R "$out/jniLibs" "$d/neural/"
+fi
