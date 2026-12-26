@@ -178,4 +178,39 @@ columns:
         assertNull("built product missing stays silent",
             BaseDictInstaller.nonPinyinHint("custom", false, 0.1f))
     }
+
+    @Test
+    fun toneSamplingUsesDeclaredCodeAndIgnoresUncodedRows() {
+        val reordered = dict().apply {
+            writeText("\uFEFF---\r\nname: x\tā\r\ncolumns: [text, weight, code]\r\n...\r\n" +
+                "带调\t2\tā\r\n无调\t3\tni\r\n无码\t4\t\tā\r\n缺列\tā\r\n")
+        }
+        val codeless = dict().apply {
+            writeText("---\ncolumns: [text, weight]\n...\n词\t99\n")
+        }
+        val stats = BaseDictInstaller.analyzeSource(listOf(reordered, codeless))
+        assertEquals(5, stats.tabLines)
+        assertEquals(0.5, stats.toneRatio, 1e-9)
+        assertEquals(0.5, BaseDictInstaller.pinyinCodeRatio(reordered, syllables, 100), 1e-9)
+    }
+
+    @Test
+    fun sampleStepsCountNonemptyCodesOnly() {
+        val f = dict().apply { writeText("空\t\t1\n你\tni\n缺\t \t1\n好\thao\n看\tkkfj") }
+        assertEquals(0.5, BaseDictInstaller.pinyinCodeRatio(f, syllables, 2, 3), 1e-9)
+        assertEquals(5, BaseDictInstaller.analyzeSource(listOf(f)).tabLines)
+    }
+
+    @Test
+    fun zipReferencesOnlyRewriteWhenNecessary() {
+        val f = dict()
+        val original = "\uFEFF---\r\n# import_tables:\r\n...\r\n你\tni"
+        f.writeText(original)
+        val refs = mapOf("cn/base" to "rime-dict-source/base")
+        BaseDictInstaller.rewriteTableRefs(f, refs)
+        assertEquals(original, f.readText())
+        f.writeText("---\nname: mixed\nimport_tables:\n  - cn/base\n...\n你\tni\n")
+        BaseDictInstaller.rewriteTableRefs(f, refs)
+        assertEquals("---\nname: mixed\nimport_tables:\n  - rime-dict-source/base\n...\n你\tni\n", f.readText())
+    }
 }

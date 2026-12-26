@@ -6,6 +6,9 @@ import os
 import re
 import shlex
 import sys
+import tempfile
+import time
+import zipfile
 from contextlib import ExitStack
 from pathlib import Path
 
@@ -22,9 +25,15 @@ RIME_SOURCE = "飞灵\tabcd\t20\n飞\tfei\t8\n"
 
 def document(cleanup, method, label, text):
     ui.sev("document.activeElement?.blur(); true")
-    name = f"/sdcard/Download/{label[0]}{os.getpid()}.txt"
-    payload = base64.b64encode(text.encode()).decode()
-    check(d.shell(f"set -C; echo {payload} | base64 -d > {name} && echo OK").strip() == "OK", "准备 " + name)
+    name = f"/sdcard/Download/{label[0]}{os.getpid()}"
+    if isinstance(text, Path):
+        name += ".zip"
+        d.adb("push", str(text), name)
+        check(d.shell("stat -c %s " + name).strip() == str(text.stat().st_size), "上传完整词库")
+    else:
+        name += ".txt"
+        payload = base64.b64encode(text.encode()).decode()
+        check(d.shell(f"set -C; echo {payload} | base64 -d > {name} && echo OK").strip() == "OK", "准备 " + name)
     cleanup.callback(d.shell, "rm -f " + shlex.quote(name))
     d.shell("am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file://" + name)
     native(method)
@@ -36,9 +45,11 @@ def document(cleanup, method, label, text):
     point = re.search(r"fileCenter=(\d+),(\d+)", output)
     if not point:
         raise AssertionError(output)
+    started = time.monotonic()
     d.tap(int(point[1]), int(point[2]), wait=1)
     expect(lambda: d.shell("dumpsys window | grep -m1 mCurrentFocus"),
            lambda v: d.PKG in v, "选中文件 " + label)
+    return started
 
 
 def extra_tables(cleanup):
@@ -159,6 +170,54 @@ def deferred_fuzzy(app):
     expect(lambda: ui.sev("lastState.baseDict.mode"), lambda v: v == "builtin", "恢复内置拼音词库")
 
 
+def large_base(cleanup, app):
+    directory = Path(os.environ["FEELIME_FROST_DIR"])
+    archive = Path(cleanup.enter_context(tempfile.TemporaryDirectory())) / "frost.zip"
+    tables = ["41448", "8105", "base", "ext", "others", "tencent"]
+    digest = hashlib.sha256()
+    with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as out:
+        refs = "".join(f"  - cn_dicts/{name}\n" for name in tables)
+        out.writestr("frost.dict.yaml", "---\nname: frost\nimport_tables:\n" + refs + "...\n")
+        for stem in tables:
+            name = stem + ".dict.yaml"
+            data = (directory / name).read_bytes()
+            out.writestr("cn_dicts/" + name, data)
+            digest.update(name.encode())
+            digest.update(data)
+        # A unique high-weight word distinguishes the imported base from the bundled model.
+        marker = "---\nname: verify\nversion: '1'\n...\n霏灵霏\tfei ling fei\t9000000\n".encode()
+        out.writestr("verify.dict.yaml", marker)
+        digest.update(b"verify.dict.yaml")
+        digest.update(marker)
+    slot = digest.hexdigest()[:12]
+    cleanup.callback(native, "deleteBaseDictSlot", slot)
+    started = document(cleanup, "openBaseDictDocument", "large", archive)
+    expect(lambda: ui.sev("lastState.baseDict.activeSlot"), lambda v: v == slot, "激活百万词条 ZIP", timeout=240)
+    print(f"import_seconds={time.monotonic()-started:.2f}", flush=True)
+    root = "files/rime-user-dict/slots/" + slot
+    index = root + "/feelime-v1.fpy"
+    size = int(app("stat -c %s " + index))
+    head = base64.b64decode(app("head -c 8 " + index + " | base64"))
+    count = int.from_bytes(head[4:], "little")
+    print(f"index_bytes={size} entries={count}", flush=True)
+    check(head[:4] == b"FPY1" and count >= 990000, "完整索引")
+    check(app("test ! -e files/rime-user/build/luna_pinyin.table.bin && echo OK") == "OK", "没有 Rime 基底")
+    for name, marker_code, real_code in [
+        ("pinyin", "feilingfei", "beiyesidingli"),
+        ("double-pinyin", "fzlyfz", "bzyesidyli"),
+        ("t9", "3345464334", "2349374346454"),
+    ]:
+        mode(name)
+        for code, word in [(marker_code, "霏灵霏"), (real_code, "贝叶斯定理")]:
+            tap_code(code)
+            first(word)
+            commit(word)
+            clear()
+    mode("pinyin")
+    native("clearBaseDict")
+    expect(lambda: ui.sev("lastState.baseDict.mode"), lambda v: v == "builtin", "恢复内置拼音词库")
+
+
 def run():
     check(d.SERIAL.startswith("emulator-") and os.environ.get("FEELIME_VERIFY_FRESH_PROFILE") == "1",
           "仅限临时模拟器")
@@ -211,6 +270,9 @@ def run():
         ui.sev("document.activeElement?.blur(); true")
         if "--shape" in sys.argv:
             shape_tables(cleanup)
+            return
+        if "--large" in sys.argv:
+            large_base(cleanup, app)
             return
         cleanup.callback(native, "deleteBaseDictSlot", slot)
         if documents:

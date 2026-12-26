@@ -188,7 +188,13 @@ object BaseDictFiles {
             "\u0300\u0301\u0302\u0303\u0304"
         ).toSet()
 
-    fun codeHasTone(code: String): Boolean = code.any { it in TONE_MARKS }
+    fun codeHasTone(code: String, start: Int = 0, end: Int = code.length): Boolean {
+        for (i in start until end) {
+            val c = code[i]
+            if (c.code > 127 && c in TONE_MARKS) return true
+        }
+        return false
+    }
 
     /** yaml 头区（首个 `...` 行之前）是否有顶格 `import_tables:`——
      *  伞表特征（万象 Lite 包的 wanxiang_lite.dict.yaml：头区引用

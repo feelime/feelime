@@ -9,11 +9,13 @@ internal object DictColumns {
             val cols = mutableListOf<String>()
             var first = true
             var inColumns = false
+            var header = false
             for (raw in seq) {
                 var line = raw.trimEnd()
                 if (first) { line = line.trimStart('﻿'); first = false }
                 if (line == "...") break
-                if (line == "---") continue
+                if (line == "---") { header = true; continue }
+                if (!header && !line.startsWith("#") && '\t' in raw) break
                 val t = line.trim()
                 if (!inColumns) {
                     if (t == "columns:") { inColumns = true; continue }

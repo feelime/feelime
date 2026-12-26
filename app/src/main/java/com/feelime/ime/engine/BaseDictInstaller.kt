@@ -1195,7 +1195,7 @@ object BaseDictInstaller {
             val staged = outcome.staged ?: return InstallResult(outcome.errorCode ?: "BASE_DICT_READ_FAILED", false)
             pushEvent(status("ANALYZING"))
             startProgressHeartbeat(pushEvent)
-            val stats = analyzeSource(staged.files)
+            val stats = analyzeSource(staged.rawFiles)
             if (stats.tabLines == 0) return InstallResult("BASE_DICT_EMPTY", false)
             val syllables = syllableSet(app)
             val ratio = if (syllables.isEmpty()) -1f else pinyinRatioOverFiles(stats, syllables)
@@ -1839,28 +1839,18 @@ object BaseDictInstaller {
         // 进双拼/T9 子伞；旧逻辑把权重列当码判（"100" 非字母）→ ratio=0
         // 把整张表排除出子伞（双拼/T9 丢 98 万词）。
         val codeColumn = dictCodeColumn(file)
-        if (codeColumn == -1) return 1.0
+        if (codeColumn == -1 || sampleLimit <= 0) return 1.0
         // 步长让样本均匀铺满全表；词表小于样本上限时逐行全采。
         val step = if (totalLines > sampleLimit) (totalLines + sampleLimit - 1) / sampleLimit else 1
         var seen = 0
         var sampled = 0
         var segmentable = 0
-        file.bufferedReader(Charsets.UTF_8).useLines { seq ->
-            for (line in seq) {
-                if (sampled >= sampleLimit) break
-                val trimmed = line.trimStart()
-                if (trimmed.startsWith("#") || trimmed == "..." ||
-                    trimmed == "---" || !line.contains('\t')
-                ) continue
-                // dict.yaml 词条行：词\t码\t[权重]——码列由头部声明决定
-                // （默认第 2 列）。
-                val code = line.split('\t').getOrNull(codeColumn)?.trim() ?: continue
-                seen++
-                if ((seen - 1) % step != 0) continue
-                if (code.isEmpty()) continue
+        forEachRow(file) { line ->
+            if (sampled >= sampleLimit) return segmentable.toDouble() / sampled
+            withCode(line, codeColumn) { start, end ->
+                if (seen++ % step != 0) return@withCode
                 sampled++
-                // 词组码列带空格分段（"ni hao"），逐段独立判可切。
-                if (code.split(' ').all { seg ->
+                if (line.substring(start, end).split(' ').all { seg ->
                         seg.isNotEmpty() && seg.all { it in 'a'..'z' } &&
                             fullySegmentable(seg, syllables)
                     }
@@ -1952,8 +1942,9 @@ object BaseDictInstaller {
      *  import_tables 与双拼/T9 子伞都直接透传 [files]，在下游各写一遍
      *  容易漏。sha 由调用方按「名+内容、按名排序」算好传入，不受这里
      *  重排影响。 */
-    private class Staged(val sha: String, rawFiles: List<File>) {
-        val files: List<File> = BaseDictInstaller.orderImportTables(rawFiles)
+    private class Staged(val sha: String, val rawFiles: List<File>) {
+        // Only Rime resolves duplicate readings by source order. FPY keeps the maximum weight.
+        val files by lazy { BaseDictInstaller.orderImportTables(rawFiles) }
     }
 
     /** #7 安装源：SAF Uri（新导入）或已导入槽（再次激活）。 */
@@ -2160,8 +2151,17 @@ object BaseDictInstaller {
         }.getOrDefault(false)
     }
 
-    /** 子表 import_tables 引用重写（流式经临时文件，未命中引用原样）。 */
-    private fun rewriteTableRefs(f: File, refMap: Map<String, String>) {
+    /** Only a header with import_tables can require a flattened path.
+     * Leave all other files byte-identical, including BOM and CRLF. */
+    internal fun rewriteTableRefs(f: File, refMap: Map<String, String>) {
+        val imports = f.bufferedReader().useLines { lines ->
+            var header = false
+            lines.takeWhile {
+                if (it.removePrefix("\uFEFF").trimEnd() == "---") header = true
+                it.trimEnd() != "..." && (header || it.startsWith("#") || '\t' !in it)
+            }.any { it.trimStart().startsWith("import_tables:") }
+        }
+        if (!imports) return
         val rewriter = BaseDictFiles.ImportRefRewriter(refMap)
         val tmp = File(f.parentFile, f.name + ".rewrite.tmp")
         var changed = false
@@ -2178,40 +2178,69 @@ object BaseDictInstaller {
             }
         }.getOrNull() ?: run { tmp.delete(); return }
         if (changed) {
-            f.delete()
-            tmp.renameTo(f)
+            check(tmp.renameTo(f))
         } else {
             tmp.delete()
         }
     }
 
-    /** 落盘源统计：TAB 词条行数（总 + 分表，供 #37 采样加权）与带调码
-     *  占比（#35 提示位）。码列取第 2 列。 */
-    private class SourceStats(val tabLines: Int, val toneRatio: Double, val perFile: List<Pair<File, Int>>)
+    /** The first tab starts a headerless table. Inside a YAML header,
+     * metadata containing tabs is not a dictionary entry. */
+    private inline fun forEachRow(file: File, visit: (String) -> Unit) {
+        file.bufferedReader().useLines { lines ->
+            var header = false
+            var body = false
+            for (raw in lines) {
+                val line = if (body) raw else raw.removePrefix("\uFEFF")
+                if (line.isEmpty() || line[0] == '#') continue
+                if (!body) {
+                    when (line.trimEnd()) {
+                        "---" -> { header = true; continue }
+                        "..." -> { body = true; continue }
+                    }
+                    if (header || '\t' !in line) continue
+                    body = true
+                }
+                if ('\t' in line) visit(line)
+            }
+        }
+    }
 
-    private fun analyzeSource(files: List<File>): SourceStats {
+    // Do not construct a list of fields or substrings on every row of a large table.
+    private inline fun withCode(line: String, column: Int, visit: (Int, Int) -> Unit) {
+        if (column < 0) return
+        var start = 0
+        repeat(column) {
+            start = line.indexOf('\t', start) + 1
+            if (start == 0) return
+        }
+        var end = line.indexOf('\t', start).let { if (it < 0) line.length else it }
+        while (start < end && line[start].isWhitespace()) start++
+        while (start < end && line[end - 1].isWhitespace()) end--
+        if (start < end) visit(start, end)
+    }
+
+    internal class SourceStats(val tabLines: Int, val toneRatio: Double, val perFile: List<Pair<File, Int>>)
+
+    internal fun analyzeSource(files: List<File>): SourceStats {
         val perFile = ArrayList<Pair<File, Int>>(files.size)
         var tabLines = 0
+        var coded = 0
         var toned = 0
-        for (f in files) {
+        for (file in files) {
+            val column = dictCodeColumn(file)
             var lines = 0
-            var tone = 0
-            runCatching {
-                f.bufferedReader(Charsets.UTF_8).useLines { seq ->
-                    for (line in seq) {
-                        if (line.startsWith("#") || !line.contains('\t')) continue
-                        lines++
-                        val code = line.split('\t').getOrNull(1) ?: continue
-                        if (BaseDictFiles.codeHasTone(code)) tone++
-                    }
+            forEachRow(file) { line ->
+                lines++
+                withCode(line, column) { start, end ->
+                    coded++
+                    if (BaseDictFiles.codeHasTone(line, start, end)) toned++
                 }
             }
-            perFile.add(f to lines)
+            perFile.add(file to lines)
             tabLines += lines
-            toned += tone
         }
-        val ratio = if (tabLines == 0) 0.0 else toned.toDouble() / tabLines
-        return SourceStats(tabLines, ratio, perFile)
+        return SourceStats(tabLines, if (coded == 0) 0.0 else toned.toDouble() / coded, perFile)
     }
 
     /** #37 多表加权：每表按行数分摊采样额度（总量 [NON_PINYIN_SAMPLE]），

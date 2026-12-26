@@ -17,7 +17,7 @@ public final class PickDocumentTest extends UiAutomatorTestCase {
 
     public void testPickFile() throws Exception {
         String name = getParams().getString("filename");
-        if (name == null || !name.matches("[a-z][0-9]+[.]txt")) throw new AssertionError("test file name");
+        if (name == null || !name.matches("[a-z][0-9]+[.](txt|zip)")) throw new AssertionError("test file name");
         UiDevice device = UiDevice.getInstance();
         UiObject file = new UiObject(new UiSelector().packageNameMatches("com[.](google[.])?android[.]documentsui").text(name));
         if (!file.waitForExists(4000)) {
