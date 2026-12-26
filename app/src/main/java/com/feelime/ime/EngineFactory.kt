@@ -8,6 +8,7 @@ import com.feelime.ime.engine.HunspellTextEngine
 import com.feelime.ime.engine.InputMode
 import com.feelime.ime.engine.KeyboardCatalog
 import com.feelime.ime.engine.MozcTextEngine
+import com.feelime.ime.engine.PinyinBackend
 import com.feelime.ime.engine.RimeTextEngine
 import com.feelime.ime.engine.TextEngine
 
@@ -44,6 +45,9 @@ object EngineFactory {
                     com.feelime.ime.engine.DeclarativeKeyboard.pickPrefix(it)
                 },
             )
+        }
+        if (mode == InputMode.PINYIN && PinyinBackend.current(context) == "feelime") {
+            return PinyinBackend.create(context)
         }
         return when (mode) {
             InputMode.DIRECT -> DirectTextEngine()

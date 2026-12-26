@@ -252,6 +252,10 @@ const I18N = {
         "page.test": "输入测试",
         "input.fuzzy.title": "模糊音",
         "input.fuzzy.manage": "管理模糊音",
+        "input.engine.title": "全拼引擎",
+        "input.engine.badge": "实验",
+        "input.engine.label": "内置全拼",
+        "input.engine.hint": "下次进入输入框时生效。Feelime 暂不支持简拼、模糊音和个人词库。",
         "input.fuzzy.manageHint": "分不清的音一起打：作用于全拼与九宫格 T9（双拼除外）。",
         "input.fuzzy.badge": "输入",
         "input.fuzzy.g.ping": "平翘舌",
@@ -1467,6 +1471,10 @@ const I18N = {
         "page.test": "Input test",
         "input.fuzzy.title": "Fuzzy input",
         "input.fuzzy.manage": "Manage fuzzy pinyin",
+        "input.engine.title": "Pinyin engine",
+        "input.engine.badge": "Experimental",
+        "input.engine.label": "Built-in full pinyin",
+        "input.engine.hint": "Applies in the next text field. Feelime does not yet support initials, fuzzy pinyin or personal dictionaries.",
         "input.fuzzy.manageHint": "Type confusable sounds interchangeably (z/zh, n/l, nasal endings). Applies to full pinyin and T9, not double pinyin.",
         "input.fuzzy.badge": "Input",
         "input.fuzzy.g.ping": "Retroflex z/zh, c/ch, s/sh",
@@ -4142,6 +4150,8 @@ renderPairPickers();
 
 /** 双拼方案 + 键位图（dp-data.js 的 window.FeelimeDp 提供各方案键位）。 */
 function renderDoublePinyin(state) {
+    $("sec-pinyin-engine").hidden = !state.pinyinEngine;
+    $("pinyinEngine").value = state.pinyinEngine || "rime";
     const select = $("dpScheme");
     if (!select) return;
     // 白名单直接取生成数据（dp-data.js 随方案列表再生成，不重复维护）。
@@ -8320,6 +8330,7 @@ $("btnAddShortcut").addEventListener("click", () => call("addImeShortcut"));
 $("btnAddTile").addEventListener("click", () => call("addImeTile"));
 $("btnMic").addEventListener("click", () => call("requestMic"));
 $("uiLanguage").addEventListener("change", event => setUiLanguage(event.target.value));
+$("pinyinEngine").addEventListener("change", event => call("setPinyinEngine", event.target.value));
 $("dpScheme").addEventListener("change", event => call("setDoublePinyinScheme", event.target.value));
 
 // 输入测试框（验收反馈）：多行 textarea 随内容自适应增高，键盘弹出

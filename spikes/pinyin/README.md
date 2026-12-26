@@ -66,3 +66,22 @@ Nova 1244 个前 24 未命中中，1208 个在现有限额下有合法路径，�
 另用临时构建将 engine.h 每列上限由 24 改为 64，按相同纯词频方法统计前 1、24、64 项。Nova 分别命中 2606、4492、4758（82.95%），逐键 P95 约 91 微秒。前两项总数不变，保留 24。若只给重排提供 24 条，扩大中间列的收益有限。
 
 整词保护的判定单位是获胜路径，含单字。若相同文字的拆词路径得分更高，保留该路径并允许重排。未实现按表面文字反查所有切分后保护。三元模型沿用固定格式中的 40 位词哈希指纹，无法逐字核对碰撞，模型外多音节词、结束标记和切分历史的影响仍需分别验证。对照脚本缺失 RESULT 时直接失败，避免误用不完整结果。
+
+## Android 调试包接入
+
+仅供开发测试。词频解码与桌面共用 search.h，手机端没有打包或运行三元和 ONNX 模型，所以本阶段应参考纯词频成绩。需要 Linux、JDK 17 以上、已配置的项目构建环境和 Android NDK 28.0.13004108。沿用前文的实验目录，放置 frost.tgz 和 nova.tsv。以下从仓库根执行。
+
+```bash
+d=~/tmp/feelime-engine
+bash spikes/pinyin/prepare-android.sh "$d"
+export FEELIME_PINYIN_DIR="$d/android"
+export FEELIME_APP_ID_SUFFIX=.dev7
+./gradlew :app:compileDirectDebugKotlin -PfeelimeModels=thin
+bash spikes/pinyin/replay.sh "$d"
+```
+
+宿主验证用当前构建的 Kotlin class、同源 JNI 的 Linux 版本、只读映射的实际 Android 词库运行。检查会话、第一页点选、翻页、部分选词、退格、光标、原串回车和分隔符，再把 5736 个去分隔全拼的首选与桌面逐条比对。这不能代替真机触控、安装包验证或 Android 性能测量。
+
+实验包构建开关只在 debug 生效。变量要指向专用输出目录，不得混入其他资产。取消 FEELIME_PINYIN_DIR 即回到常规配置。使用独立的应用后缀避免占用其他会话的测试包。按项目设备规则先确认预览，再使用 scripts/install-debug-apk.sh 安装 thin 包。设置 → 键盘与输入 → 全拼引擎，选择 Feelime 或 Rime，切换输入框后生效。
+
+本轮宿主回放以实际编译的 Kotlin 适配器加载 Linux JNI，5736 条首选及消耗长度与桌面版一致。选择部分前缀后立即退格可取消选择，续打后退格先删新输入。Android arm64 thin 调试包已编译并核对未压缩词库摘要，关闭构建开关后普通调试资源合并目录无实验词库和动态库。尚未真机验收。

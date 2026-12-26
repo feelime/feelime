@@ -1022,6 +1022,7 @@ class SettingsBridge(
                 put("today", today)
                 put("total", total)
             })
+            .put("pinyinEngine", com.feelime.ime.engine.PinyinBackend.current(context))
             .put("dpScheme", com.feelime.ime.engine.DoublePinyinScheme.resolve(context))
             .put("spaceHoldTap", readSpaceHoldTap(context))
             .put("spaceHoldText", readSpaceHoldText(context))
@@ -1686,6 +1687,13 @@ class SettingsBridge(
     }
 
     private fun modelStoreSpeedRunning(): Boolean = modelStore.speedTestInFlight()
+
+    /** The next editor session reads the choice without interrupting a live composition. */
+    @JavascriptInterface
+    fun setPinyinEngine(value: String, token: String) = guarded(token) {
+        com.feelime.ime.engine.PinyinBackend.set(context, value)
+        pushState()
+    }
 
     /** 双拼方案切换（docs/design/double-pinyin.md §2）：落盘偏好并广播，
      * IME 在当前双拼会话上换 schema 重建；hello 会把新方案推给键盘。 */

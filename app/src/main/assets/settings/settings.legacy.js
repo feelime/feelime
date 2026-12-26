@@ -385,6 +385,10 @@ const I18N = {
     "page.test": "\u8F93\u5165\u6D4B\u8BD5",
     "input.fuzzy.title": "\u6A21\u7CCA\u97F3",
     "input.fuzzy.manage": "\u7BA1\u7406\u6A21\u7CCA\u97F3",
+    "input.engine.title": "\u5168\u62FC\u5F15\u64CE",
+    "input.engine.badge": "\u5B9E\u9A8C",
+    "input.engine.label": "\u5185\u7F6E\u5168\u62FC",
+    "input.engine.hint": "\u4E0B\u6B21\u8FDB\u5165\u8F93\u5165\u6846\u65F6\u751F\u6548\u3002Feelime \u6682\u4E0D\u652F\u6301\u7B80\u62FC\u3001\u6A21\u7CCA\u97F3\u548C\u4E2A\u4EBA\u8BCD\u5E93\u3002",
     "input.fuzzy.manageHint": "\u5206\u4E0D\u6E05\u7684\u97F3\u4E00\u8D77\u6253\uFF1A\u4F5C\u7528\u4E8E\u5168\u62FC\u4E0E\u4E5D\u5BAB\u683C T9\uFF08\u53CC\u62FC\u9664\u5916\uFF09\u3002",
     "input.fuzzy.badge": "\u8F93\u5165",
     "input.fuzzy.g.ping": "\u5E73\u7FD8\u820C",
@@ -1601,6 +1605,10 @@ const I18N = {
     "page.test": "Input test",
     "input.fuzzy.title": "Fuzzy input",
     "input.fuzzy.manage": "Manage fuzzy pinyin",
+    "input.engine.title": "Pinyin engine",
+    "input.engine.badge": "Experimental",
+    "input.engine.label": "Built-in full pinyin",
+    "input.engine.hint": "Applies in the next text field. Feelime does not yet support initials, fuzzy pinyin or personal dictionaries.",
     "input.fuzzy.manageHint": "Type confusable sounds interchangeably (z/zh, n/l, nasal endings). Applies to full pinyin and T9, not double pinyin.",
     "input.fuzzy.badge": "Input",
     "input.fuzzy.g.ping": "Retroflex z/zh, c/ch, s/sh",
@@ -4099,6 +4107,8 @@ function renderPairs(state) {
 __name(renderPairs, "renderPairs");
 renderPairPickers();
 function renderDoublePinyin(state) {
+  $("sec-pinyin-engine").hidden = !state.pinyinEngine;
+  $("pinyinEngine").value = state.pinyinEngine || "rime";
   const select = $("dpScheme");
   if (!select) return;
   const known = window.FeelimeDp && window.FeelimeDp.schemes || ["ziranma", "flypy", "sogou"];
@@ -8237,6 +8247,7 @@ $("btnAddShortcut").addEventListener("click", () => call("addImeShortcut"));
 $("btnAddTile").addEventListener("click", () => call("addImeTile"));
 $("btnMic").addEventListener("click", () => call("requestMic"));
 $("uiLanguage").addEventListener("change", (event) => setUiLanguage(event.target.value));
+$("pinyinEngine").addEventListener("change", (event) => call("setPinyinEngine", event.target.value));
 $("dpScheme").addEventListener("change", (event) => call("setDoublePinyinScheme", event.target.value));
 (() => {
   const ta = $("testInput");

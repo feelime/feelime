@@ -1,0 +1,60 @@
+package com.feelime.ime.engine
+
+import java.nio.ByteBuffer
+import java.security.MessageDigest
+
+internal data class PinyinChoice(val consumed: Int, val text: String)
+
+/** The verified, read-only mapping must outlive every native access. */
+internal class PinyinDecoder(private val map: () -> ByteBuffer) {
+    private var handle = 0L
+
+    @Synchronized
+    fun open() {
+        check(handle == 0L)
+        System.loadLibrary("feelime_pinyin")
+        val buffer = verified(map)
+        handle = create(buffer)
+        check(handle != 0L)
+    }
+
+    @Synchronized
+    fun query(keys: String): List<PinyinChoice> {
+        check(handle != 0L)
+        val bytes = checkNotNull(decode(handle, keys.toByteArray(Charsets.US_ASCII)))
+        return bytes.toString(Charsets.UTF_8).lineSequence().filter { it.isNotEmpty() }.map {
+            PinyinChoice(it.substringBefore('\t').toInt(), it.substringAfter('\t'))
+        }.toList()
+    }
+
+    @Synchronized
+    fun close() {
+        if (handle != 0L) destroy(handle)
+        handle = 0L
+    }
+
+    private external fun create(buffer: ByteBuffer): Long
+    private external fun decode(handle: Long, keys: ByteArray): ByteArray?
+    private external fun destroy(handle: Long)
+
+    companion object {
+        // A single immutable APK mapping per process. Never cache a session or input.
+        private var dictionary: ByteBuffer? = null
+
+        @Synchronized
+        private fun verified(map: () -> ByteBuffer): ByteBuffer {
+            dictionary?.let { return it }
+            val buffer = map().asReadOnlyBuffer()
+            buffer.clear()
+            check(buffer.isDirect && buffer.capacity() == 25022463)
+            val digest = MessageDigest.getInstance("SHA-256").apply { update(buffer.duplicate()) }
+            if (digest.digest().joinToString("") { "%02x".format(it) } != SHA256) {
+                throw EngineFailure(EngineCode.ENGINE_DATA_MISMATCH)
+            }
+            dictionary = buffer
+            return buffer
+        }
+
+        private const val SHA256 = "e771be5b71d37894ea84675bb043da62f8f388c07c44ccca66a61e024e0a5819"
+    }
+}

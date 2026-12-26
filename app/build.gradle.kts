@@ -564,6 +564,8 @@ val generateModelManifest = tasks.register("generateModelManifest") {
 }
 tasks.named("preBuild") { dependsOn(generateModelManifest) }
 
+// Only explicitly opted-in debug builds receive the experimental dictionary and JNI library.
+val pinyinDir = feelimeEnv("FEELIME_PINYIN_DIR")?.let { file(it) }
 android {
     namespace = "com.feelime.ime"
     compileSdk = 36
@@ -589,6 +591,7 @@ android {
         applicationId = "com.feelime.ime"
         minSdk = 26
         targetSdk = 36
+        buildConfigField("boolean", "EXPERIMENTAL_PINYIN", "false")
         versionCode = 89
         // versionName 在 debug 构建追加 commit 后缀（androidComponents
         // 段）：测试包连续重装时 OS/安装器不再识别成同一版本（用户
@@ -651,6 +654,17 @@ android {
 
     buildTypes {
         debug {
+            pinyinDir?.let { dir ->
+                check(dir.resolve("assets/pinyin.fpy").isFile &&
+                    dir.resolve("jniLibs/arm64-v8a/libfeelime_pinyin.so").isFile) {
+                    "Run spikes/pinyin/prepare-android.sh before enabling FEELIME_PINYIN_DIR"
+                }
+                buildConfigField("boolean", "EXPERIMENTAL_PINYIN", "true")
+                sourceSets.getByName("debug").apply {
+                    assets.srcDir(dir.resolve("assets"))
+                    jniLibs.srcDir(dir.resolve("jniLibs"))
+                }
+            }
             // 与正式包共存（Play/直装 release 是 com.feelime.ime）：debug
             // 加 .dev 后缀 + 名称带 Dev（下面的 devNameRes 覆盖 app_name /
             // ime_name，locale 语义正确），装机互不覆盖——Play 灰度装正式包后
@@ -730,7 +744,7 @@ android {
     kotlinOptions { jvmTarget = "17" }
 
     androidResources {
-        noCompress += listOf("onnx", "txt", "vocab")
+        noCompress += listOf("fpy", "onnx", "txt", "vocab")
     }
 
     packaging {

@@ -954,6 +954,8 @@ tile 点按 no-op（typeof 守卫），绝不画假状态。二级内容（快�
 | 日语 | Mozc（MozcTextEngine） | §9.4 |
 | 手写（单字） | 独立识别引擎（HandwritingEngine，不实现 TextEngine） | §9.7 / handwriting.md |
 
+显式启用[实验构建](../../spikes/pinyin/README.md)后，设置「键盘与输入」可为内置全拼选择 Feelime 或 Rime，默认为 Rime。下次新建输入会话时读取偏好，切换时保留各自数据。双拼、T9 和外挂方案不受影响。Feelime 首版仅用内置只读词频，支持全拼、撇号分隔、部分选词、分页和光标编辑，暂不支持简拼、模糊音、个人词典、用户短语和换装基底。普通包不显示该入口，以下 §9.3 的 Rime 行为保持不变。
+
 ### 9.1 英文 Direct
 
 逐键 commit、空格/退格直发；shift 一次大写、长按锁定（武装态同时是

@@ -95,6 +95,7 @@ const demoDraft = {
 };
 
 const state = {
+  pinyinEngine: previewParams.get('engine') === 'feelime' ? 'feelime' : undefined,
   voiceFirst: previewParams.get('voiceFirst') === '1',
   theme,
   channel: 'direct',
@@ -168,6 +169,11 @@ window.PreviewBridge = {
   setLandscapeOpacity(pct) { state.landscapeOpacity = pct; pushState(); },
   setKeyShadow(enabled, ...args) { log('setKeyShadow', [enabled, ...args]); state.keyShadow = enabled; pushState(); },
   setPinyinLowercase(enabled, ...args) { log('setPinyinLowercase', [enabled, ...args]); state.pinyinLowercase = enabled; pushState(); },
+  setPinyinEngine(value, ...args) {
+    log('setPinyinEngine', [value, ...args]);
+    state.pinyinEngine = value;
+    pushState();
+  },
   setUiLanguage(choice, ...args) {
     log('setUiLanguage', [choice, ...args]);
     state.uiLanguage = choice;
