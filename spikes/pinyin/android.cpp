@@ -1,4 +1,5 @@
 #include "search.h"
+#include "spelling.h"
 #include <jni.h>
 #include <span>
 #include <cstring>
@@ -15,7 +16,8 @@ struct Packed {
     static_assert(sizeof(Word) == 16 && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__);
     std::span<const Word> words;
     const char* pool;
-    explicit Packed(const char* bytes) {
+    Spelling spelling;
+    Packed(const char* bytes, std::string_view table) : spelling(table) {
         uint32_t count;
         std::memcpy(&count, bytes+4, 4);
         if (std::memcmp(bytes, "FPY1", 4) || count != 654012)
@@ -32,7 +34,8 @@ struct Packed {
     }
     template<class Visit>
     void endingAt(std::string_view keys, const std::vector<bool>& bounds, Visit visit) const {
-        match(words, pool, keys, bounds, visit);
+        if (spelling.empty()) match(words, pool, keys, bounds, visit);
+        else spelling.matchWords(words, pool, keys, bounds, visit);
     }
 };
 
@@ -40,7 +43,7 @@ struct Decoder {
     Packed dict;
     Search<Packed> session;
     std::string raw;
-    explicit Decoder(const char* bytes) : dict(bytes), session(dict) {}
+    Decoder(const char* bytes, std::string_view table) : dict(bytes, table), session(dict) {}
 
     std::string query(const std::string& next) {
         size_t keep = 0;
@@ -50,7 +53,7 @@ struct Decoder {
             raw.pop_back();
         }
         for (size_t i = keep; i < next.size(); ++i) {
-            if (!session.push(next[i])) throw std::invalid_argument("key");
+            if (!session.push(next[i], !dict.spelling.empty())) throw std::invalid_argument("key");
             raw += next[i];
         }
         std::string result;
@@ -60,16 +63,21 @@ struct Decoder {
             if (consumed < raw.size() && raw[consumed] == '\'') ++consumed;
             result += std::to_string(consumed) + "\t" + std::to_string(path.score) +
                       (path.single ? "\t1\t" : "\t0\t") + path.text + "\n";
-        });
+        }, !dict.spelling.empty());
         return result;
     }
 };
 
 extern "C" JNIEXPORT jlong JNICALL
-Java_com_feelime_ime_engine_PinyinDecoder_create(JNIEnv* env, jobject, jobject buffer) {
+Java_com_feelime_ime_engine_PinyinDecoder_createMapped(JNIEnv* env, jobject, jobject buffer, jbyteArray mappings) {
     const auto* bytes = static_cast<const char*>(env->GetDirectBufferAddress(buffer));
     if (!bytes || env->GetDirectBufferCapacity(buffer) != 25022463) return 0;
-    try { return reinterpret_cast<jlong>(new Decoder(bytes)); }
+    try {
+        std::string table(env->GetArrayLength(mappings), '\0');
+        if (!table.empty()) env->GetByteArrayRegion(mappings, 0, table.size(), reinterpret_cast<jbyte*>(table.data()));
+        if (env->ExceptionCheck()) return 0;
+        return reinterpret_cast<jlong>(new Decoder(bytes, table));
+    }
     catch (...) { return 0; }
 }
 

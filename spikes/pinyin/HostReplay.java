@@ -102,6 +102,36 @@ public class HostReplay {
         send(EngineCommand.Close.INSTANCE);
     }
 
+    static void doublePinyin(java.nio.ByteBuffer buffer) throws Exception {
+        String[][] schemes = {
+            {"ziranma_double_pinyin", "nihk", "mytm", "vsgo", "al"},
+            {"double_pinyin_flypy", "nihc", "mktm", "vsgo", "ad"},
+            {"double_pinyin_sogou", "nihk", "m;tm", "vsgo", "ol"},
+            {"double_pinyin_ziguang", "nihq", "m;tf", "uhgo", "op"},
+        };
+        for (String[] scheme : schemes) {
+            var table = Files.readAllBytes(Path.of("../../app/src/main/assets/engine-data/rime/" + scheme[0] + ".prism.txt"));
+            var decoder = new PinyinDecoder(() -> table, scheme[2].contains(";"), () -> buffer);
+            var replay = new HostReplay(decoder, InputMode.DOUBLE_PINYIN);
+            replay.send(EngineCommand.Start.INSTANCE);
+            for (int i = 1; i <= 4; ++i) {
+                var menu = replay.type(scheme[i]).getCandidates();
+                String target = List.of("", "你好", "明天", "中国", "爱").get(i);
+                assert !menu.isEmpty() && (i == 4 ? menu.stream().anyMatch(c -> c.getText().equals(target))
+                    : menu.get(0).getText().equals(target)) : scheme[0] + " " + scheme[i] + " " + menu;
+                if (i == 1) {
+                    var ni = menu.stream().filter(c -> c.getText().equals("你")).findFirst().orElseThrow();
+                    var partial = replay.send(new EngineCommand.Choose(replay.last.getRevision(), ni.getId()));
+                    assert partial.getComposing().equals("你" + scheme[i].substring(2));
+                    assert replay.send(EngineCommand.Space.INSTANCE).getCommit().equals("你好");
+                }
+                replay.send(EngineCommand.Reset.INSTANCE);
+            }
+            replay.send(EngineCommand.Close.INSTANCE);
+            System.out.println("PASS " + scheme[0]);
+        }
+    }
+
     static void shapes() throws Exception {
         var table = Files.readAllBytes(Path.of("../../app/src/main/assets/engine-data/rime/stroke.dict.yaml"));
         var stroke = new HostReplay(new StrokeDecoder(() -> new java.io.ByteArrayInputStream(table)), InputMode.STROKE);
@@ -122,8 +152,10 @@ public class HostReplay {
         stroke.send(EngineCommand.Close.INSTANCE);
 
         String data = "---\nname: flypy\n...\n甲\tabcd\t3\n乙\tabcd\t7\n你好\tniha\t1\n短\tn\t1\n";
+        for (int i = 0; i < 30; ++i) data += "词" + i + "\txy\t" + i + "\n";
+        final byte[] source = data.getBytes(java.nio.charset.StandardCharsets.UTF_8);
         var fly = new HostReplay(new FlypyDecoder(() -> new java.io.ByteArrayInputStream(
-            data.getBytes(java.nio.charset.StandardCharsets.UTF_8))), InputMode.FLYPY);
+            source)), InputMode.FLYPY);
         fly.send(EngineCommand.Start.INSTANCE);
         assert fly.type("n").getCandidates().get(0).getText().equals("短");
         assert fly.type("iha").getCommit().equals("你好");
@@ -131,6 +163,12 @@ public class HostReplay {
         var fifth = fly.type("n");
         assert fifth.getCommit().equals("乙") && fifth.getInputKeys().equals("n");
         assert fly.type(".").getCommit().equals("短。");
+        assert fly.type("xy").getCandidates().get(0).getText().equals("词29");
+        for (int i = 1; i < 6; ++i) {
+            var page = fly.send(new EngineCommand.PageNext(fly.last.getRevision()));
+            assert page.getCandidates().get(0).getText().equals("词" + (29 - i * 5));
+            assert page.getHasNextPage() == (i < 5);
+        }
         fly.send(EngineCommand.Close.INSTANCE);
         System.out.println("PASS stroke and imported shape codes");
     }
@@ -140,6 +178,7 @@ public class HostReplay {
         shapes();
         try (var file = FileChannel.open(Path.of(args[0]))) {
             var buffer = file.map(FileChannel.MapMode.READ_ONLY, 0, file.size());
+            doublePinyin(buffer);
             var decoder = new PinyinDecoder(() -> buffer);
             new HostReplay(decoder).check();
             for (int i = 0; i < 3; ++i) {

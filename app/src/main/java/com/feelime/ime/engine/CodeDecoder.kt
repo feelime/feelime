@@ -5,6 +5,8 @@ internal interface CodeDecoder {
     fun open()
     fun close()
     fun query(keys: String): List<PinyinChoice>
+    /** A decoder may defer materializing later pages until they are visible. */
+    fun ensureChoices(count: Int) {}
     fun accepts(key: Char): Boolean = key in 'a'..'z'
     fun display(keys: String): String = keys
     fun punctuation(key: Char): String = key.toString()

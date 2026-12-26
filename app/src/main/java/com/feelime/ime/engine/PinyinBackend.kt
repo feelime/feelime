@@ -25,6 +25,7 @@ internal object PinyinBackend {
 
     fun create(context: Context, mode: InputMode): TextEngine? = when (mode) {
         InputMode.PINYIN -> pinyin(context)
+        InputMode.DOUBLE_PINYIN -> pinyin(context, DoublePinyinScheme.schemaId(context))
         InputMode.STROKE -> FeelimeTextEngine(StrokeDecoder {
             context.assets.open("engine-data/rime/stroke.dict.yaml")
         })
@@ -34,8 +35,12 @@ internal object PinyinBackend {
         else -> null
     }
 
-    private fun pinyin(context: Context): TextEngine {
-        val decoder = PinyinDecoder {
+    private fun pinyin(context: Context, schema: String? = null): TextEngine {
+        val mappings = schema?.let { id ->
+            { context.assets.open("engine-data/rime/$id.prism.txt").use { it.readBytes() } }
+        }
+        val semicolon = schema == "double_pinyin_sogou" || schema == "double_pinyin_ziguang"
+        val decoder = PinyinDecoder(mappings, semicolon) {
             context.assets.openFd("pinyin.fpy").use { asset ->
                 FileInputStream(asset.fileDescriptor).use { stream ->
                     stream.channel.map(FileChannel.MapMode.READ_ONLY, asset.startOffset, asset.length)

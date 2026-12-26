@@ -45,10 +45,10 @@ class Search {
     void extend() {
         struct Edge { float score; const Path* parent; const Entry* word; };
         std::vector<Edge> edges;
-        dict.endingAt(keys, boundary, [&](size_t pos, const Entry& w) {
+        dict.endingAt(keys, boundary, [&](size_t pos, const Entry& w, float cost = 0) {
             for (const auto& p : columns[pos]) {
                 float delta = dict.score(p.a, p.b, w);
-                edges.push_back({p.score + delta, &p, &w});
+                edges.push_back({p.score + delta - cost, &p, &w});
             }
         });
         std::stable_sort(edges.begin(), edges.end(),
@@ -65,12 +65,12 @@ class Search {
     }
 public:
     explicit Search(const Dictionary& lex) : dict(lex) {}
-    bool push(char key) {
+    bool push(char key, bool mapped = false) {
         if (key == '\'') {
             if (keys.empty() || boundary.back()) return false;
             boundary.back() = true;
         } else {
-            if (key < 'a' || key > 'z' || keys.size() == 256) return false;
+            if (((key < 'a' || key > 'z') && !(mapped && key == ';')) || keys.size() == 256) return false;
             keys += key;
             boundary.push_back(false);
             extend();
@@ -89,23 +89,28 @@ public:
     }
     // Return complete suggestions and selectable shorter prefixes.
     template<class Visit>
-    void menu(Visit visit) const {
+    void menu(Visit visit, bool mapped = false) const {
         size_t n = covered();
         if (!n) return;
         const auto& full = columns[n];
         for (size_t i = 0; i < std::min<size_t>(4, full.size()); ++i)
             visit(n, full[i]);
-        int prefixes = 0;
-        for (size_t j = n - 1; j > 0 && prefixes < 6; --j) {
-            if (columns[j].empty()) continue;
-            // Only offer prefixes that are themselves single words.
+        // With abbreviations, the longest prefix may end on a partial
+        // syllable. Give an exact prefix a chance on the first page.
+        std::vector<std::pair<size_t, const Path*>> prefixes;
+        for (size_t j = n - 1; j > 0; --j) {
             for (const auto& p : columns[j]) {
-                if (p.single) {
-                    visit(j, p);
-                    if (++prefixes == 6) break;
-                }
+                if (!p.single) continue;
+                prefixes.emplace_back(j, &p);
+                if (!mapped && prefixes.size() == 6) break;
             }
+            if (!mapped && prefixes.size() == 6) break;
         }
+        if (mapped) std::stable_sort(prefixes.begin(), prefixes.end(), [](auto x, auto y) {
+            return x.second->score > y.second->score;
+        });
+        for (size_t i = 0; i < std::min<size_t>(6, prefixes.size()); ++i)
+            visit(prefixes[i].first, *prefixes[i].second);
         for (size_t i = 4; i < full.size(); ++i) visit(n, full[i]);
     }
     size_t covered() const {

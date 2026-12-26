@@ -64,6 +64,7 @@ private class CodeSession(
 
     private fun state(commit: String?): EngineState {
         val start = page * PAGE_SIZE
+        decoder.ensureChoices(start + PAGE_SIZE + 1)
         val items = choices.subList(start, minOf(start + PAGE_SIZE, choices.size)).mapIndexed { i, value ->
             val id = stableCandidateId("feelime-$generation", page, i, value.text)
             shown[id] = value

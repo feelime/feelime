@@ -97,6 +97,13 @@ internal class FlypyDecoder(private val source: () -> InputStream) : ShapeDecode
     override val autoSelectUnique = true
     private var bytes = ByteArray(0)
     private var index = LongArray(0)
+    private var weights = FloatArray(0)
+    private var order = LongArray(0)
+    private var cursor = 0
+    private var length = 0
+    private var exactCount = 0
+    private val visible = mutableListOf<PinyinChoice>()
+    private val seen = hashSetOf<String>()
 
     // Four base-27 digits, zero padded so a prefix covers a continuous interval.
     private fun code(keys: String): Int {
@@ -130,33 +137,69 @@ internal class FlypyDecoder(private val source: () -> InputStream) : ShapeDecode
             start = end + 1
         }
         check(size > 0)
-        index = rows.copyOf(size).also { it.sort() }
+        rows.sort(0, size)
+        index = rows
+        weights = FloatArray(size) { i ->
+            var start = index[i].toInt()
+            repeat(2) {
+                while (bytes[start] != 9.toByte()) start++
+                start++
+            }
+            var end = start
+            while (end < bytes.size && bytes[end] != 10.toByte()) end++
+            if (end > start && bytes[end - 1] == 37.toByte()) end--
+            String(bytes, start, end - start, Charsets.US_ASCII).toFloatOrNull()?.takeIf { it.isFinite() } ?: 1f
+        }
     }
 
     override fun close() {
         bytes = ByteArray(0)
         index = LongArray(0)
+        weights = FloatArray(0)
+        query("")
+    }
+
+    private fun lowerBound(value: Int): Int {
+        val i = index.binarySearch(value.toLong() shl 32, 0, weights.size)
+        return if (i < 0) i.inv() else i
     }
 
     override fun query(keys: String): List<PinyinChoice> {
-        if (keys.isEmpty()) return emptyList()
+        visible.clear()
+        seen.clear()
+        cursor = 0
+        length = keys.length
+        if (keys.isEmpty()) {
+            order = LongArray(0)
+            return visible
+        }
         val low = code(keys)
-        val high = code(keys.padEnd(4, 'z'))
-        val left = index.binarySearch(low.toLong() shl 32).let { if (it < 0) it.inv() else it }
-        val right = index.binarySearch((high + 1L) shl 32).let { if (it < 0) it.inv() else it }
-        val byWord = linkedMapOf<String, PinyinChoice>()
-        for (i in left until right) {
+        val left = lowerBound(low)
+        val right = lowerBound(code(keys.padEnd(4, 'z')) + 1)
+        exactCount = lowerBound(low + 1) - left
+        // Signed, monotonically sortable bits for descending finite Float
+        // weights. The low half preserves source order for equal codes.
+        order = LongArray(right - left) { n ->
+            val i = left + n
+            val bits = (-weights[i]).toRawBits()
+            val sortable = bits xor ((bits shr 31) and Int.MAX_VALUE)
+            (sortable.toLong() shl 32) or i.toLong()
+        }
+        order.sort(0, exactCount)
+        order.sort(exactCount, order.size)
+        ensureChoices(2) // Distinguish unique four-key words before auto-commit.
+        return visible
+    }
+
+    override fun ensureChoices(count: Int) {
+        while (cursor < order.size && visible.size < count) {
+            val exact = cursor < exactCount
+            val i = order[cursor++].toInt()
             val start = index[i].toInt()
             var end = start
-            while (end < bytes.size && bytes[end] != 10.toByte()) end++
-            val row = String(bytes, start, end - start, Charsets.UTF_8).split('\t')
-            val weight = row[2].removeSuffix("%").toDoubleOrNull()?.takeIf { it.isFinite() } ?: 1.0
-            val exact = row[1] == keys
-            val prev = byWord[row[0]]
-            if (prev == null || (exact && !prev.single) || (exact == prev.single && weight > prev.score)) {
-                byWord[row[0]] = PinyinChoice(keys.length, row[0], weight, exact)
-            }
+            while (bytes[end] != 9.toByte()) end++
+            val word = String(bytes, start, end - start, Charsets.UTF_8)
+            if (seen.add(word)) visible.add(PinyinChoice(length, word, weights[i].toDouble(), exact))
         }
-        return byWord.values.sortedWith(compareByDescending<PinyinChoice> { it.single }.thenByDescending { it.score })
     }
 }
