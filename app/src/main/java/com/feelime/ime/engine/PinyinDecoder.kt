@@ -6,11 +6,11 @@ import java.security.MessageDigest
 internal data class PinyinChoice(val consumed: Int, val text: String, val score: Double, val single: Boolean)
 
 /** The verified, read-only mapping must outlive every native access. */
-internal class PinyinDecoder(private val map: () -> ByteBuffer) {
+internal class PinyinDecoder(private val map: () -> ByteBuffer) : CodeDecoder {
     private var handle = 0L
 
     @Synchronized
-    fun open() {
+    override fun open() {
         check(handle == 0L)
         System.loadLibrary("feelime_pinyin")
         val buffer = verified(map)
@@ -19,7 +19,7 @@ internal class PinyinDecoder(private val map: () -> ByteBuffer) {
     }
 
     @Synchronized
-    fun query(keys: String): List<PinyinChoice> {
+    override fun query(keys: String): List<PinyinChoice> {
         check(handle != 0L)
         val bytes = checkNotNull(decode(handle, keys.toByteArray(Charsets.US_ASCII)))
         return bytes.toString(Charsets.UTF_8).lineSequence().filter { it.isNotEmpty() }.map {
@@ -29,7 +29,7 @@ internal class PinyinDecoder(private val map: () -> ByteBuffer) {
     }
 
     @Synchronized
-    fun close() {
+    override fun close() {
         if (handle != 0L) destroy(handle)
         handle = 0L
     }

@@ -8,11 +8,16 @@ import kotlin.jvm.functions.Function1;
 
 // Run the exact Android adapter against the Linux build of the JNI library.
 public class HostReplay {
-    private final EngineStamp stamp = new EngineStamp(1, 1, InputMode.PINYIN);
+    private final EngineStamp stamp;
     private final FeelimeTextEngine engine;
     private EngineEvent last;
 
-    HostReplay(PinyinDecoder decoder) { engine = new FeelimeTextEngine(decoder); }
+    HostReplay(PinyinDecoder decoder) { this(decoder, InputMode.PINYIN); }
+
+    HostReplay(CodeDecoder decoder, InputMode mode) {
+        stamp = new EngineStamp(1, 1, mode);
+        engine = new FeelimeTextEngine(decoder);
+    }
 
     EngineState send(EngineCommand c) {
         last = null;
@@ -40,6 +45,7 @@ public class HostReplay {
     }
 
     HostReplay(PinyinDecoder decoder, Deferred worker) {
+        stamp = new EngineStamp(1, 1, InputMode.PINYIN);
         engine = new FeelimeTextEngine(decoder, worker);
     }
 
@@ -96,8 +102,42 @@ public class HostReplay {
         send(EngineCommand.Close.INSTANCE);
     }
 
+    static void shapes() throws Exception {
+        var table = Files.readAllBytes(Path.of("../../app/src/main/assets/engine-data/rime/stroke.dict.yaml"));
+        var stroke = new HostReplay(new StrokeDecoder(() -> new java.io.ByteArrayInputStream(table)), InputMode.STROKE);
+        stroke.send(EngineCommand.Start.INSTANCE);
+        assert stroke.type("h").getComposing().equals("一");
+        assert stroke.send(EngineCommand.Space.INSTANCE).getCommit().equals("一");
+        assert stroke.type("hs,").getCommit().equals("十，");
+        assert stroke.type("h*").getComposing().equals("一*");
+        assert stroke.last.getState().getCandidates().stream().anyMatch(c -> "二七十四厂丁".contains(c.getText()));
+        for (String keys : List.of("hshhshhsh", "hshhshhs*")) {
+            stroke.send(EngineCommand.Reset.INSTANCE);
+            assert stroke.type(keys).getCandidates().stream().anyMatch(c -> c.getText().equals("垚"));
+        }
+        stroke.send(EngineCommand.Reset.INSTANCE);
+        assert stroke.type("h'z").getCandidates().get(0).getText().equals("一乙");
+        assert stroke.send(EngineCommand.Space.INSTANCE).getCommit().equals("一乙");
+        assert !stroke.type("hspp").getCandidates().isEmpty();
+        stroke.send(EngineCommand.Close.INSTANCE);
+
+        String data = "---\nname: flypy\n...\n甲\tabcd\t3\n乙\tabcd\t7\n你好\tniha\t1\n短\tn\t1\n";
+        var fly = new HostReplay(new FlypyDecoder(() -> new java.io.ByteArrayInputStream(
+            data.getBytes(java.nio.charset.StandardCharsets.UTF_8))), InputMode.FLYPY);
+        fly.send(EngineCommand.Start.INSTANCE);
+        assert fly.type("n").getCandidates().get(0).getText().equals("短");
+        assert fly.type("iha").getCommit().equals("你好");
+        assert fly.type("abcd").getCommit() == null;
+        var fifth = fly.type("n");
+        assert fifth.getCommit().equals("乙") && fifth.getInputKeys().equals("n");
+        assert fly.type(".").getCommit().equals("短。");
+        fly.send(EngineCommand.Close.INSTANCE);
+        System.out.println("PASS stroke and imported shape codes");
+    }
+
     public static void main(String[] args) throws Exception {
         if (!HostReplay.class.desiredAssertionStatus()) throw new IllegalStateException("use -ea");
+        shapes();
         try (var file = FileChannel.open(Path.of(args[0]))) {
             var buffer = file.map(FileChannel.MapMode.READ_ONLY, 0, file.size());
             var decoder = new PinyinDecoder(() -> buffer);

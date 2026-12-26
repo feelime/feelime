@@ -20,7 +20,21 @@ internal object PinyinBackend {
             .edit().putString(KEY, value).apply()
     }
 
-    fun create(context: Context): TextEngine {
+    fun shapeTable(context: Context) =
+        java.io.File(context.filesDir, "rime-flypy-source/" + BaseDictFiles.FLYPY_DICT)
+
+    fun create(context: Context, mode: InputMode): TextEngine? = when (mode) {
+        InputMode.PINYIN -> pinyin(context)
+        InputMode.STROKE -> FeelimeTextEngine(StrokeDecoder {
+            context.assets.open("engine-data/rime/stroke.dict.yaml")
+        })
+        InputMode.FLYPY -> FeelimeTextEngine(FlypyDecoder {
+            shapeTable(context).inputStream()
+        })
+        else -> null
+    }
+
+    private fun pinyin(context: Context): TextEngine {
         val decoder = PinyinDecoder {
             context.assets.openFd("pinyin.fpy").use { asset ->
                 FileInputStream(asset.fileDescriptor).use { stream ->

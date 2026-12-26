@@ -46,8 +46,8 @@ object EngineFactory {
                 },
             )
         }
-        if (mode == InputMode.PINYIN && PinyinBackend.current(context) == "feelime") {
-            return PinyinBackend.create(context)
+        if (PinyinBackend.current(context) == "feelime") {
+            PinyinBackend.create(context, mode)?.let { return it }
         }
         return when (mode) {
             InputMode.DIRECT -> DirectTextEngine()

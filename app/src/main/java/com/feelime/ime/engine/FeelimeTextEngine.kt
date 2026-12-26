@@ -7,10 +7,10 @@ internal fun interface PinyinRanking {
 
 /** A session owns its editing state. The native search caches only the unselected suffix. */
 internal class FeelimeTextEngine @JvmOverloads constructor(
-    decoder: PinyinDecoder,
+    decoder: CodeDecoder,
     ranking: PinyinRanking? = null,
 ) : TextEngine {
-    private val session = PinyinSession(decoder, ranking)
+    private val session = CodeSession(decoder, ranking)
 
     // Cover the stamp and revision checks as well as the native handle.
     // A background Close and a delayed first-page result use the same monitor.
@@ -18,8 +18,8 @@ internal class FeelimeTextEngine @JvmOverloads constructor(
         synchronized(session) { session.dispatch(request, emit) }
 }
 
-private class PinyinSession(
-    private val decoder: PinyinDecoder,
+private class CodeSession(
+    private val decoder: CodeDecoder,
     private val ranking: PinyinRanking?,
 ) : NativeTextEngine() {
     private var keys = ""
@@ -64,12 +64,12 @@ private class PinyinSession(
 
     private fun state(commit: String?): EngineState {
         val start = page * PAGE_SIZE
-        val items = choices.drop(start).take(PAGE_SIZE).mapIndexed { i, value ->
+        val items = choices.subList(start, minOf(start + PAGE_SIZE, choices.size)).mapIndexed { i, value ->
             val id = stableCandidateId("feelime-$generation", page, i, value.text)
             shown[id] = value
             Candidate(id, value.text)
         }
-        val display = prefix + keys.substring(offset)
+        val display = prefix + decoder.display(keys.substring(offset))
         return EngineState(
             // The WebView keys its accumulated pages by rawInput. A partial choice
             // changes the displayed preedit, but not the original inputKeys.
@@ -96,9 +96,13 @@ private class PinyinSession(
                 if (cp !in 0..0x10ffff || cp in 0xd800..0xdfff || Character.isISOControl(cp)) {
                     return DispatchAck.Rejected(EngineCode.INVALID_COMMAND)
                 }
-                if (cp in 'a'.code..'z'.code || (cp == 39 && keys.isNotEmpty())) {
+                if ((cp < 128 && decoder.accepts(cp.toChar())) ||
+                    (cp == 39 && decoder.separator && keys.isNotEmpty())) {
+                    if (keys.length == decoder.maxCodeLength && decoder.autoSelectUnique) {
+                        commit = finish(choices.firstOrNull()?.text ?: keys)
+                    }
                     val next = keys.substring(0, caret) + cp.toChar() + keys.substring(caret)
-                    if (next.length > 256 || next.startsWith("'") || "''" in next ||
+                    if (next.length > decoder.maxCodeLength || next.startsWith("'") || "''" in next ||
                         next.getOrNull(offset) == '\'') {
                         return DispatchAck.Rejected(EngineCode.INVALID_COMMAND)
                     }
@@ -106,11 +110,15 @@ private class PinyinSession(
                     keys = next
                     caret++
                     refresh()
+                    if (decoder.autoSelectUnique && keys.length == decoder.maxCodeLength) {
+                        choices.singleOrNull()?.let { commit = finish(it.text) }
+                    }
                 } else {
                     val top = choices.firstOrNull()
                     val text = if (top == null) keys.substring(offset)
                         else top.text + keys.substring(offset + top.consumed)
-                    commit = finish(prefix + text + String(Character.toChars(cp)))
+                    val symbol = if (cp < 128) decoder.punctuation(cp.toChar()) else String(Character.toChars(cp))
+                    commit = finish(prefix + text + symbol)
                 }
             }
             EngineCommand.Backspace -> when {

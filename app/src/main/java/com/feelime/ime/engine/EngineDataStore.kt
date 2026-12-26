@@ -41,6 +41,13 @@ object EngineDataStore {
 
     /** Fast pointer check used for the HTML mode menu (no hashing). */
     fun isModeReady(context: Context, mode: InputMode): Boolean {
+        if (PinyinBackend.current(context) == "feelime") {
+            when (mode) {
+                InputMode.PINYIN, InputMode.STROKE -> return true
+                InputMode.FLYPY -> return PinyinBackend.shapeTable(context).isFile
+                else -> Unit
+            }
+        }
         val root = readyRoot(context) ?: return false
         return when (mode) {
             InputMode.DIRECT -> true
