@@ -152,6 +152,37 @@ CPH2423 真机、内置键盘 3.76.25、启用神经模型的实验包通过以�
 
 常规 APK 新增 25,022,463 字节的词库和 124,416 字节的 arm64 库（压缩前）。直装调试 APK 中两份文件的摘要、直装与 Play 两种 release 合并结果均与清单一致。直装 release 的 R8 保留了 PinyinDecoder 的类名及三个 JNI 方法。合并与混淆检查不等同于安装签名发布版后的完整设备回归。
 
+### 移除 Rime 动态库的隔离测试
+
+用独立调试包验证中文输入不依赖 Rime 运行库。常规包仍然保留两个引擎。下列工具只接受带数字后缀的独立 debug 包，复制后移除 libfeelime_rime.so 和依赖它的 libfeelime_smoke.so，再用一次性密钥签名。输入 APK 不变。法语和俄语的 Hunspell 仍通过 smoke 调用，不能用此包验证。保留原有文本拼写表和笔画码表等数据资产。
+
+```bash
+export TMPDIR="$HOME/tmp/feelime-isolated"
+mkdir -p "$TMPDIR"
+export FEELIME_APP_ID_SUFFIX=.dev35 FEELIME_PKG=com.feelime.ime.dev35
+./gradlew :app:assembleDirectDebug -PfeelimeModels=thin
+scripts/verify/manual/isolate-chinese-apk.sh   app/build/outputs/apk/direct/debug/app-direct-debug.apk "$TMPDIR/isolated.apk"
+OUT_DIR="$TMPDIR/ui-dump" bash scripts/verify/ui-dump/build.sh
+```
+
+使用独占设备锁的临时 Android 14 模拟器，启动时加 `-read-only -no-snapshot`。在 x86_64 模拟器上把 `-qemu -append i8042.nokbd=1` 放在命令末尾，启动后检查 `adb shell am get-config` 包含 nokeys。仅设置 hw.keyboard=no 仍可能有虚拟 PS/2 键盘，导致系统限制分组键盘。设置 ANDROID_SERIAL 与 FEELIME_ADB_SERIAL 为同一序列号。每次使用未安装该包的空白环境，安装和运行测试时都持有该设备的锁。
+
+```bash
+export PYTHONPATH="$PWD/scripts/verify" FEELIME_VERIFY_FRESH_PROFILE=1
+export FEELIME_UI_DUMP_JAR=/data/local/tmp/isolated-ui.jar
+adb install -t "$TMPDIR/isolated.apk"
+adb push "$TMPDIR/ui-dump/feelime-ui-dump.jar" "$FEELIME_UI_DUMP_JAR"
+adb shell ime enable "$FEELIME_PKG/com.feelime.ime.FeelimeService"
+# 第一台临时模拟器
+python3 scripts/verify/manual/device_pinyin_engine_verify.py --isolated
+python3 scripts/verify/manual/device_pinyin_base_verify.py --isolated --documents
+# 第二台临时模拟器先重复上面的安装、推送和启用步骤，确保学习记录为空
+python3 scripts/verify/manual/device_pinyin_backup_verify.py --isolated
+python3 scripts/verify/manual/device_pinyin_addon_verify.py --isolated
+```
+
+脚本会读回已安装的 APK，核对独立引擎和未压缩的拼音词库，在切换系统输入法前先选择 Feelime。不要在此包里切回 Rime。迁移和回切测试仍使用原双引擎包。测试结束后关闭临时模拟器并清理临时目录。
+
 ### 分组键盘真机回归
 
 使用没有连接物理键盘的手机、单独的 thin 调试包和上文的设备锁。启用该包的输入法，设置好 FEELIME_ADB_SERIAL、FEELIME_PKG 和 FEELIME_DEVICE_NO_APP_RESET=1，执行以下命令。

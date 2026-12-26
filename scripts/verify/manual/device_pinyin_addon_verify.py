@@ -1,11 +1,12 @@
 """Exercise bundled and user-created layouts on an isolated debug package without a physical keyboard."""
 import shlex
+import sys
 from contextlib import ExitStack
 from pathlib import Path
 
 from device_keyboard_v3_verify import exercise, picker, select
 from device_pinyin_engine_verify import (
-    backend, check, clear, current_keyboard, d, expect, grouped, mode, native, restore_ime,
+    backend, check, clear, current_keyboard, d, expect, grouped, mode, native, restore_ime, run_isolated,
     restore_pref, tap_code, ui,
 )
 
@@ -72,6 +73,8 @@ def run():
         cleanup.callback(restore_pref, "setPinyinEngine", backend(), backend)
         native("setPinyinEngine", "feelime")
         expect(backend, lambda v: v == "feelime", "启用自研引擎")
+        check(ui.sev("lastState.keyboards.items.find(k=>k.id==='addon:org.feelime.group14.pinyin')?.unavailable === ''"),
+              "分组键盘可用")
         mode("pinyin")
         version = d.shell(f"run-as {d.PKG} cat files/keyboard/built-in/VERSION").strip()
         check(version == (Path(__file__).resolve().parents[3] / "app/src/main/assets/keyboard/VERSION").read_text().strip(),
@@ -95,4 +98,7 @@ def run():
 
 
 if __name__ == "__main__":
-    run()
+    if "--isolated" in sys.argv:
+        run_isolated(run)
+    else:
+        run()

@@ -1,7 +1,10 @@
 """实验包中文引擎切换专项。调用方持有设备锁，使用独立调试包和设置页测试框。"""
+import io
 import os
 import re
 import shlex
+import sys
+import zipfile
 from contextlib import ExitStack
 from pathlib import Path
 
@@ -16,6 +19,33 @@ from device_keyboard_v3_verify import candidates, check, clear, expect, focus, n
 
 def backend():
     return ui.sev("lastState.pinyinEngine")
+
+
+def run_isolated(suite):
+    check(d.SERIAL.startswith("emulator-") and os.environ.get("FEELIME_VERIFY_FRESH_PROFILE") == "1",
+          "仅在临时模拟器上运行隔离包")
+    start = d.shell("date +%s.%3N").strip()
+    check(re.fullmatch(r"\d+\.\d{3}", start), "设备日志起始时间")
+    packages = d.shell("pm path " + d.PKG).splitlines()
+    check(len(packages) == 1 and packages[0].startswith("package:"), "单一安装包")
+    path = packages[0].removeprefix("package:")
+    with zipfile.ZipFile(io.BytesIO(d.adb("exec-out", "cat", path, timeout=90))) as apk:
+        libs = {Path(name).name for name in apk.namelist() if name.endswith(".so")}
+        check(not libs.intersection({"libfeelime_rime.so", "libfeelime_smoke.so"}), "安装包不含 Rime 和桥接库")
+        check("libfeelime_pinyin.so" in libs and apk.getinfo("assets/pinyin.fpy").compress_type == 0,
+              "独立引擎和未压缩词库")
+    check(ui.launch_settings(False), "启动独立测试包")
+    # Select Feelime before enabling this IME for the first time.
+    native("setPinyinEngine", "feelime")
+    expect(backend, lambda v: v == "feelime", "已选择独立引擎")
+    suite()
+    uid = d.shell("run-as " + d.PKG + " id -u").strip()
+    check(uid.isdecimal(), "取得独立测试包 UID")
+    log = d.shell(f"logcat -d --uid={uid} -T {start}")
+    check("Feelime" in log and not re.search(
+        r"UnsatisfiedLinkError|NoClassDefFoundError|ExceptionInInitializerError|"
+        r"libfeelime_(?:rime|smoke)\.so|rime global init|FATAL EXCEPTION", log),
+        "应用日志未发现 Rime 初始化、动态库加载失败或崩溃")
 
 
 def switch(name):
@@ -218,6 +248,8 @@ def run():
         if os.environ.get("FEELIME_VERIFY_FRESH_PROFILE") == "1":
             learning()
         other_modes()
+        if "--isolated" in sys.argv:
+            return
         switch("rime")
         clear()
         tap_code("nihao")
@@ -227,4 +259,7 @@ def run():
 
 
 if __name__ == "__main__":
-    run()
+    if "--isolated" in sys.argv:
+        run_isolated(run)
+    else:
+        run()

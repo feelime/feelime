@@ -12,7 +12,7 @@ from pathlib import Path
 
 from device_pinyin_base_verify import document
 from device_pinyin_engine_verify import (
-    backend, candidates, check, clear, d, expect, first, mode, native, restore_ime, tap_code, ui,
+    backend, candidates, check, clear, d, expect, first, mode, native, restore_ime, run_isolated, tap_code, ui,
 )
 
 
@@ -34,7 +34,7 @@ def export(cleanup, full=False):
     previous = files()
     ui.sev("document.activeElement?.blur(); true")
     native("exportUserdata")
-    expect(lambda: d.shell("dumpsys window | grep -m1 mCurrentFocus"),
+    expect(lambda: d.shell("dumpsys activity activities | grep -m1 topResumedActivity"),
            lambda v: "documentsui" in v, "打开保存对话框", timeout=15)
     jar = shlex.quote(os.environ["FEELIME_UI_DUMP_JAR"])
     output = d.shell(f"uiautomator runtest {jar} -c com.feelime.verify.uidump.PickDocumentTest#testSaveBackup",
@@ -241,4 +241,8 @@ def run():
 
 
 if __name__ == "__main__":
-    run()
+    if "--isolated" in sys.argv:
+        check("--migration" not in sys.argv, "迁移测试需要双引擎包")
+        run_isolated(run)
+    else:
+        run()

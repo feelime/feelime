@@ -14,7 +14,7 @@ from pathlib import Path
 
 from device_pinyin_engine_verify import (
     backend, candidates, check, clear, commit, current_keyboard, d, expect, first, mode,
-    native, restore_ime, restore_pref, switch, tap_code, ui,
+    native, restore_ime, restore_pref, run_isolated, switch, tap_code, ui,
 )
 
 
@@ -37,7 +37,7 @@ def document(cleanup, method, label, text):
     cleanup.callback(d.shell, "rm -f " + shlex.quote(name))
     d.shell("am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file://" + name)
     native(method)
-    expect(lambda: d.shell("dumpsys window | grep -m1 mCurrentFocus"),
+    expect(lambda: d.shell("dumpsys activity activities | grep -m1 topResumedActivity"),
            lambda v: "documentsui" in v, "系统文件选择器已打开", timeout=15)
     jar = shlex.quote(os.environ["FEELIME_UI_DUMP_JAR"])
     output = d.shell(f"uiautomator runtest {jar} -c com.feelime.verify.uidump.PickDocumentTest#testPickFile "
@@ -47,7 +47,7 @@ def document(cleanup, method, label, text):
         raise AssertionError(output)
     started = time.monotonic()
     d.tap(int(point[1]), int(point[2]), wait=1)
-    expect(lambda: d.shell("dumpsys window | grep -m1 mCurrentFocus"),
+    expect(lambda: d.shell("dumpsys activity activities | grep -m1 topResumedActivity"),
            lambda v: d.PKG in v, "选中文件 " + label)
     return started
 
@@ -82,6 +82,11 @@ def shape_tables(cleanup):
         mode("pinyin")
 
     shape_word("霏灵")
+    if "--isolated" in sys.argv:
+        native("clearFlypy")
+        expect(lambda: ui.sev("lastState.baseDict.flypy.installed"), lambda v: v is False, "移除音形")
+        check(not compiled(), "音形全程未编译 Rime 文件")
+        return
     for word in ("霏灵", "非零"):
         if word == "非零":
             document(cleanup, "openFlypyDocument", "replacement", REPLACEMENT)
@@ -257,7 +262,7 @@ def run():
         native("selectKeyboard", "pinyin")
         expect(current_keyboard, lambda v: v == "pinyin", "已启用全拼键盘")
         expect(lambda: ui.sev("lastState.hwkbForm"), lambda v: v == "full", "全键盘布局")
-        if "--shape" in sys.argv:
+        if "--shape" in sys.argv or "--isolated" in sys.argv:
             native("setPinyinEngine", "feelime")
             expect(backend, lambda v: v == "feelime", "启用自研")
             mode("pinyin")
@@ -374,4 +379,8 @@ def run():
 
 
 if __name__ == "__main__":
-    run()
+    if "--isolated" in sys.argv:
+        check(set(sys.argv[1:]) == {"--isolated", "--documents"}, "隔离测试使用系统文件选择器")
+        run_isolated(run)
+    else:
+        run()
