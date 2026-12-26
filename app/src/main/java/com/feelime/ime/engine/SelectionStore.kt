@@ -13,6 +13,8 @@ internal object SelectionStore {
     // Changed only on the writer thread, under the history monitor. Each
     // record/remove captures it under that same monitor when it queues a write.
     private var generation = 0L
+    // Incremented inside the history monitor for each selection or deletion.
+    private var changes = 0L
 
     @Synchronized
     fun open(context: Context): SelectionHistory {
@@ -46,6 +48,7 @@ internal object SelectionStore {
         database = db
         return SelectionHistory(initial, { key, value, evicted ->
             val db = database
+            changes++
             val queued = generation
             if (db != null) writer.execute {
                 if (queued != generation) return@execute
@@ -75,32 +78,49 @@ internal object SelectionStore {
         return current.snapshot()
     }
 
-    fun restore(context: Context, entries: Map<String, Long>): Boolean {
+    fun restore(context: Context, entries: Map<String, Long>, merge: Boolean = false): Boolean {
         val current = open(context)
         val db = database ?: return false
         val task = writer.submit<Boolean> {
             try {
-                db.beginTransaction()
-                try {
-                    db.delete("selections", null, null)
-                    db.compileStatement("INSERT INTO selections(entry,score) VALUES (?,?)").use { insert ->
-                        for ((key, score) in entries) {
-                            insert.bindString(1, key)
-                            insert.bindLong(2, score)
-                            insert.executeInsert()
-                        }
+                // If typing changes the merge target, retry once from the
+                // fresh history. Pending writes survive a rolled-back attempt.
+                repeat(2) {
+                    val (revision, target) = synchronized(current) {
+                        changes to if (merge) (current.merged(entries) ?: return@submit false) else entries
                     }
-                    db.setTransactionSuccessful()
-                } finally {
-                    db.endTransaction()
+                    db.beginTransaction()
+                    var ended = false
+                    try {
+                        db.delete("selections", null, null)
+                        db.compileStatement("INSERT INTO selections(entry,score) VALUES (?,?)").use { insert ->
+                            for ((key, score) in target) {
+                                insert.bindString(1, key)
+                                insert.bindLong(2, score)
+                                insert.executeInsert()
+                            }
+                        }
+                        if (!merge) {
+                            db.setTransactionSuccessful()
+                            ended = true
+                            db.endTransaction()
+                        }
+                        synchronized(current) {
+                            if (merge) {
+                                if (revision != changes) return@repeat
+                                db.setTransactionSuccessful()
+                                ended = true
+                                db.endTransaction()
+                            }
+                            generation++
+                            current.replace(target)
+                        }
+                        return@submit true
+                    } finally {
+                        if (!ended) db.endTransaction()
+                    }
                 }
-                // Keep live decoders attached to the same history. Writes
-                // from the old state queued during the transaction expire here.
-                synchronized(current) {
-                    generation++
-                    current.replace(entries)
-                }
-                true
+                false
             } catch (_: android.database.SQLException) {
                 false
             }

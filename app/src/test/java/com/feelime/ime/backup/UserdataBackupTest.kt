@@ -29,6 +29,58 @@ class UserdataBackupTest {
     private fun newDir(): File = Files.createTempDirectory("feelime-backup").toFile()
 
     @Test
+    fun migrationRequiresExplicitMergeAndLeavesOtherStoresAlone() {
+        val prefs = FakePrefs()
+        val backup = UserdataBackup(prefs, newDir())
+        val key = "pinyin|tianqi|天启"
+        val score = (19000L shl 32) + 2048L
+        val row = JSONArray().put(key).put(score.toString())
+        val rows = JSONArray().put(row)
+        val root = JSONObject().put("kind", "feelime-selection-import").put("version", 1).put("entries", rows)
+        fun bytes() = root.toString().toByteArray()
+        assertTrue(backup.restore(bytes()) { error("not a full restore") } is UserdataBackup.RestoreResult.Fail)
+        var calls = 0
+        fun merge() = backup.restore(bytes(), mergeSelections = {
+            calls++
+            assertEquals(mapOf(key to score), it)
+            true
+        }) { error("must never replace selections") }
+        assertTrue(merge() is UserdataBackup.RestoreResult.Ok)
+        root.put("settings", JSONObject())
+        assertTrue(merge() is UserdataBackup.RestoreResult.Fail)
+        root.remove("settings")
+        rows.put(row)
+        assertTrue(merge() is UserdataBackup.RestoreResult.Fail)
+        root.put("entries", JSONArray())
+        assertTrue(merge() is UserdataBackup.RestoreResult.Fail)
+        root.put("entries", JSONArray().put(JSONArray().put(key).put("0")))
+        assertTrue(merge() is UserdataBackup.RestoreResult.Fail)
+        assertEquals(1, calls)
+        assertTrue(prefs.files.isEmpty())
+        assertFalse(backup.hasPendingUserdb())
+    }
+
+    @Test
+    fun migrationPreservesLocalOrderAndPrioritizesTheStrongestNewWords() {
+        val local = "pinyin|tianqi|天气"
+        val other = "pinyin|tianqi|天启"
+        val original = (1..SelectionHistory.LIMIT - 3).associate {
+            "kb_$it|ni|你" to 1024L
+        } + (local to 1024L)
+        val history = SelectionHistory(original, { _, _, _ -> error("unexpected write") })
+        val incoming = linkedMapOf(local to 99999L, other to 4096L, "pinyin|ma|吗" to 1024L,
+            "pinyin|ni|你" to 2048L)
+        val merged = checkNotNull(history.merged(incoming))
+        assertEquals(SelectionHistory.LIMIT, merged.size)
+        assertEquals(listOf("pinyin|ni|你", other) + original.keys, merged.keys.toList())
+        assertEquals(1024L, merged[local])
+        assertEquals(original, history.snapshot())
+        history.replace(merged)
+        assertEquals(merged, history.merged(merged))
+        assertNull(history.merged(mapOf("pinyin|le|了" to 1024L)))
+    }
+
+    @Test
     fun engineChoiceMustNameAnAvailableBackend() {
         val dir = newDir()
         try {

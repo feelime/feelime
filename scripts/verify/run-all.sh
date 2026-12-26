@@ -541,6 +541,7 @@ run_local_lint() {
 
 run_local_mock() {
     python3 "$HERE/test_device_no_reset.py"
+    python3 -B "$HERE/test_rime_migration.py"
     FEELIME_SKIP_LEGACY_CHECK=1 node "$HERE/mock_bridge_tests.js"
     FEELIME_SKIP_LEGACY_CHECK=1 node "$HERE/mock_settings_tests.js"
     node "$HERE/calculator_tests.js"

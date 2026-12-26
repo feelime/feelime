@@ -3714,7 +3714,7 @@ class SettingsBridge(
                         buffer.toByteArray()
                     } ?: throw java.io.IOException("selected document has no readable stream")
                     stage = "restore"
-                    restoreUserdataBytes(bytes)
+                    restoreUserdataBytes(bytes, local = true)
                 }.onFailure { failure ->
                     Diagnostics.log("backup", "restore failed stage=$stage code=IO_ERROR type=${failure.javaClass.simpleName}")
                     Log.w(TAG, "userdata import failed", failure)
@@ -3731,7 +3731,7 @@ class SettingsBridge(
      *  settings 即时生效、userdb 暂存广播给 IME。调用方已在 worker。 */
     /** 恢复到本机（本地导入与 WebDAV 恢复共用）。返回真实结果——
      *  下载成功但校验失败时云端区块不能跟着报成功（发版 review P2）。 */
-    private fun restoreUserdataBytes(bytes: ByteArray): Boolean {
+    private fun restoreUserdataBytes(bytes: ByteArray, local: Boolean = false): Boolean {
         // #71：统计段提交委托 InputStats——进程内缓存与覆盖写同锁换装，
         // 恢复窗口内的 persist 不再能把备份值冲回旧缓存（本地导入与
         // WebDAV 恢复都汇入本入口，一处接管两条路）。统计落盘失败时
@@ -3740,7 +3740,9 @@ class SettingsBridge(
         val result = UserdataBackup(
             AndroidPrefs(context), context.filesDir,
             onStatsRestore = { json -> statsOk = InputStats.restoreFromBackup(context, json) },
-        ).restore(bytes) { SelectionStore.restore(context, it) }
+        ).restore(bytes, mergeSelections = if (local) {
+            { entries -> SelectionStore.restore(context, entries, merge = true) }
+        } else null) { SelectionStore.restore(context, it) }
         if (result is UserdataBackup.RestoreResult.Fail) {
             Diagnostics.log("backup", "restore rejected code=${result.code}")
             pushEvent(

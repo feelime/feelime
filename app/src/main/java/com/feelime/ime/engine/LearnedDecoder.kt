@@ -15,6 +15,20 @@ internal class SelectionHistory(
     @Synchronized
     fun snapshot(): Map<String, Long> = LinkedHashMap(entries)
 
+    // Imported records occupy spare slots only. Keep existing scores and order,
+    // and evict the least frequent imported words before any local selection.
+    @Synchronized
+    fun merged(imported: Map<String, Long>): Map<String, Long>? {
+        val additions = imported.entries.filter { it.key !in entries }
+        if (additions.isNotEmpty() && entries.size == LIMIT) return null
+        val result = linkedMapOf<String, Long>()
+        for ((key, value) in additions.sortedBy { it.value and 0xffffffffL }.takeLast(LIMIT - entries.size)) {
+            result[key] = value
+        }
+        result.putAll(entries)
+        return result
+    }
+
     @Synchronized
     fun replace(initial: Map<String, *>) {
         entries.clear()

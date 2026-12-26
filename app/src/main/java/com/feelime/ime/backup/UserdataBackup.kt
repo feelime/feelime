@@ -111,6 +111,7 @@ class UserdataBackup(
      * 恢复的词库文件在其输入法进程下次启动时生效（设计 §1.3）。 */
     fun restore(
         raw: ByteArray,
+        mergeSelections: ((Map<String, Long>) -> Boolean)? = null,
         restoreSelections: ((Map<String, Long>) -> Boolean)? = null,
     ): RestoreResult {
         // ---- 阶段一：全量校验，不碰任何状态 ----
@@ -118,6 +119,17 @@ class UserdataBackup(
             JSONObject(raw.toString(Charsets.UTF_8))
         } catch (exception: org.json.JSONException) {
             return RestoreResult.Fail("FORMAT", exception.message ?: "parse")
+        }
+        // Never pass a partial migration through the full restore path:
+        // absent favorites and WebView stores mean "clear" in a normal backup.
+        if (root.optString("kind") == "feelime-selection-import") {
+            if (mergeSelections == null || root.opt("version") != 1 || root.length() != 3) {
+                return RestoreResult.Fail("SCHEMA", "selection-import")
+            }
+            val entries = selectionRows(root.optJSONArray("entries"))
+            if (entries.isNullOrEmpty()) return RestoreResult.Fail("SCHEMA", "selection-import")
+            return if (mergeSelections(entries)) RestoreResult.Ok(false)
+                else RestoreResult.Fail("IO_ERROR", "selection-import")
         }
         if (root.optString("kind") != KIND) return RestoreResult.Fail("KIND", root.optString("kind"))
         if (!root.has("version")) return RestoreResult.Fail("VERSION", "missing")
@@ -192,22 +204,8 @@ class UserdataBackup(
 
         // Missing in older backups. Only an explicit empty array means clear.
         val selections = if (userdb.has("feelime")) {
-            val invalid = RestoreResult.Fail("SCHEMA", "userdb/feelime")
-            val rows = userdb.optJSONArray("feelime") ?: return invalid
-            if (rows.length() > SelectionHistory.LIMIT) return invalid
-            val today = System.currentTimeMillis() / 86_400_000L
-            val entries = linkedMapOf<String, Long>()
-            for (i in 0 until rows.length()) {
-                val row = rows.optJSONArray(i) ?: return invalid
-                if (row.length() != 2) return invalid
-                val key = row.opt(0) as? String ?: return invalid
-                val rawScore = row.opt(1) as? String ?: return invalid
-                if (rawScore.length !in 1..19) return invalid
-                val score = rawScore.toLongOrNull() ?: return invalid
-                val normalized = SelectionHistory.importedScore(key, score, today) ?: return invalid
-                if (entries.put(key, normalized) != null) return invalid
-            }
-            entries
+            selectionRows(userdb.optJSONArray("feelime"))
+                ?: return RestoreResult.Fail("SCHEMA", "userdb/feelime")
         } else null
 
         // ---- 阶段二：一次性提交 ----
@@ -249,6 +247,24 @@ class UserdataBackup(
                 ?.let { error -> return error }
         }
         return RestoreResult.Ok(engineRestartNeeded)
+    }
+
+    private fun selectionRows(rows: JSONArray?): Map<String, Long>? {
+        if (rows == null) return null
+        if (rows.length() > SelectionHistory.LIMIT) return null
+        val today = System.currentTimeMillis() / 86_400_000L
+        val entries = linkedMapOf<String, Long>()
+        for (i in 0 until rows.length()) {
+            val row = rows.optJSONArray(i) ?: return null
+            if (row.length() != 2) return null
+            val key = row.opt(0) as? String ?: return null
+            val rawScore = row.opt(1) as? String ?: return null
+            if (rawScore.length !in 1..19) return null
+            val score = rawScore.toLongOrNull() ?: return null
+            val normalized = SelectionHistory.importedScore(key, score, today) ?: return null
+            if (entries.put(key, normalized) != null) return null
+        }
+        return entries
     }
 
     /** 是否有待换入的词库暂存（以 .ready 标记为准——半写的暂存不算数）。 */
