@@ -36,10 +36,22 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+val pinyinAssets = layout.buildDirectory.dir("generated/feelimePinyin/assets")
+val pinyinIndex = pinyinAssets.map { it.file("pinyin.fpy") }
+val generatePinyinIndex = tasks.register<Exec>("generatePinyinIndex") {
+    val table = rootProject.file("scripts/data/luna_pinyin.table.txt")
+    val packer = rootProject.file("spikes/pinyin/pack.py")
+    inputs.files(table, packer, rootProject.file("spikes/pinyin/build.py"),
+        rootProject.file("scripts/research/rime-dicts/feelime-extra.dict.yaml"))
+    outputs.file(pinyinIndex)
+    commandLine("python3", "-B", packer, table, pinyinIndex.get().asFile)
+}
+
 // fail-fast audit binding the production engine artifacts in this
 // tree to the audited third_party/manifest.json outputs, and the runtime
 // engine-data/MANIFEST.json entries, before anything is packaged.
 val checkEngineArtifacts = tasks.register("checkEngineArtifacts") {
+    dependsOn(generatePinyinIndex)
     doLast {
         fun sha256(file: File): String {
             val digest = MessageDigest.getInstance("SHA-256")
@@ -66,6 +78,14 @@ val checkEngineArtifacts = tasks.register("checkEngineArtifacts") {
         val recipes = (groovy.json.JsonSlurper().parse(thirdParty) as Map<*, *>)["buildRecipes"] as Map<*, *>
         for ((_, raw) in recipes) {
             val recipe = raw as Map<*, *>
+            // Rebuilding the CLI alone must not leave an older decoder in the APK.
+            val inputs = recipe["inputSha256"] as? Map<*, *>
+            inputs?.forEach { (name, digest) ->
+                val source = rootProject.file(name as String)
+                if (!source.isFile || sha256(source) != digest) {
+                    failures += "changed recipe input $name (rebuild and refresh third_party/manifest.json)"
+                }
+            }
             val script = rootProject.file(recipe["script"] as String)
             if (!script.isFile) {
                 failures += "missing build recipe script ${recipe["script"]}"
@@ -85,7 +105,8 @@ val checkEngineArtifacts = tasks.register("checkEngineArtifacts") {
                 // reuses the same files via its sourceSets).
                 rel.startsWith("app/src/main/assets/engine-data/") && !rel.endsWith("MANIFEST.json") ->
                     rootProject.file(rel)
-                rel.startsWith("app/src/main/jniLibs/arm64-v8a/") ->
+                rel == "app/build/generated/feelimePinyin/assets/pinyin.fpy" -> pinyinIndex.get().asFile
+                rel.startsWith("app/src/feelime/") || rel.startsWith("app/src/main/jniLibs/arm64-v8a/") ->
                     rootProject.file(rel)
                 // x86_64 engine libraries are spike-only.
                 rel.startsWith("spikes/native-engine-smoke/app/src/main/jniLibs/x86_64/") ->
@@ -102,6 +123,22 @@ val checkEngineArtifacts = tasks.register("checkEngineArtifacts") {
             ) {
                 failures += "hash/size mismatch for ${production.relativeTo(projectDir)}"
             }
+        }
+
+        // Only the audited frequency index and JNI library ship by default.
+        // In particular, never ship a model copied from a debug experiment.
+        val bundleRoot = File(projectDir, "src/feelime")
+        val generated = pinyinAssets.get().asFile
+        val expected = setOf("app/build/generated/feelimePinyin/assets/pinyin.fpy",
+            "app/src/feelime/jniLibs/arm64-v8a/libfeelime_pinyin.so")
+        val bundled = listOf(bundleRoot, generated).flatMap { dir ->
+            dir.walkTopDown().filter { it.isFile }.map { it.relativeTo(rootDir).invariantSeparatorsPath }
+        }.toSet()
+        val audited = outputs.map { it["path"] as String }.filter {
+            it.startsWith("app/src/feelime/") || it.startsWith("app/build/generated/feelimePinyin/")
+        }.toSet()
+        if (bundled != expected || audited != expected) {
+            failures += "unexpected Chinese engine files (bundled=$bundled, audited=$audited)"
         }
 
         val runtimeManifest = File(projectDir, "src/main/assets/engine-data/MANIFEST.json")
@@ -564,7 +601,9 @@ val generateModelManifest = tasks.register("generateModelManifest") {
 }
 tasks.named("preBuild") { dependsOn(generateModelManifest) }
 
-// Only explicitly opted-in debug builds receive the experimental dictionary and JNI library.
+// Release always uses the audited in-tree assets. Debug can override the
+// whole directory to exercise a rebuilt decoder or an optional neural model.
+val bundledChineseEngine = file("src/feelime")
 val pinyinDir = feelimeEnv("FEELIME_PINYIN_DIR")?.let { file(it) }
 android {
     namespace = "com.feelime.ime"
@@ -591,7 +630,6 @@ android {
         applicationId = "com.feelime.ime"
         minSdk = 26
         targetSdk = 36
-        buildConfigField("boolean", "EXPERIMENTAL_PINYIN", "false")
         buildConfigField("boolean", "PINYIN_NEURAL", "false")
         versionCode = 89
         // versionName 在 debug 构建追加 commit 后缀（androidComponents
@@ -655,17 +693,16 @@ android {
 
     buildTypes {
         debug {
-            pinyinDir?.let { dir ->
-                check(dir.resolve("assets/pinyin.fpy").isFile &&
+            (pinyinDir ?: bundledChineseEngine).let { dir ->
+                check((pinyinDir == null || dir.resolve("assets/pinyin.fpy").isFile) &&
                     dir.resolve("jniLibs/arm64-v8a/libfeelime_pinyin.so").isFile) {
                     "Run spikes/pinyin/prepare-android.sh before enabling FEELIME_PINYIN_DIR"
                 }
-                buildConfigField("boolean", "EXPERIMENTAL_PINYIN", "true")
                 val neural = dir.resolve("assets/pinyin.onnx").isFile
                 check(neural == dir.resolve("assets/pinyin.vocab").isFile) { "Incomplete pinyin model" }
                 buildConfigField("boolean", "PINYIN_NEURAL", neural.toString())
                 sourceSets.getByName("debug").apply {
-                    assets.srcDir(dir.resolve("assets"))
+                    assets.srcDir(pinyinDir?.resolve("assets") ?: pinyinAssets)
                     jniLibs.srcDir(dir.resolve("jniLibs"))
                 }
             }
@@ -727,6 +764,10 @@ android {
             }
         }
         release {
+            sourceSets.getByName("release").apply {
+                assets.srcDir(pinyinAssets)
+                jniLibs.srcDir(bundledChineseEngine.resolve("jniLibs"))
+            }
             // R8 minify + 资源收缩（Play App optimization）：keep 规则只保
             // 按名字/注解反射找代码的面（JNI 符号绑定、JS bridge、sherpa）。
             isMinifyEnabled = true

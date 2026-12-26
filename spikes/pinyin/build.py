@@ -6,15 +6,31 @@ import re
 import sys
 
 
-def compile_rows(paths):
+# Rime dumps these five counts with only six significant digits. Restore
+# the original frost 96278d8 weights only for the exact rounded rows.
+EXACT = {
+    "的\tde\t1.53785e+07": "15378475",
+    "和\the\t2.11174e+06": "2111735",
+    "了\tle\t1.75834e+06": "1758342",
+    "是\tshi\t1.79985e+06": "1799848",
+    "在\tzai\t1.43632e+06": "1436325",
+}
+EXTRA = Path(__file__).resolve().parents[2] / "scripts/research/rime-dicts/feelime-extra.dict.yaml"
+
+
+def compile_rows(paths, *, desktop=True):
     counts = Counter()
     words = {}
     for path in paths:
-        data = path.read_text(encoding="utf8").split("\n...\n", 1)[1]
+        data = path.read_text(encoding="utf8")
+        if path.suffix == ".yaml":
+            data = data.split("\n...\n", 1)[1]
         for row in data.splitlines():
             if not row or row.startswith("#"):
                 continue
             fields = row.split("\t")
+            if row in EXACT:
+                fields[2] = EXACT[row]
             if len(fields) < 3 or not fields[2].isascii() or not fields[2].isdigit():
                 counts["invalid_weight"] += 1
                 continue
@@ -41,12 +57,14 @@ def compile_rows(paths):
         raise ValueError("empty dictionary")
     total = sum(words.values()) + len(words)
     by_word = Counter()
-    for (_, _, word), freq in words.items():
-        by_word[word] += freq + 1
+    if desktop:
+        for (_, _, word), freq in words.items():
+            by_word[word] += freq + 1
     for (key, mask, word), freq in sorted(words.items(), key=lambda t: (
             t[0][0], t[0][1], -t[1], t[0][2])):
-        print(key, mask, word, round(math.log((freq+1)/total), 6),
-              round(math.log((freq+1)/by_word[word]), 6), sep="\t")
+        score = round(math.log((freq+1)/total), 6)
+        reading = round(math.log((freq+1)/by_word[word]), 6) if desktop else None
+        yield key, mask, word, score, reading
     print(counts, file=sys.stderr)
 
 
@@ -54,5 +72,5 @@ if __name__ == "__main__":
     root = Path(sys.argv[1])
     paths = [root / (name + ".dict.yaml")
              for name in ("8105", "41448", "base", "ext", "others", "corrections")]
-    compile_rows(paths + [Path(__file__).resolve().parents[2] /
-                          "scripts/research/rime-dicts/feelime-extra.dict.yaml"])
+    for entry in compile_rows(paths + [EXTRA]):
+        print(*entry, sep="\t")

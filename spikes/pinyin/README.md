@@ -2,7 +2,7 @@
 
 [设计与接入](DESIGN.md)。Linux 主机实验，解码器没有链接 Rime。无需模型时只依赖 C++17 和 OpenSSL 开发包。Python 3.10+ 负责词库和离线评测。可选重排另需 numpy、onnxruntime。Android 实验包构建与真机测试见下文。
 
-Android 实验包支持全拼、简拼混拼、九宫格、四种双拼、笔画和小鹤音形。音形使用已导入的码表。全拼和九宫格可启用模糊音。拼音系列读取追加词条，按方案和实际输入键串独立记录选词。普通包仍用 Rime，实验包也默认选用 Rime。尚未接入替换基础词库、迁移 Rime 用户历史和任意第三方方案。下文命令行程序仅用于全拼评测。
+Android 实验包支持全拼、简拼混拼、九宫格、四种双拼、笔画和小鹤音形。音形使用已导入的码表。全拼和九宫格可启用模糊音。拼音系列读取追加词条，按方案和实际输入键串独立记录选词。常规包同时包含两套引擎，默认选用 Rime。尚未接入替换基础词库、迁移 Rime 用户历史和任意第三方方案。下文命令行程序仅用于全拼评测。
 
 ## 复现
 
@@ -22,7 +22,7 @@ python3 evaluate.py ../../scripts/research/dict-ab/cases.tsv "$d/lex.tsv"
 每行独立会话，接受小写 a-z，ü 输入 v。单引号强制音节边界，左尖括号退格。输出按 tab 分隔，依次为已覆盖字母数、待处理字母、首选是否单条词典命中、最多 24 项分数与文字。空输入无候选，非法键、开头或连续分隔符、空退格、超过 256 个字母均令进程报错退出。只读取本地编译器产生的可信 TSV，暂不支持导入任意 YAML。
 
 [下载 Nova 公开集](https://github.com/nova-ime/nova-eval/blob/main/data/nova-eval.tsv) 命名为 nova.tsv。
-从 [CyIME 模型仓库](https://www.modelscope.cn/models/Cyletix/cyime-model/files) 取得 t9_ngram-v10e-17m-v3.c3.lm、t9_rerank-rs1-dr5.onnx、t9_rerank-v1.vocab，保持原名放在同一实验目录。程序校验这三个文件的摘要。该仓库模型卡标记 Apache License 2.0，未详列训练来源。frost 按项目现有记录为 GPL-3.0。本实验不提交或分发上述数据，发布前仍需核对各文件许可和归属。
+从 [CyIME 模型仓库](https://www.modelscope.cn/models/Cyletix/cyime-model/files) 取得 t9_ngram-v10e-17m-v3.c3.lm、t9_rerank-rs1-dr5.onnx、t9_rerank-v1.vocab，保持原名放在同一实验目录。程序校验这三个文件的摘要。该仓库模型卡标记 Apache License 2.0，未详列训练来源。frost 按项目现有记录为 GPL-3.0。常规包使用由 frost 和项目补充词条生成的 FPY1 词库。Nova、三元模型和神经重排模型均不随包分发。
 
 ```bash
 echo "29a7859b5b6ac4c95cb4eca065a87d9398499b90696a297fba11c72e0f61566b  $d/nova.tsv" | sha256sum -c -
@@ -69,9 +69,11 @@ Nova 1244 个前 24 未命中中，1208 个在现有限额下有合法路径，�
 
 整词保护的判定单位是获胜路径，含单字。若相同文字的拆词路径得分更高，保留该路径并允许重排。未实现按表面文字反查所有切分后保护。三元模型沿用固定格式中的 40 位词哈希指纹，无法逐字核对碰撞，模型外多音节词、结束标记和切分历史的影响仍需分别验证。对照脚本缺失 RESULT 时直接失败，避免误用不完整结果。
 
-## Android 调试包接入
+## Android 构建与复现
 
-仅供开发测试。词频解码与桌面共用 search.h，默认实验目录只含词频模型，可选神经重排见下节。需要 Linux、JDK 17 以上、已配置的项目构建环境和 Android NDK 28.0.13004108。沿用前文的实验目录，放置 frost.tgz 和 nova.tsv。以下从仓库根执行。
+常规构建使用仓库中的 arm64 动态库。Gradle 的 `:app:generatePinyinIndex` 任务用 Python 3 将 `scripts/data/luna_pinyin.table.txt` 和 `feelime-extra.dict.yaml` 离线编译为 `app/build/generated/feelimePinyin/assets/pinyin.fpy`。Rime 文本表对五个高频字的词频做了舍入，build.py 按原始白霜词典恢复精确值。生成结果需通过清单中的大小和 SHA-256 校验。输入和脚本不变时复用上次产物，清理构建目录后重新生成。不要把生成的索引提交到 Git。
+
+下列步骤用于从上游原始词库重建索引、编译动态库并测试。词频解码与桌面共用 search.h，默认实验目录只含词频模型，可选神经重排见下节。需要 Linux、JDK 17 以上、已配置的项目构建环境和 Android NDK 28.0.13004108。沿用前文的实验目录，放置 frost.tgz 和 nova.tsv。以下从仓库根执行。
 
 ```bash
 d=~/tmp/feelime-engine
@@ -84,9 +86,9 @@ bash spikes/pinyin/replay.sh "$d"
 
 宿主验证用当前构建的 Kotlin class、同源 JNI 的 Linux 版本、只读映射的实际 Android 词库运行。检查会话、第一页点选、翻页、部分选词、退格、光标、原串回车和分隔符，再把 5736 个去分隔全拼的首选与桌面逐条比对。这不能代替真机触控、安装包验证或 Android 性能测量。
 
-实验包构建开关只在 debug 生效。变量要指向专用输出目录，不得混入其他资产。取消 FEELIME_PINYIN_DIR 即回到常规配置。使用独立的应用后缀避免占用其他会话的测试包。按项目设备规则先确认预览，再使用 scripts/install-debug-apk.sh 安装 thin 包。设置 → 键盘与输入 → 中文引擎，选择 Feelime 或 Rime，切换输入框后生效。
+FEELIME_PINYIN_DIR 仅在 debug 构建覆盖内置目录。变量要指向专用输出目录，不得混入其他资产。取消 FEELIME_PINYIN_DIR 即回到常规配置。使用独立的应用后缀避免占用其他会话的测试包。按项目设备规则先确认预览，再使用 scripts/install-debug-apk.sh 安装 thin 包。设置 → 键盘与输入 → 中文引擎，选择 Feelime 或 Rime，切换输入框后生效。
 
-本轮宿主回放以实际编译的 Kotlin 适配器加载 Linux JNI，5736 条首选及消耗长度与桌面版一致。选择部分前缀后立即退格可取消选择，续打后退格先删新输入。Android arm64 thin 调试包已编译并核对未压缩词库摘要，关闭构建开关后普通调试资源合并目录无实验词库和动态库。
+本轮宿主回放以实际编译的 Kotlin 适配器加载 Linux JNI，5736 条首选及消耗长度与桌面版一致。选择部分前缀后立即退格可取消选择，续打后退格先删新输入。Android arm64 thin 调试包已编译并核对未压缩词库摘要，默认构建不包含神经重排模型。更新原生实现或词典编译器时，只同步 android/jniLibs 到 app/src/feelime/jniLibs，核对上游重建的索引与 Gradle 生成的索引逐字节一致，并更新 third_party/manifest.json 的输入和产物摘要。
 
 ## 可选神经重排
 
@@ -127,3 +129,9 @@ flock -w 1800 "/tmp/feelime-gate-${FEELIME_ADB_SERIAL:?}.lock" \
 CPH2423 真机、内置键盘 3.76.25、启用神经模型的实验包通过以上专项。通过设置页切入自研引擎，触摸输入 nihao 后空格提交「你好」，点选「你」后显示「你hao」并刷新剩余候选，整句「我想去北京」上屏。把光标移到 niao 中间补 h 后回车提交 nihao。xi'an 首选「西安」，退格后保留 xi'a。切回 Rime 后预编辑恢复为 ni hao，空格提交「你好」。
 
 另用键盘桥接接口整串输入作对照。zaihaijixufasheng 的纯词频首选为「在还继续发生」，实验包一次显示「灾害继续发生」。xiawuqugongyuan 多次仍显示「下午去公元」。实验包会在模型尚未就绪、忙碌或超时时保留词频结果。未逐次记录推理耗时，无法据此判断具体原因或推算真机准确率。
+
+### 随包版本的验证范围
+
+不设置 FEELIME_PINYIN_DIR，使用独立调试包和只读 Android 14 模拟器。设置 FEELIME_VERIFY_FRESH_PROFILE=1 后运行设备专项。已验证从 Rime 切到 Feelime、部分选词、分隔符退格、光标编辑、简拼混输、平翘舌、九键点选音节、笔画分段、四种双拼、重复选词与删除学习记录，最后切回 Rime 再次上屏。系统报告物理键盘已连接，14 键草稿通过安装，选用被现有产品规则阻止。该项只通过宿主回放。音形尚未做真实码表端到端导入。
+
+常规 APK 新增 25,022,463 字节的词库和 62,696 字节的 arm64 库（压缩前）。直装调试 APK 中两份文件的摘要、直装与 Play 两种 release 合并结果均与清单一致。直装 release 的 R8 保留了 PinyinDecoder 的类名及三个 JNI 方法。合并与混淆检查不等同于安装签名发布版后的完整设备回归。

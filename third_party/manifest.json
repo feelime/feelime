@@ -5,6 +5,21 @@
       "script": "scripts/research/build-cmake-native-engines.sh",
       "scriptSha256": "36d54c03f699f9f767d2bd5557a1589ec6d3c55e2cc8a68062d74daa5e53950a"
     },
+    "feelime-pinyin": {
+      "androidNdkVersion": "28.0.13004108",
+      "command": "ANDROID_HOME=<sdk-with-ndk-28.0.13004108> bash spikes/pinyin/prepare-android.sh <directory-with-pinned-frost.tgz>",
+      "inputSha256": {
+        "scripts/data/luna_pinyin.table.txt": "4ed14c3cc779a4e7922601a87771dd9100fefc82c79bae13d6962a74480839f7",
+        "scripts/research/rime-dicts/feelime-extra.dict.yaml": "be0620c2df101bf53ad036ecee1963fc165ea9bbfb7e22238ab99cd25f1330ed",
+        "spikes/pinyin/android.cpp": "4dfe0eaf4b53694c0b20575fe8abfd539b60a7a1c75f77c8e8dad10737eef005",
+        "spikes/pinyin/build.py": "40eb92e042a8ab54d2f1b517eda0c0f9cfa700c3ef5ee4b57f908596f9c47015",
+        "spikes/pinyin/pack.py": "d4f539bfcbbed4efd6d2fcfa5df6da1263bd0ccebb33d0008ad6b85e07ff84ef",
+        "spikes/pinyin/search.h": "02270c086cdd33fad69e1224f1b10c9e1ccffb7130dc6ec85e4ff51105e9a283",
+        "spikes/pinyin/spelling.h": "098c8be143064647c02821df946e82a39ddee867e244a058bf8d9ceb145fd98c"
+      },
+      "script": "spikes/pinyin/prepare-android.sh",
+      "scriptSha256": "c4c72bfa2c2cec3c6b274256304f40d9e989b60fcb079e6d5c87dc84301e2498"
+    },
     "mozc-android": {
       "command": "FEELIME_M0_INPUTS=<verified-inputs> FEELIME_M0_NDK=<verified-r29> FEELIME_M0_NDK_ARCHIVE=<verified-r29-archive> FEELIME_M0_BAZELISK=<verified-bazelisk> FEELIME_M0_REPOSITORY_CACHE_SEED=<verified-cache> FEELIME_M0_REPOSITORY_CACHE_MANIFEST=<verified-cache-manifest> FEELIME_M0_WORK=<new-empty-dir> scripts/research/build-mozc-android.sh",
       "script": "scripts/research/build-mozc-android.sh",
@@ -89,6 +104,23 @@
       "name": "android-ndk",
       "origin": "https://developer.android.com/ndk/downloads",
       "revision": "29.0.14206865"
+    },
+    {
+      "buildRecipes": [
+        "feelime-pinyin"
+      ],
+      "license": "Feelime project license",
+      "name": "feelime-pinyin",
+      "origin": "this repository",
+      "paths": [
+        "spikes/pinyin/android.cpp",
+        "spikes/pinyin/search.h",
+        "spikes/pinyin/spelling.h",
+        "spikes/pinyin/build.py",
+        "spikes/pinyin/pack.py",
+        "spikes/pinyin/prepare-android.sh",
+        "scripts/research/rime-dicts/feelime-extra.dict.yaml"
+      ]
     }
   ],
   "outputs": [
@@ -448,6 +480,28 @@
         "rime-stroke",
         "rime-frost",
         "feelime-original-schema"
+      ]
+    },
+    {
+      "apkPath": "assets/pinyin.fpy",
+      "buildRecipe": "feelime-pinyin",
+      "bytes": 25022463,
+      "path": "app/build/generated/feelimePinyin/assets/pinyin.fpy",
+      "sha256": "e771be5b71d37894ea84675bb043da62f8f388c07c44ccca66a61e024e0a5819",
+      "sources": [
+        "feelime-pinyin",
+        "rime-frost"
+      ]
+    },
+    {
+      "apkPath": "lib/arm64-v8a/libfeelime_pinyin.so",
+      "buildRecipe": "feelime-pinyin",
+      "bytes": 62696,
+      "path": "app/src/feelime/jniLibs/arm64-v8a/libfeelime_pinyin.so",
+      "sha256": "b627b42d8fb3915afb601d60cd6a1e62419770b649eba710543658e5535744f6",
+      "sources": [
+        "feelime-pinyin",
+        "android-ndk"
       ]
     }
   ],
@@ -845,7 +899,8 @@
     },
     {
       "apkPaths": [
-        "assets/engine-data/rime/*"
+        "assets/engine-data/rime/*",
+        "assets/pinyin.fpy"
       ],
       "archive": "rime-frost-96278d8.tar.gz",
       "archiveBytes": 94897982,
