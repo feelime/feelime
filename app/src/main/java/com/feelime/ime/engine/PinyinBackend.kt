@@ -20,7 +20,7 @@ internal object PinyinBackend {
     }
 
     fun shapeTable(context: Context) =
-        java.io.File(context.filesDir, "rime-flypy-source/" + BaseDictFiles.FLYPY_DICT)
+        BaseDictInstaller.shapeTable(context)
 
     fun create(context: Context, mode: InputMode): TextEngine? = when (mode) {
         InputMode.PINYIN, InputMode.T9 -> pinyin(context, nineKey = mode == InputMode.T9)

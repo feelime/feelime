@@ -11,7 +11,6 @@ import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
-import androidx.core.content.ContextCompat
 
 /**
  * 词库编译的保活前台服务（#35 ace 实录）：设备端 librime maintenance 是
@@ -33,12 +32,16 @@ class CompileGuardService : Service() {
         // codex 三轮 P2-4：升前台被系统拒（如后台态启动的临时许可过期）会
         // 在主线程抛 ForegroundServiceStartNotAllowedException 直接崩进程
         // ——接住并自灭，编译降级为无保活继续跑（与 start() 被拒同语义）。
-        runCatching { startInForeground() }
-            .onFailure {
-                android.util.Log.w("FeelimeBaseDict", "compile guard fg: ${it.message}")
-                stopSelf()
-            }
+        val started = runCatching { startInForeground() }
+            .onFailure { android.util.Log.w("FeelimeBaseDict", "compile guard fg: ${it.message}") }
+            .isSuccess
+        guard.started(started) { stopSelf(startId) }
         return START_NOT_STICKY
+    }
+
+    override fun onDestroy() {
+        guard.destroyed()
+        super.onDestroy()
     }
 
     private fun startInForeground() {
@@ -67,20 +70,53 @@ class CompileGuardService : Service() {
         private const val CHANNEL_ID = "dict_compile"
         private const val NOTIFICATION_ID = 42
 
-        /** 编译入口调；已在跑（重复导入/补偿补编）时幂等。 */
-        fun start(context: Context) {
+        private val guard = CompileGuardState()
+
+        fun start(context: Context) = guard.start {
             runCatching {
-                ContextCompat.startForegroundService(
-                    context,
-                    Intent(context, CompileGuardService::class.java),
-                )
+                context.startForegroundService(Intent(context, CompileGuardService::class.java))
             }.onFailure {
                 android.util.Log.w("FeelimeBaseDict", "compile guard: ${it.message}")
-            }
+            }.getOrNull() != null
         }
 
-        fun stop(context: Context) {
+        fun stop(context: Context) = guard.stop {
             runCatching { context.stopService(Intent(context, CompileGuardService::class.java)) }
         }
+    }
+}
+
+/** The single installer worker can finish before Android delivers onStartCommand.
+ *  Never stop a pending service until it has called startForeground. A following
+ *  job may reuse that pending request without scheduling another start. */
+internal class CompileGuardState {
+    private var wanted = false
+    private var pending = false
+
+    @Synchronized
+    fun start(request: () -> Boolean) {
+        if (wanted) return
+        if (!pending) pending = request()
+        wanted = pending
+    }
+
+    @Synchronized
+    fun started(success: Boolean, stopSelf: () -> Unit) {
+        pending = false
+        if (!success) wanted = false
+        if (!wanted) stopSelf()
+    }
+
+    @Synchronized
+    fun destroyed() {
+        // An earlier instance can be destroyed after the worker requests the next one.
+        if (!pending) wanted = false
+    }
+
+    @Synchronized
+    fun stop(stopService: () -> Unit) {
+        if (!wanted) return
+        wanted = false
+        if (!pending) stopService()
     }
 }

@@ -29,6 +29,26 @@ class UserdataBackupTest {
     private fun newDir(): File = Files.createTempDirectory("feelime-backup").toFile()
 
     @Test
+    fun engineChoiceMustNameAnAvailableBackend() {
+        val dir = newDir()
+        try {
+            val prefs = FakePrefs()
+            val backup = UserdataBackup(prefs, dir)
+            for (value in listOf("feelime", true, "unknown", "rime")) {
+                val section = JSONObject().put("full_pinyin_engine", value)
+                val data = JSONObject().put("kind", "feelime-userdata").put("version", 2)
+                    .put("settings", JSONObject().put("feelime_engine", section))
+                val result = backup.restore(data.toString().toByteArray())
+                val valid = value == "feelime" || value == "rime"
+                assertEquals(valid, result is UserdataBackup.RestoreResult.Ok)
+                assertEquals(if (valid) value else "feelime", prefs.all("feelime_engine")["full_pinyin_engine"])
+            }
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
     fun reconnectAddsPendingLearningAndClockSkewDoesNotBlockRestore() {
         val key = "pinyin|tianqi|天启"
         val writes = linkedMapOf<String, Long?>()

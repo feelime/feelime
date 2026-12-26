@@ -128,7 +128,7 @@ object BaseDictFiles {
     // Skipped 状态机制保留（兼容存量导入状态的下发与提示）。
 
     /** #35 延迟编译版换装清单：核心 6 项 + 当前模糊音组合 1 项（若开）
-     *  + flypy 联动（#20：音形码表已导入时同场，见 [flypyCompileSchemas]）。
+     *  + flypy 联动（#20：保留已编译的音形码表）。
      *  其余 30 个变体在用户切换模糊音组合时按需补编（FuzzyPinyin
      *  开关链路的 ensureFuzzyVariant，见 BaseDictInstaller）。 */
     fun baseCompileSchemas(
@@ -138,17 +138,6 @@ object BaseDictFiles {
         // issue #73：T9 模糊变体与全拼变体同场。
         return CORE_SCHEMAS + listOfNotNull(fuzzyVariant(fuzzyMask), t9FuzzyVariant(fuzzyMask)) +
             listOfNotNull(FLYPY_SCHEMA.takeIf { flypyInstalled })
-    }
-
-    /** 反向联动（#20 音形导入）：基底是用户自定义（产物在 staging）时
-     *  核心清单同场在列（保守：staging 产物的去留不应被本次部署影响）；
-     *  基底是内置（产物在 shared，maintenance 不写 shared）时只编 flypy。
-     *  ⚠ custom 基底 + flypy 组合的真机行为待验收实测（变体 schema 源
-     *  在基底安装成功后已被清理，SchemaUpdate 找不到源时的行为要
-     *  眼见为实）。 */
-    fun flypyCompileSchemas(baseCustom: Boolean): List<String> {
-        if (!baseCustom) return listOf(FLYPY_SCHEMA)
-        return CORE_SCHEMAS + FLYPY_SCHEMA
     }
 
     /** #35：tables = 落进 [SOURCE_DIR] 的词条表文件名（zip 多表导入；
@@ -307,6 +296,21 @@ object BaseDictFiles {
             out.add("$word\t${code.lowercase()}\t$weight")
         }
         return out to dropped
+    }
+
+    /** Rime rejects a table with only one distinct word/code pair, including
+     *  repeated rows. Only in its temporary compiler input, give the same word
+     *  an additional code outside the a-z alphabet. No typed prefix matches it. */
+    fun singleFlypyWord(lines: Sequence<String>): String? {
+        var first: String? = null
+        for (line in lines) {
+            val tab = line.indexOf('\t')
+            if (tab <= 0) continue
+            val pair = line.substring(0, line.indexOf('\t', tab + 1).let { if (it < 0) line.length else it })
+            if (first != null && first != pair) return null
+            first = pair
+        }
+        return first?.substringBefore('\t')
     }
 
     /** #20 音形词典源（user 根落位形态）：yaml 头 + 归一词条行。 */

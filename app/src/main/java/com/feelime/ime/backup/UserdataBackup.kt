@@ -294,6 +294,9 @@ class UserdataBackup(
      * - BOOL_KEYS 的键必须是 Boolean（读侧 getBoolean）；
      * - 其余键只接受 String/Boolean/Int——Long/浮点/嵌套结构一律拒绝。 */
     private fun checkValue(prefsName: String, key: String, value: Any): Any? {
+        if (prefsName == "feelime_engine" && key == "full_pinyin_engine" && value != "rime" && value != "feelime") {
+            throw RestoreException("SCHEMA", "$prefsName/$key")
+        }
         val allowed = DISCRETE_INT_KEYS[prefsName]?.get(key)
         if (allowed != null) {
             if (value !is Int || !allowed.contains(value)) {
@@ -505,9 +508,10 @@ class UserdataBackup(
                 "kb_layout",
                 "dp_layout", // 旧键名（readKbLayout 的兼容读取）
             ),
-            // 这两个键会被 getString 直接读取；通用分支允许任意 String/
+            // 这些键会被 getString 直接读取；通用分支允许任意 String/
             // Boolean/Int，一旦收到错类型，服务每次启动都会 ClassCastException。
             "feelime_engine" to setOf(
+                "full_pinyin_engine",
                 "dp_scheme",
                 "selected_input_mode",
             ),

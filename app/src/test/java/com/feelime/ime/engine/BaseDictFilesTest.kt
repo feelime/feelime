@@ -1,6 +1,7 @@
 package com.feelime.ime.engine
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -166,6 +167,17 @@ class BaseDictFilesTest {
         assertEquals(0, dropped)
     }
 
+    @Test
+    fun singleShapeEntryIsCountedAfterDeduplication() {
+        fun single(vararg rows: String) =
+            BaseDictFiles.singleFlypyWord(BaseDictFiles.flypyDictYaml(rows.toList(), "123").lineSequence())
+        assertEquals(null, single())
+        assertEquals("非零", single("非零\tabcd\t20"))
+        assertEquals("非零", single("非零\tabcd\t1", "非零\tabcd\t20"))
+        assertEquals(null, single("非零\tabcd\t20", "飞\tabcd\t1"))
+        assertEquals(null, single("非零\tabcd\t20", "非零\tfei\t1"))
+    }
+
     /** #20：词典源生成（name 固定 flypy——schema 的 dictionary 引用它）。 */
     @Test
     fun flypyDictYamlHasStableHeader() {
@@ -198,14 +210,10 @@ class BaseDictFilesTest {
                 BaseDictFiles.FLYPY_SCHEMA,
             BaseDictFiles.baseCompileSchemas(fuzzyMask = 19, flypyInstalled = true),
         )
-        assertEquals(
-            listOf(BaseDictFiles.FLYPY_SCHEMA),
-            BaseDictFiles.flypyCompileSchemas(baseCustom = false),
-        )
-        assertEquals(
-            BaseDictFiles.CORE_SCHEMAS + BaseDictFiles.FLYPY_SCHEMA,
-            BaseDictFiles.flypyCompileSchemas(baseCustom = true),
-        )
+        val isolated = BaseDictFiles.defaultYaml("version: 1\nschema_list:\n  - schema: old\n", listOf(BaseDictFiles.FLYPY_SCHEMA))
+        assertTrue(isolated.contains("  - schema: feelime_flypy\n"))
+        assertFalse(isolated.contains("schema: old"))
+        assertFalse(isolated.contains("schema: luna_pinyin"))
         // #95 T9 内存门整体移除（根因修正见 BaseDictFiles 注释）：清单恒含
         // luna_pinyin_t9，t9Eligible 双门与 includeT9 参数已删。
 

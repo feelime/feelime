@@ -1692,7 +1692,9 @@ class SettingsBridge(
     /** The next editor session reads the choice without interrupting a live composition. */
     @JavascriptInterface
     fun setPinyinEngine(value: String, token: String) = guarded(token) {
-        com.feelime.ime.engine.PinyinBackend.set(context, value)
+        com.feelime.ime.engine.BaseDictInstaller.selectBackend(
+            context, value, pushEvent = { pushEvent(it) }, onFinished = { pushState() },
+        )
         pushState()
     }
 

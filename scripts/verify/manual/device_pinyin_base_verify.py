@@ -15,6 +15,11 @@ from device_pinyin_engine_verify import (
 )
 
 
+SHAPE = "霏灵\tabcd\t20\n飞\tfei\t8\n"
+REPLACEMENT = "非零\tabcd\t20\n"
+RIME_SOURCE = "飞灵\tabcd\t20\n飞\tfei\t8\n"
+
+
 def document(cleanup, method, label, text):
     ui.sev("document.activeElement?.blur(); true")
     name = f"/sdcard/Download/{label[0]}{os.getpid()}.txt"
@@ -26,7 +31,7 @@ def document(cleanup, method, label, text):
     expect(lambda: d.shell("dumpsys window | grep -m1 mCurrentFocus"),
            lambda v: "documentsui" in v, "系统文件选择器已打开", timeout=15)
     jar = shlex.quote(os.environ["FEELIME_UI_DUMP_JAR"])
-    output = d.shell(f"uiautomator runtest {jar} -c com.feelime.verify.uidump.PickDocumentTest "
+    output = d.shell(f"uiautomator runtest {jar} -c com.feelime.verify.uidump.PickDocumentTest#testPickFile "
                      f"-e filename {os.path.basename(name)}", timeout=45)
     point = re.search(r"fileCenter=(\d+),(\d+)", output)
     if not point:
@@ -45,14 +50,113 @@ def extra_tables(cleanup):
     commit("霏灵试词")
     native("clearImportedDict")
     expect(lambda: ui.sev("lastState.customPhrases.importedCount"), lambda v: v == 0, "清空追加词库")
-    document(cleanup, "openFlypyDocument", "shape", "霏灵\tabcd\t20\n飞\tfei\t8\n")
+    shape_tables(cleanup)
+
+
+def shape_tables(cleanup):
+    def compiled():
+        return d.shell(f"run-as {d.PKG} ls files/rime-user/build/flypy.table.bin "
+                       "files/rime-user/build/flypy.prism.bin 2>/dev/null || true").strip()
+
+    check(not compiled(), "初始无 Rime 音形产物")
+    document(cleanup, "openFlypyDocument", "shape", SHAPE)
     expect(lambda: ui.sev("lastState.baseDict.flypy.installed"), bool, "音形码表启用", timeout=90)
-    mode("flypy")
-    tap_code("abcd")
-    expect(lambda: ui.sev("document.getElementById('testInput').value"), lambda v: v == "霏灵", "四码上屏")
-    mode("pinyin")
+    check(not compiled(), "自研导入不编译 Rime 音形")
+
+    def shape_word(word):
+        mode("flypy")
+        tap_code("abcd")
+        expect(lambda: ui.sev("document.getElementById('testInput').value"),
+               lambda v: v == word, backend() + " 四码上屏")
+        mode("pinyin")
+
+    shape_word("霏灵")
+    for word in ("霏灵", "非零"):
+        if word == "非零":
+            document(cleanup, "openFlypyDocument", "replacement", REPLACEMENT)
+            expect(lambda: ui.sev("lastState.baseDict.flypy.name"), lambda v: v and v.startswith("r"),
+                   "自研替换已有音形表")
+            shape_word(word)
+            sha = hashlib.sha256(REPLACEMENT.encode()).hexdigest()
+            code_table = d.shell(f"run-as {d.PKG} cat files/rime-flypy-source/{sha}.yaml")
+            check(code_table.split("...\n")[-1].strip() == REPLACEMENT.strip(), "单条音形源表未改写")
+        ui.sev("document.getElementById('flypyNote').textContent=''; true")
+        native("setPinyinEngine", "rime")
+        result = expect(lambda: ui.sev("""(() => {
+            const message = document.getElementById('flypyNote').textContent;
+            return lastState.pinyinEngine === 'rime' ? 'rime' : !lastState.baseDict.building && message;
+        })()"""), bool, "音形编译结束", timeout=100)
+        check(result == "rime", "补编成功后切回 Rime " + result)
+        check(len(compiled().splitlines()) == 2, "Rime 表与拼写索引齐全")
+        shape_word(word)
+        if word == "霏灵":
+            # Force a write failure when staging the replacement source.
+            # The package and the AVD are both disposable.
+            blocker = "files/rime-flypy-source/source.tmp"
+            check(d.shell(f"run-as {d.PKG} mkdir {blocker} && echo OK").strip() == "OK", "制造写入失败")
+            document(cleanup, "openFlypyDocument", "failed", "错误\tabcd\t50\n")
+            expect(lambda: d.shell(f"run-as {d.PKG} ls -d {blocker} 2>/dev/null || echo gone").strip(),
+                   lambda v: v == "gone", "已清理失败的源表写入", timeout=30)
+            expect(lambda: ui.sev("lastState.baseDict"), lambda v: v and not v.get("building")
+                   and v.get("flypy", {}).get("installed"), "保留旧音形索引")
+            check(len(compiled().splitlines()) == 2, "旧产物仍可用")
+            shape_word(word)
+            document(cleanup, "openFlypyDocument", "direct", RIME_SOURCE)
+            expect(lambda: ui.sev("lastState.baseDict.flypy.name"), lambda v: v and v.startswith("d"),
+                   "Rime 直接替换音形表", timeout=90)
+            word = "飞灵"
+            shape_word(word)
+        native("setPinyinEngine", "feelime")
+        expect(backend, lambda v: v == "feelime", "切回自研")
+        shape_word(word)
+    if "--shape" in sys.argv:
+        # The restored userdb excludes build/. Recreate the local table after
+        # the swap, even though this preference bypasses the engine picker.
+        def inode():
+            return d.shell(f"run-as {d.PKG} stat -c %i files/rime-user/build/flypy.table.bin 2>/dev/null").strip()
+
+        old = inode()
+        check(old.isdigit(), "记录恢复前索引")
+        payload = json.dumps(dict(kind="feelime-userdata", version=2, userdb={"rime": {}},
+                                  settings={"feelime_engine": {"full_pinyin_engine": "rime"}}))
+        document(cleanup, "openBackupDocument", "backup", payload)
+        expect(backend, lambda v: v == "rime", "备份恢复 Rime 偏好")
+        expect(inode, lambda v: v and v.isdigit() and v != old, "换入用户词库后重建音形索引", timeout=45)
+        shape_word("非零")
+        native("setPinyinEngine", "feelime")
+        expect(backend, lambda v: v == "feelime", "恢复后切回自研")
     native("clearFlypy")
     expect(lambda: ui.sev("lastState.baseDict.flypy.installed"), lambda v: v is False, "恢复音形配置")
+    check(not compiled(), "移除音形清理编译文件")
+
+
+def deferred_fuzzy(app):
+    original = ui.sev("lastState.fuzzyPinyinMask")
+    check(isinstance(original, int), "读取模糊音")
+    mask = 1 if original != 1 else 2
+    names = [f"files/rime-user/build/luna_pinyin{tag}_fuzzy_m{mask}.prism.bin" for tag in ("", "_t9")]
+
+    def built():
+        return app(" && ".join("test -s " + path for path in names) + " && echo OK || echo absent")
+
+    with ExitStack() as cleanup:
+        cleanup.callback(restore_pref, "setFuzzyPinyinMask", original, lambda: ui.sev("lastState.fuzzyPinyinMask"))
+        check(built() == "absent", "未预编译目标模糊音")
+        native("setFuzzyPinyinMask", mask)
+        expect(lambda: ui.sev("lastState.fuzzyPinyinMask"), lambda v: v == mask, "自研启用模糊音")
+        mode("pinyin")
+        tap_code("feilingfei")
+        first("霏灵霏")
+        clear()
+        check(all(app("test ! -e " + path + " && echo OK") == "OK" for path in names),
+              "自研未启动全拼或九键模糊音补编")
+        switch("rime")
+        expect(built, lambda v: v == "OK", "切回后补编两种模糊音索引", timeout=90)
+        expect(lambda: app("grep -c fuzzy_compiling_mask shared_prefs/feelime_base_dict.xml"),
+               lambda v: v == "0", "模糊音编译事务已结束")
+        switch("feelime")
+    native("clearBaseDict")
+    expect(lambda: ui.sev("lastState.baseDict.mode"), lambda v: v == "builtin", "恢复内置拼音词库")
 
 
 def run():
@@ -79,6 +183,11 @@ def run():
         check(ui.sev("lastState.baseDict.mode==='builtin' && !lastState.baseDict.slots.length"),
               "空白词库配置")
         documents = "--documents" in sys.argv
+        if "--shape" in sys.argv and ui.sev("lastState.baseDict.flypy.installed"):
+            expected = {hashlib.sha256(data.encode()).hexdigest() + ".yaml" for data in (SHAPE, REPLACEMENT, RIME_SOURCE)}
+            check(app("ls files/rime-flypy-source") in expected, "确认仅有本专项的测试表")
+            native("clearFlypy")
+            expect(lambda: ui.sev("lastState.baseDict.flypy.installed"), lambda v: v is False, "清除上次测试表")
         check(ui.sev("!lastState.baseDict.flypy.installed && !lastState.customPhrases.importedCount"),
               "无已有追加和音形词库")
         cleanup.callback(restore_pref, "selectKeyboard", current_keyboard(), current_keyboard)
@@ -89,10 +198,20 @@ def run():
         native("selectKeyboard", "pinyin")
         expect(current_keyboard, lambda v: v == "pinyin", "已启用全拼键盘")
         expect(lambda: ui.sev("lastState.hwkbForm"), lambda v: v == "full", "全键盘布局")
-        switch("feelime")
+        if "--shape" in sys.argv:
+            native("setPinyinEngine", "feelime")
+            expect(backend, lambda v: v == "feelime", "启用自研")
+            mode("pinyin")
+        else:
+            if backend() == "feelime":
+                switch("rime")
+            switch("feelime")
         version = d.shell(f"run-as {d.PKG} cat files/keyboard/built-in/VERSION").strip()
         check(version == (Path(__file__).resolve().parents[3] / "app/src/main/assets/keyboard/VERSION").read_text().strip(), "键盘版本")
         ui.sev("document.activeElement?.blur(); true")
+        if "--shape" in sys.argv:
+            shape_tables(cleanup)
+            return
         cleanup.callback(native, "deleteBaseDictSlot", slot)
         if documents:
             document(cleanup, "openBaseDictDocument", "base", data)
@@ -106,6 +225,9 @@ def run():
         expect(lambda: ui.sev("lastState.baseDict"), lambda v: v and v.get("activeSlot") == slot
                and not v.get("building"), "从源表激活", timeout=100)
         check(app("test -s " + root + "/feelime-v1.fpy && echo OK") == "OK", "生成独立词库")
+        if "--fuzzy" in sys.argv:
+            deferred_fuzzy(app)
+            return
         for name, code in [("pinyin", "feilingfei"), ("double-pinyin", "fzlyfz"), ("t9", "3345464334")]:
             mode(name)
             tap_code(code)

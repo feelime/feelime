@@ -133,6 +133,8 @@ object BaseDictInstaller {
     private const val KEY_FLYPY_MODE = "flypy_mode"    // custom | -
     private const val KEY_FLYPY_NAME = "flypy_name"
     private const val KEY_FLYPY_SHA = "flypy_sha"
+    private const val KEY_FLYPY_RIME_SHA = "flypy_rime_sha"
+    const val EXTRA_SOURCE_ONLY = "shape_source_only"
     private const val KEY_FLYPY_AT = "flypy_installed_at"
     /** 音形码表量级 ~1MB（码+词 6 万条），20MB 上限足够宽。 */
     private const val FLYPY_MAX_SOURCE_BYTES = 20L * 1024 * 1024
@@ -164,7 +166,6 @@ object BaseDictInstaller {
      *  完整，「isFile 即有效」不成立）。 */
     private const val KEY_FUZZY_PENDING_MASK = "fuzzy_pending_mask"
     private const val KEY_FUZZY_COMPILING_MASK = "fuzzy_compiling_mask"
-    private const val FLYPY_TIMEOUT_MS = 10 * 60 * 1000L
 
     /** #20 编译产物（staging）。compiled schema yaml 是 DictCompiler 输出，
      *  运行时 schema 组件要读，回滚时与 bin 一起删；reverse.bin 是
@@ -327,7 +328,51 @@ object BaseDictInstaller {
         }
     }
 
-    /** #20 音形码表导入（与基底换装共用 worker/building，互斥）。 */
+    /** Serialize an engine change with imports. A new source only needs
+     *  Rime products if the user actually switches back to Rime. */
+    fun selectBackend(context: Context, value: String, pushEvent: (JSONObject) -> Unit, onFinished: () -> Unit) {
+        if (!building.compareAndSet(false, true)) return
+        val app = context.applicationContext
+        val prefs = app.getSharedPreferences(PREF_FILE, Context.MODE_PRIVATE)
+        val returning = value == "rime" && PinyinBackend.current(app) == "feelime"
+        if (returning && needsShapeIndex(app)) {
+            runFlypy(app, null, prefs.getString(KEY_FLYPY_NAME, null).orEmpty(), pushEvent, onFinished)
+            return
+        }
+        try {
+            PinyinBackend.set(app, value)
+        } finally {
+            building.set(false)
+        }
+        if (returning) resumeRimeMaintenance(app)
+    }
+
+    private fun needsShapeIndex(app: Context) =
+        app.getSharedPreferences(PREF_FILE, Context.MODE_PRIVATE).getString(KEY_FLYPY_MODE, null) == "custom" &&
+            shapeTable(app).isFile && !isFlypyInstalled(app)
+
+    // Settings can be restored without going through selectBackend. The Rime
+    // user directory swap excludes build/, while the local shape source survives.
+    fun afterUserdataReady(context: Context) {
+        val app = context.applicationContext
+        if (PinyinBackend.current(app) != "rime") return
+        if (needsShapeIndex(app) && building.compareAndSet(false, true)) {
+            val name = app.getSharedPreferences(PREF_FILE, Context.MODE_PRIVATE).getString(KEY_FLYPY_NAME, null)
+            runFlypy(app, null, name.orEmpty(), {}, {})
+        } else {
+            resumeRimeMaintenance(app)
+        }
+    }
+
+    // A user can change fuzzy settings while using Feelime, with no Rime
+    // compilation. Recheck at the transition even when the IME stays alive.
+    private fun resumeRimeMaintenance(app: Context) {
+        worker.execute {
+            ensureT9Initials(app)
+            ensureFuzzyVariantIfNeeded(app)
+        }
+    }
+
     fun installFlypyAsync(
         context: Context,
         uri: Uri,
@@ -335,26 +380,41 @@ object BaseDictInstaller {
         pushEvent: (JSONObject) -> Unit,
         onFinished: () -> Unit,
     ) {
-        check(building.compareAndSet(false, true)) { "install already running" }
-        val app = context.applicationContext
+        if (!building.compareAndSet(false, true)) return
+        runFlypy(context.applicationContext, uri, displayName, pushEvent, onFinished)
+    }
+
+    // A null URI means compiling the already published source for Rime.
+    private fun runFlypy(
+        app: Context, uri: Uri?, displayName: String,
+        pushEvent: (JSONObject) -> Unit, onFinished: () -> Unit,
+    ) {
         operationKind = KIND_FLYPY
         stageSnapshot = "COPYING"
         progressSnapshot = null
         stageStartedAt = SystemClock.elapsedRealtime()
+        val fromFeelime = PinyinBackend.current(app) == "feelime"
+        val sourceOnly = uri != null && fromFeelime
         worker.execute {
-            CompileGuardService.start(app)
-            var result = runCatching { installFlypyBlocking(app, uri, displayName, pushEvent) }
+            if (!sourceOnly) CompileGuardService.start(app)
+            val result = runCatching { installFlypyBlocking(app, uri, displayName, sourceOnly, pushEvent) }
                 .getOrElse {
-                    runCatching { revertFlypy(app) }
-                    InstallResult("BASE_DICT_INTERNAL", changed = true)
+                    android.util.Log.w("FeelimeBaseDict", "shape install failed", it)
+                    val publishing = app.getSharedPreferences(PREF_FILE, Context.MODE_PRIVATE)
+                        .getBoolean(KEY_INSTALLING, false)
+                    if (publishing && !sourceOnly) rollbackFlypy(app)
+                    InstallResult("BASE_DICT_INTERNAL", changed = publishing)
                 }
+            if (uri == null && fromFeelime && result.code == null) PinyinBackend.set(app, "rime")
+            if (result.code != null) pruneShapeSources(app)
             stageSnapshot = null
             progressSnapshot = null
             operationKind = null
             building.set(false)
             try {
                 if (result.changed) {
-                    app.sendBroadcast(Intent(ACTION_BASE_DICT_CHANGED).setPackage(app.packageName))
+                    app.sendBroadcast(Intent(ACTION_BASE_DICT_CHANGED).setPackage(app.packageName)
+                        .putExtra(EXTRA_SOURCE_ONLY, sourceOnly))
                 }
                 pushEvent(
                     JSONObject()
@@ -364,9 +424,10 @@ object BaseDictInstaller {
                 )
                 onFinished()
             } finally {
-                CompileGuardService.stop(app)
+                if (!sourceOnly) CompileGuardService.stop(app)
             }
             compensatePendingFuzzy(app)
+            if (uri == null && result.code == null) resumeRimeMaintenance(app)
         }
     }
 
@@ -392,6 +453,7 @@ object BaseDictInstaller {
 
     /** Rebuild an imported base once when its T9 spelling rules predate 1.5.0. */
     fun ensureT9Initials(context: Context) {
+        if (PinyinBackend.current(context) == "feelime") return
         val prefs = context.getSharedPreferences(PREF_FILE, Context.MODE_PRIVATE)
         if (prefs.getString(KEY_MODE, "builtin") != "custom" || building.get()) return
         val schema = File(context.filesDir, "rime-user/build/luna_pinyin_t9.schema.yaml")
@@ -413,6 +475,7 @@ object BaseDictInstaller {
      *  忙时（导入/另一补编在跑）记 pending mask 由导入收尾补偿（codex
      *  二轮 P2-6：忙时直接丢弃会让目标变体一直缺失）。 */
     fun ensureFuzzyVariantIfNeeded(context: Context) {
+        if (PinyinBackend.current(context) == "feelime") return
         val mask = FuzzyPinyin.mask(context)
         val variant = BaseDictFiles.fuzzyVariant(mask) ?: return
         val prefs = context.getSharedPreferences(PREF_FILE, Context.MODE_PRIVATE)
@@ -623,10 +686,31 @@ object BaseDictInstaller {
     /** umbrella 的行数注释位（补编路径拿不到精确值，留诊断提示）。 */
     private fun stagedLineHint(@Suppress("UNUSED_PARAMETER") prefs: android.content.SharedPreferences): Int = 0
 
+    private fun shapeDir(context: Context) = File(context.filesDir, "rime-flypy-source")
+
+    private fun shapeName(sha: String?): String =
+        if (sha != null && sha.matches(Regex("[0-9a-f]{64}"))) "$sha.yaml" else BaseDictFiles.FLYPY_DICT
+
+    private fun pruneShapeSources(context: Context) {
+        val active = shapeTable(context)
+        shapeDir(context).listFiles()?.filter { it != active && it.isFile }?.forEach { it.delete() }
+    }
+
+    fun shapeTable(context: Context): File {
+        val prefs = context.getSharedPreferences(PREF_FILE, Context.MODE_PRIVATE)
+        val sha = prefs.getString(KEY_FLYPY_SHA, null)
+        val name = if (prefs.contains(KEY_FLYPY_RIME_SHA)) shapeName(sha) else BaseDictFiles.FLYPY_DICT
+        return File(shapeDir(context), name)
+    }
+
+    /** Only Rime products matching the selected source may enter maintenance or a session. */
     fun isFlypyInstalled(context: Context): Boolean {
         val prefs = context.getSharedPreferences(PREF_FILE, Context.MODE_PRIVATE)
+        val sha = prefs.getString(KEY_FLYPY_SHA, null)
         return prefs.getString(KEY_FLYPY_MODE, null) == "custom" &&
-            File(context.filesDir, "rime-user/build/${BaseDictFiles.FLYPY_TABLE}").isFile
+            prefs.getString(KEY_FLYPY_RIME_SHA, sha) == sha &&
+            File(context.filesDir, "rime-user/build/${BaseDictFiles.FLYPY_TABLE}").isFile &&
+            File(context.filesDir, "rime-user/build/flypy.prism.bin").isFile
     }
 
     fun revertAsync(context: Context, pushEvent: (JSONObject) -> Unit, onFinished: () -> Unit) {
@@ -916,7 +1000,8 @@ object BaseDictInstaller {
                 if (it is String && it.length >= 12) it.take(12) else JSONObject.NULL
             }
         } else JSONObject.NULL)
-        val flypyBuilt = File(context.filesDir, "rime-user/build/${BaseDictFiles.FLYPY_TABLE}").isFile
+        val flypyBuilt = if (PinyinBackend.current(context) == "feelime") shapeTable(context).isFile
+            else isFlypyInstalled(context)
         json.put("flypy", JSONObject()
             .put("installed", prefs.getString(KEY_FLYPY_MODE, null) == "custom" && flypyBuilt)
             .putOpt("name", prefs.getString(KEY_FLYPY_NAME, null) ?: JSONObject.NULL)
@@ -974,7 +1059,7 @@ object BaseDictInstaller {
         // #20：按 kind 分派回滚目标——音形导入中断只回滚音形现场，
         // 不动已换装的基底词库（反之亦然）。
         runCatching {
-            if (kind == KIND_FLYPY) revertFlypy(context) else revert(context)
+            if (kind == KIND_FLYPY) rollbackFlypy(context) else revert(context)
         }.onFailure { android.util.Log.w("FeelimeBaseDict", "sweep: ${it.message}") }
         // 回滚后若 IME 服务活着（SetupActivity 入口时可能），发广播让其
         // 立即重载回内置；service 启动早期 receiver 未注册，广播无人收
@@ -1353,115 +1438,102 @@ object BaseDictInstaller {
         return InstallResult(null, changed = true)
     }
 
-    /** #20 音形码表导入 blocking core（worker 线程）。与基底换装同构但
-     *  独立事务：只编 flypy（基底自定义时 37 项同场在列防 obsolete 清理，
-     *  full_check=false 让它们按 fingerprint 跳过）。
-     *  码表形态：rime .dict.yaml 或 词<TAB>码 纯文本，归一见
-     *  [BaseDictFiles.normalizeFlypyLines]。 */
+    /** Normalize once. Only Rime needs a compiled table and prism. */
     private fun installFlypyBlocking(
         context: Context,
-        uri: Uri,
+        uri: Uri?,
         displayName: String,
+        sourceOnly: Boolean,
         pushEvent: (JSONObject) -> Unit,
     ): InstallResult {
         sweepPending(context)
+        val prefs = context.getSharedPreferences(PREF_FILE, Context.MODE_PRIVATE)
+        pushEvent(status("COPYING"))
+        val sha: String
+        val source: File
+        if (uri == null) {
+            sha = prefs.getString(KEY_FLYPY_SHA, null) ?: return InstallResult("BASE_DICT_READ_FAILED", false)
+            source = shapeTable(context)
+            if (!source.isFile) return InstallResult("BASE_DICT_READ_FAILED", false)
+        } else {
+            val parsed = stageFlypySource(context, uri) ?: return InstallResult("BASE_DICT_READ_FAILED", false)
+            if (parsed.entries.isEmpty()) return InstallResult("BASE_DICT_EMPTY", false)
+            sha = parsed.sha
+            val dir = shapeDir(context).apply { mkdirs() }
+            source = File(dir, shapeName(sha))
+            val temp = File(dir, "source.tmp")
+            try {
+                temp.writeText(BaseDictFiles.flypyDictYaml(parsed.entries, sha.take(12)))
+                check(temp.renameTo(source))
+            } finally {
+                temp.delete()
+            }
+        }
+        if (sourceOnly) return publishShape(context, source, sha, displayName, false)
         EngineDataStore.ensureSync(context)
-        runCatching { RimeTextEngine.ensureGlobalInit(context) }
-            .onFailure { return InstallResult("BASE_DICT_ENGINE_NOT_READY", changed = false) }
+        pushEvent(status("COMPILING"))
+        val workspace = ShapeCompiler.workspace(context)
+        return try {
+            ShapeCompiler.compile(context, source)
+            val output = File(workspace, "build")
+            if (FLYPY_PRODUCTS.any { File(output, it).length() == 0L }) {
+                InstallResult("BASE_DICT_INCOMPLETE", false)
+            } else {
+                activateShape(context, source, sha, displayName, output)
+            }
+        } finally {
+            workspace.deleteRecursively()
+        }
+    }
 
-        context.getSharedPreferences(PREF_FILE, Context.MODE_PRIVATE).edit()
+    private fun activateShape(
+        context: Context, source: File, sha: String, displayName: String, output: File,
+    ): InstallResult {
+        val prefs = context.getSharedPreferences(PREF_FILE, Context.MODE_PRIVATE)
+        // Save the last usable Rime index before marking a transaction.
+        // A killed worker can restore this same snapshot more than once.
+        val backup = shapeBackup(context)
+        check(backup.deleteRecursively() && backup.mkdirs())
+        if (isFlypyInstalled(context)) {
+            for (name in FLYPY_PRODUCTS) {
+                val product = File(context.filesDir, "rime-user/build/$name")
+                if (product.isFile) product.copyTo(File(backup, name))
+            }
+        }
+        check(prefs.edit()
             .putBoolean(KEY_INSTALLING, true)
             .putString(KEY_INSTALLING_KIND, KIND_FLYPY)
             .putInt(KEY_INSTALLING_PID, android.os.Process.myPid())
-            .apply()
+            .commit())
 
-        pushEvent(status("COPYING"))
-        val source = stageFlypySource(context, uri)
-            ?: return clearTxn(context, "BASE_DICT_READ_FAILED")
-        val sha = source.sha
-        val entries = source.entries
-        android.util.Log.i("FeelimeBaseDict",
-            "flypy table: ${entries.size} entries, ${source.dropped} dropped")
-        if (entries.isEmpty()) return clearTxn(context, "BASE_DICT_EMPTY")
+        val live = File(context.filesDir, "rime-user/build").apply { mkdirs() }
+        for (name in FLYPY_PRODUCTS) {
+            check(File(output, name).renameTo(File(live, name)))
+        }
+        return publishShape(context, source, sha, displayName, true)
+    }
 
-        val user = File(context.filesDir, "rime-user").apply { mkdirs() }
+    private fun publishShape(context: Context, source: File, sha: String, name: String, compiled: Boolean): InstallResult {
+        // Publish the source and its matching compiler state in one preferences commit.
+        // A crash before the commit leaves the old immutable file selected.
+        val dir = shapeDir(context)
+        val target = File(dir, shapeName(sha))
+        if (source != target) {
+            val temp = File(dir, "source.tmp")
+            source.copyTo(temp, overwrite = true)
+            check(temp.renameTo(target))
+        }
         val prefs = context.getSharedPreferences(PREF_FILE, Context.MODE_PRIVATE)
-        val baseCustom = prefs.getString(KEY_MODE, "builtin") == "custom"
-        val assets = context.assets
-        val defaultYaml = runCatching {
-            BaseDictFiles.defaultYaml(
-                assets.open(BaseDictFiles.ASSETS_DEFAULT).bufferedReader().readText(),
-                BaseDictFiles.flypyCompileSchemas(baseCustom),
-            )
-        }.getOrNull() ?: run {
-            rollbackFlypy(context); return InstallResult("BASE_DICT_INTERNAL", changed = true)
-        }
-        val symbolsYaml = runCatching {
-            assets.open(BaseDictFiles.ASSETS_SYMBOLS).bufferedReader().readText()
-        }.getOrNull() ?: run {
-            rollbackFlypy(context); return InstallResult("BASE_DICT_INTERNAL", changed = true)
-        }
-        runCatching {
-            val staging = File(user, "build").apply { mkdirs() }
-            File(user, BaseDictFiles.FLYPY_DICT).writeText(
-                BaseDictFiles.flypyDictYaml(entries, sha.take(12)),
-            )
-            File(user, BaseDictFiles.DEFAULT_FILE).writeText(defaultYaml)
-            File(staging, BaseDictFiles.DEFAULT_FILE).writeText(defaultYaml)
-            File(user, BaseDictFiles.SYMBOLS_FILE).writeText(symbolsYaml)
-        }.onFailure {
-            rollbackFlypy(context); return InstallResult("BASE_DICT_INTERNAL", changed = true)
-        }
-
-        // maintenance(false)：AVD 实测（2026-09-28）custom 基底下 37 项不
-        // 重编、仅 flypy 编译（全套几十秒）。机制按 1.17.0 源码是部署任务
-        // 的 mtime 修改检测（deployment_tasks.cc 的 last_build_time）而非
-        // 逐 schema fingerprint（codex review P3 核正）——已知边界：系统
-        // 时钟回拨/同秒重导入时 mtime 判定可能失真走「无需部署」，产物
-        // 校验随后判负回滚（重导入场景会丢旧码表，接受：概率极低且码表
-        // 可再导）。
-        runCatching { RimeTextEngine.reloadGlobal(context) }
-            .onFailure {
-                rollbackFlypy(context)
-                return InstallResult("BASE_DICT_ENGINE_NOT_READY", changed = true)
-            }
-        if (!NativeSmoke.rimeStartMaintenance(false)) {
-            rollbackFlypy(context)
-            return InstallResult("BASE_DICT_MAINTENANCE_START_FAILED", changed = true)
-        }
-        pushEvent(status("COMPILING"))
-        val timeout = pollMaintenance(pushEvent, FLYPY_TIMEOUT_MS,
-            stagingDir = File(user, "build"),
-            expected = listOf(BaseDictFiles.FLYPY_TABLE, "flypy.prism.bin"))
-        NativeSmoke.rimeJoinMaintenance()
-        val build = File(user, "build")
-        val missing = listOf(BaseDictFiles.FLYPY_TABLE, "flypy.prism.bin")
-            .filterNot { File(build, it).isFile }
-        if (missing.isNotEmpty()) {
-            android.util.Log.w("FeelimeBaseDict", "flypy missing products: $missing")
-            rollbackFlypy(context)
-            return InstallResult(
-                if (timeout) "BASE_DICT_TIMEOUT" else "BASE_DICT_INCOMPLETE",
-                changed = true,
-            )
-        }
-
-        // 清理编译现场 + 留档 + 提交（compiled flypy schema 留在 staging，
-        // 运行时 schema 组件要读）。
-        File(user, BaseDictFiles.DEFAULT_FILE).delete()
-        File(build, BaseDictFiles.DEFAULT_FILE).delete()
-        File(user, BaseDictFiles.SYMBOLS_FILE).delete()
-        val archive = File(context.filesDir, "rime-flypy-source").apply { mkdirs() }
-        archive.listFiles()?.forEach { it.delete() }
-        File(user, BaseDictFiles.FLYPY_DICT).copyTo(File(archive, BaseDictFiles.FLYPY_DICT), overwrite = true)
-        File(user, BaseDictFiles.FLYPY_DICT).delete()
-        context.getSharedPreferences(PREF_FILE, Context.MODE_PRIVATE).edit()
+        check(prefs.edit()
             .putBoolean(KEY_INSTALLING, false)
             .putString(KEY_FLYPY_MODE, "custom")
-            .putString(KEY_FLYPY_NAME, displayName)
+            .putString(KEY_FLYPY_NAME, name)
             .putString(KEY_FLYPY_SHA, sha)
+            .putString(KEY_FLYPY_RIME_SHA, if (compiled) sha else "")
             .putLong(KEY_FLYPY_AT, System.currentTimeMillis())
-            .apply()
+            .commit())
+        pruneShapeSources(context)
+        shapeBackup(context).deleteRecursively()
         return InstallResult(null, changed = true)
     }
 
@@ -1538,16 +1610,23 @@ object BaseDictInstaller {
         }.getOrNull()
     }
 
-    /** 事务中止但无现场可回滚（staging 尚未落盘）：只清标记。 */
-    private fun clearTxn(context: Context, code: String): InstallResult {
-        context.getSharedPreferences(PREF_FILE, Context.MODE_PRIVATE).edit()
-            .putBoolean(KEY_INSTALLING, false).apply()
-        return InstallResult(code, changed = false)
-    }
+    private fun shapeBackup(context: Context) = File(context.filesDir, "flypy-previous")
 
     private fun rollbackFlypy(context: Context) {
-        runCatching { revertFlypy(context) }
-            .onFailure { android.util.Log.w("FeelimeBaseDict", "flypy rollback: ${it.message}") }
+        val prefs = context.getSharedPreferences(PREF_FILE, Context.MODE_PRIVATE)
+        if (!prefs.getBoolean(KEY_INSTALLING, false) || prefs.getString(KEY_INSTALLING_KIND, null) != KIND_FLYPY) return
+        runCatching {
+            clearShapeProducts(context)
+            val backup = shapeBackup(context)
+            val build = File(context.filesDir, "rime-user/build").apply { mkdirs() }
+            for (name in FLYPY_PRODUCTS) {
+                val old = File(backup, name)
+                if (old.isFile) old.copyTo(File(build, name), overwrite = true)
+            }
+            check(prefs.edit().remove(KEY_INSTALLING).remove(KEY_INSTALLING_KIND).commit())
+            backup.deleteRecursively()
+            pruneShapeSources(context)
+        }.onFailure { android.util.Log.w("FeelimeBaseDict", "flypy rollback: ${it.message}") }
     }
 
     /** 轮询 maintenance 状态直到收尾；超时不中断轮询（P2-10：超时后仍等
@@ -2116,7 +2195,7 @@ object BaseDictInstaller {
             if (it.name != SLOTS_DIR && it.name != FLYPY_ARCHIVE_DIR) it.deleteRecursively()
         }
         val prefs = context.getSharedPreferences(PREF_FILE, Context.MODE_PRIVATE).edit()
-        if (keepFlypy) {
+        if (keepFlypy || shapeTable(context).isFile) {
             prefs.remove(KEY_MODE).remove(KEY_NAME).remove(KEY_INSTALLED_AT)
                 .remove(KEY_SOURCE_SHA).remove(KEY_COMPILE_KEY).remove(KEY_CACHE_DIRTY).remove(KEY_NON_PINYIN_RATIO).remove(KEY_TONED)
                 .remove(KEY_TAB_LINES).remove(KEY_T9_SKIPPED)
@@ -2129,7 +2208,7 @@ object BaseDictInstaller {
 
     /** #20 音形码表回滚：删 flypy 产物/现场/留档 + 状态键（基底词库
      *  不动）。 */
-    private fun revertFlypy(context: Context) {
+    private fun clearShapeProducts(context: Context) {
         val user = File(context.filesDir, "rime-user")
         if (user.isDirectory) {
             val build = File(user, "build")
@@ -2140,10 +2219,16 @@ object BaseDictInstaller {
             File(user, BaseDictFiles.SYMBOLS_FILE).delete()
             File(build, BaseDictFiles.DEFAULT_FILE).delete()
         }
-        File(context.filesDir, "rime-flypy-source").deleteRecursively()
+    }
+
+    private fun revertFlypy(context: Context) {
+        clearShapeProducts(context)
+        shapeBackup(context).deleteRecursively()
+        ShapeCompiler.workspace(context).deleteRecursively()
+        shapeDir(context).deleteRecursively()
         context.getSharedPreferences(PREF_FILE, Context.MODE_PRIVATE).edit()
             .remove(KEY_FLYPY_MODE).remove(KEY_FLYPY_NAME).remove(KEY_FLYPY_SHA)
-            .remove(KEY_FLYPY_AT)
+            .remove(KEY_FLYPY_AT).remove(KEY_FLYPY_RIME_SHA)
             .remove(KEY_INSTALLING).remove(KEY_INSTALLING_KIND)
             .apply()
     }

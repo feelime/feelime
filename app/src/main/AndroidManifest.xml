@@ -92,6 +92,12 @@
                 android:resource="@xml/method" />
         </service>
 
+        <provider
+            android:name=".engine.ShapeCompiler"
+            android:authorities="${applicationId}.shapecompiler"
+            android:process=":shapeCompiler"
+            android:exported="false" />
+
         <!-- 词库编译保活（specialUse：设备端词库重编译，用户在设置页
              主动发起的分钟级批处理，见 CompileGuardService 注释）。 -->
         <service
