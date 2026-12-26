@@ -531,7 +531,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
         });
     }
 
-    const KEYBOARD_VERSION = '3.76.25';
+    const KEYBOARD_VERSION = '3.76.28';
     const isShortCode = text => /^[0-9]{1,6}$/.test(text);
     const PAIR_OPEN_SYMBOLS = new Set(['(', '（', '[', '【', '{', '《', '「', '『']);
     // #39-12 收口：整屏级互斥视图注册表（单一事实源）。统计浮层、
@@ -2698,7 +2698,8 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                 const { prefix, segs, seps } = this.addonDisplaySegments();
                 const picked = this.addonPicked();
                 const pick = this._addonPick;
-                if (!prefix && pick && picked.length &&
+                const input = this.lastEngineState && this.lastEngineState.inputKeys;
+                if (!prefix && pick && picked.length && (!input || input === pick.keys) &&
                     pick.index === picked.length - 1) {
                     picked.pop();
                     const tokens = this.addonTokensFor(segs, picked);
@@ -2709,8 +2710,12 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                     else this.call(() => Native.clearComposing(this.token));
                     return true;
                 }
+                // 续打期间先删除后缀。回到点选时的键串后，下次退格
+                // 仍可还原物理码，避免把 Xni 拆成 Xn。
+                if (prefix || !pick || !input || !input.startsWith(pick.keys)) this._addonPick = null;
+            } else {
+                this._addonPick = null;
             }
-            this._addonPick = null;
             if (this.backspaceAssocOn && this.assocWords.length && !this.composing) {
                 this.assocWords = [];
                 this.renderCandidates(this.lastEngineState || {});
@@ -12314,33 +12319,28 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             let cut = raw.length;
             while (cut > 0 && this.addonCodeChar(raw[cut - 1])) cut -= 1;
             const prefix = raw.slice(0, cut).trim();
-            const tail = raw.slice(cut).trim();
+            const tail = raw.slice(cut).replace(/^[\s']+/, '').trim();
             const pieces = tail ? tail.match(/[^\s']+/g) || [] : [];
             const rawSeps = tail ? tail.match(/[\s']+/g) || [] : [];
-            let segs = [];
-            let seps = [];
+            const segs = [];
+            const seps = [];
+            // 原生分段空格优先。只有撇号时（如 Xni'gaoma），未点选的
+            // 物理码仍可跨多个音节。补切的边界不写回原始键流。
+            const marker = this.addonPickPrefix();
+            const bare = marker && !/\s/.test(tail);
             pieces.forEach((piece, index) => {
                 if (![...piece].every(ch => this.addonCodeChar(ch))) return;
-                segs.push(piece);
-                // seps[i] = 段 i 前面的原始分隔符（引擎显示空格或用户撇号）
-                seps.push(segs.length === 1 ? '' : (rawSeps[index - 1] || ''));
-            });
-            // 引擎回声的分段空格来自「当前首选候选」的显示格式：首选是
-            // 英文/字面码（如默认英文表里的 bug）时 preedit 退化成裸码
-            // 「bug」，左列把整串当一个段，只剩下一键提示。v3 的回显
-            // 没有空格时按投影拼写表补一条切分；有空格仍以引擎分段为准。
-            if (segs.length === 1 && !/[\s']/.test(tail) &&
-                this.addonPickPrefix() === 'X') {
-                const only = segs[0];
-                if (only.includes('X')) {
-                    // 已点选串（X 开头每段）：按 X 边界还原段序。
-                    const split = only.split(/(?=X)/).filter(Boolean);
-                    if (split.length > 1) { segs = split; seps = split.map(() => ''); }
-                } else {
-                    const split = this.addonSplitCode(only);
-                    if (split) { segs = split; seps = split.map(() => ''); }
+                let parts = [piece];
+                if (bare && marker === 'X' && piece.includes('X')) {
+                    parts = piece.split(/(?=X)/).filter(Boolean);
+                } else if (bare && piece.length > 1 && !piece.startsWith(marker)) {
+                    parts = this.addonSplitCode(piece) || parts;
                 }
-            }
+                parts.forEach((part, at) => {
+                    segs.push(part);
+                    seps.push(at === 0 && index > 0 ? rawSeps[index - 1] || '' : '');
+                });
+            });
             return { prefix, segs, seps };
         }
 
@@ -12415,8 +12415,14 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                     }
                 }
             }
-            return best[code.length] && best[code.length].length > 1
-                ? best[code.length] : null;
+            if (best[code.length]) return best[code.length].length > 1 ? best[code.length] : null;
+            // Preserve a partial syllable as one unit. For a longer input,
+            // a pending last key must not hide completed earlier syllables.
+            for (const key of keys) if (key.startsWith(code)) return null;
+            for (let i = code.length - 1; i > 0; --i) {
+                if (best[i]) return best[i].concat(code.slice(i));
+            }
+            return null;
         }
 
         /** 已固化的前导音节（只允许按段序推进，重置由组合生命周期管）。 */
@@ -12574,7 +12580,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             const label = this.addonComposeLabel(segs, nextPicked);
             this._addonPicked = nextPicked;
             // 退格撤销点选时还原成这个物理段。
-            this._addonPick = { index: at, seg };
+            this._addonPick = { index: at, seg, keys };
             this.addonSendComposition(prefix, keys, label, segs, nextPicked);
         }
 
@@ -12593,7 +12599,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             const tokens = this.addonTokensFor(nextSegs, picked);
             const keys = this.addonJoinTokens(nextSegs, tokens, picked, seps);
             const label = this.addonComposeLabel(nextSegs, picked);
-            this._addonPick = { index: at, seg };
+            this._addonPick = { index: at, seg, keys };
             this.addonSendComposition(prefix, keys, label, nextSegs, picked);
         }
 

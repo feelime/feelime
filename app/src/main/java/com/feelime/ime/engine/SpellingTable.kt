@@ -10,20 +10,27 @@ internal object SpellingTable {
         require(marker == "X" || marker == "vv")
         val rows = linkedMapOf<Pair<String, String>, String>()
         val priority = listOf("-", "fuzzy", "typo", "c")
+        var original = ""
         var code = ""
         source.toString(Charsets.UTF_8).lineSequence().filter { it.isNotBlank() }.forEach { line ->
             val fields = line.split('\t')
             if (fields[0].isNotEmpty()) {
+                original = fields[0]
                 code = buildString {
                     for (key in fields[0]) append(if (key in 'a'..'z') mapping[key - 'a'] else key)
                 }
             }
             val syllable = fields[1]
-            val pair = code to syllable
-            val old = rows[pair]
             val kind = fields[2]
             require(kind in priority)
-            if (old == null || priority.indexOf(kind) < priority.indexOf(old)) rows[pair] = kind
+            fun add(spelling: String) {
+                val pair = spelling to syllable
+                val old = rows[pair]
+                if (old == null || priority.indexOf(kind) < priority.indexOf(old)) rows[pair] = kind
+            }
+            add(code)
+            // Legacy v1 derive rules retain the original spellings too.
+            if (marker == "vv" && original != code) add(original)
             rows[marker + syllable to syllable] = "-"
         }
         return encode(rows)

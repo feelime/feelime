@@ -39,6 +39,7 @@ private class CodeSession(
 
     private var keys = ""
     private var caret = 0
+    private var implicitSeparator = -1
     private val selected = mutableListOf<PinyinChoice>()
     private var choices = emptyList<PinyinChoice>()
     private var extended: MutableList<PinyinChoice>? = null
@@ -70,6 +71,7 @@ private class CodeSession(
         selected.clear()
         keys = ""
         caret = 0
+        implicitSeparator = -1
         refresh()
         return text
     }
@@ -142,14 +144,21 @@ private class CodeSession(
                     if (keys.length == decoder.maxCodeLength && decoder.autoSelectUnique) {
                         commit = finish(choices.firstOrNull()?.text ?: keys)
                     }
-                    val next = keys.substring(0, caret) + cp.toChar() + keys.substring(caret)
+                    // A selected alias is atomic. Otherwise picking ni then
+                    // typing u changes Xni to Xniu instead of starting a new syllable.
+                    val separate = !command.replay && cp != 39 && caret == keys.length &&
+                        decoder.endsInPick(keys.substring(offset))
+                    val insertion = if (separate) "'" + cp.toChar() else cp.toChar().toString()
+                    val next = keys.substring(0, caret) + insertion + keys.substring(caret)
                     if (next.length > decoder.maxCodeLength || next.startsWith("'") || "''" in next ||
                         next.getOrNull(offset) == '\'') {
                         return DispatchAck.Rejected(EngineCode.INVALID_COMMAND)
                     }
                     undoSelection = false
+                    if (separate) implicitSeparator = caret
+                    else if (caret <= implicitSeparator) implicitSeparator = -1
                     keys = next
-                    caret++
+                    caret += insertion.length
                     refresh()
                     if (decoder.autoSelectUnique && keys.length == decoder.maxCodeLength) {
                         choices.singleOrNull()?.let { commit = finish(it.text) }
@@ -175,6 +184,13 @@ private class CodeSession(
                 caret > offset -> {
                     keys = keys.removeRange(caret - 1, caret)
                     caret--
+                    // Erasing the only key typed after a pick also removes
+                    // its automatic separator. Keep explicit apostrophes.
+                    if (caret == keys.length && caret == implicitSeparator + 1 && implicitSeparator >= offset) {
+                        keys = keys.dropLast(1)
+                        caret--
+                    }
+                    if (caret <= implicitSeparator) implicitSeparator = -1
                     if (keys.getOrNull(caret) == '\'' && (caret == offset || keys[caret - 1] == '\'')) {
                         keys = keys.removeRange(caret, caret + 1)
                     }

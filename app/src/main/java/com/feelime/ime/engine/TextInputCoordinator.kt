@@ -960,7 +960,7 @@ class TextInputCoordinator(
         composingActive = false
         var ack: DispatchAck = DispatchAck.Accepted
         for (ch in keys) {
-            ack = dispatch(EngineCommand.Key(ch.code, 0))
+            ack = dispatch(EngineCommand.Key(ch.code, 0, replay = true))
             if (ack != DispatchAck.Accepted) break
         }
         return ack

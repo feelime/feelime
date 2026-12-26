@@ -60,7 +60,13 @@ sealed interface EngineCommand {
     /** hw=true：物理键盘来源（#H design §5.3）——rime 未接的硬字符
      * （consumed=false）由 coordinator 原子补交编辑器；软键盘 hw=false
      * 路径行为零变化。 */
-    data class Key(val unicodeScalar: Int, val modifiers: Int, val hw: Boolean = false) : EngineCommand
+    data class Key @JvmOverloads constructor(
+        val unicodeScalar: Int,
+        val modifiers: Int,
+        val hw: Boolean = false,
+        /** Part of one setComposition replay, not a new keystroke after a syllable pick. */
+        val replay: Boolean = false,
+    ) : EngineCommand
     /** 退格撤销法语/俄语词尾空格，恢复已提交的完整拼写。 */
     data class RestoreWord(val word: String) : EngineCommand
     data object Backspace : EngineCommand

@@ -66,7 +66,7 @@ def select(package_id):
            lambda value: value == "addon:" + package_id, "selected addon owns the live keyboard", timeout=20)
 
 
-def exercise(draft, code, label):
+def exercise(draft, code, label, space_selector='[data-key-id="k_space"]'):
     select(draft["packageId"])
     clear()
     tap_code(code)
@@ -75,9 +75,9 @@ def exercise(draft, code, label):
     tap_code(code[-1])
     expect(candidates, lambda items: any("你好" in item for item in items), label + " delete and retype preserves candidates")
     first = candidates()[0]
-    ui.keyboard_tap('[data-key-id="k_space"]', wait=0.3)
+    ui.keyboard_tap(space_selector, wait=0.3)
     text = ui.sev("document.getElementById('testInput').value")
-    check(text == first and "X" not in text, label + " custom space commits the visible pool head: " + str(text))
+    check(text == first and "X" not in text, label + " space commits the visible pool head: " + str(text))
 
 
 def picker(draft, code):

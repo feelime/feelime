@@ -39,7 +39,7 @@ internal object PinyinBackend {
         val schema = if (resolved.mode == InputMode.DOUBLE_PINYIN) {
             checkNotNull(DeclarativeKeyboard.baseFor(resolved.mode, checkNotNull(resolved.scheme)))
         } else null
-        val marker = if (resolved.mode == InputMode.T9) null else DeclarativeKeyboard.pickPrefix(addon)
+        val marker = DeclarativeKeyboard.pickPrefix(addon, resolved.schemaId)
         val projection = marker?.let { DeclarativeKeyboard.mapping(addon.rows) }
         return pinyin(context, schema, resolved.mode == InputMode.T9, projection, marker, resolved.schemaId)
     }

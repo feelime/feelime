@@ -16,6 +16,12 @@ internal class PinyinDecoder @JvmOverloads constructor(
     override fun accepts(key: Char) = super.accepts(key) || mappings != null && ((semicolon && key == ';') ||
         (nineKey && key in '2'..'9') || (marker == "X" && key == 'X'))
 
+    override fun endsInPick(keys: String): Boolean {
+        val prefix = marker ?: return false
+        val last = keys.lastIndexOf('\'') + 1
+        return keys.length > last + prefix.length && keys.startsWith(prefix, last)
+    }
+
     override fun visibleText(raw: String): String = when (marker) {
         "X" -> raw.replace("X", "")
         "vv" -> raw.split('\'').joinToString("'") { it.removePrefix("vv") }

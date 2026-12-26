@@ -7,7 +7,8 @@ g++ -std=c++20 -shared -fPIC -O2 -Wall -Wextra -I"$jdk/include" -I"$jdk/include/
   android.cpp -o "$d/libfeelime_pinyin.so"
 stdlib=$(find "$HOME/.gradle/caches/modules-2/files-2.1/org.jetbrains.kotlin/kotlin-stdlib" -name 'kotlin-stdlib-*.jar' | sort -V | tail -1)
 cp="../../app/build/tmp/kotlin-classes/directDebug:$stdlib:$d"
-javac -cp "$cp" -d "$d" HostReplay.java
+javac -cp "$cp" -d "$d" HostReplay.java ShapeSweep.java
+java -ea -Xmx128m -cp "$cp" ShapeSweep
 make
 echo "29a7859b5b6ac4c95cb4eca065a87d9398499b90696a297fba11c72e0f61566b  $d/nova.tsv" | sha256sum -c -
 awk -F '\t' 'NR>1 {gsub(/ /,"",$6); print $6}' "$d/nova.tsv" > "$d/keys"

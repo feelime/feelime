@@ -43,7 +43,7 @@ object EngineFactory {
                 context,
                 schema,
                 resolved.addon?.let {
-                    com.feelime.ime.engine.DeclarativeKeyboard.pickPrefix(it)
+                    com.feelime.ime.engine.DeclarativeKeyboard.pickPrefix(it, schema)
                 },
             )
         }

@@ -3333,7 +3333,7 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
                 // 引用原 schema）没有别名，明确不下发——键面/展开列据此
                 // 关闭点选通道，不能把 vv 打进普通全拼。
                 .apply {
-                    com.feelime.ime.engine.DeclarativeKeyboard.pickPrefix(addon)
+                    com.feelime.ime.engine.DeclarativeKeyboard.pickPrefix(addon, coordinator.sessionSchemaId)
                         ?.let { put("pickPrefix", it) }
                 }
         } ?: JSONObject.NULL

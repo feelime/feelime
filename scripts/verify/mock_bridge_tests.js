@@ -5826,6 +5826,80 @@ test('addon syllable picker: a bare-code echo still splits into syllables', () =
         'picking rewrites the first segment, pins the alias boundary, keeps g');
 });
 
+test('addon picker: preserve engine spaces, explicit separators and pending keys', () => {
+    const w = touchWorld({ mode: 'pinyin', keyboardId: 'addon:' + ADDON_P.id,
+        keyboards: catalogFor(ADDON_P), keyboard: { ...keyboardPayload(ADDON_P), pickPrefix: 'X' } });
+    const kb = w.context.testKeyboard;
+    for (const [raw, prefix, segs, seps] of [
+        ['bu gaoma', '', ['bu', 'gaoma'], ['', ' ']],
+        ["你'gao'ma", '你', ['gao', 'ma'], ['', "'"]],
+        ["Xni'gaoq", '', ['Xni', 'gao', 'q'], ['', "'", '']],
+        ["bu'gao'ma", '', ['bu', 'gao', 'ma'], ['', "'", "'"]],
+    ]) {
+        kb.lastRawInput = raw;
+        const parts = kb.addonDisplaySegments();
+        equal(parts.prefix, prefix, raw);
+        equal(JSON.stringify(parts.segs), JSON.stringify(segs), raw);
+        equal(JSON.stringify(parts.seps), JSON.stringify(seps), raw);
+    }
+});
+
+test('addon picker: erasing continued input then undoing the pick restores the physical keys', () => {
+    const mode = 'pinyin';
+    const w = fresh({ mode });
+    w.hello({ mode, keyboardId: 'addon:' + ADDON_P.id, keyboards: catalogFor(ADDON_P),
+        keyboard: { ...keyboardPayload(ADDON_P), pickPrefix: 'X' } });
+    let revision = 0;
+    const echo = raw => w.engineState({
+        mode, revision: ++revision, composing: true, rawInput: raw, inputKeys: raw,
+        candidates: [{ id: 'a', text: '你' }], hasNextPage: false,
+    });
+    echo('bu');
+    w.tap(w.$('composeExpand'));
+    w.tap([...w.$('expandVariants').querySelectorAll('.expand-variant')].find(el => el.textContent === 'ni'));
+    echo('Xni');
+    w.tap(w.$('expandCollapse'));
+    echo("Xni'u");
+    const back = w.document.querySelector('[data-role="backspace"]');
+    w.tap(back);
+    equal(w.native.of('backspace').length, 1, 'first remove the extra key');
+    echo('Xni');
+    w.tap(back);
+    equal(w.native.of('setComposition').slice(-1)[0].args[0], 'bu', 'undo the original pick');
+});
+
+test('addon picker: remaining codes stay selectable after pinning the first of three syllables', () => {
+    for (const marker of ['X', 'vv']) {
+        for (const [layout, code, rest, last] of [
+            [ADDON_P, 'bugaoma', 'gaoma', 'ma'],
+            [ADDON_DP, 'bugjma', 'gjma', 'ma'],
+        ]) {
+            const mode = layout.inputMode;
+            const w = fresh({ mode });
+            w.hello({ mode, keyboardId: 'addon:' + layout.id, keyboards: catalogFor(layout),
+                keyboard: { ...keyboardPayload(layout), pickPrefix: marker } });
+            let revision = 0;
+            const echo = raw => w.engineState({
+                mode, revision: ++revision, composing: true, rawInput: raw, inputKeys: raw,
+                candidates: [{ id: 'a', text: '你好吗' }], hasNextPage: false,
+            });
+            const pick = (syllable, expected) => {
+                const column = w.$('expandVariants');
+                const button = [...column.querySelectorAll('.expand-variant')].find(el => el.textContent === syllable);
+                assert(!column.hidden && button, marker + ' ' + code + ' offers ' + syllable);
+                w.tap(button);
+                equal(w.native.of('setComposition').slice(-1)[0].args[0], expected, 'preserve the remaining keys');
+                echo(expected);
+            };
+            echo(code);
+            w.tap(w.$('composeExpand'));
+            pick('ni', marker + "ni'" + rest);
+            pick('hao', marker + "ni'" + marker + "hao'" + last);
+            pick('ma', marker + "ni'" + marker + "hao'" + marker + 'ma');
+        }
+    }
+});
+
 test('single-char tab keeps paging until a single character arrives', () => {
     const w = fresh({ mode: 'pinyin' });
     w.engineState({

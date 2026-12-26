@@ -192,10 +192,18 @@ class DeclarativeKeyboardTest {
                 installedAt = 0,
             )
         }
-        assertEquals("X", DeclarativeKeyboard.pickPrefix(addon(3, builtin = false)))
-        assertEquals("vv", DeclarativeKeyboard.pickPrefix(addon(1, builtin = false)))
+        assertEquals("X", DeclarativeKeyboard.pickPrefix(addon(3, builtin = false), "luna_pinyin"))
+        assertEquals("vv", DeclarativeKeyboard.pickPrefix(addon(1, builtin = false), "luna_pinyin"))
+        for (format in listOf(1, 3)) {
+            val t9 = addon(format, builtin = false).copy(inputMode = InputMode.T9)
+            assertEquals(null, DeclarativeKeyboard.pickPrefix(t9, "luna_pinyin"))
+        }
+        val mixed = addon(1, builtin = true)
+        mixed.variants["grouped"] = mixed.variants.getValue("pinyin").copy(schemaId = "kb_other", builtin = false)
+        assertEquals(null, DeclarativeKeyboard.pickPrefix(mixed, "luna_pinyin"))
+        assertEquals("vv", DeclarativeKeyboard.pickPrefix(mixed, "kb_other"))
         // v1 builtin 26 键重排引用原 schema：没有 vv 别名，必须留空。
-        assertEquals(null, DeclarativeKeyboard.pickPrefix(addon(1, builtin = true)))
+        assertEquals(null, DeclarativeKeyboard.pickPrefix(addon(1, builtin = true), "luna_pinyin"))
     }
 
     @Test

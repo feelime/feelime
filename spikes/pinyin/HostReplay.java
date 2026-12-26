@@ -31,6 +31,11 @@ public class HostReplay {
         return last.getState();
     }
 
+    EngineState replayKeys(String keys) {
+        for (char c : keys.toCharArray()) send(new EngineCommand.Key(c, 0, false, true));
+        return last.getState();
+    }
+
     // A controlled callback simulates a worker result, a timeout and a late delivery.
     private static class Deferred implements PinyinRanking {
         Function1<? super Integer, Unit> callback;
@@ -104,8 +109,12 @@ public class HostReplay {
     }
 
     void contains(String keys, String word) {
+        contains(keys, word, false);
+    }
+
+    void contains(String keys, String word, boolean replay) {
         send(EngineCommand.Reset.INSTANCE);
-        var state = type(keys);
+        var state = replay ? replayKeys(keys) : type(keys);
         assert state.getInputKeys().equals(keys);
         assert state.getCandidates().stream().anyMatch(c -> c.getText().equals(word)) :
             keys + " needs " + word + " in " + state.getCandidates();
@@ -176,13 +185,27 @@ public class HostReplay {
                 var replay = new HostReplay(decoder, full ? InputMode.PINYIN : InputMode.DOUBLE_PINYIN);
                 replay.send(EngineCommand.Start.INSTANCE);
                 String code = full ? "bugao" : id.endsWith("flypy") ? "bugc" : id.endsWith("ziguang") ? "bugq" : "bugj";
+                if (prefix.equals("vv")) {
+                    replay.contains(full ? "nihao" : id.endsWith("flypy") ? "nihc" :
+                        id.endsWith("ziguang") ? "nihq" : "nihk", "你好");
+                }
                 replay.contains(code, "你好");
-                replay.contains(prefix + "ni'" + code.substring(2), "你好");
+                replay.send(EngineCommand.Reset.INSTANCE);
+                replay.replayKeys(prefix + "ni");
+                assert replay.type("u").getInputKeys().equals(prefix + "ni'u");
+                assert replay.send(EngineCommand.Backspace.INSTANCE).getInputKeys().equals(prefix + "ni");
+                replay.type("'u");
+                assert replay.send(EngineCommand.Backspace.INSTANCE).getInputKeys().equals(prefix + "ni'");
+                replay.send(EngineCommand.Reset.INSTANCE);
+                replay.replayKeys(prefix + "ni");
+                assert replay.type(code.substring(2)).getInputKeys().equals(prefix + "ni'" + code.substring(2));
+                replay.send(EngineCommand.Reset.INSTANCE);
+                replay.contains(prefix + "ni'" + code.substring(2), "你好", true);
                 var state = replay.last.getState();
                 assert !state.getDisplayComposing().contains(prefix);
-                replay.contains(prefix + "ni'" + prefix + "hao", "你好");
+                replay.contains(prefix + "ni'" + prefix + "hao", "你好", true);
                 assert replay.send(EngineCommand.Space.INSTANCE).getCommit().equals("你好");
-                replay.type(prefix + "ni'" + prefix + "hao");
+                replay.replayKeys(prefix + "ni'" + prefix + "hao");
                 assert replay.send(EngineCommand.EnterRaw.INSTANCE).getCommit().equals("ni'hao");
                 replay.send(EngineCommand.Close.INSTANCE);
             }

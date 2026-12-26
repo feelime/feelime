@@ -53,9 +53,11 @@ object DeclarativeKeyboard {
     /** 会话实际可用的点选别名前缀；null=该键盘没有别名通道。
      *  v1 builtin（26 键重排，引用随包原 schema）没有预编译 vv 别名，
      *  仍按普通 26 键解析；有自编译变体的 v1 分组包才走 vv。 */
-    fun pickPrefix(addon: InstalledKeyboard): String? = when {
-        addon.formatVersion >= FORMAT_VERSION -> PICK_PREFIX
-        addon.variants.values.any { !it.builtin } -> "vv"
+    fun pickPrefix(addon: InstalledKeyboard, schema: String?): String? = when {
+        addon.inputMode !in setOf(InputMode.PINYIN, InputMode.DOUBLE_PINYIN) -> null
+        addon.formatVersion == FORMAT_VERSION -> PICK_PREFIX
+        addon.formatVersion != 1 -> null
+        addon.variants.values.any { it.schemaId == schema && !it.builtin } -> "vv"
         else -> null
     }
 

@@ -12,6 +12,7 @@ internal interface CodeDecoder {
     fun learn(keys: String, text: String) {}
     fun forget(keys: String, text: String): Boolean = false
     fun accepts(key: Char): Boolean = key in 'a'..'z'
+    fun endsInPick(keys: String): Boolean = false
     fun display(keys: String): String = keys
     fun visibleText(raw: String): String = raw
     fun punctuation(key: Char): String = key.toString()

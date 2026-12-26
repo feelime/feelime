@@ -873,7 +873,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
     });
   }
   __name(translateStaticUi, "translateStaticUi");
-  const KEYBOARD_VERSION = "3.76.25";
+  const KEYBOARD_VERSION = "3.76.28";
   const isShortCode = /* @__PURE__ */ __name((text) => /^[0-9]{1,6}$/.test(text), "isShortCode");
   const PAIR_OPEN_SYMBOLS = /* @__PURE__ */ new Set(["(", "\uFF08", "[", "\u3010", "{", "\u300A", "\u300C", "\u300E"]);
   const EXCLUSIVE_VIEWS = {
@@ -2874,7 +2874,8 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
         const { prefix, segs, seps } = this.addonDisplaySegments();
         const picked = this.addonPicked();
         const pick = this._addonPick;
-        if (!prefix && pick && picked.length && pick.index === picked.length - 1) {
+        const input = this.lastEngineState && this.lastEngineState.inputKeys;
+        if (!prefix && pick && picked.length && (!input || input === pick.keys) && pick.index === picked.length - 1) {
           picked.pop();
           const tokens = this.addonTokensFor(segs, picked);
           tokens[pick.index] = pick.seg || "";
@@ -2884,8 +2885,10 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
           else this.call(() => Native.clearComposing(this.token));
           return true;
         }
+        if (prefix || !pick || !input || !input.startsWith(pick.keys)) this._addonPick = null;
+      } else {
+        this._addonPick = null;
       }
-      this._addonPick = null;
       if (this.backspaceAssocOn && this.assocWords.length && !this.composing) {
         this.assocWords = [];
         this.renderCandidates(this.lastEngineState || {});
@@ -10972,32 +10975,26 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       let cut = raw.length;
       while (cut > 0 && this.addonCodeChar(raw[cut - 1])) cut -= 1;
       const prefix = raw.slice(0, cut).trim();
-      const tail = raw.slice(cut).trim();
+      const tail = raw.slice(cut).replace(/^[\s']+/, "").trim();
       const pieces = tail ? tail.match(/[^\s']+/g) || [] : [];
       const rawSeps = tail ? tail.match(/[\s']+/g) || [] : [];
-      let segs = [];
-      let seps = [];
+      const segs = [];
+      const seps = [];
+      const marker = this.addonPickPrefix();
+      const bare = marker && !/\s/.test(tail);
       pieces.forEach((piece, index) => {
         if (![...piece].every((ch) => this.addonCodeChar(ch))) return;
-        segs.push(piece);
-        seps.push(segs.length === 1 ? "" : rawSeps[index - 1] || "");
-      });
-      if (segs.length === 1 && !/[\s']/.test(tail) && this.addonPickPrefix() === "X") {
-        const only = segs[0];
-        if (only.includes("X")) {
-          const split = only.split(/(?=X)/).filter(Boolean);
-          if (split.length > 1) {
-            segs = split;
-            seps = split.map(() => "");
-          }
-        } else {
-          const split = this.addonSplitCode(only);
-          if (split) {
-            segs = split;
-            seps = split.map(() => "");
-          }
+        let parts = [piece];
+        if (bare && marker === "X" && piece.includes("X")) {
+          parts = piece.split(/(?=X)/).filter(Boolean);
+        } else if (bare && piece.length > 1 && !piece.startsWith(marker)) {
+          parts = this.addonSplitCode(piece) || parts;
         }
-      }
+        parts.forEach((part, at) => {
+          segs.push(part);
+          seps.push(at === 0 && index > 0 ? rawSeps[index - 1] || "" : "");
+        });
+      });
       return { prefix, segs, seps };
     }
     /** 裸码（无引擎分段空格）→ 投影拼写切分。
@@ -11073,7 +11070,12 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
           }
         }
       }
-      return best[code.length] && best[code.length].length > 1 ? best[code.length] : null;
+      if (best[code.length]) return best[code.length].length > 1 ? best[code.length] : null;
+      for (const key of keys) if (key.startsWith(code)) return null;
+      for (let i = code.length - 1; i > 0; --i) {
+        if (best[i]) return best[i].concat(code.slice(i));
+      }
+      return null;
     }
     /** 已固化的前导音节（只允许按段序推进，重置由组合生命周期管）。 */
     addonPicked() {
@@ -11204,7 +11206,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       const keys = this.addonJoinTokens(segs, tokens, nextPicked, seps);
       const label = this.addonComposeLabel(segs, nextPicked);
       this._addonPicked = nextPicked;
-      this._addonPick = { index: at, seg };
+      this._addonPick = { index: at, seg, keys };
       this.addonSendComposition(prefix, keys, label, segs, nextPicked);
     }
     /** 点选代表字母：只限定下一格，保留本段已输入的前缀（仅末段）。 */
@@ -11222,7 +11224,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       const tokens = this.addonTokensFor(nextSegs, picked);
       const keys = this.addonJoinTokens(nextSegs, tokens, picked, seps);
       const label = this.addonComposeLabel(nextSegs, picked);
-      this._addonPick = { index: at, seg };
+      this._addonPick = { index: at, seg, keys };
       this.addonSendComposition(prefix, keys, label, nextSegs, picked);
     }
     /** 发送组合并做乐观渲染：候选要等引擎回声，左侧段选择立刻推进。 */
