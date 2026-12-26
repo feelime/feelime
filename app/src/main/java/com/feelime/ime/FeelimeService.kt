@@ -3638,6 +3638,10 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
         partial: String? = null,
         messageCode: String? = null,
     ) {
+        when (messageCode) {
+            "MIC_PERMISSION_REQUESTED", "MIC_PERMISSION_REQUIRED", "NO_EDITOR", "SENSITIVE_EDITOR" ->
+                Diagnostics.log("asr", "stage=START code=$messageCode")
+        }
         val payload = JSONObject()
             .put("state", state.wireName)
             .put("uiLanguage", UiLanguage.choice(this))
@@ -3802,6 +3806,7 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
 
     private fun commitVoiceSession(session: VoiceSession) {
         if (session.text.isBlank()) {
+            Diagnostics.log("asr", "stage=EDITOR code=EMPTY_RESULT")
             // A recognizer may retract a partial without producing a final.
             // If that partial had replaced a selection, restore it before
             // ending the otherwise empty session.
@@ -3810,8 +3815,12 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
             }
             return
         }
-        val connection = currentInputConnection ?: return
-        if (session.streamToEditor && session.composingApplied) {
+        val connection = currentInputConnection
+        if (connection == null) {
+            Diagnostics.log("asr", "stage=EDITOR code=NO_CONNECTION")
+            return
+        }
+        val accepted = if (session.streamToEditor && session.composingApplied) {
             connection.finishComposingText()
         } else {
             // Buffered sessions retain the original selection until normal
@@ -3819,6 +3828,7 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
             coordinator.onUntrackedEditorMutation()
             connection.commitText(session.text, 1)
         }
+        Diagnostics.log("asr", if (accepted) "stage=EDITOR code=ACCEPTED" else "stage=EDITOR code=REJECTED")
         // #41 字数统计：语音正常落定（流式 finish 或缓冲 commit）计
         // session.text；rollback 分支在上面提前 return，天然不计。
         InputStats.record(this, session.text)

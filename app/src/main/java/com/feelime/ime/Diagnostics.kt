@@ -15,6 +15,7 @@ import java.util.concurrent.Executors
  *   - 引擎生命周期：startEngine 目标与降级前状态、READY、工厂失败、
  *     warmup 超时、队列溢出、降级期按键直出重放计数
  *   - 徽标清除路径：endVoiceSession / recreateBegin / clearDegrade
+ *   - 语音：引擎选择、实际加载、识别模式、失败阶段、固定错误码和编辑器回执，不收语音文本或异常消息
  *   - 用户动作：selectMode
  *   - 触摸/UI 层（v3，issue #13「键盘弹出后所有按键点不了」——引擎层
  *     已被真机诊断排除，病灶在触摸链路）：insets 可触摸区状态、窗口

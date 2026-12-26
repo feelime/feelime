@@ -13,6 +13,9 @@ import android.os.Build
 import android.os.SystemClock
 import android.util.Log
 import androidx.core.content.ContextCompat
+import com.feelime.ime.AsrDiagnostics.Code
+import com.feelime.ime.AsrDiagnostics.Failure
+import com.feelime.ime.AsrDiagnostics.Stage
 import com.k2fsa.sherpa.onnx.EndpointConfig
 import com.k2fsa.sherpa.onnx.EndpointRule
 import com.k2fsa.sherpa.onnx.FeatureConfig
@@ -213,12 +216,17 @@ class AsrEngine(
         cancelRequested.set(false)
         worker.execute {
             idleUnload.becameActive()
+            val trace = AsrDiagnostics()
             val failure = try {
-                if (!released.get() && ensureRecognizer() && !stopRequested.get() && !cancelRequested.get()) {
+                if (!released.get() && ensureRecognizer(trace) && !stopRequested.get() && !cancelRequested.get()) {
+                    Diagnostics.log("asr", "ready ${trace.configuration()}")
                     runCatching { SileroVad(context) }
-                        .onFailure { Log.w(TAG, "VAD unavailable, continuing without filtering", it) }
+                        .onFailure {
+                            Diagnostics.log("asr", "stage=VAD_LOAD code=${trace.failureCode(it)} fallback=unfiltered")
+                            Log.w(TAG, "VAD unavailable, continuing without filtering", it)
+                        }
                         .getOrNull().use { vad ->
-                            if (loadedModels?.mode == AsrRecognitionMode.FINAL_ONLY) recordFinalOnlyLoop(vad) else recordLoop(vad)
+                            if (loadedModels?.mode == AsrRecognitionMode.FINAL_ONLY) recordFinalOnlyLoop(vad, trace) else recordLoop(vad, trace)
                         }
                 }
                 null
@@ -230,6 +238,7 @@ class AsrEngine(
             // Do not clear the gate again after notifying the listener: that
             // would clear the next recording's ownership on a quick restart.
             val cancelled = cancelRequested.get() || released.get()
+            Diagnostics.log("asr", trace.outcome(failure, cancelled))
             starting.set(false)
             if (released.get()) idleUnload.close() else {
                 refreshIdleUnloadSetting()
@@ -302,9 +311,15 @@ class AsrEngine(
 
     /** Resolve all roles at each start: optional downloads and backend
      * changes must take effect without restarting the IME service. */
-    private fun ensureRecognizer(): Boolean {
+    private fun ensureRecognizer(trace: AsrDiagnostics): Boolean {
         val selected = selectedModels()
-        if (chainReady() && loadedModels == selected) return true
+        trace.selected = selected.engine
+        trace.mode = selected.mode
+        trace.stage = Stage.MODEL_LOAD
+        if (chainReady() && loadedModels == selected) {
+            trace.actual = loadedEngine
+            return true
+        }
         // onLoading 只在真要加载时推（缓存命中的热启动不推）——例行
         // 等待 ~100ms 就转聆听，推 loading 只会让浮层「闪一下」（用户
         // 实测）。startVoice 侧同口径（isWarm 时跳过 loading 态推送）。
@@ -313,6 +328,7 @@ class AsrEngine(
         val started = SystemClock.elapsedRealtime()
         val engine = selected.effectiveEngine()
         if (engine != selected.engine) {
+            Diagnostics.log("asr", "stage=MODEL_LOAD code=MODEL_MISSING fallback=default")
             Log.w(TAG, "engine ${selected.engine.value} models missing; using ${engine.value}")
         }
         // Set when this is the first load failure the user hears about.
@@ -327,6 +343,7 @@ class AsrEngine(
                     AsrEngineKind.XASR
                 } else {
                     releaseRecognizerChain()
+                    Diagnostics.log("asr", "stage=MODEL_LOAD code=XASR_LOAD_FAILED fallback=default")
                     Log.w(TAG, "engine xasr failed to load ($xasrFailure); using default")
                     // Recorded before DEFAULT loads: the settings page must
                     // not call XASR in effect even where DEFAULT cannot load.
@@ -362,8 +379,9 @@ class AsrEngine(
         // The user chose this set to compare it: say so now rather than let
         // them compare the default engine by mistake. The settings page keeps
         // explaining the fallback for the recordings after this one.
+        trace.actual = loaded
         if (announceFailure) {
-            throw IllegalStateException(t(context,
+            throw Failure(Code.XASR_FALLBACK, t(context,
                 "X-ASR 引擎的语音模型加载失败，已改用标准引擎",
                 "The X-ASR engine's speech models failed to load; the standard engine is in use",
             ))
@@ -378,7 +396,7 @@ class AsrEngine(
         if (selected.mode.usesStreaming) {
             val source = selected.sourceFor("asr-streaming")
             if (source == null) {
-                error(t(context,
+                throw Failure(Code.MODEL_MISSING, t(context,
                     "语音模型未安装：请在 设置 → 语音识别 中下载或切换模型来源",
                     "Speech model is not installed. Download it or change its source in Settings → Speech recognition.",
                 ))
@@ -391,9 +409,12 @@ class AsrEngine(
         if (selected.mode.usesFinal) {
             val source = selected.sourceFor("asr-final")
             if (selected.mode == AsrRecognitionMode.FINAL_ONLY) {
-                checkNotNull(source) { t(context, "整句识别模型未安装，请先在语音识别设置中下载", "Download the sentence recognition model in Speech recognition settings first.") }
+                if (source == null) throw Failure(Code.MODEL_MISSING, t(context,
+                    "整句识别模型未安装，请先在语音识别设置中下载",
+                    "Download the sentence recognition model in Speech recognition settings first.",
+                ))
                 finalPassRecognizer = FinalPassRecognizer(context, modelStore, source)
-                check(finalPassRecognizer?.isReady == true) { "整句识别模型未就绪" }
+                if (finalPassRecognizer?.isReady != true) throw Failure(Code.MODEL_NOT_READY, "整句识别模型未就绪")
             } else {
                 finalPassRecognizer = source?.let {
                     runCatching { FinalPassRecognizer(context, modelStore, it) }
@@ -469,7 +490,8 @@ class AsrEngine(
         }
     }
 
-    private fun recordLoop(vad: SileroVad?) {
+    private fun recordLoop(vad: SileroVad?, trace: AsrDiagnostics) {
+        trace.stage = Stage.HOTWORDS
         check(
             ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
                 PackageManager.PERMISSION_GRANTED,
@@ -486,8 +508,10 @@ class AsrEngine(
         // plain phrase list for final-pass preservation both come from the
         // same parse, so settings edits mid-recording cannot desync them.
 
+        trace.stage = Stage.MIC_START
         val activeRecorder = startRecorder()
         // Raw phrases are encoded once by the configured native tokenizer.
+        trace.stage = Stage.STREAM_DECODE
         val stream = checkNotNull(recognizer).createStream(hotwords.streamText)
         val queue = AsrAudioQueue(MAX_PENDING_CHUNKS)
         audioQueue = queue
@@ -507,6 +531,7 @@ class AsrEngine(
             // Keep the stored segment unprefixed: each partial/final callback
             // is derived from the recognizer's current raw segment, so a
             // correction cannot accumulate another separator.
+            trace.producedFinal = true
             listener.onFinal(AsrSegmentSpacing.forNext(previousFinal, text, compactLetters))
             previousFinal = text
         }
@@ -519,11 +544,14 @@ class AsrEngine(
             // Decode and final-pass work can exceed the recorder's small
             // hardware buffer. Keep reading independently, then drain every
             // captured block on Stop before producing the final transcript.
+            trace.stage = Stage.AUDIO_INPUT
             captureThread = startCapture(activeRecorder, queue)
             noteRecordingEngine()
+            trace.listening = true
             listener.onListening()
 
             while (!released.get() && !cancelRequested.get()) {
+                trace.stage = Stage.AUDIO_INPUT
                 val pcm = nextSpeech() ?: break
                 // The gate emits zero padding for endpoint clocks. After reset there
                 // is no utterance left to flush, so never start another one on padding.
@@ -538,6 +566,7 @@ class AsrEngine(
                 }
                 val rms = sqrt(sumSquares / count).toFloat()
                 utterance.append(samples)
+                trace.stage = Stage.STREAM_DECODE
                 stream.acceptWaveform(samples, SAMPLE_RATE)
                 decodeReady(stream)
                 chunks += 1
@@ -563,7 +592,9 @@ class AsrEngine(
                     if (cancelRequested.get()) return
                     val endpointSamples = utterance.takeAndClear()
                     checkNotNull(recognizer).reset(stream)
+                    trace.stage = Stage.FINAL_DECODE
                     val refined = refine(endpointSamples, rawPartial, hotwords)
+                    trace.stage = Stage.POST_PROCESS
                     val finalText = checkNotNull(postProcessor).final(
                         refined,
                         punctuated = loadedEngine.intrinsicPunctuation,
@@ -587,11 +618,14 @@ class AsrEngine(
             }
             // The 960 ms model still has right-context audio buffered at Stop.
             if (loadedEngine == AsrEngineKind.XASR) stream.acceptWaveform(FloatArray(SAMPLE_RATE), SAMPLE_RATE)
+            trace.stage = Stage.STREAM_DECODE
             stream.inputFinished()
             decodeReady(stream)
             val tail = checkNotNull(recognizer).getResult(stream).text.trim()
             val streamTail = tail.ifBlank { rawPartial }
+            trace.stage = Stage.FINAL_DECODE
             val refined = refine(utterance.takeAndClear(), streamTail, hotwords)
+            trace.stage = Stage.POST_PROCESS
             val finalText = checkNotNull(postProcessor).final(
                 refined,
                 punctuated = loadedEngine.intrinsicPunctuation,
@@ -625,7 +659,7 @@ class AsrEngine(
     private fun runFinalPass(samples: FloatArray, hotwords: String = "", required: Boolean = false): String? {
         if (samples.isEmpty()) return ""
         val finalPass = finalPassRecognizer
-        if (required) check(finalPass?.isReady == true) { "整句识别模型未就绪，请重新下载" }
+        if (required && finalPass?.isReady != true) throw Failure(Code.MODEL_NOT_READY, "整句识别模型未就绪，请重新下载")
         if (finalPass == null) return null
         val result = runCatching { finalPass.recognize(samples, hotwords) }
             .onSuccess { result ->
@@ -635,6 +669,7 @@ class AsrEngine(
             }
             .onFailure {
                 if (required) throw IllegalStateException(t(context, "整句识别失败，请重试", "Sentence recognition failed. Try again."), it)
+                Diagnostics.log("asr", "stage=FINAL_DECODE code=DECODE_FAILED fallback=streaming")
                 Log.w(TAG, "Final-pass recognition failed; using streaming result", it)
             }
             .getOrNull()
@@ -738,7 +773,8 @@ class AsrEngine(
                     val count = activeRecorder.read(buffer, 0, buffer.size, AudioRecord.READ_BLOCKING)
                     if (count <= 0) {
                         if (!running.get()) break
-                        error(t(context, "麦克风读取失败，请重试", "Microphone read failed. Try again."))
+                        throw Failure(Code.MIC_READ_FAILED,
+                            t(context, "麦克风读取失败，请重试", "Microphone read failed. Try again."))
                     }
                     val pcm = buffer.copyOf(count)
                     var sumSquares = 0.0
@@ -749,7 +785,7 @@ class AsrEngine(
                     listener.onLevel((sqrt(sumSquares / count).toFloat() * 7.5f).coerceIn(0f, 1f))
                     if (!queue.offer(pcm)) {
                         if (released.get()) break
-                        error(t(context,
+                        throw Failure(Code.AUDIO_QUEUE_FULL, t(context,
                             "设备识别速度不足，录音已停止，请分段重试",
                             "Recognition cannot keep up. Recording stopped; try shorter segments.",
                         ))
@@ -766,13 +802,15 @@ class AsrEngine(
 
     /** Final-only recordings use bounded utterances. Capture keeps running
      * while a completed utterance is decoded; Stop drains the tail. */
-    private fun recordFinalOnlyLoop(vad: SileroVad?) {
+    private fun recordFinalOnlyLoop(vad: SileroVad?, trace: AsrDiagnostics) {
+        trace.stage = Stage.HOTWORDS
         check(ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
             PackageManager.PERMISSION_GRANTED) { "请先在 Feelime 设置页授予麦克风权限" }
         val activePostProcessor = checkNotNull(postProcessor)
         val source = checkNotNull(loadedModels?.sourceFor(loadedEngine.finalRole)) { "整句识别模型未安装" }
         val hotwords = if (loadedEngine == AsrEngineKind.XASR)
             AsrHotwords.encodeXasr(context, source, final = true).streamText else ""
+        trace.stage = Stage.MIC_START
         val activeRecorder = startRecorder()
         val queue = AsrAudioQueue(MAX_PENDING_CHUNKS)
         audioQueue = queue
@@ -783,9 +821,13 @@ class AsrEngine(
         val compactLetters = AsrSettings.compactSingleLetters(context)
         fun emit(samples: FloatArray) {
             if (released.get() || cancelRequested.get() || samples.all { it == 0f }) return
-            val text = activePostProcessor.final(checkNotNull(runFinalPass(samples, hotwords, required = true)),
+            trace.stage = Stage.FINAL_DECODE
+            val raw = checkNotNull(runFinalPass(samples, hotwords, required = true))
+            trace.stage = Stage.POST_PROCESS
+            val text = activePostProcessor.final(raw,
                 punctuated = loadedEngine.intrinsicPunctuation, keepCase = loadedEngine.intrinsicPunctuation)
             if (text.isNotBlank() && !released.get() && !cancelRequested.get()) {
+                trace.producedFinal = true
                 listener.onFinal(AsrSegmentSpacing.forNext(previousFinal, text, compactLetters))
                 previousFinal = text
             }
@@ -793,10 +835,13 @@ class AsrEngine(
         try {
             running.set(true)
             if (stopRequested.get() || cancelRequested.get()) { running.set(false); return }
+            trace.stage = Stage.AUDIO_INPUT
             captureThread = startCapture(activeRecorder, queue)
             noteRecordingEngine()
+            trace.listening = true
             listener.onListening()
             while (!released.get() && !cancelRequested.get()) {
+                trace.stage = Stage.AUDIO_INPUT
                 val pcm = nextSpeech() ?: break
                 for (segment in utterances.append(FloatArray(pcm.size) { pcm[it] / 32768.0f })) emit(segment)
             }
