@@ -1,6 +1,6 @@
 # 独立全拼引擎实验
 
-[设计与后续接入](DESIGN.md)。Linux 主机实验，解码器没有链接 Rime。无需模型时只依赖 C++17 和 OpenSSL 开发包。Python 3.10+ 负责词库和离线评测。可选重排另需 numpy、onnxruntime，手机端没有改动。
+[设计与接入](DESIGN.md)。Linux 主机实验，解码器没有链接 Rime。无需模型时只依赖 C++17 和 OpenSSL 开发包。Python 3.10+ 负责词库和离线评测。可选重排另需 numpy、onnxruntime。Android 实验包构建与真机测试见下文。
 
 ## 复现
 
@@ -84,7 +84,7 @@ bash spikes/pinyin/replay.sh "$d"
 
 实验包构建开关只在 debug 生效。变量要指向专用输出目录，不得混入其他资产。取消 FEELIME_PINYIN_DIR 即回到常规配置。使用独立的应用后缀避免占用其他会话的测试包。按项目设备规则先确认预览，再使用 scripts/install-debug-apk.sh 安装 thin 包。设置 → 键盘与输入 → 全拼引擎，选择 Feelime 或 Rime，切换输入框后生效。
 
-本轮宿主回放以实际编译的 Kotlin 适配器加载 Linux JNI，5736 条首选及消耗长度与桌面版一致。选择部分前缀后立即退格可取消选择，续打后退格先删新输入。Android arm64 thin 调试包已编译并核对未压缩词库摘要，关闭构建开关后普通调试资源合并目录无实验词库和动态库。尚未真机验收。
+本轮宿主回放以实际编译的 Kotlin 适配器加载 Linux JNI，5736 条首选及消耗长度与桌面版一致。选择部分前缀后立即退格可取消选择，续打后退格先删新输入。Android arm64 thin 调试包已编译并核对未压缩词库摘要，关闭构建开关后普通调试资源合并目录无实验词库和动态库。
 
 ## 可选神经重排
 
@@ -109,4 +109,19 @@ export FEELIME_APP_ID_SUFFIX=.dev7
 
 表格记录 Linux JVM 的一次末键实验，未施加 Android 时间限制，不含模型加载或视图更新。与前文 Python 实验使用的推理运行时和数值实现不同，288 节点结果相差 5 句，原因未单独隔离。实验包暂选 48+，相对纯词频改对 693 句、改错 254 句，优先减少计算。这个选择使用了同一评测集，尚无独立盲测结论。
 
-HostReplay 另用可控回调检查重排胜出、保留原首选、重复回调和关闭后迟到，以及部分选词后的候选池身份。没有模拟 Android 主线程调度。尚需在手机上验证首屏到达时间、超时率、真实推理命中、切换输入框、隐私场景和资源释放。
+HostReplay 另用可控回调检查重排胜出、保留原首选、重复回调和关闭后迟到，以及部分选词后的候选池身份。没有模拟 Android 主线程调度。手机端仍需量化首屏延迟、超时率和资源释放，并专项检查隐私场景。
+
+## Android 真机回归
+
+在仓库根目录执行。先用上面的 thin 实验包，启用独立调试输入法。使用空闲设备，指定设备序列号 FEELIME_ADB_SERIAL 和对应的独立包名。测试会清空该包设置页的测试框，结束时恢复原系统输入法、实验包键盘和引擎偏好。
+
+```bash
+export FEELIME_PKG=com.feelime.ime.dev7
+export PYTHONPATH="$PWD/scripts/verify"
+flock -w 1800 "/tmp/feelime-gate-${FEELIME_ADB_SERIAL:?}.lock" \
+  python3 -u scripts/verify/manual/device_pinyin_engine_verify.py
+```
+
+CPH2423 真机、内置键盘 3.76.25、启用神经模型的实验包通过以上专项。通过设置页切入自研引擎，触摸输入 nihao 后空格提交「你好」，点选「你」后显示「你hao」并刷新剩余候选，整句「我想去北京」上屏。把光标移到 niao 中间补 h 后回车提交 nihao。xi'an 首选「西安」，退格后保留 xi'a。切回 Rime 后预编辑恢复为 ni hao，空格提交「你好」。
+
+另用键盘桥接接口整串输入作对照。zaihaijixufasheng 的纯词频首选为「在还继续发生」，实验包一次显示「灾害继续发生」。xiawuqugongyuan 多次仍显示「下午去公元」。实验包会在模型尚未就绪、忙碌或超时时保留词频结果。未逐次记录推理耗时，无法据此判断具体原因或推算真机准确率。
