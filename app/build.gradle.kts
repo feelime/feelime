@@ -409,6 +409,30 @@ val modelPack = (properties["feelimeModels"] as? String) ?: "full"
 // packaged asset path matches the full build exactly.
 val thinInkAssetsDir = layout.buildDirectory.dir("generated/thinInkAssets")
 
+// Keep exact stroke codes for characters the handwriting model cannot emit.
+// Filter at build time so the first pen stroke never scans the full dictionary.
+val inkStrokeDir = layout.buildDirectory.dir("generated/inkStrokeAssets")
+val generateInkStrokes = tasks.register("generateInkStrokes") {
+    val dict = file("src/main/assets/engine-data/rime/stroke.dict.yaml")
+    val vocab = file("src/main/assets/ochwpro/vocab.json")
+    val output = inkStrokeDir.get().file("ochwpro/strokes.tsv").asFile
+    inputs.files(dict, vocab)
+    outputs.file(output)
+    doLast {
+        val known = ((groovy.json.JsonSlurper().parse(vocab) as Map<*, *>)["chars"] as List<*>).toSet()
+        output.parentFile.mkdirs()
+        output.bufferedWriter().use { writer ->
+            dict.forEachLine { line ->
+                if ('\t' in line && '*' !in line && !line.startsWith('#')) {
+                    val (text, code) = line.split('\t', limit = 3)
+                    if (text !in known) writer.appendLine("$code\t$text")
+                }
+            }
+        }
+    }
+}
+tasks.named("preBuild") { dependsOn(generateInkStrokes) }
+
 // ASR model bytes live OUTSIDE the repo (never committed): the shared
 // per-machine tree (~/.config/feelime/models-xasr, installed by
 // scripts/setup-assets.sh) wins; the legacy in-tree copy stays a fallback
@@ -606,6 +630,7 @@ android {
             // The sha-verified model manifest travels with
             // both build flavours (see generateModelManifest).
             assets.srcDir(modelManifestOut)
+            assets.srcDir(inkStrokeDir)
         }
     }
 

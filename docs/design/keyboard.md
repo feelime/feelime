@@ -1063,10 +1063,10 @@ tile 点按 no-op（typeof 守卫），绝不画假状态。二级内容（快�
   常用字符恒定（无音节枚举）。
 - **词典**（`scripts/generate-stroke-dict.py` 生成，`--check` 门禁；接入
   `build-cmake-native-engines.sh`——生成→编译→四件与仓库资产逐字节 cmp）：
-  上游 rime-stroke 17 万单字裁剪到 GB2312 加粤语常用字（11105 精确行，多码字全保留）；
+  上游 rime-stroke 17 万单字裁剪到 GB2312、白霜 8105 字表和粤语常用字的并集（13545 精确行，多码字全保留）；
   权重用 rime-essay 单字频次经 opencc TSCharacters 繁→简聚合同字取 max
   （essay 以繁体统计，直查会让两千简体常用字零频）；每条码（≤20 笔）派生
-  单通配变体（第 i 笔→`*`，按 (字，码) 去重，权重 ÷1000）共 117133 行。
+  单通配变体（第 i 笔→`*`，按 (字，码) 去重，权重 ÷1000）共 145407 行。
 - **schema**（`feelime_stroke`）：`alphabet: "hspnz*"`、delimiter " '"、
   `enable_completion: true`（打前几笔出候选）+ `enable_sentence: true`
   （probe 实测：`'` 分词查询与无前缀长码兜底都靠 MakeSentence）；preedit

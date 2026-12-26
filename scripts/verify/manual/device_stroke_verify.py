@@ -121,6 +121,13 @@ def main():
     record("stroke: composition stays out of the host editor",
            field == "", f"field={field!r}")
 
+    # #145 三个土，完整笔顺与末笔通配都应在首屏看到垚。
+    for digits in ("121121121", "121121126"):
+        d.clear_field(kb)
+        type_digits(geo, digits)
+        cands = wait_candidates()
+        record(f"stroke: {digits} includes 垚", "垚" in cands[:5], f"{cands[:5]}")
+
     # ===== 通配：h* 派生行命中 =====
     d.clear_field(kb)
     type_digits(geo, "16")

@@ -53,6 +53,16 @@ class OchwproEngine(
     }
     @Volatile private var session: OrtSession? = null
     private var environment: OrtEnvironment? = null
+    private val extraStrokes by lazy {
+        runCatching {
+            context.assets.open("ochwpro/strokes.tsv").bufferedReader().useLines { lines ->
+                lines.groupBy({ it.substringBefore('\t') }, { it.substringAfter('\t') })
+            }
+        }.getOrElse {
+            Log.w(TAG, "Extra handwriting strokes unavailable", it)
+            emptyMap()
+        }
+    }
     private var vocabulary: List<String> = emptyList()
     @Volatile private var released = false
 
@@ -110,7 +120,10 @@ class OchwproEngine(
                     val logits = (output.get(0).value as Array<FloatArray>)[0]
                     val elapsed = android.os.SystemClock.elapsedRealtime() - started
                     Diagnostics.logCritical("inkInfer", "e=$engineId ochwpro req=$reqId T=$t ms=$elapsed")
-                    return OchwproResult(reqId, topSoftmax(logits, vocab, TOP_K), null)
+                    val ranked = topSoftmax(logits, vocab, TOP_K)
+                    val code = InkStrokeCode.encode(request.strokes)
+                    val extra = code?.let { extraStrokes[it] }
+                    return OchwproResult(reqId, InkStrokeCode.supplement(ranked, extra), null)
                 }
             }
         }

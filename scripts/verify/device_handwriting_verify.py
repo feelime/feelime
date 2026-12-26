@@ -219,6 +219,19 @@ def main(skip_crash):
         assert page.eval('window.Feelime.debugState().inkStrokes') == 0, 'committed ink was not cleared'
         print('PASS canvas touch -> native ORT -> visible candidate -> real editor commit and ink reset', flush=True)
 
+        # #145 The packaged ONNX vocabulary has no 垚. Exercise the real
+        # stroke index and retain the model's first three choices.
+        strokes = []
+        for x, y in [(160, 10), (75, 115), (235, 115)]:
+            strokes.extend([[[x-40, y+30], [x+42, y+26]],
+                            [[x, y], [x+2, y+70]],
+                            [[x-60, y+72], [x+60, y+69]]])
+        request(page, 106, json.dumps({'w': 320, 'h': 220, 'strokes': strokes}))
+        rare = result(page, 106)
+        check_ok(rare)
+        assert rare['candidates'][3]['text'] == '垚', rare
+        print('PASS handwritten 垚 via exact stroke order', flush=True)
+
         request(page, 102, '{}')
         assert result(page, 102)['error'] == 'failed'
         request(page, 103, payload)

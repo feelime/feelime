@@ -107,6 +107,7 @@ cp "$repo_root/scripts/research/rime-dicts/rime-frost-umbrella.dict.yaml" \
 # 脚本裁剪/加权/单通配派生）与仓库原创 schema 进同一编译现场。
 python3 "$repo_root/scripts/generate-stroke-dict.py" \
   --output "$rime_shared/stroke.dict.yaml" \
+  --chars "$rime_shared/cn_dicts/8105.dict.yaml" \
   --src "$work/src/rime-data/stroke/stroke.dict.yaml" \
   --essay "$work/src/rime-data/essay/essay.txt"
 cp "$repo_root/app/src/main/assets/engine-data/rime/feelime_stroke.schema.yaml" "$rime_shared/"
