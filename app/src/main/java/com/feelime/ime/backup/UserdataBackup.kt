@@ -18,6 +18,7 @@ import com.feelime.ime.PREF_KEY_SOUND
 import com.feelime.ime.PREF_PAIRED_SYMBOLS
 import com.feelime.ime.PREF_PAIRED_SYMBOLS_CN
 import com.feelime.ime.PREF_PAIRED_SYMBOLS_EN
+import com.feelime.ime.engine.SelectionHistory
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayInputStream
@@ -60,7 +61,7 @@ class UserdataBackup(
         class Fail(val code: String, val detail: String) : RestoreResult()
     }
 
-    fun export(): JSONObject {
+    fun export(selections: Map<String, Long>? = null): JSONObject {
         val settings = JSONObject()
         for (name in PREFS_FILES) {
             settings.put(name, encodePrefs(filtered(name)))
@@ -85,6 +86,14 @@ class UserdataBackup(
         val userdb = JSONObject()
         collectDir(File(filesDir, RIME_USER_DIR), excludeBuild = true)?.let { userdb.put("rime", it) }
         collectDir(File(filesDir, MOZC_USER_DIR))?.let { userdb.put("mozc", it) }
+        if (selections != null) {
+            // Preserve eviction order and all 64 bits even through JSON editors.
+            val rows = JSONArray()
+            for ((key, value) in selections) {
+                rows.put(JSONArray().put(key).put(value.toString()))
+            }
+            userdb.put("feelime", rows)
+        }
         val root = JSONObject()
             .put("kind", KIND)
             .put("version", VERSION)
@@ -100,7 +109,10 @@ class UserdataBackup(
      * 暂存目录（rime-user.import），由 IME 在关会话→换目录→开新会话的中间
      * 点换入（返回 engineRestartNeeded）。mozc 的 JNI 全局不随会话重建，
      * 恢复的词库文件在其输入法进程下次启动时生效（设计 §1.3）。 */
-    fun restore(raw: ByteArray): RestoreResult {
+    fun restore(
+        raw: ByteArray,
+        restoreSelections: ((Map<String, Long>) -> Boolean)? = null,
+    ): RestoreResult {
         // ---- 阶段一：全量校验，不碰任何状态 ----
         val root = try {
             JSONObject(raw.toString(Charsets.UTF_8))
@@ -178,7 +190,30 @@ class UserdataBackup(
             stagedBytes[engine] = files
         }
 
+        // Missing in older backups. Only an explicit empty array means clear.
+        val selections = if (userdb.has("feelime")) {
+            val invalid = RestoreResult.Fail("SCHEMA", "userdb/feelime")
+            val rows = userdb.optJSONArray("feelime") ?: return invalid
+            if (rows.length() > SelectionHistory.LIMIT) return invalid
+            val today = System.currentTimeMillis() / 86_400_000L
+            val entries = linkedMapOf<String, Long>()
+            for (i in 0 until rows.length()) {
+                val row = rows.optJSONArray(i) ?: return invalid
+                if (row.length() != 2) return invalid
+                val key = row.opt(0) as? String ?: return invalid
+                val rawScore = row.opt(1) as? String ?: return invalid
+                if (rawScore.length !in 1..19) return invalid
+                val score = rawScore.toLongOrNull() ?: return invalid
+                val normalized = SelectionHistory.importedScore(key, score, today) ?: return invalid
+                if (entries.put(key, normalized) != null) return invalid
+            }
+            entries
+        } else null
+
         // ---- 阶段二：一次性提交 ----
+        if (selections != null && restoreSelections?.invoke(selections) != true) {
+            return RestoreResult.Fail("IO_ERROR", "userdb/feelime")
+        }
         for ((name, section) in settings.toMap()) {
             if (name == STATS_PREFS && onStatsRestore != null) {
                 // 统计段委托回调（#71）；段内其余键照常直写，不静默丢弃。

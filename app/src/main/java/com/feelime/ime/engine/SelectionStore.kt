@@ -9,10 +9,14 @@ import java.util.concurrent.Executors
 internal object SelectionStore {
     private val writer = Executors.newSingleThreadExecutor()
     private var history: SelectionHistory? = null
+    private var database: SQLiteDatabase? = null
+    // Changed only on the writer thread, under the history monitor. Each
+    // record/remove captures it under that same monitor when it queues a write.
+    private var generation = 0L
 
     @Synchronized
     fun open(context: Context): SelectionHistory {
-        history?.let { return it }
+        if (database != null) return checkNotNull(history)
         val initial = linkedMapOf<String, Long>()
         val db = try {
             val file = File(context.noBackupFilesDir, "feelime-selections.db")
@@ -28,11 +32,23 @@ internal object SelectionStore {
                 throw error
             }
         } catch (_: android.database.SQLException) {
+            initial.clear()
             // An unavailable personal database must not disable text entry.
             null
         }
+        history?.let { current ->
+            if (db != null) synchronized(current) {
+                database = db
+                current.reconnect(initial)
+            }
+            return current
+        }
+        database = db
         return SelectionHistory(initial, { key, value, evicted ->
+            val db = database
+            val queued = generation
             if (db != null) writer.execute {
+                if (queued != generation) return@execute
                 try {
                     db.beginTransaction()
                     try {
@@ -49,5 +65,62 @@ internal object SelectionStore {
                 }
             }
         }).also { history = it }
+    }
+
+    // Called by the backup worker, never by the editor. A database error
+    // must not turn an unreadable user dictionary into an empty backup.
+    fun snapshot(context: Context): Map<String, Long> {
+        val current = open(context)
+        checkNotNull(database) { "Selection database unavailable" }
+        return current.snapshot()
+    }
+
+    fun restore(context: Context, entries: Map<String, Long>): Boolean {
+        val current = open(context)
+        val db = database ?: return false
+        val task = writer.submit<Boolean> {
+            try {
+                db.beginTransaction()
+                try {
+                    db.delete("selections", null, null)
+                    db.compileStatement("INSERT INTO selections(entry,score) VALUES (?,?)").use { insert ->
+                        for ((key, score) in entries) {
+                            insert.bindString(1, key)
+                            insert.bindLong(2, score)
+                            insert.executeInsert()
+                        }
+                    }
+                    db.setTransactionSuccessful()
+                } finally {
+                    db.endTransaction()
+                }
+                // Keep live decoders attached to the same history. Writes
+                // from the old state queued during the transaction expire here.
+                synchronized(current) {
+                    generation++
+                    current.replace(entries)
+                }
+                true
+            } catch (_: android.database.SQLException) {
+                false
+            }
+        }
+        // The transaction may already be committed. Finish observing the
+        // actual result before propagating an interrupt to the caller.
+        var interrupted = false
+        try {
+            while (true) {
+                try {
+                    return task.get()
+                } catch (_: InterruptedException) {
+                    interrupted = true
+                } catch (error: java.util.concurrent.ExecutionException) {
+                    if (error.cause is Error) throw error.cause!!
+                    return false
+                }
+            }
+        } finally {
+            if (interrupted) Thread.currentThread().interrupt()
+        }
     }
 }

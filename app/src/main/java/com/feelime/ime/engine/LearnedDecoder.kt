@@ -10,13 +10,21 @@ internal class SelectionHistory(
     private val entries = LinkedHashMap<String, Long>()
     private val byCode = hashMapOf<String, MutableSet<String>>()
 
-    init {
+    init { replace(initial) }
+
+    @Synchronized
+    fun snapshot(): Map<String, Long> = LinkedHashMap(entries)
+
+    @Synchronized
+    fun replace(initial: Map<String, *>) {
+        entries.clear()
+        byCode.clear()
         initial.entries.filter { it.value is Long }
             .takeLast(LIMIT).forEach {
                 val key = it.key
                 val code = key.substringBeforeLast('|', "")
                 val text = key.substringAfterLast('|')
-                if (code.isNotEmpty() && eligible(text)) {
+                if (validKey(code, text)) {
                     entries[key] = it.value as Long
                     byCode.getOrPut(code) { linkedSetOf() }.add(text)
                 }
@@ -28,10 +36,6 @@ internal class SelectionHistory(
         val entry = entries["$code|$text"] ?: return false
         return weight(entry, today()) >= 1.5 * UNIT
     }
-
-    private fun eligible(text: String): Boolean = text.isNotEmpty() && text.length <= 24 &&
-        text.codePointCount(0, text.length) <= 12 &&
-        text.codePoints().allMatch { Character.UnicodeScript.of(it) == Character.UnicodeScript.HAN }
 
     private fun weight(value: Long, now: Long): Double {
         val days = (now - (value ushr 32)).coerceAtLeast(0L)
@@ -49,13 +53,30 @@ internal class SelectionHistory(
 
     @Synchronized
     fun record(code: String, word: String) {
-        if (!eligible(word)) return
+        if (validKey(code, word)) add(code, word, today(), UNIT.toDouble())
+    }
+
+    // A failed first open leaves a bounded in-memory history. When storage
+    // returns, add those confirmed taps on top of the original disk scores.
+    @Synchronized
+    fun reconnect(disk: Map<String, Long>) {
+        val pending = snapshot()
+        replace(disk)
         val now = today()
+        for ((key, score) in pending) {
+            val delta = weight(score, now)
+            if (delta >= 1) add(key.substringBeforeLast('|'), key.substringAfterLast('|'), now, delta)
+        }
+    }
+
+    private fun add(code: String, word: String, now: Long, delta: Double) {
         val key = "$code|$word"
-        val score = (entries.remove(key)?.let { weight(it, now) } ?: 0.0) + UNIT
+        val score = (entries.remove(key)?.let { weight(it, now) } ?: 0.0) + delta
         val packed = (now shl 32) or score.toLong().coerceAtMost(0xffffffffL)
         entries[key] = packed
-        byCode.getOrPut(code) { linkedSetOf() }.add(word)
+        val words = byCode.getOrPut(code) { linkedSetOf() }
+        words.remove(word)
+        words.add(word)
         val evicted = if (entries.size > LIMIT) entries.keys.first().also(::drop) else null
         persist(key, packed, evicted)
     }
@@ -77,9 +98,26 @@ internal class SelectionHistory(
             .filter { it.second >= UNIT / 8 }.sortedByDescending { it.second }.map { it.first }
     }
 
-    private companion object {
+    companion object {
         const val LIMIT = 2048
-        const val UNIT = 1024
+        private const val UNIT = 1024
+        private val codePattern = Regex("[a-zA-Z0-9_-]{1,96}\\|[a-zX2-9;']{1,48}")
+
+        private fun validKey(code: String, text: String) = codePattern.matches(code) && eligible(text)
+
+        fun importedScore(key: String, score: Long, today: Long): Long? {
+            if (key.length > 170 || score <= 0 || (score and 0xffffffffL) == 0L) return null
+            if (!validKey(key.substringBeforeLast('|', ""), key.substringAfterLast('|'))) return null
+            // A new device's clock may be behind. Never let a future date
+            // disable decay. Reject dates beyond the year 9999.
+            val day = score ushr 32
+            if (day > 2932896L) return null
+            return (minOf(today, day) shl 32) or (score and 0xffffffffL)
+        }
+
+        private fun eligible(text: String): Boolean = text.isNotEmpty() && text.length <= 24 &&
+            text.codePointCount(0, text.length) <= 12 &&
+            text.codePoints().allMatch { Character.UnicodeScript.of(it) == Character.UnicodeScript.HAN }
     }
 }
 

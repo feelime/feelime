@@ -1,6 +1,7 @@
 package com.feelime.ime.backup
 
 import com.feelime.ime.AsrSettings
+import com.feelime.ime.engine.SelectionHistory
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -26,6 +27,83 @@ class UserdataBackupTest {
     }
 
     private fun newDir(): File = Files.createTempDirectory("feelime-backup").toFile()
+
+    @Test
+    fun reconnectAddsPendingLearningAndClockSkewDoesNotBlockRestore() {
+        val key = "pinyin|tianqi|天启"
+        val writes = linkedMapOf<String, Long?>()
+        val history = SelectionHistory(emptyMap<String, Long>(), { k, v, _ -> writes[k] = v }, { 20000L })
+        history.record("pinyin|tianqi", "天启")
+        history.record("pinyin|tianqi", "天气")
+        history.reconnect(mapOf(key to ((20000L shl 32) + 1024)))
+        assertEquals((20000L shl 32) + 2048, writes[key])
+        assertEquals(history.snapshot(), writes)
+        assertEquals(listOf("天启", "天气"), history.suggestions("pinyin|tianqi"))
+        val future = (21000L shl 32) + 2048
+        assertEquals((20000L shl 32) + 2048, SelectionHistory.importedScore(key, future, 20000L))
+        assertEquals(future, SelectionHistory.importedScore(key, future, 22000L))
+    }
+
+    @Test
+    fun selectionBackupPreservesOrderWeightsAndLiveRanking() {
+        val backup = UserdataBackup(FakePrefs(), newDir())
+        val history = SelectionHistory(emptyMap<String, Long>(), { _, _, _ -> }, { 19000L })
+        history.record("pinyin|tianqi", "天启")
+        history.record("t9|744", "𬤊")
+        history.record("kb_0123456789_v12_pinyin|Xxi'an", "西安")
+        history.record("pinyin|tianqi", "天启")
+        val saved = history.snapshot()
+        val data = backup.export(saved).toString().toByteArray()
+        history.record("pinyin|tianqi", "天气")
+        history.remove("pinyin|tianqi", "天启")
+        val result = backup.restore(data) { history.replace(it); true }
+        assertTrue(result is UserdataBackup.RestoreResult.Ok)
+        assertEquals(saved.toList(), history.snapshot().toList())
+        assertTrue(history.preferred("pinyin|tianqi", "天启"))
+        assertEquals(listOf("天启"), history.suggestions("pinyin|tianqi"))
+        assertEquals(listOf("𬤊"), history.suggestions("t9|744"))
+        val legacy = backup.export().toString().toByteArray()
+        assertTrue(backup.restore(legacy) { error("legacy backup replaced history") } is UserdataBackup.RestoreResult.Ok)
+        val empty = backup.export(emptyMap()).toString().toByteArray()
+        assertTrue(backup.restore(empty) { history.replace(it); true } is UserdataBackup.RestoreResult.Ok)
+        assertTrue(history.suggestions("pinyin|tianqi").isEmpty())
+        assertTrue(history.snapshot().isEmpty())
+    }
+
+    @Test
+    fun invalidSelectionsNeverTouchPrefsOrLiveHistory() {
+        val target = FakePrefs()
+        val backup = UserdataBackup(target, newDir())
+        val key = "pinyin|tianqi|天启"
+        val valid = (19000L shl 32) + 1024
+        fun row(k: String = key, score: Any = valid.toString()) = JSONArray().put(k).put(score)
+        val tooMany = JSONArray()
+        repeat(2049) { tooMany.put(row("kb_v$it|shi|是")) }
+        val invalid = listOf(JSONObject.NULL, JSONObject(), "[]", tooMany,
+            JSONArray().put(row()).put(row()), JSONArray().put(row().put(0)),
+            JSONArray().put(row(score = valid)), JSONArray().put(row(score = "0")),
+            JSONArray().put(row(score = Long.MAX_VALUE.toString())),
+            JSONArray().put(row(score = "4294967296")),
+            JSONArray().put(row("pinyin|tianqi|abc")), JSONArray().put(row("pinyin|a|b|天")),
+            JSONArray().put(row("t9|0|啊")), JSONArray().put(row("t9|" + "2".repeat(49) + "|啊")),
+            JSONArray().put(row("py|a|" + "啊".repeat(13))))
+        val source = FakePrefs()
+        source.put("feelime_ui", "theme", "dark")
+        val root = UserdataBackup(source, newDir()).export()
+        for (bad in invalid) {
+            root.getJSONObject("userdb").put("feelime", bad)
+            val result = backup.restore(root.toString().toByteArray()) { error("unexpected commit") }
+            assertEquals("SCHEMA", (result as UserdataBackup.RestoreResult.Fail).code)
+            assertTrue(target.files.isEmpty())
+        }
+        root.getJSONObject("userdb").put("feelime", JSONArray().put(row()))
+        val result = backup.restore(root.toString().toByteArray()) { false }
+        assertEquals("IO_ERROR", (result as UserdataBackup.RestoreResult.Fail).code)
+        assertTrue(target.files.isEmpty())
+        root.getJSONObject("userdb").put("rime", JSONObject().put("../bad", ""))
+        assertTrue(backup.restore(root.toString().toByteArray()) { error("invalid Rime file") }
+            is UserdataBackup.RestoreResult.Fail)
+    }
 
     @Test
     fun restoresBackupsExportedAfterVoiceRecording() {

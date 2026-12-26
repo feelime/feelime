@@ -19,6 +19,7 @@ import android.webkit.JavascriptInterface
 import androidx.core.content.FileProvider
 import com.feelime.ime.backup.AndroidPrefs
 import com.feelime.ime.backup.UserdataBackup
+import com.feelime.ime.engine.SelectionStore
 import com.feelime.ime.backup.WebDavBackup
 import com.feelime.ime.update.GithubReleaseSource
 import com.feelime.ime.update.KeyboardPackageVerifier
@@ -3653,6 +3654,12 @@ class SettingsBridge(
     @JavascriptInterface
     fun openBackupDocument(token: String) = guarded(token) { host.openBackupDocument() }
 
+    private fun exportUserdataSnapshot(): JSONObject {
+        InputStats.flush(context)
+        return UserdataBackup(AndroidPrefs(context), context.filesDir, appVersion())
+            .export(SelectionStore.snapshot(context))
+    }
+
     /** 设置页的 CreateDocument 回调：组包后写入选定位置。 */
     fun writeUserdataBackupToUri(uri: Uri) {
         if (closed) return
@@ -3660,9 +3667,7 @@ class SettingsBridge(
             worker.execute {
                 if (closed) return@execute
                 runCatching {
-                    InputStats.flush(context)
-                    val json = UserdataBackup(AndroidPrefs(context), context.filesDir, appVersion())
-                        .export()
+                    val json = exportUserdataSnapshot()
                     context.contentResolver.openOutputStream(uri, "wt")?.use { output ->
                         output.write(json.toString().toByteArray(Charsets.UTF_8))
                         output.flush()
@@ -3733,7 +3738,7 @@ class SettingsBridge(
         val result = UserdataBackup(
             AndroidPrefs(context), context.filesDir,
             onStatsRestore = { json -> statsOk = InputStats.restoreFromBackup(context, json) },
-        ).restore(bytes)
+        ).restore(bytes) { SelectionStore.restore(context, it) }
         if (result is UserdataBackup.RestoreResult.Fail) {
             Diagnostics.log("backup", "restore rejected code=${result.code}")
             pushEvent(
@@ -3897,8 +3902,7 @@ class SettingsBridge(
                 || name.contains('/') || name.contains(Regex("[\\s+]")) || name.length > 128) {
                 return@webdavRun WebDavBackup.Outcome.Fail("BAD_NAME")
             }
-            InputStats.flush(context)
-            val json = UserdataBackup(AndroidPrefs(context), context.filesDir, appVersion()).export()
+            val json = exportUserdataSnapshot()
             WebDavBackup.put(config, name, json.toString().toByteArray(Charsets.UTF_8), overwrite)
         }
     }

@@ -12,7 +12,7 @@
 ```json
 {
   "kind": "feelime-userdata",
-  "version": 1,
+  "version": 2,
   "appVersion": "1.0.4",
   "settings": {
     "feelime_ui":        { "key": "value" },
@@ -29,7 +29,8 @@
   "webviewStores": { "feelime_ui_locale": "zh" },
   "userdb": {
     "rime": { "user.yaml": "<base64>" },
-    "mozc": { "user_dictionary.db": "<base64>" }
+    "mozc": { "user_dictionary.db": "<base64>" },
+    "feelime": [["pinyin|tianqi|天启", "85899345922048"]]
   }
 }
 ```
@@ -54,10 +55,24 @@
   的小文件保持 v1 的纯 base64 字符串。导入双格式兼容（按条目形态区分，
   version 1/2 都收）。`LOCK`/`LOG`/`LOG.old` 是 leveldb 可再生文件，
   导出跳过；小写 `*.log` 是 write-ahead 日志（含未压实数据），保留。
+- `userdb.feelime` 保存自研引擎的选词记录，最多 2048 条，按从旧到新的顺序排列。
+  每条由两个字符串组成。第一个用竖线分隔方案、按键和已确认上屏的汉字，
+  第二个用十进制保存 64 位数值，高 32 位是自 1970 年以来的 UTC 天数，
+  低 32 位是衰减后的权重，一次选择增加 1024。用字符串避免 JSON 编辑器舍入。
+  **按键和汉字是明文**，本地导出及用户确认的 WebDAV 备份都包含这些信息。
+  日常学习仍保存在应用私有的 noBackupFilesDir，两个引擎各自学习。
+  旧备份没有该字段时保留本机学习记录，显式空数组才会清空。旧版应用会忽略此字段。
 - **空即空状态**：favorites/webviewStores/userdb 即使为空也写出——备份表达
   「导出方的完整状态」，空列表的恢复语义就是清空目标（覆盖语义）。
 
 ### 1.2 通道与原子性
+
+自研引擎导出进程内的选词快照，包含已确认但仍在等待写入数据库的记录。
+恢复前检查每条记录的格式、按键、汉字、日期、权重和重复项。设备时钟落后时，
+将未来的学习日期调整为恢复当天。校验通过后，在同一个 SQLite 事务中替换选词记录。
+提交成功后更新正在使用的内存索引，并让恢复前排队的写入失效。
+这个事务只覆盖自研引擎的学习记录。设置、Rime 和 Mozc 的文件仍各自写入，
+后续磁盘写入失败时不能跨存储回滚。
 
 - 导出：设置页「导出数据」→ SAF CreateDocument（默认文件名
   `feelime-backup-<yyyyMMdd-HHmm>.json`）→ bridge 组包后写流。
