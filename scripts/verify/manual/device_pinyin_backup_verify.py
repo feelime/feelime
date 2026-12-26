@@ -59,6 +59,38 @@ def ranked(word):
     clear()
 
 
+def undo_learning():
+    native("setPinyinEngine", "feelime")
+    expect(backend, lambda v: v == "feelime", "启用自研引擎")
+    mode("pinyin")
+
+    def entries():
+        with sqlite3.connect(":memory:") as db:
+            db.deserialize(d.adb("exec-out", "run-as", d.PKG, "cat", "no_backup/feelime-selections.db"))
+            return {k: v & 0xffffffff for k, v in db.execute("SELECT entry,score FROM selections")}
+
+    def test_text():
+        return ui.sev("document.getElementById('testInput').value")
+
+    for undo, expected in [(False, 1024), (True, 1024), (False, 2048)]:
+        clear()
+        tap_code("tianqi")
+        first("天气")
+        delete = ui.keyboard_point('[data-role="backspace"]')
+        ui.keyboard_text_tap("天启", "#candidates .candidate", wait=0.18)
+        if undo:
+            d.tap(*delete, wait=0.2)
+            expect(test_text, lambda v: v == "天", "立即退格删除最后一个字")
+            clear()
+            ranked("天气")
+            check(entries() == {"pinyin|tianqi|天启": 1024}, "只保留之前一次学习")
+        else:
+            expect(test_text, lambda v: v == "天启", "非首选上屏")
+            expect(entries, lambda v: v == {"pinyin|tianqi|天启": expected}, "超时确认学习")
+    clear()
+    ranked("天启")
+
+
 def privacy(cleanup, previous):
     # Requires scripts/verify/cursor-host/build.sh's test APK on the same AVD.
     native("setPinyinEngine", "feelime")
@@ -164,9 +196,15 @@ def run():
             with sqlite3.connect(":memory:") as db:
                 db.deserialize(d.adb("exec-out", "run-as", d.PKG, "cat", "no_backup/feelime-selections.db"))
                 previous = dict(db.execute("SELECT entry,score FROM selections"))
-                check(not previous or "--privacy" in sys.argv, "检查历史学习记录")
+                check(not previous or "--privacy" in sys.argv or
+                      ("--undo" in sys.argv and set(previous) == {"pinyin|tianqi|天启"}), "检查历史学习记录")
         native("setHwkbForm", "full")
         native("selectKeyboard", "pinyin")
+        if "--undo" in sys.argv:
+            if previous:
+                restore(cleanup, "undo", {"feelime": []})
+            undo_learning()
+            return
         if "--privacy" in sys.argv:
             privacy(cleanup, previous)
             return

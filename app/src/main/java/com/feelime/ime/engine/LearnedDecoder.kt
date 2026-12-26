@@ -10,7 +10,21 @@ internal class SelectionHistory(
     private val entries = LinkedHashMap<String, Long>()
     private val byCode = hashMapOf<String, MutableSet<String>>()
 
+    private var revision = 0L
+
     init { replace(initial) }
+
+    // A restore, deletion or newer choice must supersede an outstanding receipt.
+    @Synchronized
+    fun prepare(code: String, word: String): (() -> Unit)? {
+        if (!validKey(code, word)) return null
+        val expected = revision
+        return {
+            synchronized(this) {
+                if (revision == expected) record(code, word)
+            }
+        }
+    }
 
     @Synchronized
     fun snapshot(): Map<String, Long> = LinkedHashMap(entries)
@@ -31,6 +45,7 @@ internal class SelectionHistory(
 
     @Synchronized
     fun replace(initial: Map<String, *>) {
+        revision++
         entries.clear()
         byCode.clear()
         initial.entries.filter { it.value is Long }
@@ -85,6 +100,7 @@ internal class SelectionHistory(
 
     private fun add(code: String, word: String, now: Long, delta: Double) {
         val key = "$code|$word"
+        revision++
         val score = (entries.remove(key)?.let { weight(it, now) } ?: 0.0) + delta
         val packed = (now shl 32) or score.toLong().coerceAtMost(0xffffffffL)
         entries[key] = packed
@@ -99,6 +115,7 @@ internal class SelectionHistory(
     fun remove(code: String, word: String): Boolean {
         val key = "$code|$word"
         if (!entries.containsKey(key)) return false
+        revision++
         drop(key)
         persist(key, null, null)
         return true
@@ -164,9 +181,8 @@ internal class LearnedDecoder(
         return first + extra + baseChoices.drop(first.size).filterNot { it.text in learned }
     }
 
-    override fun learn(keys: String, text: String) {
-        if (keys.length in 1..48) history.record(code(keys), text)
-    }
+    override fun prepareLearning(keys: String, text: String): (() -> Unit)? =
+        if (keys.length in 1..48) history.prepare(code(keys), text) else null
 
     override fun forget(keys: String, text: String) = history.remove(code(keys), text)
 }

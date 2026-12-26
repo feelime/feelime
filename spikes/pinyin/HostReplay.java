@@ -238,6 +238,11 @@ public class HostReplay {
         System.out.println("PASS imported phrases, projected codes, literal English, symbols and user words");
     }
 
+    void confirm(EngineEvent event) {
+        var apply = engine.prepareLearning(event);
+        if (apply != null) apply.invoke();
+    }
+
     static void learning(java.nio.ByteBuffer buffer) {
         var stored = new java.util.HashMap<String, Long>();
         long[] day = {100};
@@ -254,8 +259,8 @@ public class HostReplay {
         replay.send(new EngineCommand.Choose(replay.last.getRevision(), alternate.getId()));
         assert stored.isEmpty();
         var accepted = replay.last;
-        replay.engine.committed(accepted);
-        replay.engine.committed(accepted);
+        replay.confirm(accepted);
+        replay.confirm(accepted);
         assert stored.size() == 1 && (stored.values().iterator().next() & 0xffffffffL) == 1024;
         var restored = new SelectionHistory(stored, (k, v, old) -> Unit.INSTANCE, () -> day[0]);
         assert restored.suggestions("py|nihao").equals(List.of(alternate.getText()));
@@ -263,20 +268,20 @@ public class HostReplay {
         var again = replay.type("nihao").getCandidates();
         assert again.get(0).getText().equals("你好") && again.get(1).getText().equals(alternate.getText());
         replay.send(new EngineCommand.Choose(replay.last.getRevision(), again.get(1).getId()));
-        replay.engine.committed(replay.last);
+        replay.confirm(replay.last);
         var promoted = replay.type("nihao").getCandidates().get(0);
         assert promoted.getText().equals(alternate.getText());
         var deleted = replay.send(new EngineCommand.DeleteCandidate(promoted.getId()));
         assert stored.isEmpty() && deleted.getCandidates().get(0).getText().equals("你好");
         replay.send(EngineCommand.EnterRaw.INSTANCE);
-        replay.engine.committed(replay.last);
+        replay.confirm(replay.last);
         assert stored.isEmpty();
         var ni = replay.type("nihao").getCandidates().stream().filter(c -> c.getText().equals("你")).findFirst().orElseThrow();
         replay.send(new EngineCommand.Choose(replay.last.getRevision(), ni.getId()));
-        replay.engine.committed(replay.last);
+        replay.confirm(replay.last);
         assert stored.isEmpty();
         replay.send(EngineCommand.Space.INSTANCE);
-        replay.engine.committed(replay.last);
+        replay.confirm(replay.last);
         assert history.suggestions("py|nihao").equals(List.of("你好"));
         day[0] += 91;
         assert history.suggestions("py|nihao").isEmpty();
@@ -442,7 +447,7 @@ public class HostReplay {
                 long revision = replay.last.getRevision();
                 replay.send(new EngineCommand.PagePrevious(revision));
                 assert replay.send(new EngineCommand.Choose(revision,lastWord.getId())).getCommit().equals(words.get(102));
-                replay.engine.committed(replay.last);
+                replay.confirm(replay.last);
                 assert history.suggestions("test|" + keys).contains(words.get(102));
                 replay.type(keys);
                 for (int i = 0; i < 9; ++i) replay.send(new EngineCommand.PageNext(replay.last.getRevision()));

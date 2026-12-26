@@ -9,7 +9,7 @@ internal interface CodeDecoder {
     fun ensureChoices(count: Int) {}
     /** More matches for the last query, before phrase and learning overrides. */
     fun moreChoices(): List<PinyinChoice> = emptyList()
-    fun learn(keys: String, text: String) {}
+    fun prepareLearning(keys: String, text: String): (() -> Unit)? = null
     fun forget(keys: String, text: String): Boolean = false
     fun accepts(key: Char): Boolean = key in 'a'..'z'
     fun endsInPick(keys: String): Boolean = false

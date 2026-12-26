@@ -149,5 +149,5 @@ fun interface TextEngine {
     fun schemaId(): String? = null
 
     /** Called only after stamp checks and an accepted editor commit. */
-    fun committed(event: EngineEvent) {}
+    fun prepareLearning(event: EngineEvent): (() -> Unit)? = null
 }

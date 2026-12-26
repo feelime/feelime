@@ -189,6 +189,44 @@ class TextInputCoordinator(
         val automaticSpace: Boolean,
     )
 
+    // No synchronous InputConnection reads. Only the host's selection echo can
+    // cancel a confirmed choice, including coalesced DELs and non-BMP Han.
+    private class PendingLearning(val end: Int, val text: String, val apply: () -> Unit) {
+        var deletedTo = end
+        var cancel: (() -> Unit)? = null
+    }
+
+    private var learning: PendingLearning? = null
+
+    private fun finishLearning(discard: Boolean = false) {
+        val pending = learning ?: return
+        learning = null
+        pending.cancel?.invoke()
+        if (!discard) pending.apply()
+    }
+
+    private fun deferLearning(text: String, apply: () -> Unit) {
+        finishLearning()
+        val end = predictedSelectionEnd
+        if (delayPoster == null || text.isEmpty() || end < text.length || predictedSelectionStart != end) {
+            apply()
+            return
+        }
+        val pending = PendingLearning(end, text, apply)
+        learning = pending
+        pending.cancel = delayPoster.invoke(1500L) {
+            if (learning === pending) finishLearning()
+        }
+    }
+
+    private fun sendSingleDelete() {
+        learning?.let { pending ->
+            val offset = pending.deletedTo - (pending.end - pending.text.length)
+            if (offset > 0) pending.deletedTo -= Character.charCount(pending.text.codePointBefore(offset))
+        }
+        editor.sendDeleteKey()
+    }
+
     private var editorMutationGeneration = 0L
     private var lastWordCommit: LastWordCommit? = null
     private var predictedSelectionStart = -1
@@ -268,6 +306,12 @@ class TextInputCoordinator(
         newSelStart: Int,
         newSelEnd: Int,
     ) {
+        learning?.let { pending ->
+            if (oldSelStart == pending.end && oldSelEnd == pending.end && newSelStart == newSelEnd &&
+                newSelStart in pending.deletedTo until pending.end &&
+                !pending.text[newSelStart - (pending.end - pending.text.length)].isLowSurrogate()
+            ) finishLearning(discard = true)
+        }
         val actual = newSelStart to newSelEnd
         // FIFO 排水：命中最早一处，排掉它之前的全部（被跳过的中间档
         // 视为已被批量/合并回声覆盖）。lastIndexOf 会误吃后段——两次
@@ -423,6 +467,11 @@ class TextInputCoordinator(
     }
 
     fun onUntrackedEditorMutation() {
+        finishLearning()
+        invalidateCaretTrust()
+    }
+
+    private fun invalidateCaretTrust() {
         clearPairedSymbol()
         pairedSelectionKnown = false
         trustEpoch += 1
@@ -472,7 +521,8 @@ class TextInputCoordinator(
         expectedSelections.addLast(start to end)
     }
 
-    private fun invalidateWordUndo() {
+    private fun invalidateWordUndo(keepLearning: Boolean = false) {
+        if (!keepLearning) finishLearning()
         editorMutationGeneration += 1
         lastWordCommit = null
     }
@@ -992,7 +1042,7 @@ class TextInputCoordinator(
         invalidateDeleteSnapshot()
         val undo = lastWordCommit
         if (!replaying && undo != null && canReopen(undo)) return reopenLastWord(undo)
-        invalidateWordUndo()
+        invalidateWordUndo(keepLearning = true)
         return dispatch(EngineCommand.Backspace)
     }
 
@@ -1447,6 +1497,12 @@ class TextInputCoordinator(
         command: EngineCommand,
         onComplete: (() -> Unit)? = null,
     ): DispatchAck {
+        // Candidate prefetch can arrive just after selection with an old revision.
+        // Paging does not edit the host or confirm the next word.
+        when (command) {
+            EngineCommand.Backspace, is EngineCommand.PageNext, is EngineCommand.PagePrevious -> Unit
+            else -> finishLearning()
+        }
         // 排队期间还没写入，必须在实际执行处作废上一对。例外：光标仍在
         // 补出的一对里面时，键入/提交只是往对里添内容，成对记录保留——
         // 用户要求「（ → 打 abc → 删掉 abc → 再删（连右括号一起删」。
@@ -1539,6 +1595,7 @@ class TextInputCoordinator(
      * in production.
      */
     private fun dispatchLiveEnter(onComplete: (() -> Unit)? = null): DispatchAck {
+        finishLearning()
         clearPairedSymbol()
         val hadComposing = composingActive
         lastEnterConsumedComposing = false
@@ -1739,6 +1796,7 @@ class TextInputCoordinator(
     }
 
     private fun newSession() {
+        finishLearning()
         // 不动成对归属：这里换的是引擎会话，宿主编辑器与文本没变（模式
         // 切换、语音会话、用户数据重建都走这里）。换编辑器/换代的地方
         // （onEditorStarted、进出密码框、close）各自显式清。
@@ -1987,7 +2045,7 @@ class TextInputCoordinator(
                     editor.commitText(committed)
                     val accepted = editor.takeLearningReceipt()
                     if (accepted && !inPasswordField && target === engine && stamp == event.stamp) {
-                        target.committed(event)
+                        target.prepareLearning(event)?.let { deferLearning(committed, it) }
                     }
                     editor.finishComposing()
                     armWordUndo(committed, automaticSpace = command is EngineCommand.Choose)
@@ -2188,12 +2246,11 @@ class TextInputCoordinator(
             // 回声走外部分支校正，联删前还有宿主文本核对兜底（评审 P2）。
             predictedSelectionStart = (predictedSelectionStart - 1).coerceAtLeast(pair.center)
             predictedSelectionEnd = predictedSelectionStart
-            editor.sendDeleteKey()
+            sendSingleDelete()
             return
         }
-        clearPairedSymbol()
-        onUntrackedEditorMutation()
-        editor.sendDeleteKey()
+        invalidateCaretTrust()
+        sendSingleDelete()
     }
 
     private fun awaitPairedDelete(

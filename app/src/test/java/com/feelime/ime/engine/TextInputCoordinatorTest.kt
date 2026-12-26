@@ -352,7 +352,7 @@ class TextInputCoordinatorTest {
         }
         val learned = mutableListOf<String?>()
         val engine = object : TextEngine by FakeEngine() {
-            override fun committed(event: EngineEvent) { learned.add(event.state.commit) }
+            override fun prepareLearning(event: EngineEvent): () -> Unit = { learned.add(event.state.commit) }
         }
         val delivered = mutableListOf<EngineEvent>()
         val c = TextInputCoordinator(port, { delivered.add(it) }, { _, _ -> engine })
@@ -371,6 +371,78 @@ class TextInputCoordinatorTest {
         c.onEditorStarted(true)
         c.onEngineEvent(old)
         assertEquals(listOf("b "), learned)
+    }
+
+    @Test
+    fun learningWaitsForConfirmedDeleteAndIgnoresStaleTimers() {
+        val history = SelectionHistory(emptyMap<String, Long>(), { _, _, _ -> }, { 123L })
+        val base = object : CodeDecoder {
+            override fun open() {}
+            override fun close() {}
+            override fun query(keys: String) = listOf(PinyinChoice(keys.length, "天𠀀", 1.0, true))
+        }
+        val host = RecordingEditor().apply { sendDeleteKeyDeletesCodePoint = true }
+        val port = object : EditorPort by host {
+            override fun takeLearningReceipt() = true
+        }
+        val timers = mutableListOf<() -> Unit>()
+        val c = TextInputCoordinator(port, {}, { _, _ ->
+            FeelimeTextEngine(LearnedDecoder(base, "py") { history })
+        }, delayPoster = { ms, run ->
+            if (ms == 1500L) timers.add(run)
+            val cancel: () -> Unit = {}
+            cancel
+        })
+        c.onEditorStarted(false)
+        c.selectMode(InputMode.PINYIN)
+        fun commit() {
+            val start = host.caret
+            c.key('a'.code)
+            c.space()
+            assertEquals(start + 3, host.caret)
+            c.onEditorSelectionChanged(start, start, host.caret, host.caret)
+        }
+        fun score() = history.snapshot()["py|a|天𠀀"]?.and(0xffffffffL) ?: 0L
+        commit()
+        c.pageNext(0)
+        c.pagePrevious(0)
+        c.backspace()
+        c.onEditorSelectionChanged(3, 3, 1, 1)
+        commit()
+        timers.first()()
+        assertEquals(0L, score())
+        timers.last()()
+        assertEquals(1024L, score())
+        commit()
+        c.backspace()
+        c.backspace()
+        c.onEditorSelectionChanged(7, 7, 4, 4)
+        timers.last()()
+        assertEquals(1024L, score())
+        commit()
+        c.backspace()
+        // A host that never acknowledges DEL cannot cancel learning.
+        timers.last()()
+        assertEquals(2048L, score())
+        c.onEditorSelectionChanged(7, 7, 5, 5)
+        commit()
+        c.onEditorStarted(true)
+        assertEquals(3072L, score())
+        timers.last()()
+        assertEquals(3072L, score())
+    }
+
+    @Test
+    fun delayedChoiceCannotOverwriteARestoreOrDeletion() {
+        val history = SelectionHistory(emptyMap<String, Long>(), { _, _, _ -> }, { 123L })
+        val old = checkNotNull(history.prepare("py|a", "啊"))
+        history.replace(mapOf("py|a|啊" to (123L shl 32 or 2048L)))
+        old()
+        assertEquals(2048L, history.snapshot().values.single() and 0xffffffffL)
+        val later = checkNotNull(history.prepare("py|a", "啊"))
+        history.remove("py|a", "啊")
+        later()
+        assertTrue(history.snapshot().isEmpty())
     }
 
     private fun revisions() = events.map { it.revision }

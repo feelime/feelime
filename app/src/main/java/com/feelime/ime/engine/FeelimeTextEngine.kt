@@ -15,7 +15,7 @@ internal class FeelimeTextEngine @JvmOverloads constructor(
 
     private val session = CodeSession(decoder, ranking)
 
-    override fun committed(event: EngineEvent) = synchronized(session) { session.confirm(event) }
+    override fun prepareLearning(event: EngineEvent) = synchronized(session) { session.confirm(event) }
 
     // Cover the stamp and revision checks as well as the native handle.
     // A background Close and a delayed first-page result use the same monitor.
@@ -29,12 +29,12 @@ private class CodeSession(
 ) : NativeTextEngine() {
     private var pending: Pair<Long, String>? = null
 
-    fun confirm(event: EngineEvent) {
-        val selection = pending ?: return
-        if (selection.first != event.revision || event.revision != currentRevision()) return
+    fun confirm(event: EngineEvent): (() -> Unit)? {
+        val selection = pending ?: return null
+        if (selection.first != event.revision || event.revision != currentRevision()) return null
         pending = null
-        val text = event.state.commit ?: return
-        decoder.learn(selection.second, text)
+        val text = event.state.commit ?: return null
+        return decoder.prepareLearning(selection.second, text)
     }
 
     private var keys = ""
