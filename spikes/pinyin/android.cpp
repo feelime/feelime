@@ -32,14 +32,20 @@ struct Packed {
         return key + std::strlen(key) + 1;
     }
     template<class Visit>
-    void endingAt(std::string_view keys, const std::vector<bool>& bounds, Visit visit) const {
-        if (spelling.empty()) match(words, pool, keys, bounds, visit);
+    void groups(std::string_view keys, const std::vector<bool>& bounds, Visit visit, bool paging = false) const {
+        if (spelling.empty()) matchGroups(words, pool, keys, bounds, visit);
         else {
-            spelling.matchWords(words, pool, keys, bounds, visit);
-            if (literal) match(words, pool, keys, bounds, [&](size_t pos, const Word& w) {
-                if (!w.starts) visit(pos, w);
+            spelling.matchGroups(words, pool, keys, bounds, visit, paging);
+            if (literal) matchGroups(words, pool, keys, bounds, [&](size_t pos, auto first, auto last, float cost) {
+                if (!first->starts) visit(pos, first, last, cost);
             });
         }
+    }
+    template<class Visit>
+    void endingAt(std::string_view keys, const std::vector<bool>& bounds, Visit visit) const {
+        groups(keys, bounds, [&](size_t pos, auto first, auto last, float cost) {
+            for (int i = 0; first != last && i < 32; ++i) visit(pos, *first++, cost);
+        });
     }
 };
 
@@ -51,7 +57,59 @@ struct Decoder {
     Decoder(const char* bytes, size_t size, std::string_view table, bool nineKey, bool literal)
         : dict(bytes, size, table, nineKey, literal), session(dict) {}
 
+    // Each matching FPY1 range is already sorted by descending prior.
+    // Keep one cursor per range, including when several T9 syllables match.
+    struct Range {
+        const Packed::Word *word, *end;
+        float cost;
+        float score() const { return word->prior - cost; }
+        bool operator<(const Range& other) const {
+            return score() == other.score() ? word > other.word : score() < other.score();
+        }
+    };
+    std::priority_queue<Range> ranges;
+    bool initialized = false;
+    std::unordered_set<std::string_view> sent;
+
+    size_t consumed(size_t n) const {
+        size_t i = 0;
+        while (n) if (raw[i++] != '\'') --n;
+        return i + (i < raw.size() && raw[i] == '\'');
+    }
+
+    std::string more() {
+        if (!initialized) {
+            for (const auto& path : session.candidates()) sent.insert(path.text);
+            std::unordered_set<const Packed::Word*> added;
+            session.coveredGroups([&](size_t pos, auto first, auto last, float cost) {
+                // Spelling visits cheaper aliases first. A second alias
+                // for the same range cannot improve its score.
+                if (!pos && added.insert(&*first).second)
+                    ranges.push({&*first, &*first + (last-first), cost});
+            });
+            initialized = true;
+        }
+        const auto n = std::to_string(consumed(session.covered()));
+        std::string result;
+        for (int i = 0; i < 32 && !ranges.empty();) {
+            auto r = ranges.top();
+            ranges.pop();
+            const auto text = dict.text(*r.word);
+            if (sent.insert(text).second) {
+                result += n + "\t" + std::to_string(r.score()) + "\t1\t" + text + "\n";
+                ++i;
+            }
+            if (++r.word != r.end) ranges.push(r);
+        }
+        return result;
+    }
+
     std::string query(const std::string& next, bool grouped) {
+        if (initialized) {
+            sent.clear();
+            ranges = {};
+            initialized = false;
+        }
         size_t keep = 0;
         while (keep < raw.size() && keep < next.size() && raw[keep] == next[keep]) ++keep;
         while (raw.size() > keep) {
@@ -64,10 +122,7 @@ struct Decoder {
         }
         std::string result;
         session.menu([&](size_t n, const Path& path) {
-            size_t consumed = 0;
-            while (n) if (raw[consumed++] != '\'') --n;
-            if (consumed < raw.size() && raw[consumed] == '\'') ++consumed;
-            result += std::to_string(consumed) + "\t" + std::to_string(path.score) +
+            result += std::to_string(consumed(n)) + "\t" + std::to_string(path.score) +
                       (path.single ? "\t1\t" : "\t0\t") + path.text + "\n";
         }, !dict.spelling.empty(), grouped ? 5 : 4);
         return result;
@@ -94,10 +149,14 @@ Java_com_feelime_ime_engine_PinyinDecoder_createSpelling(JNIEnv* env, jobject, j
 extern "C" JNIEXPORT jbyteArray JNICALL
 Java_com_feelime_ime_engine_PinyinDecoder_decodeKeys(JNIEnv* env, jobject, jlong handle, jbyteArray keys, jboolean grouped) {
     try {
-        std::string next(env->GetArrayLength(keys), '\0');
-        env->GetByteArrayRegion(keys, 0, next.size(), reinterpret_cast<jbyte*>(next.data()));
-        if (env->ExceptionCheck()) return nullptr;
-        auto result = reinterpret_cast<Decoder*>(handle)->query(next, grouped);
+        auto decoder = reinterpret_cast<Decoder*>(handle);
+        std::string result;
+        if (keys) {
+            std::string next(env->GetArrayLength(keys), '\0');
+            env->GetByteArrayRegion(keys, 0, next.size(), reinterpret_cast<jbyte*>(next.data()));
+            if (env->ExceptionCheck()) return nullptr;
+            result = decoder->query(next, grouped);
+        } else result = decoder->more();
         // NewStringUTF uses modified UTF-8, incompatible with non-BMP characters.
         auto out = env->NewByteArray(result.size());
         if (out) env->SetByteArrayRegion(out, 0, result.size(), reinterpret_cast<const jbyte*>(result.data()));

@@ -6,7 +6,7 @@
 #include <vector>
 
 template<class Entries, class Visit>
-static void match(const Entries& entries, const char* pool, std::string_view keys, const std::vector<bool>& boundary, Visit visit) {
+static void matchGroups(const Entries& entries, const char* pool, std::string_view keys, const std::vector<bool>& boundary, Visit visit) {
     auto lo = entries.begin(), hi = entries.end();
     uint64_t required = 0;
     for (size_t n = 1; n <= std::min<size_t>(keys.size(), 63); ++n) {
@@ -17,14 +17,20 @@ static void match(const Entries& entries, const char* pool, std::string_view key
         lo = std::lower_bound(lo, hi, c, [&](const auto& e, char x) { return ch(e) < x; });
         hi = std::upper_bound(lo, hi, c, [&](char x, const auto& e) { return x < ch(e); });
         if (lo == hi) break;
-        uint64_t group = 0;
-        int count = 0;
         while (lo != hi && pool[lo->key+n] == 0) {
-            const auto& e = *lo++;
-            if (e.starts != group) { group = e.starts; count = 0; }
-            if ((required & group) == required && ++count <= 32) visit(start, e);
+            auto first = lo;
+            uint64_t group = lo->starts;
+            do { ++lo; } while (lo != hi && pool[lo->key+n] == 0 && lo->starts == group);
+            if ((required & group) == required) visit(start, first, lo, 0.f);
         }
     }
+}
+
+template<class Entries, class Visit>
+static void match(const Entries& entries, const char* pool, std::string_view keys, const std::vector<bool>& boundary, Visit visit) {
+    matchGroups(entries, pool, keys, boundary, [&](size_t pos, auto first, auto last, float) {
+        for (int i = 0; first != last && i < 32; ++i) visit(pos, *first++);
+    });
 }
 
 struct Path {
@@ -148,6 +154,11 @@ public:
         size_t n = keys.size();
         while (n && columns[n].empty()) --n;
         return n;
+    }
+    template<class Visit>
+    void coveredGroups(Visit visit) const {
+        const auto n = covered();
+        if (n) dict.groups(std::string_view(keys).substr(0, n), boundary, visit, true);
     }
     std::string pending() const { return keys.substr(covered()); }
     const std::vector<Path>& candidates() const {

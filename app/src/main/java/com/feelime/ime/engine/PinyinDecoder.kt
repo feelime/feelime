@@ -13,8 +13,8 @@ internal class PinyinDecoder @JvmOverloads constructor(
     private val marker: String? = null,
     private val map: () -> ByteBuffer,
 ) : CodeDecoder {
-    override fun accepts(key: Char) = super.accepts(key) || (semicolon && key == ';') ||
-        (nineKey && key in '2'..'9') || (marker == "X" && key == 'X')
+    override fun accepts(key: Char) = super.accepts(key) || mappings != null && ((semicolon && key == ';') ||
+        (nineKey && key in '2'..'9') || (marker == "X" && key == 'X'))
 
     override fun visibleText(raw: String): String = when (marker) {
         "X" -> raw.replace("X", "")
@@ -43,8 +43,16 @@ internal class PinyinDecoder @JvmOverloads constructor(
 
     @Synchronized
     override fun query(keys: String): List<PinyinChoice> {
+        return decode(keys.toByteArray(Charsets.US_ASCII))
+    }
+
+    // null advances the current dictionary cursor. Empty input resets it.
+    @Synchronized
+    override fun moreChoices() = decode(null)
+
+    private fun decode(keys: ByteArray?): List<PinyinChoice> {
         check(handle != 0L)
-        val bytes = checkNotNull(decodeKeys(handle, keys.toByteArray(Charsets.US_ASCII), marker != null))
+        val bytes = checkNotNull(decodeKeys(handle, keys, marker != null))
         return bytes.toString(Charsets.UTF_8).lineSequence().filter { it.isNotEmpty() }.map {
             val parts = it.split('\t', limit = 4)
             PinyinChoice(parts[0].toInt(), parts[3], parts[1].toDouble(), parts[2] == "1")
@@ -58,7 +66,7 @@ internal class PinyinDecoder @JvmOverloads constructor(
     }
 
     private external fun createSpelling(buffer: ByteBuffer, nineKey: Boolean, literal: Boolean, mappings: ByteArray): Long
-    private external fun decodeKeys(handle: Long, keys: ByteArray, grouped: Boolean): ByteArray?
+    private external fun decodeKeys(handle: Long, keys: ByteArray?, grouped: Boolean): ByteArray?
     private external fun destroy(handle: Long)
 
     companion object {

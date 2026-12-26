@@ -1,6 +1,8 @@
 #pragma once
 #include <map>
 #include <queue>
+#include <set>
+#include <tuple>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -44,14 +46,15 @@ public:
     bool empty() const { return aliases.empty(); }
 
     template<class Entries, class Visit>
-    void matchWords(const Entries& words, const char* pool, std::string_view keys,
-                    const std::vector<bool>& bounds, Visit visit) const {
+    void matchGroups(const Entries& words, const char* pool, std::string_view keys,
+                    const std::vector<bool>& bounds, Visit visit, bool paging) const {
         using It = decltype(words.begin());
         struct State {
             It lo, hi;
             size_t pos, bytes;
             uint64_t mask;
             float cost;
+            bool abbreviated;
             bool operator<(const State& b) const {
                 if (cost != b.cost) return cost > b.cost;
                 return pos > b.pos;
@@ -65,18 +68,26 @@ public:
             lookup = digits;
         }
         std::priority_queue<State> pending;
-        pending.push({words.begin(), words.end(), keys.size(), 0, 0, 0});
+        pending.push({words.begin(), words.end(), keys.size(), 0, 0, 0, false});
+        // Different T9 readings can have identical byte counts and masks.
+        // Only merge equivalent dictionary ranges, cheapest path first.
+        std::set<std::tuple<It, It, size_t, size_t, uint64_t>> expanded;
         // Failed probes are bounded by longest and the finite spelling
         // table. Reserve independent space for complete syllables so many
         // abbreviation matches cannot starve the exact path.
-        int exact = 4096, fuzzy = 1024, abbreviated = 1024;
+        // Even an adversarial imported dictionary must not turn paging
+        // into an unbounded traversal on the input thread.
+        const int scale = paging ? 4 : 1;
+        int exact = 4096 * scale, fuzzy = 1024 * scale, abbreviated = 1024 * scale;
         while (!pending.empty()) {
             auto s = pending.top();
             pending.pop();
-            int count = 0;
+            if (paging && !expanded.emplace(s.lo, s.hi, s.pos, s.bytes, s.mask).second) continue;
             while (s.lo != s.hi && pool[s.lo->key+s.bytes] == 0) {
-                const auto& w = *s.lo++;
-                if (w.starts == s.mask && ++count <= 32) visit(s.pos, w, s.cost);
+                auto first = s.lo;
+                uint64_t mask = first->starts;
+                do { ++s.lo; } while (s.lo != s.hi && pool[s.lo->key+s.bytes] == 0 && s.lo->starts == mask);
+                if (mask == s.mask) visit(s.pos, first, s.lo, s.cost);
             }
             if (!s.pos || s.lo == s.hi || (exact == 0 && fuzzy == 0 && abbreviated == 0)) continue;
             size_t maxLen = 1;
@@ -91,7 +102,8 @@ public:
                     if (nineKey && !std::equal(a.spelling.begin(), a.spelling.end(), keys.begin()+pos,
                             [](char spelling, char typed) { return typed < 'a' || typed == spelling; })) continue;
                     const float cost = s.cost + a.cost;
-                    int& budget = cost >= 7 ? abbreviated : cost > 0 ? fuzzy : exact;
+                    const bool shortCode = s.abbreviated || a.cost == 7.f;
+                    int& budget = shortCode ? abbreviated : cost > 0 ? fuzzy : exact;
                     if (budget == 0) continue;
                     if (s.bytes+a.syllable.size() > 63) continue;
                     auto lo = s.lo, hi = s.hi;
@@ -104,7 +116,7 @@ public:
                     }
                     if (lo == hi) continue;
                     --budget;
-                    pending.push({lo, hi, pos, n, (s.mask << a.syllable.size()) | 1, s.cost+a.cost});
+                    pending.push({lo, hi, pos, n, (s.mask << a.syllable.size()) | 1, cost, shortCode});
                 }
             }
         }

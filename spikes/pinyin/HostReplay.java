@@ -334,6 +334,116 @@ public class HostReplay {
         System.out.println("PASS stroke and imported shape codes");
     }
 
+    static void stockHomophones(java.nio.ByteBuffer buffer, Path root) throws Exception {
+        var expected = new java.util.HashSet<String>();
+        try (var rows = Files.lines(root.resolve("lex.tsv"))) {
+            rows.filter(row -> row.startsWith("ihs\t1\t")).forEach(row -> expected.add(row.split("\t")[2]));
+        }
+        assert expected.size() == 416 && expected.contains("𬤊");
+        var assets = Path.of("../../app/src/main/assets/engine-data/rime");
+        byte[] py = Files.readAllBytes(assets.resolve("luna_pinyin.prism.txt"));
+        byte[] dp = Files.readAllBytes(assets.resolve("ziranma_double_pinyin.prism.txt"));
+        for (String code : List.of("shi","ui","744")) {
+            boolean t9 = code.equals("744");
+            byte[] table = code.equals("ui") ? dp : SpellingTable.INSTANCE.build(py,0,t9);
+            var replay = new HostReplay(new PinyinDecoder(() -> table,false,t9,() -> buffer));
+            replay.send(EngineCommand.Start.INSTANCE);
+            var page = replay.type(code);
+            var missing = new java.util.HashSet<>(expected);
+            Candidate rare = null;
+            long revision = 0;
+            do {
+                for (var item : page.getCandidates()) {
+                    missing.remove(item.getText());
+                    if ("𬤊".equals(item.getText())) {
+                        rare = item;
+                        revision = replay.last.getRevision();
+                    }
+                }
+                if (!page.getHasNextPage()) break;
+                page = replay.send(new EngineCommand.PageNext(replay.last.getRevision()));
+            } while (true);
+            assert missing.isEmpty() : code + missing;
+            assert replay.send(new EngineCommand.Choose(revision,rare.getId())).getCommit().equals("𬤊");
+            replay.send(EngineCommand.Close.INSTANCE);
+        }
+        System.out.println("PASS all 416 stock shi entries and supplementary character commit via shi/ui/744");
+    }
+
+    static void homophones(Path root) throws Exception {
+        byte[] py = Files.readAllBytes(Path.of("../../app/src/main/assets/engine-data/rime/luna_pinyin.prism.txt"));
+        byte[] dp = Files.readAllBytes(Path.of("../../app/src/main/assets/engine-data/rime/ziranma_double_pinyin.prism.txt"));
+        var slot = Files.createTempDirectory(root, "tail-");
+        try {
+            StringBuilder rows = new StringBuilder("---\nname: tail\n...\n");
+            var words = new java.util.ArrayList<String>();
+            for (int i = 0; i < 103; ++i) {
+                String label = "词" + (char)(0x4e00 + i);
+                words.add(label);
+                rows.append(label + "\tfei ling\t" + (200-i) + "\n");
+            }
+            rows.append("飞\tfei\t400\n" + words.get(102) + "\txi\t400\n");
+            Files.writeString(slot.resolve("source.dict.yaml"),rows);
+            var buffer = CompiledBase.INSTANCE.open(slot.toFile(), () -> py);
+            for (String keys : List.of("feiling","fei'ling","fzly","3345464","fei5464","fl")) {
+                boolean t9 = keys.contains("4");
+                byte[] table = keys.equals("fzly") ? dp : SpellingTable.INSTANCE.build(py,0,t9);
+                var base = new PinyinDecoder(() -> table,false,t9,() -> null).withBase(false, () -> buffer);
+                var index = new PhraseIndex(new java.io.StringReader(words.get(82) + "\tfeiling\t1\n"),t9,null);
+                var history = new SelectionHistory(new java.util.HashMap<>(),(k,v,o) -> Unit.INSTANCE, () -> 12L);
+                history.record("test|" + keys, words.get(95));
+                var replay = new HostReplay(new PhraseDecoder(new LearnedDecoder(base, "test", () -> history),
+                    () -> index),InputMode.PINYIN);
+                replay.send(EngineCommand.Start.INSTANCE);
+                var page = replay.type(keys);
+                var actual = new java.util.ArrayList<String>();
+                for (;;) {
+                    for (var c : page.getCandidates()) actual.add(c.getText());
+                    if (!page.getHasNextPage()) break;
+                    assert actual.size() <= 105;
+                    page = replay.send(new EngineCommand.PageNext(replay.last.getRevision()));
+                }
+                assert new java.util.HashSet<>(actual).size() == actual.size() : keys + actual;
+                assert actual.containsAll(words) : keys + actual;
+                boolean phrase = keys.startsWith("fei") || t9;
+                assert actual.get(phrase ? 2 : 1).equals(words.get(95));
+                if (phrase) assert actual.get(0).equals(words.get(82));
+                actual.remove("飞");
+                actual.remove(words.get(95));
+                actual.remove(words.get(82));
+                var expected = new java.util.ArrayList<>(words);
+                expected.remove(95);
+                expected.remove(82);
+                assert actual.equals(expected) : keys + actual;
+                var lastWord = page.getCandidates().stream().filter(c -> c.getText().equals(words.get(102))).findFirst().orElseThrow();
+                long revision = replay.last.getRevision();
+                replay.send(new EngineCommand.PagePrevious(revision));
+                assert replay.send(new EngineCommand.Choose(revision,lastWord.getId())).getCommit().equals(words.get(102));
+                replay.engine.committed(replay.last);
+                assert history.suggestions("test|" + keys).contains(words.get(102));
+                replay.type(keys);
+                for (int i = 0; i < 9; ++i) replay.send(new EngineCommand.PageNext(replay.last.getRevision()));
+                replay.send(EngineCommand.Reset.INSTANCE);
+                assert !replay.type(keys).getCandidates().isEmpty();
+                assert replay.send(EngineCommand.EnterRaw.INSTANCE).getCommit().equals(keys);
+                replay.send(EngineCommand.Close.INSTANCE);
+            }
+            // The same label can either consume "f" or the whole "fl".
+            // The prefix must not hide the late full-length match.
+            byte[] alias = "f\txi\t-\n\tfei\tc\nl\tling\t-\n".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+            var marker = new PinyinDecoder(() -> alias, () -> null).withBase(false, () -> buffer);
+            var replay = new HostReplay(marker);
+            replay.send(EngineCommand.Start.INSTANCE);
+            var page = replay.type("fl");
+            assert page.getCandidates().stream().anyMatch(c -> c.getText().equals(words.get(102)));
+            while (page.getHasNextPage()) page = replay.send(new EngineCommand.PageNext(replay.last.getRevision()));
+            var whole = page.getCandidates().stream().filter(c -> c.getText().equals(words.get(102))).findFirst().orElseThrow();
+            assert replay.send(new EngineCommand.Choose(replay.last.getRevision(),whole.getId())).getCommit().equals(words.get(102));
+            replay.send(EngineCommand.Close.INSTANCE);
+        } finally { deleteSlot(slot); }
+        System.out.println("PASS 103 homophones, late selection, learning, phrases, full/double/T9/mixed/abbreviated");
+    }
+
     static void customBase(Path root) throws Exception {
         byte[] py = Files.readAllBytes(Path.of("../../app/src/main/assets/engine-data/rime/luna_pinyin.prism.txt"));
         byte[] dp = Files.readAllBytes(Path.of("../../app/src/main/assets/engine-data/rime/ziranma_double_pinyin.prism.txt"));
@@ -426,9 +536,11 @@ public class HostReplay {
     public static void main(String[] args) throws Exception {
         if (!HostReplay.class.desiredAssertionStatus()) throw new IllegalStateException("use -ea");
         shapes();
+        homophones(Path.of(args[2]).toAbsolutePath().getParent());
         customBase(Path.of(args[2]).toAbsolutePath().getParent());
         try (var file = FileChannel.open(Path.of(args[0]))) {
             var buffer = file.map(FileChannel.MapMode.READ_ONLY, 0, file.size());
+            stockHomophones(buffer,Path.of(args[2]).toAbsolutePath().getParent());
             learning(buffer);
             phrases(buffer);
             mixed(buffer);

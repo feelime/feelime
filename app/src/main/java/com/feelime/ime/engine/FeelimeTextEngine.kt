@@ -41,6 +41,9 @@ private class CodeSession(
     private var caret = 0
     private val selected = mutableListOf<PinyinChoice>()
     private var choices = emptyList<PinyinChoice>()
+    private var extended: MutableList<PinyinChoice>? = null
+    private var seen: MutableSet<String>? = null
+    private var exhausted = true
     private var undoSelection = false
     private var page = 0
     private val shown = mutableMapOf<String, PinyinChoice>()
@@ -57,6 +60,9 @@ private class CodeSession(
         page = 0
         shown.clear()
         choices = decoder.query(keys.substring(offset))
+        extended = null
+        seen = null
+        exhausted = choices.isEmpty()
     }
 
     private fun finish(text: String): String {
@@ -79,7 +85,23 @@ private class CodeSession(
 
     private fun state(commit: String?): EngineState {
         val start = page * PAGE_SIZE
-        decoder.ensureChoices(start + PAGE_SIZE + 1)
+        val needed = start + PAGE_SIZE + 1
+        decoder.ensureChoices(needed)
+        // Append after phrase injection, learning and any neural promotion.
+        // Keep every published index stable across prefetch and backtracking.
+        while (!exhausted && choices.size < needed) {
+            val batch = decoder.moreChoices()
+            if (batch.isEmpty()) {
+                exhausted = true
+                break
+            }
+            val output = extended ?: choices.toMutableList().also { extended = it; choices = it }
+            // Every native batch covers the same span. A shorter prefix
+            // with the same label must not hide the full commit.
+            val existing = seen ?: output.asSequence().filter { it.consumed == batch.first().consumed }
+                .mapTo(hashSetOf()) { it.text }.also { seen = it }
+            batch.filterTo(output) { existing.add(it.text) }
+        }
         val items = choices.subList(start, minOf(start + PAGE_SIZE, choices.size)).mapIndexed { i, value ->
             val id = stableCandidateId("feelime-$generation", page, i, value.text)
             shown[id] = value
