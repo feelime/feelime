@@ -53,7 +53,7 @@ javac \
     -source 8 -target 8 -Xlint:-options \
     -classpath "${ANDROID_JAR}:${UIAUTOMATOR_JAR}:${WORK_DIR}/stub-classes" \
     -d "${WORK_DIR}/classes" \
-    "${SCRIPT_DIR}/RepetitiveTest.java" "${SCRIPT_DIR}/UiDumpTest.java"
+    "${SCRIPT_DIR}/RepetitiveTest.java" "${SCRIPT_DIR}/UiDumpTest.java" "${SCRIPT_DIR}/PickDocumentTest.java"
 
 "${D8}" \
     --min-api 23 \
@@ -61,7 +61,8 @@ javac \
     --lib "${UIAUTOMATOR_JAR}" \
     --output "${WORK_DIR}/dex" \
     "${WORK_DIR}/classes/android/test/RepetitiveTest.class" \
-    "${WORK_DIR}/classes/com/feelime/verify/uidump/UiDumpTest.class"
+    "${WORK_DIR}/classes/com/feelime/verify/uidump/UiDumpTest.class" \
+    "${WORK_DIR}/classes/com/feelime/verify/uidump/PickDocumentTest.class"
 
 rm -f "${OUT_DIR}/feelime-ui-dump.jar"
 jar --create --file "${OUT_DIR}/feelime-ui-dump.jar" \
