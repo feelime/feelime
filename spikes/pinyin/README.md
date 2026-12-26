@@ -1,0 +1,68 @@
+# 独立全拼引擎实验
+
+[设计与后续接入](DESIGN.md)。Linux 主机实验，解码器没有链接 Rime。无需模型时只依赖 C++17 和 OpenSSL 开发包。Python 3.10+ 负责词库和离线评测。可选重排另需 numpy、onnxruntime，手机端没有改动。
+
+## 复现
+
+在本目录执行。先将 [frost 归档](https://codeload.github.com/gaboolic/rime-frost/tar.gz/96278d8) 放在自己的实验目录下，命名为 frost.tgz。SHA-256 与 scripts/research/fetch-native-engine-inputs.sh 一致。请使用专用空目录，不覆盖其他文件。
+
+```bash
+d=~/tmp/feelime-engine
+mkdir -p "$d"
+echo "ee4d2438bef22896dbad1d1027970370c53e3ffee3dd82a03f6615838036efbb  $d/frost.tgz" | sha256sum -c -
+tar xzf "$d/frost.tgz" -C "$d" --wildcards '*/cn_dicts/*.dict.yaml'
+python3 build.py "$d/rime-frost-96278d8/cn_dicts" > "$d/lex.tsv"
+make && make test
+printf "xian\nxi'an\nnih\nnihao\nnihao<\n" | ./pinyin "$d/lex.tsv"
+python3 evaluate.py ../../scripts/research/dict-ab/cases.tsv "$d/lex.tsv"
+```
+
+每行独立会话，接受小写 a-z，ü 输入 v。单引号强制音节边界，左尖括号退格。输出按 tab 分隔，依次为已覆盖字母数、待处理字母、首选是否单条词典命中、最多 24 项分数与文字。空输入无候选，非法键、开头或连续分隔符、空退格、超过 256 个字母均令进程报错退出。只读取本地编译器产生的可信 TSV，暂不支持导入任意 YAML。
+
+[下载 Nova 公开集](https://github.com/nova-ime/nova-eval/blob/main/data/nova-eval.tsv) 命名为 nova.tsv。
+从 [CyIME 模型仓库](https://www.modelscope.cn/models/Cyletix/cyime-model/files) 取得 t9_ngram-v10e-17m-v3.c3.lm、t9_rerank-rs1-dr5.onnx、t9_rerank-v1.vocab，保持原名放在同一实验目录。程序校验这三个文件的摘要。该仓库模型卡标记 Apache License 2.0，未详列训练来源。frost 按项目现有记录为 GPL-3.0。本实验不提交或分发上述数据，发布前仍需核对各文件许可和归属。
+
+```bash
+echo "29a7859b5b6ac4c95cb4eca065a87d9398499b90696a297fba11c72e0f61566b  $d/nova.tsv" | sha256sum -c -
+lm="$d/t9_ngram-v10e-17m-v3.c3.lm"
+./test "$lm"
+for f in ../../scripts/research/dict-ab/cases.tsv "$d/nova.tsv"; do
+    python3 evaluate.py "$f" "$d/lex.tsv"
+    python3 evaluate.py "$f" "$d/lex.tsv" --lm "$lm"
+    python3 evaluate.py "$f" "$d/lex.tsv" --lm "$lm" --neural "$d"
+    python3 evaluate.py "$f" "$d/lex.tsv" --neural "$d"
+    python3 evaluate.py "$f" "$d/lex.tsv" --neural "$d" --protect-word
+done
+```
+
+在含 nova.tsv 的实验目录运行 `bash <本目录绝对路径>/compare-rime.sh` 复跑 Rime 基线。脚本沿用 [dict-ab](../../scripts/research/dict-ab/README.md) 的 probe_eval.c。Linux librime 1.10，shared 取当前仓库 luna_pinyin 的 schema.yaml、table.bin、prism.bin、reverse.bin，另放 rime-compile/default.yaml 和系统 /usr/share/opencc 目录。每组独立空用户目录。Nova 转为两列，第一列用 pinyin 去空格，第二列为 sentence。两边的 frost 来源相同，编译、简繁转换和权重处理有差异。#144 扩展重排来自另一个研究工作区，依赖其额外脚本，本目录不包含该对照实现。
+
+## 实测
+
+基线提交 4984792。短测含短语和句子，允许竖线分隔的多个答案。Nova 涵盖四个 split，逐句独立，逐键追加，不提供上文或分词提示。只在末键精确匹配，残留字母计错。
+
+| 配置 | 短测首选 /172 | Nova 首选 /5736 | 前三 | 前24 |
+|---|---:|---:|---:|---:|
+| Rime | 164 | 2473 (43.11%) | 2473 | 未测 |
+| Rime 扩展重排 #144，分差 6 | 未测 | 2907 (50.68%) | 未测 | 未测 |
+| 词频 | 164 | 2606 (45.43%) | 3519 | 4492 |
+| 三元 | 158 | 2352 (41.00%) | 3132 | 4064 |
+| 三元 + 重排 | 156 | 2839 (49.49%) | 3581 | 4064 |
+| 词频 + 重排 | 159 | 3090 (53.87%) | 3896 | 4492 |
+| 词频 + 重排，保护整词 | 164 | 3090 (53.87%) | 3896 | 4492 |
+
+建议后续以最后一行为基线。保护整词后短测有 12 条重排，改对 1 条、改错 1 条。Nova 重排 5456 条，改对 777 条、改错 293 条，232 条超预算。前 24 缺失答案的 1244 句仍需拆解。三元路径会跳过未收录的多音节词，分数和可搜索词表都发生变化，不能由此推断三元模型本身无效。
+
+本机一次保护整词运行，184820 键，C++ 词库加载约 191 ms，追加 P50/P95 约 16/42 微秒，进程峰值 RSS 42364 KiB（含计时数组）。Python 单线程 ONNX 重排 P95 约 6.37 ms。两段单独计时，不含 IPC 和渲染，内存也不含 Python 重排。Nova 曾用于 #144 探索，本轮又据短测增加整词保护，存在选择偏差和训练集重叠可能，以上均非盲测或手机指标。
+
+### 漏召回拆分
+
+运行 `python3 diagnose.py "$d/nova.tsv" "$d/lex.tsv"`。仅用于无撇号、纯词频评测。先独立运行解码器，再对漏掉的答案做离线可达性检查。按目标文字位置和原始按键位置做动态规划，允许所有与两者同时匹配的词条，不读标注音节边界。先限制同码同切分前 32 项，再放开上限。该分析使用标准答案，绝不参与解码和选参。
+
+Nova 1244 个前 24 未命中中，1208 个在现有限额下有合法路径，但在中途或最后被剪掉，36 个需要放开同音词上限，0 个完全无法拼出。短测的 3 个未命中均没有完全匹配路径。可达只证明能逐字或组词拼出，不保证包含整词或模型能排对。下一次实验优先测在固定延迟下如何让正确路径更早获得上下文分数，单纯扩大词库无法直接解决这些搜索损失。
+
+### 复审后的对照
+
+另用临时构建将 engine.h 每列上限由 24 改为 64，按相同纯词频方法统计前 1、24、64 项。Nova 分别命中 2606、4492、4758（82.95%），逐键 P95 约 91 微秒。前两项总数不变，保留 24。若只给重排提供 24 条，扩大中间列的收益有限。
+
+整词保护的判定单位是获胜路径，含单字。若相同文字的拆词路径得分更高，保留该路径并允许重排。未实现按表面文字反查所有切分后保护。三元模型沿用固定格式中的 40 位词哈希指纹，无法逐字核对碰撞，模型外多音节词、结束标记和切分历史的影响仍需分别验证。对照脚本缺失 RESULT 时直接失败，避免误用不完整结果。
