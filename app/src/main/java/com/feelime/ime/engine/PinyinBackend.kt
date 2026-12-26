@@ -44,6 +44,10 @@ internal object PinyinBackend {
         return pinyin(context, schema, resolved.mode == InputMode.T9, projection, marker, resolved.schemaId)
     }
 
+    fun prepareBase(context: Context, slot: java.io.File) = CompiledBase.open(slot) {
+        context.assets.open("engine-data/rime/luna_pinyin.prism.txt").use { it.readBytes() }
+    }
+
     private fun pinyin(
         context: Context, schema: String? = null, nineKey: Boolean = false,
         projection: String? = null, marker: String? = null, sessionSchema: String? = null,
@@ -60,6 +64,12 @@ internal object PinyinBackend {
                 FileInputStream(asset.fileDescriptor).use { stream ->
                     stream.channel.map(FileChannel.MapMode.READ_ONLY, asset.startOffset, asset.length)
                 }
+            }
+        }.withBase(schema == null && !nineKey && projection == null) {
+            BaseDictInstaller.activeSourceDir(context)?.let { slot ->
+                // A legacy Rime slot can have no usable pinyin records.
+                // Keep typing available without changing or removing the slot.
+                CompiledBase.forSession(slot) { prepareBase(context, slot) }
             }
         }
         val ranking = if (BuildConfig.PINYIN_NEURAL) AndroidPinyinRanking(context.assets) else null

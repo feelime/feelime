@@ -212,6 +212,10 @@ object KeyboardCatalog {
         // 引用随包方案的键面不携带 prism，换表/自定义基底都不会产生
         // 音节编号错配，交给引擎自身处理即可。
         if (addon.variants.values.all { it.builtin }) return null
+        // Projected layouts are derived from text mappings in the independent
+        // decoder. They do not depend on Rime table syllable ordinals.
+        if (PinyinBackend.current(context) == "feelime" &&
+            addon.formatVersion == DeclarativeKeyboard.FORMAT_VERSION) return null
         if (File(context.filesDir, TABLE).isFile) return "custom-base"
         // v3 的 prism 由当前部署的引擎数据现场生成：数据未就绪时无法
         // 建会话，菜单要明确显示原因。

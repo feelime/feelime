@@ -22,13 +22,22 @@ internal class PinyinDecoder @JvmOverloads constructor(
         else -> raw
     }
     private var handle = 0L
+    private var custom: (() -> ByteBuffer?)? = null
+    private var literalCodes = false
+
+    fun withBase(literal: Boolean, load: () -> ByteBuffer?): PinyinDecoder = apply {
+        check(handle == 0L)
+        literalCodes = literal
+        custom = load
+    }
 
     @Synchronized
     override fun open() {
         check(handle == 0L)
         System.loadLibrary("feelime_pinyin")
-        val buffer = verified(map)
-        handle = createSpelling(buffer, nineKey, mappings?.invoke()?.also { check(it.isNotEmpty()) } ?: ByteArray(0))
+        val replacement = custom?.invoke()
+        val buffer = replacement ?: verified(map)
+        handle = createSpelling(buffer, nineKey, replacement != null && literalCodes, mappings?.invoke()?.also { check(it.isNotEmpty()) } ?: ByteArray(0))
         check(handle != 0L)
     }
 
@@ -48,7 +57,7 @@ internal class PinyinDecoder @JvmOverloads constructor(
         handle = 0L
     }
 
-    private external fun createSpelling(buffer: ByteBuffer, nineKey: Boolean, mappings: ByteArray): Long
+    private external fun createSpelling(buffer: ByteBuffer, nineKey: Boolean, literal: Boolean, mappings: ByteArray): Long
     private external fun decodeKeys(handle: Long, keys: ByteArray, grouped: Boolean): ByteArray?
     private external fun destroy(handle: Long)
 

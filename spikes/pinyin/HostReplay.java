@@ -334,9 +334,99 @@ public class HostReplay {
         System.out.println("PASS stroke and imported shape codes");
     }
 
+    static void customBase(Path root) throws Exception {
+        byte[] py = Files.readAllBytes(Path.of("../../app/src/main/assets/engine-data/rime/luna_pinyin.prism.txt"));
+        byte[] dp = Files.readAllBytes(Path.of("../../app/src/main/assets/engine-data/rime/ziranma_double_pinyin.prism.txt"));
+        var slot = Files.createTempDirectory(root, "base-");
+        var next = Files.createTempDirectory(root, "other-");
+        String header = "---\nname:\tjia\nversion: '1'\n";
+        String table = header + "columns: [text, weight]\n...\n银行\t90000\n霏灵霏\t40000\n";
+        Files.writeString(slot.resolve("a.dict.yaml"),table);
+        Files.writeString(slot.resolve("z.dict.yaml"),header + "columns:\n  - code\n  - text\n  - weight\n...\n" +
+            "yin\t银\t200\nxing\t行\t500\nhang\t行\t400\nfei\t霏\t10\nling\t灵\t15\n" +
+            "nv\t女\t2\nnü\t女\t20\nnv\t钕\t12\nfooobar\t直出\t30\nfei ling\t霏玲\t200\n");
+        Files.writeString(next.resolve("source.dict.yaml"),header + "...\r\n飞铃\tfei ling\t600\r\n");
+        try {
+            var full = SpellingTable.INSTANCE.build(py,0,false);
+            var nine = SpellingTable.INSTANCE.build(py,0,true);
+            var base = CompiledBase.INSTANCE;
+            int[] attempts = {0};
+            for (int i = 0; i < 2; ++i) {
+                assert base.forSession(slot.toFile(), () -> {
+                    ++attempts[0];
+                    throw new IllegalStateException("legacy slot");
+                }) == null;
+            }
+            assert attempts[0] == 1;
+            var decoder = new PinyinDecoder(() -> full, () -> { throw new AssertionError("unexpected built-in"); })
+                .withBase(true, () -> base.open(slot.toFile(), () -> py));
+            decoder.open();
+            assert decoder.query("yinhang").get(0).getText().equals("银行");
+            assert decoder.query("yinxing").get(0).getText().equals("银行");
+            assert decoder.query("nv").get(0).getText().equals("女");
+            assert decoder.query("fooobar").get(0).getText().equals("直出");
+            assert decoder.query("nihao").stream().noneMatch(c -> c.getText().equals("你好"));
+            assert decoder.query("flf").get(0).getText().equals("霏灵霏");
+            for (boolean t9 : List.of(false,true)) {
+                var mapped = new PinyinDecoder(() -> t9 ? nine : dp, false, t9, () -> null)
+                    .withBase(false, () -> base.open(slot.toFile(), () -> py));
+                mapped.open();
+                assert mapped.query(t9 ? "3345464334" : "fzlyfz").get(0).getText().equals("霏灵霏");
+                mapped.close();
+            }
+            var other = new PinyinDecoder(() -> full, () -> null)
+                .withBase(true, () -> base.open(next.toFile(), () -> py));
+            other.open();
+            assert other.query("jia").isEmpty();
+            assert other.query("feiling").get(0).getText().equals("飞铃");
+            // A re-import must publish the new inode without changing the old session.
+            var staged = Files.createTempDirectory(root,"staged-");
+            try {
+                Files.writeString(staged.resolve("source.dict.yaml"), "\ufeff" + header +
+                    "...  \r\n" + "a".repeat(9000) + "\n飞翎\tfei ling\t100");
+                base.stage(staged.toFile(),py);
+                base.publish(staged.toFile(),next.toFile(),"{}");
+                var fresh = new PinyinDecoder(() -> full, () -> null)
+                    .withBase(true, () -> base.open(next.toFile(), () -> py));
+                fresh.open();
+                assert fresh.query("feiling").get(0).getText().equals("飞翎");
+                assert other.query("feiling").get(0).getText().equals("飞铃");
+                fresh.close();
+            } finally { deleteSlot(staged); }
+            var index = slot.resolve(CompiledBase.INDEX);
+            byte[] good = Files.readAllBytes(index);
+            Files.delete(index); // unlink, never truncate a live mapping
+            System.gc();
+            assert decoder.query("feiling").get(0).getText().equals("霏玲");
+            decoder.close();
+            other.close();
+            for (int bad : new int[]{0,4,8,16,20,good.length-1}) {
+                var broken = good.clone();
+                broken[bad] = (byte)0xff;
+                if (bad == 8 || bad == 16 || bad == 20) java.util.Arrays.fill(broken,bad,bad+4,(byte)0xff);
+                var corrupt = Files.createTempDirectory(root, "bad-");
+                try {
+                    Files.write(corrupt.resolve(CompiledBase.INDEX),broken);
+                    Files.writeString(corrupt.resolve("source.dict.yaml"),header + "...\n新\txin\t1\n");
+                    base.open(corrupt.toFile(), () -> py);
+                    assert Files.size(corrupt.resolve(CompiledBase.INDEX)) < good.length : bad;
+                } finally { deleteSlot(corrupt); }
+            }
+        } finally { deleteSlot(slot); deleteSlot(next); }
+        System.out.println("PASS replacement dictionaries, automatic readings, private mappings and damaged index rebuild");
+    }
+
+    static void deleteSlot(Path slot) throws Exception {
+        try (var files = Files.list(slot)) {
+            for (var f : files.toList()) Files.delete(f);
+        }
+        Files.delete(slot);
+    }
+
     public static void main(String[] args) throws Exception {
         if (!HostReplay.class.desiredAssertionStatus()) throw new IllegalStateException("use -ea");
         shapes();
+        customBase(Path.of(args[2]).toAbsolutePath().getParent());
         try (var file = FileChannel.open(Path.of(args[0]))) {
             var buffer = file.map(FileChannel.MapMode.READ_ONLY, 0, file.size());
             learning(buffer);

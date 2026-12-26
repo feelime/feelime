@@ -821,6 +821,10 @@ object BaseDictInstaller {
         EngineDataStore.ensureSync(context)
         val key = cacheKey(context)
         if (BaseDictCache.read(cache, key) == null) return null
+        if (PinyinBackend.current(context) == "feelime") {
+            runCatching { PinyinBackend.prepareBase(context, slotDir(context, slotId)) }
+                .onFailure { return InstallResult("BASE_DICT_INCOMPLETE", changed = false) }
+        }
         val prefs = context.getSharedPreferences(PREF_FILE, Context.MODE_PRIVATE)
         RimeTextEngine.ensureGlobalInit(context)
         prefs.edit().putBoolean(KEY_INSTALLING, true)
@@ -1110,6 +1114,19 @@ object BaseDictInstaller {
             sourceDir.deleteRecursively()
             clearInstalling(context)
             return InstallResult("BASE_DICT_MEMORY_LOW", changed = false)
+        }
+
+        // Compile before touching deployed products. An unsupported table
+        // must leave the previous slot and live decoder intact.
+        if (PinyinBackend.current(context) == "feelime") {
+            runCatching {
+                val table = context.assets.open("engine-data/rime/luna_pinyin.prism.txt").use { it.readBytes() }
+                CompiledBase.stage(sourceDir, table)
+            }.onFailure {
+                sourceDir.deleteRecursively()
+                clearInstalling(context)
+                return InstallResult("BASE_DICT_INCOMPLETE", changed = false)
+            }
         }
 
         // 编译现场：umbrella + 31 变体 schema + default.yaml，双落位
@@ -1594,40 +1611,7 @@ object BaseDictInstaller {
      *  自动注音——host 实测 98 万词全部编入，见 #98）。列表内注释/空行
      *  跳过（中断在注释处的声明不算读完——codex P2：半截列表误判无码
      *  会把形码表当拼音表）。 */
-    internal fun dictCodeColumn(file: File): Int {
-        file.bufferedReader(Charsets.UTF_8).useLines { seq ->
-            val cols = mutableListOf<String>()
-            var first = true
-            var inColumns = false
-            for (raw in seq) {
-                var line = raw.trimEnd()
-                if (first) { line = line.trimStart('﻿'); first = false }
-                if (line == "...") break
-                if (line == "---") continue
-                val t = line.trim()
-                if (!inColumns) {
-                    if (t == "columns:") { inColumns = true; continue }
-                    // inline 形态：columns: [text, weight]
-                    if (t.startsWith("columns:")) {
-                        val rest = t.removePrefix("columns:").trim()
-                        if (rest.startsWith("[") && rest.endsWith("]")) {
-                            rest.removeSurrounding("[", "]").split(',')
-                                .map { it.trim().trim('"').trim('\'') }
-                                .filter { it.isNotEmpty() }
-                                .forEach { cols.add(it) }
-                            break
-                        }
-                    }
-                    continue
-                }
-                if (t.isEmpty() || t.startsWith("#")) continue
-                val item = Regex("^-\\s*(.+?)\\s*$").find(t) ?: break
-                cols.add(item.groupValues[1].trim().trim('"').trim('\''))
-            }
-            return if (cols.isEmpty()) 1  // 无声明/解析未果，默认第二列
-            else cols.indexOf("code").let { if (it == -1) -1 else it }
-        }
-    }
+    internal fun dictCodeColumn(file: File): Int = DictColumns.read(file).indexOf("code")
 
     internal fun pinyinCodeRatio(
         file: File,
@@ -2090,22 +2074,17 @@ object BaseDictInstaller {
             val prevInstalledAt = runCatching {
                 JSONObject(File(dir, SLOT_META).readText()).optLong("installedAt", 0L)
             }.getOrNull() ?: 0L
-            dir.deleteRecursively()
-            dir.mkdirs()
-            sourceDir.listFiles()?.forEach { it.copyTo(File(dir, it.name), overwrite = true) }
-            if (!flypy) {
-                runCatching {
-                    File(dir, SLOT_META).writeText(
-                        JSONObject()
-                            .put("sha", sha)
-                            .put("name", name)
-                            .put("entries", entries)
-                            .put("installedAt",
-                                if (prevInstalledAt > 0) prevInstalledAt
-                                else System.currentTimeMillis())
-                            .toString(),
-                    )
-                }
+            if (flypy) {
+                dir.deleteRecursively()
+                dir.mkdirs()
+                sourceDir.listFiles()?.forEach { it.copyTo(File(dir, it.name), overwrite = true) }
+            } else {
+                val metadata = JSONObject()
+                    .put("sha", sha)
+                    .put("name", name)
+                    .put("entries", entries)
+                    .put("installedAt", if (prevInstalledAt > 0) prevInstalledAt else System.currentTimeMillis())
+                CompiledBase.publish(sourceDir, dir, metadata.toString())
             }
         }
         sourceDir.deleteRecursively()
