@@ -88,6 +88,7 @@ public class HostReplay {
         assert type("h").getInputKeys().equals("nihao");
         assert send(EngineCommand.EnterRaw.INSTANCE).getCommit().equals("nihao");
         assert type("xi'an").getCandidates().get(0).getText().equals("西安");
+        assert send(EngineCommand.Backspace.INSTANCE).getComposing().equals("xi'a");
         send(EngineCommand.Reset.INSTANCE);
         type("nih");
         assert send(EngineCommand.Space.INSTANCE).getComposing().equals("你h");
@@ -214,6 +215,54 @@ public class HostReplay {
         System.out.println("PASS imported phrases, projected codes, literal English, symbols and user words");
     }
 
+    static void learning(java.nio.ByteBuffer buffer) {
+        var stored = new java.util.HashMap<String, Long>();
+        long[] day = {100};
+        var history = new SelectionHistory(stored, (key, value, evicted) -> {
+            if (evicted != null) stored.remove(evicted);
+            if (value == null) stored.remove(key); else stored.put(key, value);
+            return Unit.INSTANCE;
+        }, () -> day[0]);
+        var decoder = new LearnedDecoder(new PinyinDecoder(() -> buffer), "py", () -> history);
+        var replay = new HostReplay(decoder, InputMode.PINYIN);
+        replay.send(EngineCommand.Start.INSTANCE);
+        var first = replay.type("nihao");
+        var alternate = first.getCandidates().get(1);
+        replay.send(new EngineCommand.Choose(replay.last.getRevision(), alternate.getId()));
+        assert stored.isEmpty();
+        var accepted = replay.last;
+        replay.engine.committed(accepted);
+        replay.engine.committed(accepted);
+        assert stored.size() == 1 && (stored.values().iterator().next() & 0xffffffffL) == 1024;
+        var restored = new SelectionHistory(stored, (k, v, old) -> Unit.INSTANCE, () -> day[0]);
+        assert restored.suggestions("py|nihao").equals(List.of(alternate.getText()));
+        assert restored.suggestions("t9|nihao").isEmpty();
+        var again = replay.type("nihao").getCandidates();
+        assert again.get(0).getText().equals("你好") && again.get(1).getText().equals(alternate.getText());
+        replay.send(new EngineCommand.Choose(replay.last.getRevision(), again.get(1).getId()));
+        replay.engine.committed(replay.last);
+        var promoted = replay.type("nihao").getCandidates().get(0);
+        assert promoted.getText().equals(alternate.getText());
+        var deleted = replay.send(new EngineCommand.DeleteCandidate(promoted.getId()));
+        assert stored.isEmpty() && deleted.getCandidates().get(0).getText().equals("你好");
+        replay.send(EngineCommand.EnterRaw.INSTANCE);
+        replay.engine.committed(replay.last);
+        assert stored.isEmpty();
+        var ni = replay.type("nihao").getCandidates().stream().filter(c -> c.getText().equals("你")).findFirst().orElseThrow();
+        replay.send(new EngineCommand.Choose(replay.last.getRevision(), ni.getId()));
+        replay.engine.committed(replay.last);
+        assert stored.isEmpty();
+        replay.send(EngineCommand.Space.INSTANCE);
+        replay.engine.committed(replay.last);
+        assert history.suggestions("py|nihao").equals(List.of("你好"));
+        day[0] += 91;
+        assert history.suggestions("py|nihao").isEmpty();
+        history.record("py|abc", "password123");
+        assert stored.size() == 1;
+        replay.send(EngineCommand.Close.INSTANCE);
+        System.out.println("PASS confirmed choices, partial commit, persistence, decay, forget and raw exclusion");
+    }
+
     static void doublePinyin(java.nio.ByteBuffer buffer) throws Exception {
         String[][] schemes = {
             {"ziranma_double_pinyin", "nihk", "mytm", "vsgo", "al"},
@@ -290,6 +339,7 @@ public class HostReplay {
         shapes();
         try (var file = FileChannel.open(Path.of(args[0]))) {
             var buffer = file.map(FileChannel.MapMode.READ_ONLY, 0, file.size());
+            learning(buffer);
             phrases(buffer);
             mixed(buffer);
             grouped(buffer);

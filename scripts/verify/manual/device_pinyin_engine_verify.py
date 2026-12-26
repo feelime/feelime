@@ -1,4 +1,4 @@
-"""实验包全拼切换专项。调用方持有设备锁，使用独立调试包和设置页测试框。"""
+"""实验包中文引擎切换专项。调用方持有设备锁，使用独立调试包和设置页测试框。"""
 import os
 import re
 import shlex
@@ -59,6 +59,104 @@ def current_keyboard():
     return ui.sev("lastState.keyboards.currentId")
 
 
+def mode(name):
+    ui.sev("document.activeElement?.blur(); true")
+    native("selectKeyboard", name)
+    focus()
+    expect(lambda: ui.ev("Feelime.debugState().mode"), lambda value: value == name, name)
+    expect(lambda: ui.ev("Feelime.debugState().warm"), lambda value: value == 0, "引擎就绪")
+    check(ui.ev("!Feelime.debugState().degraded"), "未降级")
+    clear()
+
+
+def includes(keys, word):
+    tap_code(keys)
+    expect(candidates, lambda items: items and word in items, keys + " 候选含 " + word)
+    clear()
+
+
+def learning():
+    # Only run on a disposable test profile with no existing selection history.
+    for _ in range(2):
+        clear()
+        tap_code("tianqi")
+        first("天气")
+        ui.keyboard_text_tap("天启", "#candidates .candidate")
+        expect(lambda: ui.sev("document.getElementById('testInput').value"),
+               lambda value: value == "天启", "确认非首选")
+    clear()
+    tap_code("tianqi")
+    first("天启")
+    ui.ev("FeelimeNative.deleteHighlightedCandidate(Feelime.debugState().token); true")
+    clear()
+    tap_code("tianqi")
+    first("天气")
+    clear()
+
+
+def grouped():
+    from device_keyboard_v3_verify import create, install, payload, picker
+    with ExitStack() as cleanup:
+        for kind, keys in [("pinyin14", "bugao"), ("dp14", "bugj")]:
+            draft = create(kind, "Engine test " + kind)
+            cleanup.callback(payload, "deleteKeyboardDraftById", {"draftId": draft["draftId"]})
+            install(draft)
+            cleanup.callback(native, "deleteKeyboardAddon", draft["packageId"])
+            cleanup.callback(native, "selectKeyboard", "pinyin")
+            native("setDoublePinyinScheme", "ziranma")
+            native("selectKeyboard", "pinyin")  # Refresh the settings catalog after async install.
+            item = expect(lambda: ui.sev("lastState.keyboards.items.find(k=>k.id==='addon:" + draft["packageId"] + "')"),
+                          lambda value: isinstance(value, dict), "已安装分组键盘")
+            reason = item["unavailable"]
+            if reason == "hardware":
+                print("BLOCKED 分组键盘需要断开物理键盘")
+                return
+            check(reason == "", "分组键盘可用 " + reason)
+            picker(draft, keys)
+        mode("pinyin")
+
+
+def other_modes():
+    scheme = ui.sev("lastState.dpScheme")
+    mask = ui.sev("lastState.fuzzyPinyinMask")
+    check(scheme and isinstance(mask, int), "读取双拼和模糊音偏好")
+    with ExitStack() as cleanup:
+        cleanup.callback(restore_pref, "setDoublePinyinScheme", scheme, lambda: ui.sev("lastState.dpScheme"))
+        cleanup.callback(restore_pref, "setFuzzyPinyinMask", mask, lambda: ui.sev("lastState.fuzzyPinyinMask"))
+        native("setFuzzyPinyinMask", 0)
+        mode("pinyin")
+        includes("zhg", "中国")
+        includes("nih", "你好")
+        native("setFuzzyPinyinMask", 1)
+        expect(lambda: ui.sev("lastState.fuzzyPinyinMask"), lambda value: value == 1, "平翘舌")
+        mode("pinyin")
+        includes("zongguo", "中国")
+        native("setFuzzyPinyinMask", 0)
+        mode("t9")
+        includes("94664", "中")
+        tap_code("64426")
+        first("你好")
+        ui.keyboard_text_tap("ni", "#t9Strip .t9-side-cell")
+        composition("ni426")
+        first("你好")
+        commit("你好")
+        mode("stroke")
+        includes("121121126", "垚")
+        tap_code("195")
+        first("一乙")
+        commit("一乙")
+        for name, keys in [("ziranma", "nihk"), ("flypy", "nihc"), ("sogou", "nihk"), ("ziguang", "nihq")]:
+            native("setDoublePinyinScheme", name)
+            expect(lambda: ui.sev("lastState.dpScheme"), lambda value: value == name, "双拼方案")
+            mode("double-pinyin")
+            tap_code(keys)
+            first("你好")
+            commit("你好")
+        mode("pinyin")
+        if os.environ.get("FEELIME_VERIFY_FRESH_PROFILE") == "1":
+            grouped()
+
+
 def run():
     original = d.shell("settings get secure default_input_method").strip()
     check("/" in original, "读取系统输入法")
@@ -73,8 +171,13 @@ def run():
         cleanup.callback(restore_pref, "setPinyinEngine", initial, backend)
         d.shell("ime set " + shlex.quote(d.IME_SVC))
         check(d.shell("settings get secure default_input_method").strip() == d.IME_SVC, "实验包生效")
+        form = ui.sev("lastState.hwkbForm")
+        if form and form != "full":
+            cleanup.callback(restore_pref, "setHwkbForm", form, lambda: ui.sev("lastState.hwkbForm"))
+            native("setHwkbForm", "full")
         native("selectKeyboard", "pinyin")
         switch("feelime")
+        expect(lambda: ui.keyboard_rect('[data-key="n"]') is not None, bool, "全键盘可见")
         version = d.shell(f"run-as {d.PKG} cat files/keyboard/built-in/VERSION").strip()
         check(version == (Path(__file__).resolve().parents[3] / "app/src/main/assets/keyboard/VERSION").read_text().strip(), "键盘版本")
         clear()
@@ -112,6 +215,9 @@ def run():
         ui.keyboard_tap('[data-role="backspace"]')
         composition("xi'a")
         clear()
+        if os.environ.get("FEELIME_VERIFY_FRESH_PROFILE") == "1":
+            learning()
+        other_modes()
         switch("rime")
         clear()
         tap_code("nihao")

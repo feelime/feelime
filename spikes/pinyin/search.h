@@ -131,8 +131,17 @@ public:
         if (mapped) std::stable_sort(prefixes.begin(), prefixes.end(), [](auto x, auto y) {
             return x.second->score > y.second->score;
         });
-        for (size_t i = 0; i < std::min<size_t>(6, prefixes.size()); ++i)
-            visit(prefixes[i].first, *prefixes[i].second);
+        std::vector<std::string_view> shown;
+        for (auto [length, path] : prefixes) {
+            // "zh" and "z" can produce the same prefix. Prefer the higher
+            // score, or the longer original span for an equal score.
+            if (mapped && (std::find(shown.begin(), shown.end(), path->text) != shown.end() ||
+                std::any_of(full.begin(), full.end(), [&](const Path& item) { return item.text == path->text; })))
+                continue;
+            visit(length, *path);
+            shown.push_back(path->text);
+            if (shown.size() == 6) break;
+        }
         for (size_t i = leading; i < full.size(); ++i) visit(n, full[i]);
     }
     size_t covered() const {

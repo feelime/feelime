@@ -64,7 +64,9 @@ internal object PinyinBackend {
             }
         }
         val ranking = if (BuildConfig.PINYIN_NEURAL) AndroidPinyinRanking(context.assets) else null
-        val phrases = PhraseDecoder(decoder) { CustomPhraseStore.phraseIndex(context, nineKey, projection) }
+        val scheme = sessionSchema ?: schema ?: if (nineKey) "t9" else "pinyin"
+        val personalized = LearnedDecoder(decoder, scheme) { SelectionStore.open(context) }
+        val phrases = PhraseDecoder(personalized) { CustomPhraseStore.phraseIndex(context, nineKey, projection) }
         return FeelimeTextEngine(phrases, ranking, sessionSchema)
     }
 }

@@ -15,6 +15,8 @@ internal class FeelimeTextEngine @JvmOverloads constructor(
 
     private val session = CodeSession(decoder, ranking)
 
+    override fun committed(event: EngineEvent) = synchronized(session) { session.confirm(event) }
+
     // Cover the stamp and revision checks as well as the native handle.
     // A background Close and a delayed first-page result use the same monitor.
     override fun dispatch(request: EngineRequest, emit: (EngineEvent) -> Unit): DispatchAck =
@@ -25,6 +27,16 @@ private class CodeSession(
     private val decoder: CodeDecoder,
     private val ranking: PinyinRanking?,
 ) : NativeTextEngine() {
+    private var pending: Pair<Long, String>? = null
+
+    fun confirm(event: EngineEvent) {
+        val selection = pending ?: return
+        if (selection.first != event.revision || event.revision != currentRevision()) return
+        pending = null
+        val text = event.state.commit ?: return
+        decoder.learn(selection.second, text)
+    }
+
     private var keys = ""
     private var caret = 0
     private val selected = mutableListOf<PinyinChoice>()
@@ -86,6 +98,8 @@ private class CodeSession(
     }
 
     override fun handle(request: EngineRequest, emit: (EngineEvent) -> Unit): DispatchAck {
+        pending = null
+        val original = keys
         val before = generation
         var commit: String? = null
         var consumed = true
@@ -173,8 +187,15 @@ private class CodeSession(
                 } else page = dest
             }
             is EngineCommand.DeleteCandidate, EngineCommand.DeleteHighlighted -> {
-                code = EngineCode.NOT_DELETABLE
-                consumed = false
+                val target = if (command is EngineCommand.DeleteCandidate) {
+                    shown[command.candidateId] ?: return staleRevision()
+                } else choices.firstOrNull()
+                if (target != null && decoder.forget(keys.substring(offset, offset + target.consumed), target.text)) {
+                    refresh()
+                } else {
+                    code = EngineCode.NOT_DELETABLE
+                    consumed = false
+                }
             }
             else -> return DispatchAck.Rejected(EngineCode.INVALID_COMMAND)
         }
@@ -183,7 +204,7 @@ private class CodeSession(
         if (ranking != null && before != generation && commit == null &&
             choices.firstOrNull()?.single == false && choices.first().consumed == keys.length - offset
         ) {
-            val full = choices.filter { it.consumed == keys.length - offset }
+            val full = choices.filter { it.consumed == keys.length - offset && it.score.isFinite() }
             val expected = currentRevision()
             if (full.size > 1 && ranking.submit(full) { index ->
                 synchronized(this) {
@@ -197,7 +218,12 @@ private class CodeSession(
                 }
             }) return DispatchAck.Accepted
         }
-        emit(event(Phase.READY, state(commit), consumed, code))
+        val result = event(Phase.READY, state(commit), consumed, code)
+        if (commit != null && original.isNotEmpty() &&
+            (request.command is EngineCommand.Choose || request.command == EngineCommand.Space)) {
+            pending = result.revision to original
+        }
+        emit(result)
         return DispatchAck.Accepted
     }
 

@@ -343,6 +343,36 @@ class TextInputCoordinatorTest {
         )
     }
 
+    @Test
+    fun learningRequiresAcceptedDeliveryAndRejectsOldEvents() {
+        val target = RecordingEditor()
+        var accepted = false
+        val port = object : EditorPort by target {
+            override fun takeLearningReceipt() = accepted.also { accepted = false }
+        }
+        val learned = mutableListOf<String?>()
+        val engine = object : TextEngine by FakeEngine() {
+            override fun committed(event: EngineEvent) { learned.add(event.state.commit) }
+        }
+        val delivered = mutableListOf<EngineEvent>()
+        val c = TextInputCoordinator(port, { delivered.add(it) }, { _, _ -> engine })
+        c.onEditorStarted(false)
+        c.selectMode(InputMode.PINYIN)
+        c.key('a'.code)
+        c.space()
+        assertTrue(learned.isEmpty())
+        c.key('b'.code)
+        accepted = true
+        c.space()
+        assertEquals(listOf("b "), learned)
+        val old = delivered.last { it.state.commit != null }
+        accepted = true
+        c.onEngineEvent(old)
+        c.onEditorStarted(true)
+        c.onEngineEvent(old)
+        assertEquals(listOf("b "), learned)
+    }
+
     private fun revisions() = events.map { it.revision }
 
     @Test

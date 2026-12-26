@@ -141,4 +141,7 @@ fun interface TextEngine {
      *  键位外挂（14 键等）的键面必须跟着「真正建起来的会话」走：
      *  安装失败/降级到 26 键时 hello 不能再单独宣布外挂可用。 */
     fun schemaId(): String? = null
+
+    /** Called only after stamp checks and an accepted editor commit. */
+    fun committed(event: EngineEvent) {}
 }

@@ -1983,7 +1983,12 @@ class TextInputCoordinator(
                     // 同一事件还可能补交未消费的硬键；旧组合已被本次 commit 替换，不能再扣一次。
                     composingActive = false
                     composingRaw = ""
+                    val target = engine
                     editor.commitText(committed)
+                    val accepted = editor.takeLearningReceipt()
+                    if (accepted && !inPasswordField && target === engine && stamp == event.stamp) {
+                        target.committed(event)
+                    }
                     editor.finishComposing()
                     armWordUndo(committed, automaticSpace = command is EngineCommand.Choose)
                 }

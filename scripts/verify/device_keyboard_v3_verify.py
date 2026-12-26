@@ -42,7 +42,9 @@ def focus():
 
 
 def clear():
-    ui.ev("window.Feelime.clearEditor(); true")
+    # clearEditor sends 160 Backspace calls, exhausting the bridge's rate
+    # limit. The test field can be cleared directly once preedit is gone.
+    ui.ev("FeelimeNative.clearComposing(Feelime.debugState().token); true")
     expect(lambda: ui.ev("window.Feelime.debugState().comp"),
            lambda value: value == 0, "composition reset completed")
     ui.sev("document.getElementById('testInput').value=''; true")

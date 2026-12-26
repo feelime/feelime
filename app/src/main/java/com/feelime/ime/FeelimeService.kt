@@ -1096,9 +1096,21 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
         armUiProbes()
         coordinator = TextInputCoordinator(
             editor = object : com.feelime.ime.engine.EditorPort by editorPort {
+                private var learningReceipt = false
+
                 override fun commitText(text: String) {
-                    if (panelInputActive) panelCommit(text) else editorPort.commitText(text)
+                    learningReceipt = false
+                    if (panelInputActive) {
+                        panelCommit(text)
+                        return
+                    }
+                    val info = currentInputEditorInfo
+                    val allowed = info != null && !isSensitiveEditor(info) && !isTerminalLikeEditor(info) &&
+                        info.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING == 0
+                    learningReceipt = editorPort.commitEngineText(text) && allowed && info === currentInputEditorInfo
                 }
+
+                override fun takeLearningReceipt() = learningReceipt.also { learningReceipt = false }
 
                 override fun verifyPairedSymbol(
                     open: String,
