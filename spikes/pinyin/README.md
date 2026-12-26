@@ -167,3 +167,15 @@ PYTHONPATH=scripts/verify python3 scripts/verify/manual/device_pinyin_base_verif
 专项先确认没有 Rime 音形产物，使用系统文件选择器导入后再次检查。自研与 Rime 轮流输入 abcd，先验证「霏灵」，再将码表换成仅含「非零」的一行，检查磁盘源表和两个引擎的实际输出。测试在写入替换源时注入一次文件错误，核对之前的表仍可上屏。它还会在 Rime 下直接导入「飞灵」并切回自研核对。单跑 `--shape` 会额外导入一份只包含 Rime 偏好和空 Rime 用户词库的备份，检查原生索引重建与上屏。只限临时模拟器，恢复会覆盖现有数据。改用 `--documents` 会先通过界面切换中文引擎，测试基础词库和追加词条，再执行音形导入和切换。用 `--documents --fuzzy` 单独检查自定义基础词库下的模糊音变更，确认 Feelime 不编译 Rime 文件，切回 Rime 后补齐全拼和九宫格索引。
 
 `replay.sh` 会在 128 MiB Java 堆限制下运行 ShapeSweep。它倒序生成 456,976 个四字母编码和一条低权重短码，逐条核对四码命中，再核对所有一至三码前缀的候选总数、短码优先级和补全顺序。数据在内存中生成，直接交给 Android 使用的音形解码器。输出的加载和遍历耗时来自宿主 JVM，不含文件选择、导入、界面和 Android 启动耗时。
+
+### 拼音词库切换与失败恢复
+
+沿用上面的临时模拟器和设备锁，运行以下命令。
+
+```sh
+PYTHONPATH=scripts/verify python3 scripts/verify/manual/device_pinyin_base_verify.py --documents --base
+```
+
+通过系统文件选择器导入拼音词库，回到内置后重新激活，检查两次操作均未生成 Rime 词典。临时移走源表使切换失败，确认 Feelime 仍能上屏「霏灵霏」。恢复源表后切回 Rime，核对同一词条，再回内置验证「你好」。
+
+改用 `--documents --cached` 时，先生成 Rime 缓存，再恢复内置并从 Feelime 重新激活旧槽。打开新的模糊音组合后切回 Rime，核对首次会话没有降级，且全拼和九键的索引都已补齐。

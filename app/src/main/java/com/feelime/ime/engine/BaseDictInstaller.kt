@@ -15,8 +15,8 @@ import java.util.zip.ZipInputStream
 import org.json.JSONObject
 
 /**
- * 基底词库导入（issue #23）：用户选一个 rime `.dict.yaml`，设备端
- * librime `start_maintenance` 现场编译出与内置同名的 table/prism 套件。
+ * 两个引擎共用来源相同的槽。Feelime 只编译 FPY，切回 Rime 时再
+ * 还原该槽的缓存或通过 librime maintenance 编译 table/prism。
  *
  * 布局（详见 [BaseDictFiles]）：
  * - `files/rime-user/`（librime 的 user_data_dir）——编译期暂放 umbrella/
@@ -44,6 +44,7 @@ object BaseDictInstaller {
     private const val KEY_NAME = "name"
     private const val KEY_INSTALLED_AT = "installed_at"
     private const val KEY_SOURCE_SHA = "source_sha"
+    private const val KEY_PENDING_BASE = "pending_rime_base"
     private const val KEY_COMPILE_KEY = "compile_key"
     private const val KEY_CACHE_DIRTY = "cache_dirty"
     private const val KEY_INSTALLING = "installing"
@@ -134,7 +135,7 @@ object BaseDictInstaller {
     private const val KEY_FLYPY_NAME = "flypy_name"
     private const val KEY_FLYPY_SHA = "flypy_sha"
     private const val KEY_FLYPY_RIME_SHA = "flypy_rime_sha"
-    const val EXTRA_SOURCE_ONLY = "shape_source_only"
+    const val EXTRA_SOURCE_ONLY = "source_only"
     private const val KEY_FLYPY_AT = "flypy_installed_at"
     /** 音形码表量级 ~1MB（码+词 6 万条），20MB 上限足够宽。 */
     private const val FLYPY_MAX_SOURCE_BYTES = 20L * 1024 * 1024
@@ -231,9 +232,27 @@ object BaseDictInstaller {
     private val analyzingFlag = java.util.concurrent.atomic.AtomicBoolean(false)
     @Volatile private var analyzingThread: Thread? = null
 
+    private fun startProgressHeartbeat(pushEvent: (JSONObject) -> Unit) {
+        progressSnapshot = null
+        analyzingFlag.set(true)
+        analyzingThread = Thread {
+            while (analyzingFlag.get()) {
+                try { Thread.sleep(2000) } catch (_: InterruptedException) { break }
+                if (!analyzingFlag.get()) break
+                runCatching {
+                    pushEvent(JSONObject().put("type", "dictBaseProgress")
+                        .put("stage", stageSnapshot ?: return@Thread)
+                        .putOpt("operation", operationKind)
+                        .putOpt("progress", progressSnapshot ?: JSONObject.NULL)
+                        .put("elapsedMs", SystemClock.elapsedRealtime() - stageStartedAt))
+                }
+            }
+        }.also { it.isDaemon = true; it.start() }
+    }
+
     private fun stopAnalyzingHeartbeat() {
         analyzingFlag.set(false)
-        analyzingThread?.let { t -> runCatching { t.join(2500) } }
+        analyzingThread?.let { t -> runCatching { t.interrupt(); t.join(2500) } }
         analyzingThread = null
     }
 
@@ -261,11 +280,15 @@ object BaseDictInstaller {
             // 编译保活（ace 实录：灭屏数分钟 ColorOS 静默清进程）。收尾的
             // stop 在补偿排队之后——排进来的补编任务会自己再 start。
             CompileGuardService.start(app)
-            var result = runCatching { installBlocking(app, uri, displayName, pushEvent) }
-                .getOrElse {
-                    runCatching { rollback(app) }
-                    InstallResult("BASE_DICT_INTERNAL", changed = true)
-                }
+            val native = PinyinBackend.current(app) == "feelime"
+            val result = runCatching {
+                if (native) installNative(app, uri, displayName, pushEvent)
+                else installBlockingInternal(app, SourceInput.Uri(uri), displayName, pushEvent)
+            }.getOrElse {
+                android.util.Log.w("FeelimeBaseDict", "base operation failed", it)
+                if (!native) rollback(app)
+                InstallResult("BASE_DICT_INTERNAL", changed = !native)
+            }
             // building 先清（换装广播的前置——receiver 的 P1-4 守卫正拦着
             // 编译期的 reloadGlobal）。此后本 lambda 不再触碰 building：
             // 收尾补偿排入的下一个补编任务由它自己的 CAS 持有，上一个
@@ -277,16 +300,18 @@ object BaseDictInstaller {
             stopAnalyzingHeartbeat()
             operationKind = null
             building.set(false)
+            val code = result.code
             try {
                 if (result.changed) {
-                    app.sendBroadcast(Intent(ACTION_BASE_DICT_CHANGED).setPackage(app.packageName))
+                    app.sendBroadcast(Intent(ACTION_BASE_DICT_CHANGED).setPackage(app.packageName)
+                        .putExtra(EXTRA_SOURCE_ONLY, native))
                 }
                 pushEvent(
                     JSONObject()
-                        .put("type", if (result.code == null) "dictBaseDone" else "dictBaseError")
-                        .put("code", result.code ?: "OK")
-                        .put("message", if (result.code == null) swappedMessage(app)
-                            else messageFor(app, result.code)),
+                        .put("type", if (code == null) "dictBaseDone" else "dictBaseError")
+                        .put("code", code ?: "OK")
+                        .put("message", if (code == null) swappedMessage(app)
+                            else messageFor(app, code)),
                 )
                 onFinished()
             } finally {
@@ -307,6 +332,7 @@ object BaseDictInstaller {
      *  自定义基底 + 跳过标记 + staging 无 t9 prism）。供键盘 selectMode
      *  拒绝时区分「永久停用（换词库才能恢复）」与「准备中」。 */
     fun isT9Skipped(context: Context): Boolean {
+        if (PinyinBackend.current(context) == "feelime") return false
         val prefs = context.getSharedPreferences(PREF_FILE, Context.MODE_PRIVATE)
         val built = File(context.filesDir, "rime-user/build/luna_pinyin.table.bin").isFile
         return prefs.getString(KEY_MODE, "builtin") == "custom" && built &&
@@ -335,6 +361,10 @@ object BaseDictInstaller {
         val app = context.applicationContext
         val prefs = app.getSharedPreferences(PREF_FILE, Context.MODE_PRIVATE)
         val returning = value == "rime" && PinyinBackend.current(app) == "feelime"
+        if (returning && (needsBaseIndex(app) || missingFuzzyMask(app) != null)) {
+            runActivation(app, prefs.getString(KEY_SOURCE_SHA, null).orEmpty().take(12), pushEvent, onFinished, true)
+            return
+        }
         if (returning && needsShapeIndex(app)) {
             runFlypy(app, null, prefs.getString(KEY_FLYPY_NAME, null).orEmpty(), pushEvent, onFinished)
             return
@@ -347,6 +377,18 @@ object BaseDictInstaller {
         if (returning) resumeRimeMaintenance(app)
     }
 
+    private fun missingFuzzyMask(app: Context): Int? {
+        val mask = FuzzyPinyin.mask(app)
+        if (BaseDictFiles.fuzzyVariant(mask) == null || activeSourceDir(app) == null) return null
+        return mask.takeUnless { fuzzyVariantsIntact(app, it) }
+    }
+
+    private fun needsBaseIndex(app: Context): Boolean {
+        val prefs = app.getSharedPreferences(PREF_FILE, Context.MODE_PRIVATE)
+        return prefs.getBoolean(KEY_PENDING_BASE, false) ||
+            (activeSourceDir(app) != null && !File(app.filesDir, "rime-user/build/luna_pinyin.table.bin").isFile)
+    }
+
     private fun needsShapeIndex(app: Context) =
         app.getSharedPreferences(PREF_FILE, Context.MODE_PRIVATE).getString(KEY_FLYPY_MODE, null) == "custom" &&
             shapeTable(app).isFile && !isFlypyInstalled(app)
@@ -356,6 +398,17 @@ object BaseDictInstaller {
     fun afterUserdataReady(context: Context) {
         val app = context.applicationContext
         if (PinyinBackend.current(app) != "rime") return
+        if (needsBaseIndex(app) || missingFuzzyMask(app) != null) {
+            // Wait for the current import to finish before changing a restored preference.
+            if (!building.compareAndSet(false, true)) {
+                worker.execute { afterUserdataReady(app) }
+                return
+            }
+            val slot = activeSourceDir(app)?.name.orEmpty()
+            PinyinBackend.set(app, "feelime")
+            runActivation(app, slot, {}, {}, true)
+            return
+        }
         if (needsShapeIndex(app) && building.compareAndSet(false, true)) {
             val name = app.getSharedPreferences(PREF_FILE, Context.MODE_PRIVATE).getString(KEY_FLYPY_NAME, null)
             runFlypy(app, null, name.orEmpty(), {}, {})
@@ -622,7 +675,7 @@ object BaseDictInstaller {
             // installBlocking 一直有 ensureGlobalInit，这里补齐同款前置）。
             runCatching { RimeTextEngine.ensureGlobalInit(context) }
                 .getOrElse { return finallyCleanup(user, staging, prefs, "ENGINE_NOT_READY") }
-            runCatching { RimeTextEngine.reloadGlobal(context) }
+            runCatching { RimeTextEngine.reloadGlobal(context, forMaintenance = true) }
                 .getOrElse { return finallyCleanup(user, staging, prefs, "RELOAD_FAILED") }
             // 冷启动竞态（实测实录）：reloadGlobal 后初始部署线程可能
             // 还在跑，startMaintenance 直接 false——join 等它收尾再试一次。
@@ -803,6 +856,13 @@ object BaseDictInstaller {
     ) {
         check(building.compareAndSet(false, true)) { "install already running" }
         val app = context.applicationContext
+        runActivation(app, slotId, pushEvent, onFinished, false)
+    }
+
+    private fun runActivation(
+        app: Context, slotId: String, pushEvent: (JSONObject) -> Unit,
+        onFinished: () -> Unit, returning: Boolean,
+    ) {
         pendingSlotId = slotId
         operationKind = KIND_BASE
         stageSnapshot = "ACTIVATING"
@@ -811,37 +871,84 @@ object BaseDictInstaller {
         stageStartedAt = SystemClock.elapsedRealtime()
         worker.execute {
             CompileGuardService.start(app)
+            val native = !returning && PinyinBackend.current(app) == "feelime"
             var result = runCatching {
                 sweepPending(app)
-                saveActiveCache(app)
-                activateCached(app, slotId)
-                    ?: installBlockingInternal(app, SourceInput.Slot(slotId), null, pushEvent)
+                if (native) activateNative(app, slotId)
+                else {
+                    if (returning && !needsBaseIndex(app)) return@runCatching InstallResult(null, true)
+                    if (returning && (!slotId.matches(Regex("[0-9a-f]{12}")) || !slotDir(app, slotId).isDirectory)) {
+                        // The source was removed outside the installer. The old build
+                        // may belong to a different slot and cannot be reused.
+                        revert(app)
+                        return@runCatching InstallResult(null, true)
+                    }
+                    if (returning) {
+                        app.getSharedPreferences(PREF_FILE, Context.MODE_PRIVATE).edit()
+                            .putBoolean(KEY_PENDING_BASE, true).remove(KEY_COMPILE_KEY).commit()
+                    }
+                    saveActiveCache(app)
+                    activateCached(app, slotId)
+                        ?: installBlockingInternal(app, SourceInput.Slot(slotId), null, pushEvent)
+                }
             }.getOrElse {
-                runCatching { rollback(app) }
-                InstallResult("BASE_DICT_INTERNAL", changed = true)
+                android.util.Log.w("FeelimeBaseDict", "base operation failed", it)
+                if (!native) rollback(app)
+                InstallResult("BASE_DICT_INTERNAL", changed = !native)
+            }
+            stopAnalyzingHeartbeat()
+            // Cached products may predate a fuzzy setting changed in Feelime.
+            // No Rime session may start while maintenance disables its service.
+            if (returning && result.code == null) {
+                val mask = missingFuzzyMask(app)
+                if (mask != null) {
+                    operationKind = "fuzzy"
+                    progressSnapshot = null
+                    runCatching { pushEvent(status("COMPILING")) }
+                    runCatching {
+                        check(compileFuzzyVariant(app, mask) == null && fuzzyVariantsIntact(app, mask))
+                    }.onFailure {
+                        android.util.Log.w("FeelimeBaseDict", "cannot prepare fuzzy m$mask", it)
+                        result = InstallResult("BASE_DICT_INCOMPLETE", false)
+                    }
+                }
+            }
+            if (returning && result.code == null) {
+                if (needsShapeIndex(app)) {
+                    val name = app.getSharedPreferences(PREF_FILE, Context.MODE_PRIVATE).getString(KEY_FLYPY_NAME, null)
+                    pendingSlotId = null
+                    CompileGuardService.stop(app)
+                    runFlypy(app, null, name.orEmpty(), pushEvent, onFinished)
+                    return@execute
+                }
+                PinyinBackend.set(app, "rime")
             }
             stageSnapshot = null
             progressSnapshot = null
             operationKind = null
             pendingSlotId = null
             building.set(false)
+            val code = result.code
             try {
                 if (result.changed) {
-                    app.sendBroadcast(Intent(ACTION_BASE_DICT_CHANGED).setPackage(app.packageName))
+                    app.sendBroadcast(Intent(ACTION_BASE_DICT_CHANGED).setPackage(app.packageName)
+                        .putExtra(EXTRA_SOURCE_ONLY, native))
                 }
                 pushEvent(
                     JSONObject()
-                        .put("type", if (result.code == null) "dictBaseDone" else "dictBaseError")
-                        .put("code", result.code ?: "OK")
-                        .put("message", if (result.code == null) swappedMessage(app)
-                            else messageFor(app, result.code)),
+                        .put("type", if (code == null) "dictBaseDone" else "dictBaseError")
+                        .put("code", code ?: "OK")
+                        .put("message", if (code == null) swappedMessage(app)
+                            else messageFor(app, code)),
                 )
                 onFinished()
             } finally {
                 CompileGuardService.stop(app)
             }
             compensatePendingFuzzy(app)
-            if (result.code == null) ensureFuzzyVariantIfNeeded(app)
+            if (result.code == null) {
+                if (returning) resumeRimeMaintenance(app) else ensureFuzzyVariantIfNeeded(app)
+            }
         }
     }
 
@@ -887,7 +994,8 @@ object BaseDictInstaller {
             prefs.getBoolean(KEY_INSTALLING, false) ||
             prefs.getInt(KEY_FUZZY_COMPILING_MASK, 0) != 0) return
         val dir = activeSourceDir(context) ?: return
-        if (prefs.getString(KEY_COMPILE_KEY, null) != cacheKey(context)) return
+        val key = prefs.getString(KEY_COMPILE_KEY, null) ?: return
+        if (key != cacheKey(context)) return
         val cache = File(dir, "compiled")
         if (!prefs.getBoolean(KEY_CACHE_DIRTY, true) &&
             File(cache, "cache.properties").isFile) return
@@ -905,10 +1013,6 @@ object BaseDictInstaller {
         EngineDataStore.ensureSync(context)
         val key = cacheKey(context)
         if (BaseDictCache.read(cache, key) == null) return null
-        if (PinyinBackend.current(context) == "feelime") {
-            runCatching { PinyinBackend.prepareBase(context, slotDir(context, slotId)) }
-                .onFailure { return InstallResult("BASE_DICT_INCOMPLETE", changed = false) }
-        }
         val prefs = context.getSharedPreferences(PREF_FILE, Context.MODE_PRIVATE)
         RimeTextEngine.ensureGlobalInit(context)
         prefs.edit().putBoolean(KEY_INSTALLING, true)
@@ -917,7 +1021,7 @@ object BaseDictInstaller {
         val state = BaseDictCache.restore(cache, File(context.filesDir, "rime-user/build"), key)
             ?: error("cache changed during activation")
         fun value(k: String) = state.getProperty("state.$k")
-        prefs.edit().putString(KEY_MODE, "custom").putString(KEY_COMPILE_KEY, key)
+        prefs.edit().remove(KEY_PENDING_BASE).putString(KEY_MODE, "custom").putString(KEY_COMPILE_KEY, key)
             .putBoolean(KEY_CACHE_DIRTY, false)
             .putString(KEY_NAME, value(KEY_NAME)).putString(KEY_SOURCE_SHA, value(KEY_SOURCE_SHA))
             .putLong(KEY_INSTALLED_AT, value(KEY_INSTALLED_AT).toLong())
@@ -966,7 +1070,10 @@ object BaseDictInstaller {
     fun statusJson(context: Context): JSONObject {
         val prefs = context.getSharedPreferences(PREF_FILE, Context.MODE_PRIVATE)
         val mode = prefs.getString(KEY_MODE, "builtin") ?: "builtin"
-        val built = File(context.filesDir, "rime-user/build/luna_pinyin.table.bin").isFile
+        val native = PinyinBackend.current(context) == "feelime"
+        val built = if (native) activeSourceDir(context) != null
+            else !prefs.getBoolean(KEY_PENDING_BASE, false) &&
+                File(context.filesDir, "rime-user/build/luna_pinyin.table.bin").isFile
         val ratio = prefs.getFloat(KEY_NON_PINYIN_RATIO, -1f)
         val json = JSONObject()
             .put("mode", if (mode == "custom" && built) "custom" else "builtin")
@@ -980,7 +1087,7 @@ object BaseDictInstaller {
             // #35：带调码表（疑似完整版）持续提示，直到换 Lite/内置。
             .put("toned", tonedHint(mode, built, prefs.getBoolean(KEY_TONED, false)))
             // T9 跳过提示（E）：词条量/内存门跳编九宫格，直到换库消失。
-            .put("t9Skipped", mode == "custom" && built &&
+            .put("t9Skipped", !native && mode == "custom" && built &&
                 prefs.getBoolean(KEY_T9_SKIPPED, false) &&
                 !File(context.filesDir, "rime-user/build/luna_pinyin_t9.prism.bin").isFile)
         val stage = stageSnapshot
@@ -1059,7 +1166,7 @@ object BaseDictInstaller {
         // #20：按 kind 分派回滚目标——音形导入中断只回滚音形现场，
         // 不动已换装的基底词库（反之亦然）。
         runCatching {
-            if (kind == KIND_FLYPY) rollbackFlypy(context) else revert(context)
+            if (kind == KIND_FLYPY) rollbackFlypy(context) else rollback(context)
         }.onFailure { android.util.Log.w("FeelimeBaseDict", "sweep: ${it.message}") }
         // 回滚后若 IME 服务活着（SetupActivity 入口时可能），发广播让其
         // 立即重载回内置；service 启动早期 receiver 未注册，广播无人收
@@ -1073,12 +1180,68 @@ object BaseDictInstaller {
      *  据此在 building 清零后补换装广播。 */
     private class InstallResult(val code: String?, val changed: Boolean)
 
-    private fun installBlocking(
-        context: Context,
-        uri: Uri,
-        displayName: String,
-        pushEvent: (JSONObject) -> Unit,
-    ): InstallResult = installBlockingInternal(context, SourceInput.Uri(uri), displayName, pushEvent)
+    // Keep the source and verified FPY together. No Rime staging files or
+    // transaction flags are changed until the user actually requests Rime.
+    private fun installNative(
+        app: Context, uri: Uri, name: String, pushEvent: (JSONObject) -> Unit,
+    ): InstallResult {
+        sweepPending(app)
+        val temp = File(app.filesDir, "feelime-base-staging")
+        temp.deleteRecursively()
+        check(temp.mkdir())
+        try {
+            pushEvent(status("COPYING"))
+            val outcome = stageSource(app, uri, temp, pushEvent)
+            val staged = outcome.staged ?: return InstallResult(outcome.errorCode ?: "BASE_DICT_READ_FAILED", false)
+            pushEvent(status("ANALYZING"))
+            startProgressHeartbeat(pushEvent)
+            val stats = analyzeSource(staged.files)
+            if (stats.tabLines == 0) return InstallResult("BASE_DICT_EMPTY", false)
+            val syllables = syllableSet(app)
+            val ratio = if (syllables.isEmpty()) -1f else pinyinRatioOverFiles(stats, syllables)
+            pushEvent(status("COMPILING"))
+            runCatching {
+                val table = app.assets.open("engine-data/rime/luna_pinyin.prism.txt").use { it.readBytes() }
+                CompiledBase.stage(temp, table)
+            }.onFailure { return InstallResult("BASE_DICT_INCOMPLETE", false) }
+            val dir = slotDir(app, staged.sha.take(12))
+            val time = runCatching { JSONObject(File(dir, SLOT_META).readText()).getLong("installedAt") }
+                .getOrDefault(System.currentTimeMillis())
+            val meta = JSONObject().put("name", name).put("sha", staged.sha).put("installedAt", time)
+                .put("entries", stats.tabLines).put("ratio", ratio).put("toned", stats.toneRatio > TONE_RATIO_THRESHOLD)
+            CompiledBase.publish(temp, dir, meta.toString())
+            return selectNativeSlot(app, meta)
+        } finally {
+            temp.deleteRecursively()
+        }
+    }
+
+    private fun activateNative(app: Context, slotId: String): InstallResult {
+        val dir = slotDir(app, slotId)
+        val meta = JSONObject(File(dir, SLOT_META).readText())
+        check(meta.getString("sha").take(12) == slotId)
+        runCatching { PinyinBackend.prepareBase(app, dir) }
+            .onFailure { return InstallResult("BASE_DICT_INCOMPLETE", false) }
+        if (!meta.has("ratio")) {
+            val stats = analyzeSource(dir.listFiles().orEmpty().filter { it.name.endsWith(".dict.yaml") })
+            val syllables = syllableSet(app)
+            meta.put("ratio", if (syllables.isEmpty()) -1f else pinyinRatioOverFiles(stats, syllables))
+                .put("toned", stats.toneRatio > TONE_RATIO_THRESHOLD)
+        }
+        return selectNativeSlot(app, meta)
+    }
+
+    private fun selectNativeSlot(app: Context, meta: JSONObject): InstallResult {
+        saveActiveCache(app)
+        app.getSharedPreferences(PREF_FILE, Context.MODE_PRIVATE).edit()
+            .putString(KEY_MODE, "custom").putString(KEY_SOURCE_SHA, meta.getString("sha"))
+            .putString(KEY_NAME, meta.getString("name")).putLong(KEY_INSTALLED_AT, meta.getLong("installedAt"))
+            .putInt(KEY_TAB_LINES, meta.getInt("entries")).putBoolean(KEY_TONED, meta.getBoolean("toned"))
+            .putFloat(KEY_NON_PINYIN_RATIO, meta.getDouble("ratio").toFloat())
+            .putBoolean(KEY_PENDING_BASE, true).remove(KEY_COMPILE_KEY).remove(KEY_CACHE_DIRTY)
+            .remove(KEY_FUZZY_PENDING_MASK).remove(KEY_T9_SKIPPED).commit()
+        return InstallResult(null, true)
+    }
 
     /** #7 从已导入槽重新激活：源来自本地槽目录（免 SAF），编译/提交
      *  与新导入同链。 */
@@ -1150,21 +1313,7 @@ object BaseDictInstaller {
         // 永生）——改独立 flag + 纯 JSON 构造；先睡后推+双检压掉迟到
         // 事件，stopAnalyzingHeartbeat 在收尾/进 COMPILING 两处 join。
         stageSnapshot = "ANALYZING"
-        progressSnapshot = null
-        analyzingFlag.set(true)
-        analyzingThread = Thread {
-            while (analyzingFlag.get()) {
-                Thread.sleep(2000)
-                if (!analyzingFlag.get()) break
-                runCatching {
-                    pushEvent(JSONObject().put("type", "dictBaseProgress")
-                        .put("stage", "ANALYZING")
-                        .putOpt("operation", operationKind)
-                        .putOpt("progress", progressSnapshot ?: JSONObject.NULL)
-                        .put("elapsedMs", SystemClock.elapsedRealtime() - stageStartedAt))
-                }
-            }
-        }.also { it.isDaemon = true; it.start() }
+        startProgressHeartbeat(pushEvent)
         val stats = analyzeSource(staged.files)
         if (staged.files.isEmpty() || stats.tabLines <= 0) {
             sourceDir.deleteRecursively()
@@ -1199,19 +1348,6 @@ object BaseDictInstaller {
             sourceDir.deleteRecursively()
             clearInstalling(context)
             return InstallResult("BASE_DICT_MEMORY_LOW", changed = false)
-        }
-
-        // Compile before touching deployed products. An unsupported table
-        // must leave the previous slot and live decoder intact.
-        if (PinyinBackend.current(context) == "feelime") {
-            runCatching {
-                val table = context.assets.open("engine-data/rime/luna_pinyin.prism.txt").use { it.readBytes() }
-                CompiledBase.stage(sourceDir, table)
-            }.onFailure {
-                sourceDir.deleteRecursively()
-                clearInstalling(context)
-                return InstallResult("BASE_DICT_INCOMPLETE", changed = false)
-            }
         }
 
         // 编译现场：umbrella + 31 变体 schema + default.yaml，双落位
@@ -1370,7 +1506,7 @@ object BaseDictInstaller {
         // 编译要么整体失败要么拿旧配置编出错位 prism。重载后组件表
         // 重建、缓存清空，部署器以 staging 现场真读盘。代价与
         // maintenance 语义一致：编译期间中文输入暂不可用。
-        runCatching { RimeTextEngine.reloadGlobal(context) }
+        runCatching { RimeTextEngine.reloadGlobal(context, forMaintenance = true) }
             .onFailure {
                 rollback(context)
                 return InstallResult("BASE_DICT_ENGINE_NOT_READY", changed = true)
@@ -1426,7 +1562,7 @@ object BaseDictInstaller {
             .putString(KEY_MODE, "custom")
             .putString(KEY_NAME, displayName)
             .putString(KEY_SOURCE_SHA, sha)
-            .putString(KEY_COMPILE_KEY, cacheKey(context))
+            .remove(KEY_PENDING_BASE).putString(KEY_COMPILE_KEY, cacheKey(context))
             .putBoolean(KEY_CACHE_DIRTY, true)
             .putLong(KEY_INSTALLED_AT, System.currentTimeMillis())
             .putFloat(KEY_NON_PINYIN_RATIO, nonPinyinRatio ?: -1f)
@@ -2172,7 +2308,7 @@ object BaseDictInstaller {
     /** 失败/恢复/清扫共用的基底回滚：回内置 frost（含事务标记清理）。
      *  #20：音形码表已导入时保留 flypy 产物与状态（精确删基底产物、
      *  prefs 只清基底键），否则照旧整目录回滚。 */
-    private fun revert(context: Context) {
+    private fun revert(context: Context, preservePending: Boolean = false) {
         val user = File(context.filesDir, "rime-user")
         val keepFlypy = isFlypyInstalled(context)
         if (user.isDirectory) {
@@ -2195,6 +2331,12 @@ object BaseDictInstaller {
             if (it.name != SLOTS_DIR && it.name != FLYPY_ARCHIVE_DIR) it.deleteRecursively()
         }
         val prefs = context.getSharedPreferences(PREF_FILE, Context.MODE_PRIVATE).edit()
+        if (preservePending && context.getSharedPreferences(PREF_FILE, Context.MODE_PRIVATE)
+                .getBoolean(KEY_PENDING_BASE, false)) {
+            prefs.remove(KEY_INSTALLING).remove(KEY_INSTALLING_KIND).commit()
+            return
+        }
+        prefs.remove(KEY_PENDING_BASE)
         if (keepFlypy || shapeTable(context).isFile) {
             prefs.remove(KEY_MODE).remove(KEY_NAME).remove(KEY_INSTALLED_AT)
                 .remove(KEY_SOURCE_SHA).remove(KEY_COMPILE_KEY).remove(KEY_CACHE_DIRTY).remove(KEY_NON_PINYIN_RATIO).remove(KEY_TONED)
@@ -2234,7 +2376,7 @@ object BaseDictInstaller {
     }
 
     private fun rollback(context: Context) {
-        runCatching { revert(context) }
+        runCatching { revert(context, preservePending = true) }
             .onFailure { android.util.Log.w("FeelimeBaseDict", "rollback: ${it.message}") }
         // 换装广播不在这里发：此刻 building 仍为 true，receiver 的守卫会
         // 吞掉它（见 installAsync 的时序说明）。

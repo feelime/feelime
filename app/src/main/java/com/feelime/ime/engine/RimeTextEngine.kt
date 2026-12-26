@@ -517,13 +517,17 @@ class RimeTextEngine(
          * librime 按句柄查表查不到只返回失败，配合调用方紧随其后的
          * recreateEngineSession 重建即恢复。仅在设置页改词时调用
          * （无活动组合的时机）。 */
-        fun reloadGlobal(context: Context) = synchronized(gate) {
+        fun reloadGlobal(context: Context, forMaintenance: Boolean = false) = synchronized(gate) {
             if (!globallyInitialized) return
-            android.util.Log.i("FeelimeEngine", "rime reload: finalize + re-init")
+            android.util.Log.i("FeelimeEngine", "rime reload: finalize")
             NativeSmoke.rimeFinalize()
             globallyInitialized = false
             engineEpoch += 1
-            ensureGlobalInit(context)
+            // Reopening a dormant engine after a source removal wastes work.
+            // The maintenance worker explicitly requests initialization.
+            if (forMaintenance || PinyinBackend.current(context) == "rime") {
+                ensureGlobalInit(context)
+            }
         }
     }
 }

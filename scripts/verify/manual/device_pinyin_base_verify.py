@@ -225,7 +225,55 @@ def run():
         expect(lambda: ui.sev("lastState.baseDict"), lambda v: v and v.get("activeSlot") == slot
                and not v.get("building"), "从源表激活", timeout=100)
         check(app("test -s " + root + "/feelime-v1.fpy && echo OK") == "OK", "生成独立词库")
-        if "--fuzzy" in sys.argv:
+        rime = "files/rime-user/build/luna_pinyin.table.bin"
+        check(app("test ! -e " + rime + " && test ! -e " + root + "/compiled && echo OK") == "OK",
+              "自研激活未编译或缓存 Rime 基底")
+        if "--base" in sys.argv:
+            native("clearBaseDict")
+            expect(lambda: ui.sev("lastState.baseDict.mode"), lambda v: v == "builtin", "回内置")
+            native("activateBaseDictSlot", slot)
+            expect(lambda: ui.sev("lastState.baseDict.activeSlot"), lambda v: v == slot, "重新启用自研槽")
+            check(app("test ! -e " + rime + " && echo OK") == "OK", "重新激活仍无 Rime 基底")
+            source = root + "/source.dict.yaml"
+            check(app(f"mv {source} {source}.hold && echo OK") == "OK", "临时移走 Rime 编译源")
+            try:
+                ui.sev("document.getElementById('dictBaseNote').textContent=''; true")
+                native("setPinyinEngine", "rime")
+                expect(lambda: ui.sev("!lastState.baseDict.building && document.getElementById('dictBaseNote').textContent"),
+                       bool, "Rime 编译失败有提示", timeout=60)
+                check(backend() == "feelime" and ui.sev("lastState.baseDict.activeSlot") == slot,
+                      "编译失败保留自研词库")
+                mode("pinyin")
+                tap_code("feilingfei")
+                first("霏灵霏")
+                commit("霏灵霏")
+                clear()
+            finally:
+                check(app(f"mv {source}.hold {source} && echo OK") == "OK", "恢复编译源")
+            switch("rime")
+            check(app("test -s " + rime + " && echo OK") == "OK", "切回编译 Rime 基底")
+            tap_code("feilingfei")
+            first("霏灵霏")
+            commit("霏灵霏")
+            clear()
+            switch("feelime")
+            native("clearBaseDict")
+            expect(lambda: ui.sev("lastState.baseDict.mode"), lambda v: v == "builtin", "恢复默认")
+            switch("rime")
+            tap_code("nihao")
+            first("你好")
+            commit("你好")
+            return
+        if "--cached" in sys.argv:
+            switch("rime")
+            check(app("test -s " + root + "/compiled/cache.properties && echo OK") == "OK", "已有 Rime 快照")
+            switch("feelime")
+            native("clearBaseDict")
+            expect(lambda: ui.sev("lastState.baseDict.mode"), lambda v: v == "builtin", "清除活动基底")
+            native("activateBaseDictSlot", slot)
+            expect(lambda: ui.sev("lastState.baseDict.activeSlot"), lambda v: v == slot, "重新启用自研槽")
+            check(app("test ! -e " + rime + " && echo OK") == "OK", "自研未还原 Rime 快照")
+        if "--fuzzy" in sys.argv or "--cached" in sys.argv:
             deferred_fuzzy(app)
             return
         for name, code in [("pinyin", "feilingfei"), ("double-pinyin", "fzlyfz"), ("t9", "3345464334")]:
