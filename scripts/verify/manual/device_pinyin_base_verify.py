@@ -10,7 +10,7 @@ from contextlib import ExitStack
 from pathlib import Path
 
 from device_pinyin_engine_verify import (
-    backend, check, clear, commit, current_keyboard, d, expect, first, mode,
+    backend, candidates, check, clear, commit, current_keyboard, d, expect, first, mode,
     native, restore_ime, restore_pref, switch, tap_code, ui,
 )
 
@@ -59,13 +59,11 @@ def run():
     check(d.SERIAL.startswith("emulator-") and os.environ.get("FEELIME_VERIFY_FRESH_PROFILE") == "1",
           "仅限临时模拟器")
     original = d.shell("settings get secure default_input_method").strip()
-    check("/" in original and ui.launch_settings(False), "启动设置")
-    check(ui.sev("lastState.baseDict.mode==='builtin' && !lastState.baseDict.slots.length"),
-          "空白词库配置")
-    documents = "--documents" in sys.argv
-    check(ui.sev("!lastState.baseDict.flypy.installed && !lastState.customPhrases.importedCount"),
-          "无已有追加和音形词库")
+    check("/" in original, "读取系统输入法")
     data = "---\nname: source\nversion: '1'\nsort: by_weight\n...\n霏\tfei\t5\n灵\tling\t8\n霏灵霏\tfei ling fei\t5000\n"
+    # Exercise both the native beam limit (24) and the per-reading cap (32).
+    tail = ["词" + chr(0x4e00 + i) for i in range(55)]
+    data += "".join(f"{word}\tfei ling fei\t{100-i}\n" for i, word in enumerate(tail))
     sha = hashlib.sha256(data.encode()).hexdigest()
     slot = sha[:12]
     root = "files/rime-user-dict/slots/" + slot
@@ -74,13 +72,23 @@ def run():
 
     with ExitStack() as cleanup:
         cleanup.callback(restore_ime, original)
+        # Set the system IME before opening settings. Android may recreate
+        # the activity when its input configuration changes.
+        d.shell("ime set " + shlex.quote(d.IME_SVC))
+        check(ui.launch_settings(False), "启动设置")
+        check(ui.sev("lastState.baseDict.mode==='builtin' && !lastState.baseDict.slots.length"),
+              "空白词库配置")
+        documents = "--documents" in sys.argv
+        check(ui.sev("!lastState.baseDict.flypy.installed && !lastState.customPhrases.importedCount"),
+              "无已有追加和音形词库")
         cleanup.callback(restore_pref, "selectKeyboard", current_keyboard(), current_keyboard)
         cleanup.callback(restore_pref, "setPinyinEngine", backend(), backend)
         form = ui.sev("lastState.hwkbForm")
         cleanup.callback(restore_pref, "setHwkbForm", form, lambda: ui.sev("lastState.hwkbForm"))
-        d.shell("ime set " + shlex.quote(d.IME_SVC))
         native("setHwkbForm", "full")
         native("selectKeyboard", "pinyin")
+        expect(current_keyboard, lambda v: v == "pinyin", "已启用全拼键盘")
+        expect(lambda: ui.sev("lastState.hwkbForm"), lambda v: v == "full", "全键盘布局")
         switch("feelime")
         version = d.shell(f"run-as {d.PKG} cat files/keyboard/built-in/VERSION").strip()
         check(version == (Path(__file__).resolve().parents[3] / "app/src/main/assets/keyboard/VERSION").read_text().strip(), "键盘版本")
@@ -91,7 +99,7 @@ def run():
         else:
             check(app("mkdir -p files/rime-user-dict/slots && mkdir " + root + " && echo OK") == "OK", "创建测试槽")
             for name, value in [("source.dict.yaml", data), ("meta.json", json.dumps(
-                    dict(name="Test", sha=sha, entries=3, installedAt=1)))]:
+                    dict(name="Test", sha=sha, entries=3 + len(tail), installedAt=1)))]:
                 payload = base64.b64encode(value.encode()).decode()
                 check(app("echo " + payload + " | base64 -d > " + root + "/" + name + " && echo OK") == "OK", name)
             native("activateBaseDictSlot", slot)
@@ -103,6 +111,23 @@ def run():
             tap_code(code)
             first("霏灵霏")
             commit("霏灵霏")
+        mode("pinyin")
+        tap_code("feilingfei")
+        first("霏灵霏")
+        def scroll():
+            return ui.ev("""(() => {
+                const bar = document.getElementById('candidates');
+                bar.scrollLeft = bar.scrollWidth;
+                return [...bar.querySelectorAll('.candidate')].map(el => el.textContent);
+            })()""")
+        items = expect(scroll, lambda v: v and tail[-1] in v, "翻到末页", timeout=25)
+        check([w for w in items if w in tail] == tail, "同音词完整、有序且无重复")
+        ui.keyboard_text_tap(tail[-1], "#candidates .candidate")
+        expect(lambda: ui.sev("document.getElementById('testInput').value"),
+               lambda v: v == tail[-1], "末页选词上屏")
+        clear()
+        tap_code("feilingfei")
+        expect(candidates, lambda v: v and tail[-1] in v[:3], "学习末页选词")
         ui.sev("document.activeElement?.blur(); true")
         native("clearBaseDict")
         expect(lambda: ui.sev("lastState.baseDict"), lambda v: v and v.get("mode") == "builtin"
