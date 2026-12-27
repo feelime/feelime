@@ -343,6 +343,20 @@ def run():
             first("霏灵霏")
             commit("霏灵霏")
             clear()
+            index = root + "/feelime-v1.fpy"
+            check(app(f"mv {index} {index}.hold && mv {source} {source}.hold && echo OK") == "OK",
+                  "模拟缺索引且无法读取源表的旧槽")
+            try:
+                ui.sev("document.activeElement?.blur(); document.getElementById('dictBaseNote').textContent=''; true")
+                native("setPinyinEngine", "feelime")
+                expect(lambda: ui.sev("!lastState.baseDict.building && document.getElementById('dictBaseNote').textContent"),
+                       bool, "旧槽预编译失败有提示", timeout=60)
+                check(backend() == "rime", "预编译失败保留 Rime")
+            finally:
+                check(app(f"mv {source}.hold {source} && echo OK") == "OK", "恢复旧槽源表")
+            native("setPinyinEngine", "feelime")
+            expect(backend, lambda v: v == "feelime", "旧槽预编译后切换", timeout=60)
+            check(app(f"test -s {index} && test -s {rime} && echo OK") == "OK", "进入输入框前两套索引均可用")
             switch("feelime")
             native("clearBaseDict")
             expect(lambda: ui.sev("lastState.baseDict.mode"), lambda v: v == "builtin", "恢复默认")

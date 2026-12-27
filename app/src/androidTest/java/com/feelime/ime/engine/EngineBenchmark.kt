@@ -9,14 +9,21 @@ import java.io.File
 
 /** Fresh numbered debug package only. No keyboard, IPC, editor or implicit commits. */
 class EngineBenchmark : Instrumentation() {
+    private var recovery: String? = null
+
     override fun onCreate(arguments: Bundle?) {
+        recovery = arguments?.getString("recovery")
         super.onCreate(arguments)
         start()
     }
 
     override fun onStart() {
         try {
-            benchmark()
+            when (recovery) {
+                null -> benchmark()
+                "slot", "missing-library" -> verifyRecovery(recovery == "missing-library")
+                else -> error("unknown recovery case")
+            }
             finish(Activity.RESULT_OK, Bundle().apply { putString("status", "BENCH_OK") })
         } catch (e: Throwable) {
             finish(Activity.RESULT_CANCELED, Bundle().apply { putString("failure", e.stackTraceToString()) })
@@ -58,6 +65,61 @@ class EngineBenchmark : Instrumentation() {
                 check(state.commit == null) { "$name unexpected commit at ${i + 1}" }
             }
             return state
+        }
+    }
+
+    /** Only on disposable, numbered debug installs with no existing dictionary. */
+    private fun verifyRecovery(missingLibrary: Boolean) {
+        val app = targetContext
+        check(BuildConfig.DEBUG && app.packageName.matches(Regex("com[.]feelime[.]ime[.]dev[0-9]+")))
+        val prefs = app.getSharedPreferences(BaseDictInstaller.PREF_FILE, 0)
+        check(prefs.all.isEmpty() && PinyinBackend.current(app) == "rime")
+        EngineDataStore.ensureSync(app)
+        if (missingLibrary) {
+            check(!File(app.applicationInfo.nativeLibraryDir, "libfeelime_pinyin.so").exists())
+            PinyinBackend.set(app, "feelime")
+            val engine = EngineFactory.create(app, InputMode.PINYIN, null, allowPersonalization = true)
+            val session = Session("fallback", engine, InputMode.PINYIN)
+            try {
+                session.send(EngineCommand.Start)
+                check(engine.schemaId() == FuzzyPinyin.STRICT_SCHEMA_ID)
+                check(session.type("nihao", LongArray(5)).candidates.first().text == "你好")
+                check(PinyinBackend.current(app) == "feelime")
+            } finally {
+                session.send(EngineCommand.Close)
+                PinyinBackend.set(app, "rime")
+            }
+            return
+        }
+        val id = "123456789abc"
+        val slot = BaseDictInstaller.slotDir(app, id)
+        check(!slot.exists() && slot.mkdirs())
+        try {
+            check(prefs.edit().putString("mode", "custom").putString("source_sha", id).commit())
+            fun select(expected: String) {
+                val done = java.util.concurrent.CountDownLatch(1)
+                val events = mutableListOf<String>()
+                BaseDictInstaller.selectBackend(app, "feelime", { events.add(it.getString("type")) }, { done.countDown() })
+                check(done.await(60, java.util.concurrent.TimeUnit.SECONDS))
+                check("dictBaseProgress" in events && events.last() == expected) { events.toString() }
+            }
+            select("dictBaseError")
+            check(PinyinBackend.current(app) == "rime")
+            File(slot, "source.dict.yaml").writeText("---\nname: demo\n...\n飞铃\tfei ling\t100\n")
+            select("dictBaseDone")
+            check(File(slot, CompiledBase.INDEX).length() > 8 && PinyinBackend.current(app) == "feelime")
+            check(!prefs.getBoolean("pending_rime_base", false))
+            // Simulate an interrupted restore. Clearing the last dependency
+            // should release the temporary engine without restarting the IME.
+            PinyinBackend.set(app, "rime")
+            check(prefs.edit().putBoolean("recover_rime", true).commit())
+            check(PinyinBackend.useFeelime(app) && PinyinBackend.current(app) == "rime")
+            check(prefs.edit().remove("source_sha").commit())
+            check(!PinyinBackend.useFeelime(app))
+        } finally {
+            PinyinBackend.set(app, "rime")
+            prefs.edit().clear().commit()
+            slot.deleteRecursively()
         }
     }
 

@@ -151,7 +151,7 @@ object KeyboardCatalog {
         }
         val variant = KeyboardAddonStore.schemaFor(addon, scheme)
             ?: throw AddonException("SCHEME_UNSUPPORTED", "this keyboard does not support $scheme")
-        if (PinyinBackend.current(context) != "feelime" && !KeyboardAddonStore.ensureDeployed(context, addon, scheme)) {
+        if (!PinyinBackend.useFeelime(context) && !KeyboardAddonStore.ensureDeployed(context, addon, scheme)) {
             throw AddonException("DEPLOY_FAILED", "keyboard resources could not be prepared")
         }
         return ResolvedKeyboard(
@@ -185,7 +185,10 @@ object KeyboardCatalog {
         return addon.takeIf { KeyboardAddonStore.ownsSchema(it, schema) }
     }
 
-    private fun unavailableReason(context: Context, addon: InstalledKeyboard): String? {
+    internal fun canDeployRime(context: Context, addon: InstalledKeyboard) =
+        unavailableReason(context, addon, forRime = true) == null
+
+    private fun unavailableReason(context: Context, addon: InstalledKeyboard, forRime: Boolean = false): String? {
         // v2 直出包不依赖 librime 产物，自定义基底/换表/物理键盘都
         // 不影响键面本身；Direct 会话也不进 warmup。
         if (addon.formatVersion == DirectKeyboardLayout.FORMAT_VERSION) {
@@ -214,7 +217,7 @@ object KeyboardCatalog {
         if (addon.variants.values.all { it.builtin }) return null
         // Projected layouts are derived from text mappings in the independent
         // decoder. They do not depend on Rime table syllable ordinals.
-        if (PinyinBackend.current(context) == "feelime" &&
+        if (!forRime && PinyinBackend.useFeelime(context) &&
             addon.formatVersion == DeclarativeKeyboard.FORMAT_VERSION) return null
         if (File(context.filesDir, TABLE).isFile) return "custom-base"
         // v3 的 prism 由当前部署的引擎数据现场生成：数据未就绪时无法

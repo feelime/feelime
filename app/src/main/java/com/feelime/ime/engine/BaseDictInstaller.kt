@@ -360,7 +360,12 @@ object BaseDictInstaller {
         if (!building.compareAndSet(false, true)) return
         val app = context.applicationContext
         val prefs = app.getSharedPreferences(PREF_FILE, Context.MODE_PRIVATE)
-        val returning = value == "rime" && PinyinBackend.current(app) == "feelime"
+        val active = activeSourceDir(app)
+        if (value == "feelime" && active != null && PinyinBackend.current(app) != "feelime") {
+            runActivation(app, active.name, pushEvent, onFinished, returning = false, switchingToFeelime = true)
+            return
+        }
+        val returning = value == "rime" && (PinyinBackend.current(app) == "feelime" || restoringRime(app))
         if (returning && (needsBaseIndex(app) || missingFuzzyMask(app) != null)) {
             runActivation(app, prefs.getString(KEY_SOURCE_SHA, null).orEmpty().take(12), pushEvent, onFinished, true)
             return
@@ -371,6 +376,7 @@ object BaseDictInstaller {
         }
         try {
             PinyinBackend.set(app, value)
+            markRecovery(app, false)
         } finally {
             building.set(false)
         }
@@ -393,11 +399,42 @@ object BaseDictInstaller {
         app.getSharedPreferences(PREF_FILE, Context.MODE_PRIVATE).getString(KEY_FLYPY_MODE, null) == "custom" &&
             shapeTable(app).isFile && !isFlypyInstalled(app)
 
+    // Recovery is operational state, never a backed-up user preference.
+    private const val RECOVER_RIME = "recover_rime"
+    fun restoringRime(app: Context): Boolean {
+        if (!app.getSharedPreferences(PREF_FILE, Context.MODE_PRIVATE).getBoolean(RECOVER_RIME, false)) return false
+        // A new import, reverting to stock or disabling fuzzy spelling can
+        // remove the last outstanding dependency without a recovery callback.
+        return isBuilding() || needsBaseIndex(app) || missingFuzzyMask(app) != null || needsShapeIndex(app)
+    }
+
+    private fun markRecovery(app: Context, pending: Boolean) {
+        app.getSharedPreferences(PREF_FILE, Context.MODE_PRIVATE).edit().putBoolean(RECOVER_RIME, pending).apply()
+    }
+
+    private fun recoveryEvent(app: Context, event: JSONObject) {
+        if (event.optString("type").endsWith("Error")) {
+            android.os.Handler(app.mainLooper).post {
+                android.widget.Toast.makeText(app, event.optString("message"), android.widget.Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    fun rimeAvailable(app: Context, mode: InputMode): Boolean {
+        if (isBuilding() || restoringRime(app)) return false
+        if (mode != InputMode.STROKE && mode != InputMode.FLYPY &&
+            (needsBaseIndex(app) || missingFuzzyMask(app) != null)) return false
+        return EngineDataStore.isModeReady(app, mode, forRime = true)
+    }
+
     // Settings can be restored without going through selectBackend. The Rime
     // user directory swap excludes build/, while the local shape source survives.
     fun afterUserdataReady(context: Context) {
         val app = context.applicationContext
-        if (PinyinBackend.current(app) != "rime") return
+        if (PinyinBackend.current(app) != "rime") {
+            markRecovery(app, false)
+            return
+        }
         if (needsBaseIndex(app) || missingFuzzyMask(app) != null) {
             // Wait for the current import to finish before changing a restored preference.
             if (!building.compareAndSet(false, true)) {
@@ -405,14 +442,16 @@ object BaseDictInstaller {
                 return
             }
             val slot = activeSourceDir(app)?.name.orEmpty()
-            PinyinBackend.set(app, "feelime")
-            runActivation(app, slot, {}, {}, true)
+            markRecovery(app, true)
+            runActivation(app, slot, { recoveryEvent(app, it) }, {}, true)
             return
         }
         if (needsShapeIndex(app) && building.compareAndSet(false, true)) {
             val name = app.getSharedPreferences(PREF_FILE, Context.MODE_PRIVATE).getString(KEY_FLYPY_NAME, null)
-            runFlypy(app, null, name.orEmpty(), {}, {})
-        } else {
+            markRecovery(app, true)
+            runFlypy(app, null, name.orEmpty(), { recoveryEvent(app, it) }, {})
+        } else if (!isBuilding()) {
+            markRecovery(app, false)
             resumeRimeMaintenance(app)
         }
     }
@@ -458,7 +497,10 @@ object BaseDictInstaller {
                     if (publishing && !sourceOnly) rollbackFlypy(app)
                     InstallResult("BASE_DICT_INTERNAL", changed = publishing)
                 }
-            if (uri == null && fromFeelime && result.code == null) PinyinBackend.set(app, "rime")
+            if (uri == null && result.code == null) {
+                if (fromFeelime) PinyinBackend.set(app, "rime")
+                markRecovery(app, false)
+            }
             if (result.code != null) pruneShapeSources(app)
             stageSnapshot = null
             progressSnapshot = null
@@ -861,7 +903,7 @@ object BaseDictInstaller {
 
     private fun runActivation(
         app: Context, slotId: String, pushEvent: (JSONObject) -> Unit,
-        onFinished: () -> Unit, returning: Boolean,
+        onFinished: () -> Unit, returning: Boolean, switchingToFeelime: Boolean = false,
     ) {
         pendingSlotId = slotId
         operationKind = KIND_BASE
@@ -871,9 +913,20 @@ object BaseDictInstaller {
         stageStartedAt = SystemClock.elapsedRealtime()
         worker.execute {
             CompileGuardService.start(app)
-            val native = !returning && PinyinBackend.current(app) == "feelime"
+            val native = switchingToFeelime || (!returning && PinyinBackend.current(app) == "feelime")
             var result = runCatching {
                 sweepPending(app)
+                if (switchingToFeelime) {
+                    progressSnapshot = null
+                    pushEvent(status("COMPILING"))
+                    // Switching engines must not invalidate a working Rime cache.
+                    val slot = slotDir(app, slotId)
+                    check(activeSourceDir(app) == slot)
+                    PinyinBackend.prepareBase(app, slot)
+                    PinyinBackend.set(app, "feelime")
+                    markRecovery(app, false)
+                    return@runCatching InstallResult(null, false)
+                }
                 if (native) activateNative(app, slotId)
                 else {
                     if (returning && !needsBaseIndex(app)) return@runCatching InstallResult(null, true)
@@ -921,7 +974,8 @@ object BaseDictInstaller {
                     runFlypy(app, null, name.orEmpty(), pushEvent, onFinished)
                     return@execute
                 }
-                PinyinBackend.set(app, "rime")
+                if (PinyinBackend.current(app) != "rime") PinyinBackend.set(app, "rime")
+                markRecovery(app, false)
             }
             stageSnapshot = null
             progressSnapshot = null

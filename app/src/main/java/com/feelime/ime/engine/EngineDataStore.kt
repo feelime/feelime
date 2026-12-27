@@ -40,8 +40,8 @@ object EngineDataStore {
     fun mismatched(): Boolean = mismatch
 
     /** Fast pointer check used for the HTML mode menu (no hashing). */
-    fun isModeReady(context: Context, mode: InputMode): Boolean {
-        if (PinyinBackend.current(context) == "feelime") {
+    fun isModeReady(context: Context, mode: InputMode, forRime: Boolean = false): Boolean {
+        if (!forRime && PinyinBackend.useFeelime(context)) {
             when (mode) {
                 InputMode.PINYIN, InputMode.DOUBLE_PINYIN, InputMode.T9, InputMode.STROKE -> return true
                 InputMode.FLYPY -> return PinyinBackend.shapeTable(context).isFile

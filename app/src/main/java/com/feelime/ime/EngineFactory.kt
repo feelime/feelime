@@ -11,6 +11,9 @@ import com.feelime.ime.engine.MozcTextEngine
 import com.feelime.ime.engine.PinyinBackend
 import com.feelime.ime.engine.RimeTextEngine
 import com.feelime.ime.engine.TextEngine
+import com.feelime.ime.engine.StartupFallback
+import com.feelime.ime.engine.BaseDictInstaller
+import com.feelime.ime.engine.KeyboardAddonStore
 
 object InputModeBridge {
     private val byWire = InputMode.entries.associateBy { it.wireName }
@@ -24,6 +27,20 @@ object EngineFactory {
      * 上层保留上一块可用键盘——不能键面显示分组键、引擎却静默用内置 schema。
      */
     fun create(context: Context, mode: InputMode, keyboardId: String?, allowPersonalization: Boolean): TextEngine {
+        fun guarded(schema: String?, primary: () -> TextEngine, rime: () -> TextEngine?): TextEngine {
+            // Rime cannot honor the current session's no-learning guarantee.
+            if (!allowPersonalization) return primary()
+            return StartupFallback(schema, primary, {
+                if (BaseDictInstaller.rimeAvailable(context, mode)) rime() else null
+            }) {
+                android.os.Handler(context.mainLooper).post {
+                    android.widget.Toast.makeText(context, t(context,
+                        "Feelime 启动失败，本次输入已切换到 Rime",
+                        "Feelime failed to start. Using Rime for this session."),
+                        android.widget.Toast.LENGTH_LONG).show()
+                }
+            }
+        }
         if (KeyboardCatalog.isAddonId(keyboardId)) {
             val resolved = KeyboardCatalog.resolve(
                 context, keyboardId!!, DoublePinyinScheme.resolve(context),
@@ -38,19 +55,31 @@ object EngineFactory {
                 if (resolved.mode == InputMode.DIRECT) return DirectTextEngine()
                 throw IllegalStateException("keyboard ${resolved.id} has no schema")
             }
-            if (PinyinBackend.current(context) == "feelime") return PinyinBackend.addon(context, resolved, allowPersonalization)
-            return RimeTextEngine(
+            fun addonRime() = RimeTextEngine(
                 context,
                 schema,
                 resolved.addon?.let {
                     com.feelime.ime.engine.DeclarativeKeyboard.pickPrefix(it, schema)
                 },
             )
+            if (!PinyinBackend.useFeelime(context)) return addonRime()
+            return guarded(schema, { PinyinBackend.addon(context, resolved, allowPersonalization) }) {
+                val addon = checkNotNull(resolved.addon)
+                if (KeyboardCatalog.canDeployRime(context, addon) &&
+                    KeyboardAddonStore.ensureDeployed(context, addon, resolved.scheme)) addonRime() else null
+            }
         }
-        if (PinyinBackend.current(context) == "feelime") {
-            PinyinBackend.create(context, mode, allowPersonalization)?.let { return it }
+        if (mode in setOf(InputMode.PINYIN, InputMode.DOUBLE_PINYIN, InputMode.T9, InputMode.STROKE, InputMode.FLYPY)
+            && PinyinBackend.useFeelime(context)) {
+            return guarded(null, { checkNotNull(PinyinBackend.create(context, mode, allowPersonalization)) }) {
+                standard(context, mode)
+            }
         }
-        return when (mode) {
+        return standard(context, mode)
+    }
+
+    private fun standard(context: Context, mode: InputMode): TextEngine =
+        when (mode) {
             InputMode.DIRECT -> DirectTextEngine()
             // 模糊音开启时用预编译的 fuzzy 变体（按掩码物化 prism）；其资产缺失
             // （部署不完整/变体缺失）时回落正宫，保证全拼模式始终可用。
@@ -77,5 +106,4 @@ object EngineFactory {
             InputMode.JAPANESE -> MozcTextEngine(context)
             InputMode.HANDWRITING -> DirectTextEngine()
         }
-    }
 }

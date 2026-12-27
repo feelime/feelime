@@ -79,7 +79,7 @@ Nova 1244 个前 24 未命中中，1208 个在现有限额下有合法路径，�
 
 ## Android 构建与复现
 
-常规构建使用仓库中的 arm64 动态库。Gradle 的 `:app:generatePinyinIndex` 任务用 Python 3 将 `scripts/data/luna_pinyin.table.txt` 和 `feelime-extra.dict.yaml` 离线编译为 `app/build/generated/feelimePinyin/assets/pinyin.fpy`。Rime 文本表对五个高频字的词频做了舍入，build.py 按原始白霜词典恢复精确值。生成结果需通过清单中的大小和 SHA-256 校验。输入和脚本不变时复用上次产物，清理构建目录后重新生成。不要把生成的索引提交到 Git。
+常规构建使用仓库中的 arm64 动态库。Gradle 的 `:app:generatePinyinIndex` 任务用 Python 3 将 `scripts/data/luna_pinyin.table.txt` 和 `feelime-extra.dict.yaml` 离线编译为 `app/build/generated/feelimePinyin/assets/pinyin.fpy`。Rime 文本表对五个高频字的词频做了舍入，build.py 按原始白霜词典恢复精确值。生成结果需通过清单中的大小和 SHA-256 校验。输入和脚本不变时复用上次产物，清理构建目录后重新生成。不要把生成的索引提交到 Git。Gradle 可用 `-PfeelimePython=python` 或解释器完整路径覆盖默认的 `python3`。词频按 40 位十进制精度计算自然对数并舍入到六位小数，避免依赖宿主平台的数学库。索引大小和 SHA-256 统一以 third_party/manifest.json 为准。内置索引在打包前校验，调试覆盖目录同样需匹配。运行时仅按需映射内置索引，私有用户词库仍做完整校验。
 
 下列步骤用于从上游原始词库重建索引、编译动态库并测试。词频解码与桌面共用 search.h，默认实验目录只含词频模型，可选神经重排见下节。需要 Linux、JDK 17 以上、已配置的项目构建环境和 Android NDK 28.0.13004108。沿用前文的实验目录，放置 frost.tgz 和 nova.tsv。以下从仓库根执行。
 
@@ -249,6 +249,12 @@ PYTHONPATH=scripts/verify python3 scripts/verify/manual/device_pinyin_base_verif
 测试从 41448、8105、base、ext、others、tencent 六表生成 ZIP，添加引用子表的主文件和只在测试包出现的高权重词「霏灵霏」。通过系统文件选择器导入后，核对按原始子表字节计算的词库指纹、FPY 索引条数，并确认没有生成 Rime 基底。全拼、自然码双拼和九宫格都要先后上屏「霏灵霏」和原表中的「贝叶斯定理」。计时从点击文件到设置页显示目标词库生效，包含文件选择器返回和界面轮询。此计时不含压缩和传输。测试结束后删除临时词库。
 
 Android 14 模拟器实测生成 996,448 条索引，占 39,913,303 字节。同一份不含主文件的包在优化前后各测一次，分别用时 9.10 秒和 6.23 秒。增加主文件后测得 7.46 秒，索引大小与条数一致。样本量有限，不能据此推算真机耗时。
+
+### 切换和回退专项
+
+按下节方法构建、安装两个调试 APK，使用独占的空白模拟器和全新的编号包。给同一个 instrumentation 命令加 `-e recovery slot`，核对缺少源表时预编译失败保留 Rime、恢复源表后切换成功，以及移除最后一项待补编数据后恢复 Rime。此专项会创建和删除临时词库槽。
+
+另用一份未安装过该包的模拟器，或重建临时模拟器。只从应用 APK 移除 `libfeelime_pinyin.so`，重新对齐并用同一调试密钥签署应用和测试 APK。安装后加 `-e recovery missing-library` 运行，验证会话实际使用 Rime、nihao 首选为「你好」、引擎偏好仍为 Feelime。两个专项均须看到 `BENCH_OK`，无需准备 benchmark.tsv。
 
 ### Android 双引擎按键对照
 

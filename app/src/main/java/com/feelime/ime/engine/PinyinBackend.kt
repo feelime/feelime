@@ -13,6 +13,8 @@ internal object PinyinBackend {
         return if (runCatching { prefs.getString(KEY, null) }.getOrNull() == "feelime") "feelime" else "rime"
     }
 
+    fun useFeelime(context: Context) = current(context) == "feelime" || BaseDictInstaller.restoringRime(context)
+
     fun set(context: Context, value: String) {
         if (value !in setOf("rime", "feelime")) return
         context.getSharedPreferences(DoublePinyinScheme.PREF_FILE, Context.MODE_PRIVATE)
