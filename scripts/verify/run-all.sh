@@ -8,6 +8,7 @@
 #   FEELIME_VERIFY_APK     exact main APK already installed on the test device
 #   FEELIME_ASR_FIXTURE    frozen 16 kHz WAV used by 11-asr (only when 11-asr selected)
 #   FEELIME_BUILDER_SSH    optional remote build host (JVM suites only)
+#   FEELIME_VERIFY_ENGINE=feelime  reset each suite to the optional Chinese engine
 #   FEELIME_AAPT2          optional local aapt2 override
 #
 # 用法（2026-12 AVD <10min 精干门禁重构）:
@@ -88,6 +89,15 @@ if [[ "$LIST_ONLY" == "1" ]]; then
     echo "profiles:"
     printf '  %s\n' "${PROFILES[@]%%|*}"
     exit 0
+fi
+
+if [[ -n "${FEELIME_VERIFY_ENGINE:-}" ]]; then
+    if [[ "$FEELIME_VERIFY_ENGINE" != feelime || "$RELEASE_EVIDENCE" == 1 || "$STALE_ONLY" == 1 ||
+          "${FEELIME_GATE_NO_RESET:-0}" == 1 ]]; then
+        echo "FEELIME_VERIFY_ENGINE=feelime requires a resettable gate without release evidence" >&2
+        exit 2
+    fi
+    echo "Testing Feelime Chinese engine. Results will not replace default release evidence."
 fi
 
 if [[ "$RELEASE_EVIDENCE" == "1" ]]; then
@@ -343,6 +353,7 @@ else:
     h.update(b"fixture-missing")
 h.update(os.environ.get("FEELIME_GATE_NO_RESET", "0").encode())
 h.update(os.environ.get("FEELIME_GATE_RETRIES", "").encode())
+h.update(os.environ.get("FEELIME_VERIFY_ENGINE", "").encode())
 print(h.hexdigest()[:12])
 PYEOF2
 }
@@ -410,7 +421,7 @@ settle_device() {
     done
 }
 
-pin_hwkb_form() {
+pin_input_settings() {
     local b64
     b64=$(printf "%s" "<?xml version='1.0' encoding='utf-8' standalone='yes' ?><map><string name=\"feelime_hwkb_form\">full</string></map>" | base64 -w0)
     adb -s "$FEELIME_ADB_SERIAL" shell \
@@ -421,6 +432,15 @@ pin_hwkb_form() {
         echo "reset: hwkb form pin failed - full-keyboard segments will fail" >&2
         exit 2
     fi
+    if [[ "${FEELIME_VERIFY_ENGINE:-}" == feelime ]]; then
+        local xml='<map><string name="full_pinyin_engine">feelime</string></map>'
+        local file=shared_prefs/feelime_engine.xml
+        printf '%s' "$xml" | adb -s "$FEELIME_ADB_SERIAL" shell -T "run-as $PKG sh -c 'cat >$file'" || return 1
+        if [[ "$(adb -s "$FEELIME_ADB_SERIAL" shell -T "run-as $PKG cat $file")" != "$xml" ]]; then
+            echo "reset: Feelime engine preference not set" >&2
+            return 1
+        fi
+    fi
 }
 
 reset_device() {
@@ -428,7 +448,7 @@ reset_device() {
     adb -s "$FEELIME_ADB_SERIAL" shell pm clear "$PKG" >/dev/null \
         || { echo "reset: pm clear failed - is $FEELIME_ADB_SERIAL alive?" >&2; exit 2; }
     adb -s "$FEELIME_ADB_SERIAL" shell pm grant "$PKG" android.permission.RECORD_AUDIO >/dev/null 2>&1 || true
-    pin_hwkb_form
+    pin_input_settings
     adb -s "$FEELIME_ADB_SERIAL" shell \
         "ime enable $IME_SVC >/dev/null 2>&1 || true; ime set $IME_SVC && settings put global hide_error_dialogs 1 && settings put system accelerometer_rotation 0 && settings put system user_rotation 0 && svc power stayon true" \
         >/dev/null || { echo "reset: ime set failed - the keyboard cannot come up" >&2; exit 2; }
@@ -448,7 +468,7 @@ sweep_device() {
     adb -s "$FEELIME_ADB_SERIAL" shell \
         "run-as $PKG sh -c 'rm -f shared_prefs/*.xml shared_prefs/*.xml.bak'" \
         >/dev/null 2>&1 || { echo "sweep: prefs cleanup failed" >&2; return 1; }
-    pin_hwkb_form
+    pin_input_settings
     adb -s "$FEELIME_ADB_SERIAL" shell "am force-stop $PKG; settings put global hide_error_dialogs 1" >/dev/null 2>&1 || true
 }
 
@@ -662,9 +682,11 @@ for entry in "${SEGMENTS[@]}"; do
         :
     else
         state_mark "$label"
-        python3 "$HERE/gate-evidence.py" record --label "$label" \
-            --result PASS --git-sha "$git_sha" --apk-sha "$apk_sha" \
-            --dur "$(( $(date +%s) - seg_t0 ))" || true
+        if [[ -z "${FEELIME_VERIFY_ENGINE:-}" ]]; then
+            python3 "$HERE/gate-evidence.py" record --label "$label" \
+                --result PASS --git-sha "$git_sha" --apk-sha "$apk_sha" \
+                --dur "$(( $(date +%s) - seg_t0 ))" || true
+        fi
     fi
     SEG_DUR[$label]=$(($(date +%s) - seg_t0))
     echo "-- $label: ${SEG_DUR[$label]}s"

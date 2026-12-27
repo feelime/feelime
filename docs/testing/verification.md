@@ -168,6 +168,8 @@ FEELIME_GATE_NO_RESET=1 bash scripts/verify/run-all.sh  # 调试：跳过基线�
 # 另有 FEELIME_GATE_RETRIES=<n>（失败段自动重试次数）与 FEELIME_GATE_NO_RESET
 ```
 
+在可重置的测试设备上运行 `FEELIME_VERIFY_ENGINE=feelime bash scripts/verify/run-all.sh --profile daily`，每次清理后都会重新写入并核对 Feelime 中文引擎偏好。引擎选择计入续跑指纹。此模式不写入默认发版证据，不能与跳过重置、查询发版证据或自动补跑过期段合用。可用[移除 Rime 的独立测试包](../../spikes/pinyin/README.md#移除-rime-动态库的隔离测试)排除运行时依赖。
+
 段选择按 label 前缀匹配，可选中包括本地段在内的任意段，未知段名
 直接报错退出；`--resume` 对所有段生效。状态文件
 `/tmp/feelime-gate-state-<serial>.json` 记录 APK sha + git sha + 工作区
