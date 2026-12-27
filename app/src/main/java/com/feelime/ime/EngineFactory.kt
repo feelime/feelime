@@ -28,8 +28,7 @@ object EngineFactory {
      */
     fun create(context: Context, mode: InputMode, keyboardId: String?, allowPersonalization: Boolean): TextEngine {
         fun guarded(schema: String?, primary: () -> TextEngine, rime: () -> TextEngine?): TextEngine {
-            // Rime cannot honor the current session's no-learning guarantee.
-            if (BuildConfig.FEELIME_ONLY || !allowPersonalization) return primary()
+            if (BuildConfig.FEELIME_ONLY) return primary()
             return StartupFallback(schema, primary, {
                 if (BaseDictInstaller.rimeAvailable(context, mode)) rime() else null
             }) {
@@ -61,6 +60,7 @@ object EngineFactory {
                 resolved.addon?.let {
                     com.feelime.ime.engine.DeclarativeKeyboard.pickPrefix(it, schema)
                 },
+                readOnly = !allowPersonalization,
             )
             if (!PinyinBackend.useFeelime(context)) return addonRime()
             return guarded(schema, { PinyinBackend.addon(context, resolved, allowPersonalization) }) {
@@ -72,13 +72,13 @@ object EngineFactory {
         if (mode in setOf(InputMode.PINYIN, InputMode.DOUBLE_PINYIN, InputMode.T9, InputMode.STROKE, InputMode.FLYPY)
             && PinyinBackend.useFeelime(context)) {
             return guarded(null, { checkNotNull(PinyinBackend.create(context, mode, allowPersonalization)) }) {
-                standard(context, mode)
+                standard(context, mode, !allowPersonalization)
             }
         }
-        return standard(context, mode)
+        return standard(context, mode, !allowPersonalization)
     }
 
-    private fun standard(context: Context, mode: InputMode): TextEngine =
+    private fun standard(context: Context, mode: InputMode, readOnly: Boolean): TextEngine =
         when (mode) {
             InputMode.DIRECT -> DirectTextEngine()
             // 模糊音开启时用预编译的 fuzzy 变体（按掩码物化 prism）；其资产缺失
@@ -87,19 +87,23 @@ object EngineFactory {
                 context,
                 com.feelime.ime.engine.EngineDataStore.fuzzySchemaId(context)
                     ?: FuzzyPinyin.STRICT_SCHEMA_ID,
+                readOnly = readOnly,
             )
             InputMode.DOUBLE_PINYIN -> RimeTextEngine(
                 context, DoublePinyinScheme.schemaId(context),
+                readOnly = readOnly,
             )
             // T9 九宫格：数字键面（schema 侧 xlit 把音节表映射成数字串）。
             InputMode.T9 -> RimeTextEngine(
                 context,
                 com.feelime.ime.engine.EngineDataStore.t9FuzzySchemaId(context)
                     ?: com.feelime.ime.engine.FuzzyPinyin.T9_STRICT_SCHEMA_ID,
+                readOnly = readOnly,
             )
-            InputMode.STROKE -> RimeTextEngine(context, "feelime_stroke")
+            InputMode.STROKE -> RimeTextEngine(context, "feelime_stroke", readOnly = readOnly)
             InputMode.FLYPY -> RimeTextEngine(
                 context, com.feelime.ime.engine.BaseDictFiles.FLYPY_SCHEMA,
+                readOnly = readOnly,
             )
             InputMode.FRENCH -> HunspellTextEngine(context, "fr", "bonjour")
             InputMode.RUSSIAN -> HunspellTextEngine(context, "ru_RU", "ёлка")

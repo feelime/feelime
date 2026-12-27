@@ -68,7 +68,7 @@ Java_com_feelime_ime_engine_CompiledBase_validate(JNIEnv* env, jobject, jobject 
     return size > 0 && fe_validate(static_cast<const char*>(env->GetDirectBufferAddress(buffer)),size);
 }
 
-extern "C" JNIEXPORT jboolean JNICALL
+extern "C" JNIEXPORT jint JNICALL
 Java_com_feelime_ime_engine_CompiledBase_compile(JNIEnv* env, jobject, jobjectArray inputs,
         jintArray columns, jbyteArray syllables, jbyteArray destination) {
     try {
@@ -94,6 +94,7 @@ Java_com_feelime_ime_engine_CompiledBase_compile(JNIEnv* env, jobject, jobjectAr
             env->DeleteLocalRef(path);
             sources[i] = {paths[i].c_str(),fields[3*i],fields[3*i+1],fields[3*i+2]};
         }
-        return fe_compile(sources.data(), sources.size(), table.data(), table.size(), read(destination).c_str());
+        return static_cast<jint>(compile_index(sources.data(), sources.size(), table.data(),
+                                               table.size(), read(destination).c_str()));
     } catch (...) { return false; }
 }

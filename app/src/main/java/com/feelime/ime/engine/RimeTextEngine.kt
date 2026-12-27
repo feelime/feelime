@@ -17,9 +17,11 @@ class RimeTextEngine(
      *  preedit 会带回这个前缀；它只服务于引擎消歧，任何对外文本（宿主
      *  编辑器镜像、回车提交、键盘显示）都必须先剥掉。 */
     private val pickPrefix: String? = null,
+    private val readOnly: Boolean = false,
 ) : NativeTextEngine() {
     private val appContext = context.applicationContext
     private var session = 0L
+    private var activeSchema = schemaId
     /** 本 session 所属引擎代数：reloadGlobal 换代后旧 handle 悬垂，
      *  closeNative 不得再拿它调 librime（地址可能被新 session 复用）。 */
     private var sessionEpoch = 0L
@@ -46,7 +48,12 @@ class RimeTextEngine(
         synchronized(gate) {
             android.util.Log.i("FeelimeEngine", "rime createSession $schemaId")
             sessionEpoch = engineEpoch
-            session = NativeSmoke.rimeCreateSession(schemaId)
+            activeSchema = if (readOnly) {
+                ReadOnlyRimeSchema.install(File(appContext.filesDir, "rime-user/build"), schemaId) {
+                    EngineDataStore.readyFile(appContext, "rime/$schemaId.schema.yaml")
+                }
+            } else schemaId
+            session = NativeSmoke.rimeCreateSession(activeSchema)
             if (session == 0L) {
                 // 诊断埋点（issue #12）：createSession 失败走异常前先落诊断。
                 com.feelime.ime.Diagnostics.log(
@@ -60,6 +67,8 @@ class RimeTextEngine(
     }
 
     override fun handle(request: EngineRequest, emit: (EngineEvent) -> Unit): DispatchAck {
+        if (readOnly && (request.command is EngineCommand.DeleteCandidate ||
+            request.command is EngineCommand.DeleteHighlighted)) return DispatchAck.Rejected(EngineCode.NOT_DELETABLE)
         when (val command = request.command) {
             is EngineCommand.RestoreWord -> return DispatchAck.Rejected(EngineCode.INVALID_COMMAND)
             is EngineCommand.Key -> synchronized(gate) {
@@ -289,7 +298,7 @@ class RimeTextEngine(
             }
             is EngineCommand.Reset -> synchronized(gate) {
                 NativeSmoke.rimeDestroySession(session)
-                session = NativeSmoke.rimeCreateSession(schemaId)
+                session = NativeSmoke.rimeCreateSession(activeSchema)
                 if (session == 0L) {
                     // 与 Start 同口径：建句柄失败必须走 ERROR → degrade，
                     // 否则 stateEvent 会对着死句柄发 READY，键面长期停在

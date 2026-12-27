@@ -591,12 +591,21 @@ public class HostReplay {
                     throw new AssertionError("slot collision accepted");
                 } catch (IllegalStateException expected) {}
                 assert Files.readString(next.resolve("source.dict.yaml")).contains("飞铃");
+                Files.delete(next.resolve("meta.json"));
+                try {
+                    base.publish(staged.toFile(),next.toFile(),"{\"sha\":\"stable\"}");
+                    throw new AssertionError("unrelated tables accepted after metadata loss");
+                } catch (IllegalStateException expected) {}
                 Files.copy(next.resolve("source.dict.yaml"), staged.resolve("source.dict.yaml"),
                     java.nio.file.StandardCopyOption.REPLACE_EXISTING);
                 base.stage(staged.toFile(),py);
                 var oldIndex = next.resolve(CompiledBase.INDEX);
                 var oldInode = Files.getAttribute(oldIndex, "unix:ino");
                 base.publish(staged.toFile(),next.toFile(),"{\"sha\":\"stable\"}");
+                assert Files.readString(next.resolve("meta.json")).contains("stable");
+                Files.writeString(next.resolve("meta.json"), "{");
+                base.publish(staged.toFile(),next.toFile(),"{\"sha\":\"stable\"}");
+                assert Files.readString(next.resolve("meta.json")).contains("stable");
                 assert !oldInode.equals(Files.getAttribute(oldIndex, "unix:ino"));
                 assert !Files.exists(slot.resolve("feelime-orphan.tmp"));
                 var fresh = new PinyinDecoder(() -> full, () -> null)

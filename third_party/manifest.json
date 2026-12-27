@@ -11,14 +11,14 @@
       "inputSha256": {
         "scripts/data/luna_pinyin.table.txt": "4ed14c3cc779a4e7922601a87771dd9100fefc82c79bae13d6962a74480839f7",
         "scripts/research/rime-dicts/feelime-extra.dict.yaml": "be0620c2df101bf53ad036ecee1963fc165ea9bbfb7e22238ab99cd25f1330ed",
-        "libfeelime/android/android.cpp": "62e09f680617050ec9edbe75bda7090aff9dfdf37b9456390a6fbac47d3c64f9",
+        "libfeelime/android/android.cpp": "38524d300c41c69894d7d5fecb429c0081a603dee586393a29bc290c8b96cae7",
         "libfeelime/tools/build.py": "e1c77be0617b03b74bb586f0093ab550f118921c30ca734b50c8f18508c1c4c9",
         "libfeelime/tools/pack.py": "d4f539bfcbbed4efd6d2fcfa5df6da1263bd0ccebb33d0008ad6b85e07ff84ef",
         "libfeelime/src/search.h": "41526ca712beab3db8b2cc986b66d868365d615e4b4aba5d07c517a4db2b489a",
         "libfeelime/src/spelling.h": "3d319a772be537a6e20cbb0206148bd6c3016aa133832e475facc8a7a7835867",
         "libfeelime/src/user_dictionary.h": "9690252a8aa6b8bf503ef023d14f5e0202824ec049af4076c8aaa5e1427219a3",
-        "libfeelime/src/feelime.cpp": "73b77555f7b1963a96c1b9ae6e6aa111d5a176d82996ffe3ae6b5ee3aaae1140",
-        "libfeelime/src/internal.h": "507af55ca66f9176080ae6f84d75cc29ad81fa6612e3d4fa68e346d5cb2da614",
+        "libfeelime/src/feelime.cpp": "a7b5771bceccf18d2e3b1e32d74c23ad3ec2829df80e701fa906f5284c124546",
+        "libfeelime/src/internal.h": "ef1710603d05a3a2275757e6d1e213b800feba3b35bb7cb414a535c971290c25",
         "libfeelime/include/feelime.h": "cbd16873d809e1e4274eb30a2d0927262df4ec8744cd224f3c52aab1ed9dc16e"
       },
       "script": "libfeelime/tools/prepare-android.sh",
@@ -516,9 +516,9 @@
     {
       "apkPath": "lib/arm64-v8a/libfeelime.so",
       "buildRecipe": "feelime-pinyin",
-      "bytes": 130104,
+      "bytes": 130144,
       "path": "app/src/feelime/jniLibs/arm64-v8a/libfeelime.so",
-      "sha256": "4d3efe2cc923c852ed2c1af2034572ea4a1c542980ca4e5f2999e6219ceaf87b",
+      "sha256": "471aa68c20c11f51fa10dadbbb5079c92f6cd1c36ce6775fc2c73f863ae581b2",
       "sources": [
         "feelime-pinyin",
         "android-ndk"

@@ -66,7 +66,7 @@ FeelimeService → TextInputCoordinator → EngineFactory（按键盘、偏好�
 - **Rime** 管理自己的用户词库。内置双拼方案使用 `feelime_dp`。已有词频和历史排序不会随切换自动复制。
 - **Feelime** 只在允许个性化的拼音类会话中读写选择记录。先记录待确认选择，编辑器确认提交成功后才学习。部分选词、回车提交原串不计入，立即退格可撤销。以方案、键串、上屏汉字为键，最多 2,048 条，每条最多 48 键、12 个汉字，权重按 30 天半衰期衰减。见[学习逻辑](../../app/src/main/java/com/feelime/ime/engine/LearnedDecoder.kt)和[本机存储](../../app/src/main/java/com/feelime/ime/engine/SelectionStore.kt)。
 - **迁移**需要先导出备份，在电脑上转换，再导入手机。已有 Rime 用户库不随迁移删除。旧备份缺少自研学习字段时保留本机记录，显式空数组会清空。转换范围、覆盖语义和限制见[用户数据备份](userdata.md#从-rime-迁移到-feelime-的选词记录)。
-- **回退**仅覆盖创建或启动失败。普通双引擎包在当前方案可用且允许个性化时尝试一次 Rime，并提示用户，原偏好不变。禁止个性化的会话和纯 Feelime 调试包不走这条回退。两边均不可用时降级为直接输入。原生崩溃或进程被杀无法靠此机制恢复。见[启动处理](../../app/src/main/java/com/feelime/ime/engine/StartupFallback.kt)。
+- **回退**仅覆盖创建或启动失败。普通双引擎包在当前方案可用时尝试一次 Rime，并提示用户，原偏好不变。禁止个性化的中文会话使用[只读方案](../../app/src/main/java/com/feelime/ime/engine/ReadOnlyRimeSchema.kt)，禁用用户词典、个人短语和删词。密码框仍强制直出，纯 Feelime 调试包不走回退。两边均不可用时降级为直接输入。原生崩溃或进程被杀无法靠此机制恢复。见[启动处理](../../app/src/main/java/com/feelime/ime/engine/StartupFallback.kt)。
 
 ### 词库换装与切换成本
 

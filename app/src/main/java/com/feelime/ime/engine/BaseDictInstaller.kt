@@ -849,24 +849,24 @@ object BaseDictInstaller {
         val sha = prefs.getString(KEY_SOURCE_SHA, null) ?: return
         val slotId = sha.take(12)
         val slot = slotDir(context, slotId)
-        if (slot.isDirectory) return
+        if (File(slot, SLOT_META).isFile) return
         val root = File(context.filesDir, "rime-user-dict")
-        val files = root.listFiles()?.filter { it.isFile }.orEmpty()
+        val files = root.listFiles()?.filter { it.isFile && it.name.endsWith(".dict.yaml") }.orEmpty()
         if (files.isEmpty()) return
         runCatching {
-            slot.mkdirs()
-            files.forEach { it.copyTo(File(slot, it.name), overwrite = true) }
-        }.onFailure { return }
-        runCatching {
-            File(slot, SLOT_META).writeText(
-                JSONObject()
+            val staging = java.nio.file.Files.createTempDirectory(root.toPath(), "migrate-").toFile()
+            try {
+                files.forEach { it.copyTo(File(staging, it.name)) }
+                val metadata = JSONObject()
                     .put("sha", sha)
                     .put("name", prefs.getString(KEY_NAME, null) ?: slotId)
                     .put("entries", prefs.getInt(KEY_TAB_LINES, 0))
                     .put("installedAt", prefs.getLong(KEY_INSTALLED_AT, 0L))
-                    .toString(),
-            )
-        }
+                CompiledBase.publish(staging, slot, metadata.toString())
+            } finally {
+                staging.deleteRecursively()
+            }
+        }.onFailure { return }
         files.forEach { it.delete() }
         android.util.Log.i("FeelimeBaseDict", "legacy archive migrated to slot $slotId")
     }
@@ -922,7 +922,13 @@ object BaseDictInstaller {
                     // Switching engines must not invalidate a working Rime cache.
                     val slot = slotDir(app, slotId)
                     check(activeSourceDir(app) == slot)
-                    PinyinBackend.prepareBase(app, slot)
+                    val usable = CompiledBase.prepareSwitch(slot) { PinyinBackend.prepareBase(app, slot) }
+                    if (!usable) android.os.Handler(app.mainLooper).post {
+                        android.widget.Toast.makeText(app, com.feelime.ime.t(app,
+                            "当前词库没有可用的拼音词条，Feelime 将使用内置词库。原词库已保留。",
+                            "No usable pinyin entries. Feelime will use the built-in dictionary. Your original is preserved."),
+                            android.widget.Toast.LENGTH_LONG).show()
+                    }
                     PinyinBackend.set(app, "feelime")
                     markRecovery(app, false)
                     return@runCatching InstallResult(null, false)

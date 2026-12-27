@@ -10,13 +10,15 @@ import java.nio.channels.FileChannel
  * Never truncate an existing mapping, including when repairing a bad cache. */
 internal object CompiledBase {
     const val INDEX = "feelime-v1.fpy"
+    private const val EMPTY = "feelime-v1.empty"
+    private class EmptyDictionary : Exception()
     private var cached: Pair<File, ByteBuffer>? = null
     private var failedSlot: File? = null
     private var retryAfter = 0L
 
     private external fun compile(
         sources: Array<ByteArray>, columns: IntArray, syllables: ByteArray, destination: ByteArray,
-    ): Boolean
+    ): Int
     private external fun validate(buffer: ByteBuffer): Boolean
 
     private fun map(file: File): ByteBuffer = FileInputStream(file).use {
@@ -35,10 +37,23 @@ internal object CompiledBase {
         return result
     }
 
+    /** Preserve an incompatible legacy slot for Rime. The marker follows
+     * the immutable source and index format, not the engine preference. */
+    fun prepareSwitch(slot: File, load: () -> ByteBuffer): Boolean {
+        return try {
+            load()
+            true
+        } catch (_: EmptyDictionary) {
+            File(slot, EMPTY).createNewFile()
+            false
+        }
+    }
+
     /** Legacy slots can contain no encodable records. Avoid redoing a full
      * scan on every editor change. Explicit activation still retries now. */
     @Synchronized
     fun forSession(slot: File, load: () -> ByteBuffer): ByteBuffer? {
+        if (File(slot, EMPTY).isFile && !File(slot, INDEX).isFile) return null
         if (slot == failedSlot && System.nanoTime() - retryAfter < 0) return null
         return try {
             load().also { failedSlot = null }
@@ -58,7 +73,24 @@ internal object CompiledBase {
             // A 12-digit directory prefix alone cannot establish identity.
             val current = File(slot, meta.name)
             val sha = JSONObject(metadata).getString("sha")
-            check(sha.isNotBlank() && JSONObject(current.readText()).getString("sha") == sha)
+            val oldSha = runCatching { JSONObject(current.readText()).getString("sha") }
+                .getOrNull()?.takeIf { it.isNotBlank() }
+            check(sha.isNotBlank())
+            if (oldSha != null) {
+                check(oldSha == sha)
+            } else {
+                // A legacy migration could publish the tables but lose meta.json.
+                // Never infer identity from the 12-character directory alone.
+                fun tables(dir: File) = checkNotNull(dir.listFiles())
+                    .filter { it.isFile && it.name.endsWith(".dict.yaml") }.associateBy { it.name }
+                val incoming = tables(source)
+                val live = tables(slot)
+                check(incoming.isNotEmpty() && live.keys == incoming.keys)
+                check(incoming.all { (name, file) ->
+                    val original = live.getValue(name)
+                    file.length() == original.length() && BaseDictCache.sha(file) == BaseDictCache.sha(original)
+                })
+            }
             val index = File(source, INDEX)
             if (index.isFile) check(index.renameTo(File(slot, INDEX)))
             check(meta.renameTo(current))
@@ -92,7 +124,9 @@ internal object CompiledBase {
         }.toIntArray()
         val tmp = File.createTempFile("feelime-", ".tmp", slot)
         try {
-            check(compile(files.map { it.path.toByteArray() }.toTypedArray(), fields, syllables, tmp.path.toByteArray()))
+            val result = compile(files.map { it.path.toByteArray() }.toTypedArray(), fields, syllables, tmp.path.toByteArray())
+            if (result == -1) throw EmptyDictionary()
+            check(result == 1)
             val verified = map(tmp)
             check(validate(verified))
             check(tmp.renameTo(target))

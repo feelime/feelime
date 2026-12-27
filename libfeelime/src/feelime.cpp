@@ -225,18 +225,24 @@ int fe_get(const fe_session *s, size_t index, fe_candidate *out) {
     return 1;
 }
 
-int fe_compile(const fe_source *sources, size_t count, const char *syllables,
+CompileStatus compile_index(const fe_source *sources, size_t count, const char *syllables,
                size_t length, const char *destination) {
-    if (!sources || !count || !syllables || !destination) return 0;
+    if (!sources || !count || !syllables || !destination) return CompileStatus::Failed;
     try {
         userdict::Compiler compiler(std::string(syllables, length));
         for (bool missing : {false,true}) for (size_t i=0; i<count; ++i) {
             const auto& f = sources[i];
-            if (!f.path || f.text < 0 || f.code < -1 || f.weight < -1) return 0;
+            if (!f.path || f.text < 0 || f.code < -1 || f.weight < -1) return CompileStatus::Failed;
             if (!missing && f.code < 0) continue;
             compiler.read({f.path, f.text, f.code, f.weight}, missing);
         }
+        if (compiler.entries.empty()) return CompileStatus::Empty;
         compiler.write(destination);
-        return 1;
-    } catch (...) { return 0; }
+        return CompileStatus::Ready;
+    } catch (...) { return CompileStatus::Failed; }
+}
+
+int fe_compile(const fe_source *sources, size_t count, const char *syllables,
+               size_t length, const char *destination) {
+    return compile_index(sources, count, syllables, length, destination) == CompileStatus::Ready;
 }

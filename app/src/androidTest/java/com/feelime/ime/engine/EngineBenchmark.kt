@@ -21,6 +21,7 @@ class EngineBenchmark : Instrumentation() {
         try {
             when (recovery) {
                 null -> benchmark()
+                "restricted" -> verifyRestricted()
                 "slot", "missing-library" -> verifyRecovery(recovery == "missing-library")
                 else -> error("unknown recovery case")
             }
@@ -69,6 +70,40 @@ class EngineBenchmark : Instrumentation() {
     }
 
     /** Only on disposable, numbered debug installs with no existing dictionary. */
+    /** A nonempty directory at the index path forces the real failure path
+     * without changing the APK, public settings or shared library. */
+    private fun verifyRestricted() {
+        val app = targetContext
+        check(BuildConfig.DEBUG && app.packageName.matches(Regex("com[.]feelime[.]ime[.]dev[0-9]+")))
+        EngineDataStore.ensureSync(app)
+        val blocked = File(app.noBackupFilesDir, "pinyin/" + BuildConfig.PINYIN_SHA256 + ".fpy")
+        check(!blocked.exists() && blocked.mkdirs())
+        File(blocked, "hold").writeText("test")
+        val before = PinyinBackend.current(app)
+        PinyinBackend.set(app, "feelime")
+        try {
+            for ((mode, keys) in listOf(InputMode.PINYIN to "nihao", InputMode.DOUBLE_PINYIN to "nihk", InputMode.T9 to "64426")) {
+                val engine = EngineFactory.create(app, mode, null, allowPersonalization = false)
+                val session = Session("private fallback", engine, mode)
+                try {
+                    session.send(EngineCommand.Start)
+                    check(engine.schemaId() != null && PinyinBackend.current(app) == "feelime")
+                    repeat(2) {
+                        val state = session.type(keys, LongArray(keys.length))
+                        check(state.candidates.first().text == "你好") { state.toString() }
+                        check(session.send(EngineCommand.Space).commit == "你好")
+                    }
+                } finally {
+                    session.send(EngineCommand.Close)
+                }
+            }
+            check(!File(app.noBackupFilesDir, "feelime-selections.db").exists())
+        } finally {
+            blocked.deleteRecursively()
+            PinyinBackend.set(app, before)
+        }
+    }
+
     private fun verifyRecovery(missingLibrary: Boolean) {
         val app = targetContext
         check(BuildConfig.DEBUG && app.packageName.matches(Regex("com[.]feelime[.]ime[.]dev[0-9]+")))
@@ -105,6 +140,11 @@ class EngineBenchmark : Instrumentation() {
             }
             select("dictBaseError")
             check(PinyinBackend.current(app) == "rime")
+            File(slot, "source.dict.yaml").writeText("...\n无编码\t1234\t1\n")
+            select("dictBaseDone")
+            check(PinyinBackend.current(app) == "feelime" && !File(slot, CompiledBase.INDEX).exists())
+            check(CompiledBase.forSession(slot) { throw AssertionError("incompatible slot rescanned") } == null)
+            PinyinBackend.set(app, "rime")
             File(slot, "source.dict.yaml").writeText("---\nname: demo\n...\n飞铃\tfei ling\t100\n")
             select("dictBaseDone")
             check(File(slot, CompiledBase.INDEX).length() > 8 && PinyinBackend.current(app) == "feelime")
@@ -145,9 +185,10 @@ class EngineBenchmark : Instrumentation() {
                             PinyinBackend.set(app, name)
                             val start = System.nanoTime()
                             val engine = EngineFactory.create(app, mode, null, allowPersonalization = false)
-                            check(if (name == "feelime") engine is FeelimeTextEngine else engine is RimeTextEngine)
+                            check(if (name == "feelime") engine is StartupFallback || engine is FeelimeTextEngine else engine is RimeTextEngine)
                             val session = Session(name, engine, mode)
                             session.send(EngineCommand.Start)
+                            if (name == "feelime") check(engine.schemaId() == null) { "unexpected Rime fallback" }
                             sessions.add(session)
                             out.appendLine("start\t${mode.wireName}\t$name\t${System.nanoTime() - start}\t${engine.schemaId()}")
                         }
