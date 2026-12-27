@@ -29,25 +29,22 @@ def motion(action, x, y):
     time.sleep(0.06)
 
 
-def tap_dom(selector, keyboard):
-    """Read a DOM element's CSS center, then tap it through ADB."""
-    center = d.devtools_eval(
+def click_warmup_button(selector):
+    # Geometry can change while the WebView settles. Only the actual
+    # long-press case below needs physical touchscreen events.
+    clicked = d.devtools_eval(
         "(() => { const e = document.querySelector(" + repr(selector) + ");"
-        " if (!e) return null; const r = e.getBoundingClientRect();"
-        " return [r.left + r.width / 2, r.top + r.height / 2]; })()"
+        " if (!e || e.disabled) return false; e.click(); return true; })()"
     )
-    if not center:
-        return False
-    offset_x, offset_y = d._DT_OFFSET
-    scale = keyboard["<density>"]
-    d.tap(center[0] * scale + offset_x, center[1] * scale + offset_y, wait=0.2)
-    return True
+    if not clicked:
+        raise RuntimeError(f"voice warmup button unavailable: {selector}")
 
 
 def overlay_state():
     return d.devtools_eval(
         "(() => { const overlay = document.getElementById('voiceOverlay');"
         " return { open: !!(overlay && overlay.classList.contains('open')),"
+        " state: overlay?.dataset.state || '',"
         " text: overlay ? overlay.textContent : null }; })()")
 
 
@@ -94,32 +91,33 @@ def run_cases(kb):
     # gesture can keep. Start one session through the mic tap path, wait for
     # listening (bounded), stop it; the recognizer stays warm and the case
     # below keeps testing the GESTURE, not the model-load latency.
-    warmup_started = tap_dom("#mic", kb)
-    if warmup_started:
-        for _ in range(80):
-            time.sleep(1.5)
-            state = overlay_state()
-            if state and any(label in (state.get("text") or "")
-                             for label in ("聆听", "Listening")):
-                break
-            if state is not None and not state.get("open") and _ > 8:
-                # The overlay never opened; the case's own polling remains
-                # the authoritative result for the actual space gesture.
-                break
-        tap_dom("#mic", kb)
+    click_warmup_button("#mic")
+    started = time.monotonic()
+    for attempt in range(80):
+        time.sleep(1.5)
+        state = overlay_state()
+        # The loading hint also says "聆听". Only the native state
+        # transition means the model is ready for the next session.
+        if state and state.get("open") and state.get("state") == "listening":
+            print(f"voice warmup reached listening in {time.monotonic() - started:.1f}s", flush=True)
+            click_warmup_button("#voiceClose")
+            break
+        if state and not state.get("open") and attempt > 8:
+            raise RuntimeError("voice warmup overlay closed before listening")
+    else:
+        raise RuntimeError(f"voice warmup timed out, state={state and state.get('state')}")
     # The stop is async (stopping -> idle); a startVoice fired while still
-    # stopping is swallowed and the hold's overlay never opens. Wait for the
-    # warmup overlay to close, and fall back to teardown_overlay() so a stuck
-    # tap-to-finish warmup session can never leak into the space-hold test.
+    # stopping is swallowed and the hold's overlay never opens. The caller
+    # tears down on failure. Never probe keyboard geometry after force-stop.
     closed = False
     for _ in range(15):
-        if overlay_state() and overlay_state().get("open") is False:
+        state = overlay_state()
+        if state and state.get("open") is False:
             closed = True
             break
         time.sleep(1.0)
     if not closed:
-        teardown_overlay()
-        d.fresh_kb(refocus=True)
+        raise RuntimeError(f"warmup overlay did not close, state={state and state.get('state')}")
     time.sleep(1.0)
 
     sx, sy = kb["<space>"]
@@ -133,12 +131,11 @@ def run_cases(kb):
     try:
         # Loading can legitimately take 20s+ on a cold or slow device (AVD
         # CPU translation); 'listening' breaks early on real hardware.
-        # The durable listening oracle is the overlay: open + the 聆听 label.
+        # Check the same state that controls the listening indicator.
         for _ in range(60):
             time.sleep(0.5)
             listening = overlay_state()
-            if listening and any(label in (listening.get("text") or "")
-                                 for label in ("聆听", "Listening")):
+            if listening and listening.get("state") == "listening":
                 break
         pid_after = d.shell(f"pidof {d.PKG}").strip()
         detail = repr(listening)
@@ -147,8 +144,7 @@ def run_cases(kb):
         record(
             "voice hold: space long-press starts listening overlay",
             bool(listening) and listening.get("open") is True and
-                any(label in (listening.get("text") or "")
-                    for label in ("聆听", "Listening")),
+                listening.get("state") == "listening",
             detail,
         )
     finally:

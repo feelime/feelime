@@ -31,10 +31,20 @@ def ev(expr):
     return d.devtools_eval(expr)
 
 
-def wait_candidates(attempts=12, step=0.25):
+def wait_candidates(attempts=12, step=0.25, *, keys=None, minimum=1):
     for _ in range(attempts):
-        cands = d.devtools_candidates()
-        if cands:
+        # The first nonempty page can belong to the preceding keystroke.
+        # Read the echoed keys and visible page in the same WebView turn.
+        if keys is None:
+            cands = d.devtools_candidates()
+        else:
+            raw, cands = ev("""[Feelime.debugState().addonRaw,
+                [...document.querySelectorAll('#candidates .candidate:not(.clipboard-suggestion)')]
+                .map(c => c.textContent)]""") or ["", []]
+            if raw.replace(" ", "") != keys:
+                time.sleep(step)
+                continue
+        if len(cands) >= minimum:
             return cands
         time.sleep(step)
     return []
@@ -80,7 +90,7 @@ def main():
     # Expand candidate pool and verify real candidate grid renders.
     d.clear_field(kb)
     d.type_word(kb, "shi", wait=0.08)
-    pool = wait_candidates()
+    pool = wait_candidates(keys="shi", minimum=6)
     opened = ev(
         "(() => { const b = document.getElementById('composeExpand');"
         " if (!b || b.hidden) return false; b.click(); return !document.getElementById('expandLayer')?.hidden; })()"
@@ -97,13 +107,13 @@ def main():
     kb = d.fresh_kb(refocus=False) or kb
     d.clear_field(kb)
     d.type_word(kb, "aa", wait=0.08)
-    aa_cands = wait_candidates()
+    aa_cands = wait_candidates(keys="aa")
     record("double-pinyin zero-initial aa -> 啊/阿",
            aa_cands[:2] == ["啊", "阿"], repr(aa_cands[:6]))
 
     d.clear_field(kb)
     d.type_word(kb, "fa", wait=0.08)
-    fa_cands = wait_candidates()
+    fa_cands = wait_candidates(keys="fa")
     trad = set("發髮罰")
     record("double-pinyin t2s simplified & deduped (fa)",
            fa_cands[:1] == ["发"] and not (set("".join(fa_cands)) & trad)
