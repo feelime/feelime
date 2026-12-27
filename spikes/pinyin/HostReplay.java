@@ -362,6 +362,44 @@ public class HostReplay {
         System.out.println("PASS stroke and imported shape codes");
     }
 
+    static void simplified(java.nio.ByteBuffer buffer) throws Exception {
+        var assets = Path.of("../../app/src/main/assets/engine-data/rime");
+        var table = new SimplifiedChinese(name -> {
+            try { return Files.newBufferedReader(assets.resolve("opencc").resolve(name)); }
+            catch (java.io.IOException e) { throw new java.io.UncheckedIOException(e); }
+        });
+        byte[] py = Files.readAllBytes(assets.resolve("luna_pinyin.prism.txt"));
+        byte[] dp = Files.readAllBytes(assets.resolve("ziranma_double_pinyin.prism.txt"));
+        for (var mode : List.of(InputMode.PINYIN, InputMode.DOUBLE_PINYIN, InputMode.T9)) {
+            boolean t9 = mode == InputMode.T9;
+            byte[] spelling = mode == InputMode.DOUBLE_PINYIN ? dp : SpellingTable.INSTANCE.build(py, 0, t9);
+            var raw = new PinyinDecoder(() -> spelling, false, t9, () -> buffer);
+            var phrases = new PhraseIndex(new java.io.StringReader("乾隆年間\tqlnj\t1\n"), t9, null);
+            var replay = new HostReplay(new SimplifiedDecoder(new PhraseDecoder(raw, () -> phrases), () -> table), mode);
+            replay.send(EngineCommand.Start.INSTANCE);
+            String keys = t9 ? "32" : "fa";
+            var page = replay.type(keys);
+            int count = 0;
+            for (int i = 0; ; ++i) {
+                assert i < 5000;
+                for (var choice : page.getCandidates()) {
+                    String text = choice.getText();
+                    assert !text.equals("發") && !text.equals("髮") : text;
+                    if (text.equals("发")) count++;
+                }
+                if (!page.getHasNextPage()) break;
+                page = replay.send(new EngineCommand.PageNext(replay.last.getRevision()));
+            }
+            assert count == 1 : mode + " 发 count " + count;
+            assert replay.send(EngineCommand.EnterRaw.INSTANCE).getCommit().equals(keys);
+            String phrase = t9 ? "7565" : "qlnj";
+            assert replay.type(phrase).getCandidates().get(0).getText().equals("乾隆年间");
+            assert replay.send(EngineCommand.Space.INSTANCE).getCommit().equals("乾隆年间");
+            replay.send(EngineCommand.Close.INSTANCE);
+        }
+        System.out.println("PASS simplified candidates, late homophones, raw commit and phrases in pinyin, double, T9");
+    }
+
     static void stockHomophones(java.nio.ByteBuffer buffer, Path root) throws Exception {
         var expected = new java.util.HashSet<String>();
         try (var rows = Files.lines(root.resolve("lex.tsv"))) {
@@ -591,6 +629,7 @@ public class HostReplay {
         customBase(Path.of(args[2]).toAbsolutePath().getParent());
         try (var file = FileChannel.open(Path.of(args[0]))) {
             var buffer = file.map(FileChannel.MapMode.READ_ONLY, 0, file.size());
+            simplified(buffer);
             stockHomophones(buffer,Path.of(args[2]).toAbsolutePath().getParent());
             learning(buffer);
             phrases(buffer);

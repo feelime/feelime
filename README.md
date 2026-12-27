@@ -21,15 +21,17 @@ Feelime 是一个 Android 离线输入法：键盘区域由本地 HTML/CSS/JavaS
 
 ## 特性
 
-- **完全离线**：语音识别（sherpa-onnx）与中文引擎（librime）都在本机
+- **完全离线**：语音识别（sherpa-onnx）与中文引擎（Rime 或 Feelime）都在本机
   运行，音频与文本不出设备；WebView 关闭网络与文件访问，CSP 禁外链
 - **现代界面**：统一的色彩体系与交互语言，自动适配亮/暗主题（详见
   [docs/design/appearance.md](docs/design/appearance.md)）
 - **语音输入**：中英混合流式识别 + 整句纠错 + 本地标点恢复，长按空格
   即说即上。也可开启[语音优先模式](docs/product/voice-first.md)，只显示可拖动、可贴边的悬浮话筒和键盘按钮。
-- **中文**：全拼 / 双拼（自然码/小鹤/搜狗/紫光，含模糊音）、T9 九宫格、
+- **中文**：全拼和 T9 九宫格（支持模糊音）、双拼（自然码/小鹤/搜狗/紫光）、
   笔画五键（通配与分词造句）、简体、连续造词、独立用户词库、统一候选池
   （候选条与展开区共用全量候选，拖动自动加载）、中文联想、单手模式
+- **中文引擎**：默认使用 Rime，可在设置的「中文引擎」中切换到 Feelime。
+  下次进入输入框时生效。两个引擎共用导入的拼音词库，学习记录相互独立。
 - **多语言**：英语、法语、俄语、日语罗马字，离线词典候选
 - **键盘界面可定制**：键盘就是 `app/src/main/assets/keyboard/` 下的
   HTML/CSS/JS——改几个颜色或整层重排，都无需重新打包 APK（debug 构建
@@ -116,6 +118,6 @@ Silero VAD v5.1.2
 [GPL-3.0](LICENSE)（1.0.19 及之前的历史版本以 MIT 发布）。内置中文词库
 来自 [rime-frost（白霜拼音）](https://github.com/gaboolic/rime-frost)
 （GPL-3.0，裁剪组合，见 [third_party/](third_party/)）；语音能力来自
-[sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx)，中文引擎为
-[librime](https://github.com/rime/librime)；第三方组件的完整清单见
+[sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx)，中文输入支持
+[librime](https://github.com/rime/librime) 和[自研引擎](spikes/pinyin/DESIGN.md)；第三方组件的完整清单见
 [third_party/](third_party/) 与 [NOTICE](NOTICE)。

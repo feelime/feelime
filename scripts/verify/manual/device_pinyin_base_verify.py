@@ -223,6 +223,20 @@ def large_base(cleanup, app):
     expect(lambda: ui.sev("lastState.baseDict.mode"), lambda v: v == "builtin", "恢复内置拼音词库")
 
 
+def check_simplified():
+    clear()
+    tap_code("fa")
+    first("发")
+    words = candidates()
+    check(words.count("发") == 1 and not {"發", "髮"}.intersection(words), "候选转简后去重")
+    commit("发")
+    clear()
+    tap_code("qianlongnianjian")
+    first("乾隆年间")
+    commit("乾隆年间")
+    clear()
+
+
 def run():
     check(d.SERIAL.startswith("emulator-") and os.environ.get("FEELIME_VERIFY_FRESH_PROFILE") == "1",
           "仅限临时模拟器")
@@ -234,6 +248,7 @@ def run():
     data += "".join(f"{word}\tfei ling fei\t{100-i}\n" for i, word in enumerate(tail))
     initials = [chr(0x5100 + i) for i in range(40)]
     data += "".join(f"{word}\tling\t{100-i}\n" for i, word in enumerate(initials))
+    data += "髮\tfa\t800\n發\tfa\t700\n发\tfa\t600\n乾隆年間\tqian long nian jian\t1000\n"
     sha = hashlib.sha256(data.encode()).hexdigest()
     slot = sha[:12]
     root = "files/rime-user-dict/slots/" + slot
@@ -287,7 +302,7 @@ def run():
         else:
             check(app("mkdir -p files/rime-user-dict/slots && mkdir " + root + " && echo OK") == "OK", "创建测试槽")
             for name, value in [("source.dict.yaml", data), ("meta.json", json.dumps(
-                    dict(name="Test", sha=sha, entries=3 + len(tail) + len(initials), installedAt=1)))]:
+                    dict(name="Test", sha=sha, entries=7 + len(tail) + len(initials), installedAt=1)))]:
                 payload = base64.b64encode(value.encode()).decode()
                 check(app("echo " + payload + " | base64 -d > " + root + "/" + name + " && echo OK") == "OK", name)
             native("activateBaseDictSlot", slot)
@@ -297,6 +312,8 @@ def run():
         rime = "files/rime-user/build/luna_pinyin.table.bin"
         check(app("test ! -e " + rime + " && test ! -e " + root + "/compiled && echo OK") == "OK",
               "自研激活未编译或缓存 Rime 基底")
+        mode("pinyin")
+        check_simplified()
         if "--base" in sys.argv:
             native("clearBaseDict")
             expect(lambda: ui.sev("lastState.baseDict.mode"), lambda v: v == "builtin", "回内置")
@@ -321,6 +338,7 @@ def run():
                 check(app(f"mv {source}.hold {source} && echo OK") == "OK", "恢复编译源")
             switch("rime")
             check(app("test -s " + rime + " && echo OK") == "OK", "切回编译 Rime 基底")
+            check_simplified()
             tap_code("feilingfei")
             first("霏灵霏")
             commit("霏灵霏")

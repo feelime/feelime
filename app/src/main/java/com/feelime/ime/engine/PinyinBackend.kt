@@ -48,6 +48,13 @@ internal object PinyinBackend {
         context.assets.open("engine-data/rime/luna_pinyin.prism.txt").use { it.readBytes() }
     }
 
+    private var simplified: SimplifiedChinese? = null
+
+    @Synchronized
+    private fun simplified(context: Context): SimplifiedChinese = simplified ?: SimplifiedChinese {
+        context.assets.open("engine-data/rime/opencc/$it").bufferedReader()
+    }.also { simplified = it }
+
     private fun pinyin(
         context: Context, allowPersonalization: Boolean, schema: String? = null, nineKey: Boolean = false,
         projection: String? = null, marker: String? = null, sessionSchema: String? = null,
@@ -78,6 +85,6 @@ internal object PinyinBackend {
             LearnedDecoder(decoder, scheme) { SelectionStore.open(context) }
         } else decoder
         val phrases = PhraseDecoder(personalized) { CustomPhraseStore.phraseIndex(context, nineKey, projection) }
-        return FeelimeTextEngine(phrases, ranking, sessionSchema)
+        return FeelimeTextEngine(SimplifiedDecoder(phrases) { simplified(context) }, ranking, sessionSchema)
     }
 }

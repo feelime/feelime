@@ -227,7 +227,7 @@ private class CodeSession(
                 val target = if (command is EngineCommand.DeleteCandidate) {
                     shown[command.candidateId] ?: return staleRevision()
                 } else choices.firstOrNull()
-                if (target != null && decoder.forget(keys.substring(offset, offset + target.consumed), target.text)) {
+                if (target != null && decoder.forget(keys.substring(offset, offset + target.consumed)) { it == target.text }) {
                     refresh()
                 } else {
                     code = EngineCode.NOT_DELETABLE

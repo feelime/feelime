@@ -121,6 +121,15 @@ internal class SelectionHistory(
         return true
     }
 
+    // A displayed candidate may represent several spellings from older backups.
+    // Query the history directly, including entries hidden by a phrase or the head.
+    @Synchronized
+    fun removeMatching(code: String, matches: (String) -> Boolean): Boolean {
+        val words = byCode[code]?.filter(matches) ?: return false
+        words.forEach { remove(code, it) }
+        return words.isNotEmpty()
+    }
+
     @Synchronized
     fun suggestions(code: String): List<String> {
         val words = byCode[code] ?: return emptyList()
@@ -184,5 +193,5 @@ internal class LearnedDecoder(
     override fun prepareLearning(keys: String, text: String): (() -> Unit)? =
         if (keys.length in 1..48) history.prepare(code(keys), text) else null
 
-    override fun forget(keys: String, text: String) = history.remove(code(keys), text)
+    override fun forget(keys: String, matches: (String) -> Boolean) = history.removeMatching(code(keys), matches)
 }
