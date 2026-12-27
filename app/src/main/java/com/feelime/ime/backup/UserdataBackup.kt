@@ -208,45 +208,74 @@ class UserdataBackup(
                 ?: return RestoreResult.Fail("SCHEMA", "userdb/feelime")
         } else null
 
-        // ---- 阶段二：一次性提交 ----
-        if (selections != null && restoreSelections?.invoke(selections) != true) {
-            return RestoreResult.Fail("IO_ERROR", "userdb/feelime")
+        // Do the irreversible learning replacement last. In particular, a
+        // failed stage or preference commit must not clear existing history.
+        if (selections != null && restoreSelections == null) return RestoreResult.Fail("IO_ERROR", "userdb/feelime")
+        val before = linkedMapOf<Pair<String, String>, Any?>()
+        fun put(name: String, key: String, value: Any?) {
+            val id = name to key
+            if (id !in before) before[id] = prefs.all(name)[key]
+            prefs.put(name, key, value)
         }
-        for ((name, section) in settings.toMap()) {
-            if (name == STATS_PREFS && onStatsRestore != null) {
-                // 统计段委托回调（#71）；段内其余键照常直写，不静默丢弃。
-                for (key in section.keys()) {
-                    val value = section.opt(key)
-                    if (key == STATS_KEY && value is String) onStatsRestore(value)
-                    else prefs.put(name, key, value)
+        val staged = mutableListOf<String>()
+        var committed = false
+        var pendingStats: String? = null
+        var previousStats: String? = null
+        try {
+            for ((name, section) in settings.toMap()) {
+                if (name == STATS_PREFS && onStatsRestore != null) {
+                    // 统计段委托回调（#71）；段内其余键照常直写，不静默丢弃。
+                    for (key in section.keys()) {
+                        val value = section.opt(key)
+                        if (key == STATS_KEY && value is String) pendingStats = value
+                        else put(name, key, value)
+                    }
+                    continue
                 }
-                continue
+                for (key in section.keys()) {
+                    put(name, key, section.opt(key))
+                }
             }
-            for (key in section.keys()) {
-                prefs.put(name, key, section.opt(key))
-            }
-        }
-        // FavoritesStore 同款上限（MAX_ITEMS=200），超出截断。空列表也写：
-        // 「导出方没有常用语」的恢复语义就是清空目标。
-        prefs.put(FAVORITES_PREFS, "items",
-            com.feelime.ime.panel.PanelCodec.serialize(favorites.take(200)))
-        // webviewStores 镜像带 rev：键盘页 hello 时按 rev 决定拉取/推送方向
-        // （设计 §1.5），导入后 rev+1 保证旧页面下次握手必然 adopt 恢复值。
-        val currentRev = webviewMirror().optInt("rev", 0)
-        prefs.put(WEBVIEW_PREFS, WEBVIEW_KEY,
-            JSONObject().put("rev", currentRev + 1).put("values", stores).toString())
+            // FavoritesStore 同款上限（MAX_ITEMS=200），超出截断。空列表也写：
+            // 「导出方没有常用语」的恢复语义就是清空目标。
+            put(FAVORITES_PREFS, "items",
+                com.feelime.ime.panel.PanelCodec.serialize(favorites.take(200)))
+            // webviewStores 镜像带 rev：键盘页 hello 时按 rev 决定拉取/推送方向
+            // （设计 §1.5），导入后 rev+1 保证旧页面下次握手必然 adopt 恢复值。
+            val currentRev = webviewMirror().optInt("rev", 0)
+            put(WEBVIEW_PREFS, WEBVIEW_KEY,
+                JSONObject().put("rev", currentRev + 1).put("values", stores).toString())
 
-        var engineRestartNeeded = false
-        if (userdb.has("rime")) {
-            stageDir("rime", stagedBytes["rime"] ?: emptyMap(), RIME_IMPORT_DIR)
-                ?.let { error -> return error }
-            engineRestartNeeded = true
+            var engineRestartNeeded = false
+            if (userdb.has("rime")) {
+                staged.add(RIME_IMPORT_DIR)
+                stageDir("rime", stagedBytes["rime"] ?: emptyMap(), RIME_IMPORT_DIR)
+                    ?.let { error -> return error }
+                engineRestartNeeded = true
+            }
+            if (userdb.has("mozc")) {
+                staged.add(MOZC_IMPORT_DIR)
+                stageDir("mozc", stagedBytes["mozc"] ?: emptyMap(), MOZC_IMPORT_DIR)
+                    ?.let { error -> return error }
+            }
+            if (pendingStats != null && onStatsRestore != null) {
+                previousStats = prefs.all(STATS_PREFS)[STATS_KEY] as? String ?: "{}"
+                onStatsRestore(pendingStats)
+            }
+            if (selections != null && restoreSelections?.invoke(selections) != true) {
+                return RestoreResult.Fail("IO_ERROR", "userdb/feelime")
+            }
+            committed = true
+            return RestoreResult.Ok(engineRestartNeeded)
+        } catch (_: java.io.IOException) {
+            return RestoreResult.Fail("IO_ERROR", "restore")
+        } finally {
+            if (!committed) {
+                previousStats?.let { runCatching { onStatsRestore?.invoke(it) } }
+                for (dir in staged) File(filesDir, dir).deleteRecursively()
+                for ((id, old) in before) runCatching { prefs.put(id.first, id.second, old) }
+            }
         }
-        if (userdb.has("mozc")) {
-            stageDir("mozc", stagedBytes["mozc"] ?: emptyMap(), MOZC_IMPORT_DIR)
-                ?.let { error -> return error }
-        }
-        return RestoreResult.Ok(engineRestartNeeded)
     }
 
     private fun selectionRows(rows: JSONArray?): Map<String, Long>? {
@@ -610,6 +639,6 @@ class AndroidPrefs(private val context: android.content.Context) : PrefsAccess {
         }
         // 同步落盘（codex 终审 P0-2）：恢复是用户显式操作，进程中途被杀
         // 不能丢已写键；恢复自带暂存目录幂等重放。键量级几十，开销可忽略。
-        editor.commit()
+        if (!editor.commit()) throw java.io.IOException("preference commit failed")
     }
 }

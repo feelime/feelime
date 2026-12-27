@@ -23,6 +23,7 @@ class UserdataBackupTest {
         override fun put(prefsName: String, key: String, value: Any?) {
             val file = files.getOrPut(prefsName) { HashMap() }
             if (value == null) file.remove(key) else file[key] = value
+            if (file.isEmpty()) files.remove(prefsName)
         }
     }
 
@@ -140,6 +141,38 @@ class UserdataBackupTest {
         assertTrue(backup.restore(empty) { history.replace(it); true } is UserdataBackup.RestoreResult.Ok)
         assertTrue(history.suggestions("pinyin|tianqi").isEmpty())
         assertTrue(history.snapshot().isEmpty())
+    }
+
+    @Test
+    fun failedUserdbStagePreservesLearningAndPreferences() {
+        val dir = newDir()
+        val blocked = File(dir, "file").apply { writeText("not a directory") }
+        val target = FakePrefs()
+        target.put("feelime_ui", "theme", "light")
+        val before = target.all("feelime_ui").toMap()
+        val backup = UserdataBackup(target, blocked)
+        val root = UserdataBackup(FakePrefs(), newDir()).export(emptyMap())
+        root.getJSONObject("userdb").put("rime", JSONObject())
+        val result = backup.restore(root.toString().toByteArray()) { error("history replaced") }
+        assertEquals("IO_ERROR", (result as UserdataBackup.RestoreResult.Fail).code)
+        assertEquals(before, target.all("feelime_ui"))
+    }
+
+    @Test
+    fun selectionWriteFailureRollsBackStatsAndDiscardsPendingImport() {
+        val prefs = FakePrefs()
+        val original = """{"total":12}"""
+        prefs.put("input_stats", "stats", original)
+        val calls = mutableListOf<String>()
+        val backup = UserdataBackup(prefs, newDir(), onStatsRestore = { calls.add(it) })
+        val source = FakePrefs()
+        source.put("input_stats", "stats", """{"total":19}""")
+        val data = UserdataBackup(source, newDir()).export(emptyMap())
+        data.getJSONObject("userdb").put("rime", JSONObject())
+        val result = backup.restore(data.toString().toByteArray()) { false }
+        assertTrue(result is UserdataBackup.RestoreResult.Fail)
+        assertEquals(listOf("""{"total":19}""", original), calls)
+        assertFalse(backup.hasPendingUserdb())
     }
 
     @Test

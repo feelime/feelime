@@ -3736,10 +3736,12 @@ class SettingsBridge(
         // 恢复窗口内的 persist 不再能把备份值冲回旧缓存（本地导入与
         // WebDAV 恢复都汇入本入口，一处接管两条路）。统计落盘失败时
         // 整包按失败上报（review P2：不能误报成功让重启后丢账）。
-        var statsOk = true
+        InputStats.flush(context)
         val result = UserdataBackup(
             AndroidPrefs(context), context.filesDir,
-            onStatsRestore = { json -> statsOk = InputStats.restoreFromBackup(context, json) },
+            onStatsRestore = { json ->
+                if (!InputStats.restoreFromBackup(context, json)) throw java.io.IOException("stats restore failed")
+            },
         ).restore(bytes, mergeSelections = if (local) {
             { entries -> SelectionStore.restore(context, entries, merge = true) }
         } else null) { SelectionStore.restore(context, it) }
@@ -3751,7 +3753,7 @@ class SettingsBridge(
             )
             return false
         } else {
-            Diagnostics.log("backup", if (statsOk) "restore ok" else "restore failed stage=stats code=IO_ERROR")
+            Diagnostics.log("backup", "restore ok")
             com.feelime.ime.panel.PanelStoreSignals.fireFavoritesChanged()
             // 不带词库的备份也要广播：键盘页要刷新运行时设置；
             // 页面不在时 rev 协议保证下次握手仍会拉到恢复值。
@@ -3760,12 +3762,12 @@ class SettingsBridge(
             )
             pushEvent(
                 JSONObject().put("type", "backupStatus").put("direction", "import")
-                    .put("ok", statsOk)
-                    .put("code", if (statsOk) "OK" else "IO_ERROR"),
+                    .put("ok", true)
+                    .put("code", "OK"),
             )
         }
         pushState()
-        return result !is UserdataBackup.RestoreResult.Fail && statsOk
+        return true
     }
 
     // ---- 用户键盘字体（issue #70）：单槽位导入；二进制不进备份 ----
