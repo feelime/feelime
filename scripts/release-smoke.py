@@ -171,7 +171,6 @@ def main():
         sys.exit(f"REJECT: versionName != {args.ver}")
 
     # ---- 2. 打字冒烟 ----
-    must(adbcmd, "shell", "am", "force-stop", "com.feelime.ime")
     time.sleep(1)
     must(adbcmd, "shell", "am", "start", "-n",
          "com.feelime.ime/com.feelime.ime.SetupActivity")
@@ -229,13 +228,14 @@ def main():
     must(adbcmd, "shell", "input", "keyevent", "4")
     time.sleep(0.5)
     print(must(adbcmd, "install", "-r", "/tmp/smoke.apk"))
-    must(adbcmd, "shell", "am", "force-stop", "com.feelime.ime")
     time.sleep(1)
-    must(adbcmd, "shell", "logcat", "-c")
+    if f"versionName={args.ver}" not in must(adbcmd, "shell", "dumpsys", "package", "com.feelime.ime"):
+        sys.exit("REJECT: full version mismatch")
+    since = must(adbcmd, "shell", "date", "+%s.000")
     must(adbcmd, "shell", "am", "start", "-n",
          "com.feelime.ime/com.feelime.ime.SetupActivity")
     time.sleep(6)
-    log = must(adbcmd, "shell", "logcat", "-d", "-s",
+    log = must(adbcmd, "shell", "logcat", "-d", "-T", since, "-s",
                "FeelimeEngine", "onnxruntime", "sherpa")
     engine_ok = bool(log.strip())
     print(f"engine init log: {'PASS' if engine_ok else 'NO LOG LINES (check manually)'}")

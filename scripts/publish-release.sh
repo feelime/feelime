@@ -11,7 +11,7 @@
 #   3. thin→cp→full→cp 顺序坑固化（同路径输出互相覆盖，memory 1.0.14）
 #
 # 用法: scripts/publish-release.sh v<version> [模式] [选项]
-#   v<version>      版本 tag（如 v1.2.2），必须与 app versionName 一致
+#   v<version>      版本 tag（如 v1.2.2 或 v1.7.0-rc1，RC 只发布为 GitHub 预发布版），必须与 app versionName 一致
 #
 # 模式（发版 15 分钟改造，codex 方案 2026-11-15）：
 #   --build-only    构建两包 + 硬校验 + 归档到 release-dist（默认；= 旧 dry-run）
@@ -54,11 +54,15 @@ done
 if [[ -n "$SHA_FILE" && "$SHA_FILE" != /* ]]; then
     SHA_FILE="$(pwd)/$SHA_FILE"
 fi
-if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-rc[1-9][0-9]*)?$ ]]; then
     echo "usage: $0 v<version> [--build-only|--stage|--finalize|--upload] [--notes-file F] [--verify-sha F]" >&2
     exit 2
 fi
 VER="${TAG#v}"
+release_flags=()
+if [[ "$VER" == *-rc* ]]; then
+    release_flags=(--prerelease --latest=false)
+fi
 
 # ---- toolchain（arm64 host 走 aapt2 兼容启动器，同 build-debug.sh）----
 if [[ -f "$PROJECT_DIR/scripts/feelime-env.sh" ]]; then
@@ -271,9 +275,9 @@ do_stage() {
     else
         echo "== create draft release $TAG =="
         if [[ -n "$NOTES_FILE" ]]; then
-            gh release create "$TAG" --draft --title "$TAG" --notes-file "$NOTES_FILE"
+            gh release create "$TAG" --verify-tag --draft "${release_flags[@]}" --title "$TAG" --notes-file "$NOTES_FILE"
         else
-            gh release create "$TAG" --draft --title "$TAG" --generate-notes
+            gh release create "$TAG" --verify-tag --draft "${release_flags[@]}" --title "$TAG" --generate-notes
         fi
     fi
     echo "== upload assets to draft $TAG =="
@@ -311,9 +315,9 @@ do_finalize() {
     IS_DRAFT="$(gh release view "$TAG" --json isDraft -q .isDraft)"
     if [[ "$IS_DRAFT" == "true" ]]; then
         if [[ -n "$NOTES_FILE" ]]; then
-            gh release edit "$TAG" --draft=false --notes-file "$NOTES_FILE" >/dev/null
+            gh release edit "$TAG" --draft=false "${release_flags[@]}" --notes-file "$NOTES_FILE" >/dev/null
         else
-            gh release edit "$TAG" --draft=false >/dev/null
+            gh release edit "$TAG" --draft=false "${release_flags[@]}" >/dev/null
         fi
         echo "PUBLISHED: $TAG"
     else
