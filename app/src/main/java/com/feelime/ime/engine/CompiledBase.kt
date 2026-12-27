@@ -27,7 +27,7 @@ internal object CompiledBase {
     fun open(slot: File, syllables: () -> ByteArray): ByteBuffer {
         val target = File(slot, INDEX)
         cached?.takeIf { it.first == target && target.isFile }?.let { return it.second }
-        System.loadLibrary("feelime_pinyin")
+        System.loadLibrary("feelime")
         val existing = if (target.length() in 8L..(256L shl 20)) map(target).takeIf(::validate) else null
         val result = existing ?: build(slot, target, syllables())
         failedSlot = null
@@ -73,7 +73,7 @@ internal object CompiledBase {
     // Only the installer worker writes staging. Live sessions use published
     // slots and must not wait for this possibly multi-million-row operation.
     fun stage(source: File, syllables: ByteArray) {
-        System.loadLibrary("feelime_pinyin")
+        System.loadLibrary("feelime")
         build(source, File(source, INDEX), syllables)
     }
 

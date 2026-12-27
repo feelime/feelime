@@ -55,7 +55,7 @@ adb install -r app/build/outputs/apk/direct/debug/app-direct-debug.apk
 `checkEngineArtifacts` 逐文件核对 SHA-256；再生成用 pinned 管线，见
 [AGENTS.md「词典引擎数据」](AGENTS.md)。
 
-日语用户请在设置的键盘列表中点击日语旁的「下载」，确认从 jsDelivr 或 GitHub 下载约 18 MiB 的词库，再勾选日语键盘。下载完成后可离线使用。旧版本已部署的同版词库可继续使用。
+日语用户请在设置的键盘列表中点击日语旁的「下载」，确认从当前模型下载源（支持自动测速、Gitee、GitHub、GHProxy 和自定义源）下载约 18 MiB 的词库，再勾选日语键盘。下载完成后可离线使用。旧版本已部署的同版词库可继续使用。
 
 完整包内置语音模型；`-PfeelimeModels=thin` 可构建不含模型的精简包
 （首次使用语音前在设置页下载）。启用方式：授予麦克风权限、在系统输入法

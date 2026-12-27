@@ -1,6 +1,6 @@
 # 独立中文输入引擎实验
 
-[设计与接入](DESIGN.md)。Linux 主机实验，解码器没有链接 Rime。无需模型时只依赖 C++17 和 OpenSSL 开发包。Python 3.10+ 负责词库和离线评测。可选重排另需 numpy、onnxruntime。Android 实验包构建与真机测试见下文。
+[设计与接入](DESIGN.md)。Linux 主机实验，解码器没有链接 Rime。无需模型时只依赖 C++20 和 OpenSSL 开发包。Python 3.10+ 负责词库和离线评测。可选重排另需 numpy、onnxruntime。Android 实验包构建与真机测试见下文。
 
 Android 随包引擎支持全拼、简拼混拼、九宫格、四种双拼、笔画和小鹤音形。音形直接使用导入的规范化码表。选择 Feelime 时导入音形无需 Rime 编译，切回 Rime 时按需补编。全拼和九宫格可启用模糊音。拼音系列读取追加词条，按方案和实际输入键串独立记录选词。自研引擎的选词记录随用户词库备份和恢复，格式见[用户数据备份](../../docs/design/userdata.md)。常规包同时包含两套引擎，默认选用 Rime。两套引擎共用留档源表。Feelime 独立编译基础词库，切回 Rime 时才从缓存还原或编译相应文件。支持从 Rime 备份手动迁移内置拼音类键盘的学习记录。尚未支持任意第三方方案。下文命令行程序仅用于全拼评测。
 
@@ -21,7 +21,7 @@ d=~/tmp/feelime-engine
 mkdir -p "$d"
 echo "ee4d2438bef22896dbad1d1027970370c53e3ffee3dd82a03f6615838036efbb  $d/frost.tgz" | sha256sum -c -
 tar xzf "$d/frost.tgz" -C "$d" --wildcards '*/cn_dicts/*.dict.yaml'
-python3 build.py "$d/rime-frost-96278d8/cn_dicts" > "$d/lex.tsv"
+python3 ../../libfeelime/tools/build.py "$d/rime-frost-96278d8/cn_dicts" > "$d/lex.tsv"
 make && make test
 printf "xian\nxi'an\nnih\nnihao\nnihao<\n" | ./pinyin "$d/lex.tsv"
 python3 evaluate.py ../../scripts/research/dict-ab/cases.tsv "$d/lex.tsv"
@@ -85,7 +85,7 @@ Nova 1244 个前 24 未命中中，1208 个在现有限额下有合法路径，�
 
 ```bash
 d=~/tmp/feelime-engine
-bash spikes/pinyin/prepare-android.sh "$d"
+bash libfeelime/tools/prepare-android.sh "$d"
 export FEELIME_PINYIN_DIR="$d/android"
 export FEELIME_APP_ID_SUFFIX=.dev7
 ./gradlew :app:compileDirectDebugKotlin -PfeelimeModels=thin
@@ -104,7 +104,7 @@ FEELIME_PINYIN_DIR 仅在 debug 构建覆盖内置目录。变量要指向专用
 
 ```bash
 d=~/tmp/feelime-engine
-bash spikes/pinyin/prepare-android.sh "$d" --neural
+bash libfeelime/tools/prepare-android.sh "$d" --neural
 export FEELIME_PINYIN_DIR="$d/neural"
 export FEELIME_APP_ID_SUFFIX=.dev7
 ./gradlew :app:assembleDirectDebug -PfeelimeModels=thin
@@ -256,7 +256,7 @@ Android 14 模拟器实测生成 996,448 条索引，占 39,913,303 字节。同
 
 按下节方法构建、安装两个调试 APK，使用独占的空白模拟器和全新的编号包。给同一个 instrumentation 命令加 `-e recovery slot`，核对缺少源表时预编译失败保留 Rime、恢复源表后切换成功，以及移除最后一项待补编数据后恢复 Rime。此专项会创建和删除临时词库槽。
 
-另用一份未安装过该包的模拟器，或重建临时模拟器。只从应用 APK 移除 `libfeelime_pinyin.so`，重新对齐并用同一调试密钥签署应用和测试 APK。安装后加 `-e recovery missing-library` 运行，验证会话实际使用 Rime、nihao 首选为「你好」、引擎偏好仍为 Feelime。两个专项均须看到 `BENCH_OK`，无需准备 benchmark.tsv。
+另用一份未安装过该包的模拟器，或重建临时模拟器。只从应用 APK 移除 `libfeelime.so`，重新对齐并用同一调试密钥签署应用和测试 APK。安装后加 `-e recovery missing-library` 运行，验证会话实际使用 Rime、nihao 首选为「你好」、引擎偏好仍为 Feelime。两个专项均须看到 `BENCH_OK`，无需准备 benchmark.tsv。
 
 ### Android 双引擎按键对照
 

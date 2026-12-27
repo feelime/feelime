@@ -7543,7 +7543,7 @@ function renderKeyboards(state) {
       hint.textContent = status === "error" ? en ? "Download failed. Check network and storage." : "\u4E0B\u8F7D\u5931\u8D25\uFF0C\u8BF7\u68C0\u67E5\u7F51\u7EDC\u548C\u5B58\u50A8\u7A7A\u95F4" : en ? "Japanese dictionary \xB7 18 MiB" : "\u65E5\u8BED\u8BCD\u5E93 \xB7 18 MiB";
       text.append(hint);
       button.addEventListener("click", () => showKbConfirm(
-        en ? "Download the Japanese dictionary from jsDelivr or GitHub (18 MiB)? Mobile data charges may apply." : "\u4ECE jsDelivr \u6216 GitHub \u4E0B\u8F7D\u65E5\u8BED\u8BCD\u5E93\uFF0818 MiB\uFF09\uFF1F\u4F7F\u7528\u79FB\u52A8\u7F51\u7EDC\u53EF\u80FD\u4EA7\u751F\u6D41\u91CF\u8D39\u7528\u3002",
+        en ? "Download the Japanese dictionary from the selected model source (18 MiB)? Mobile data charges may apply." : "\u4ECE\u5F53\u524D\u6A21\u578B\u4E0B\u8F7D\u6E90\u4E0B\u8F7D\u65E5\u8BED\u8BCD\u5E93\uFF0818 MiB\uFF09\uFF1F\u4F7F\u7528\u79FB\u52A8\u7F51\u7EDC\u53EF\u80FD\u4EA7\u751F\u6D41\u91CF\u8D39\u7528\u3002",
         () => call("downloadJapanese"),
         en ? "Download" : "\u4E0B\u8F7D",
         null,

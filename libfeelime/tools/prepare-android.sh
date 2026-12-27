@@ -20,7 +20,7 @@ if len(data) != index["bytes"] or hashlib.sha256(data).hexdigest() != index["sha
 PYTHON
 "$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android26-clang++" \
   -std=c++20 -O3 -Wall -Wextra -fPIC -fvisibility=hidden -shared -Wl,-z,max-page-size=16384 \
-  -Wl,--no-undefined -Wl,-s android.cpp -o "$out/jniLibs/arm64-v8a/libfeelime_pinyin.so"
+  -Wl,--no-undefined -Wl,-s -I../include -I../src ../src/feelime.cpp ../android/android.cpp -o "$out/jniLibs/arm64-v8a/libfeelime.so"
 
 # Keep models in a separate opt-in directory. Ordinary debug experiments keep the small pack.
 if [[ "${2:-}" == "--neural" ]]; then

@@ -40,7 +40,7 @@ internal class PinyinDecoder @JvmOverloads constructor(
     @Synchronized
     override fun open() {
         check(handle == 0L)
-        System.loadLibrary("feelime_pinyin")
+        System.loadLibrary("feelime")
         val replacement = custom?.invoke()
         val buffer = replacement ?: bundled(map)
         handle = createSpelling(buffer, nineKey, replacement != null && literalCodes, mappings?.invoke()?.also { check(it.isNotEmpty()) } ?: ByteArray(0))
@@ -72,7 +72,7 @@ internal class PinyinDecoder @JvmOverloads constructor(
     private external fun destroy(handle: Long)
 
     companion object {
-        // See appendChoice in android.cpp. Length is measured in UTF-8 bytes.
+        // See appendChoice in feelime.cpp. Length is measured in UTF-8 bytes.
         internal fun parseChoices(bytes: ByteArray): List<PinyinChoice> {
             if (bytes.isEmpty()) return emptyList()
             val data = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)

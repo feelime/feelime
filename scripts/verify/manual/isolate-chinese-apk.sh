@@ -32,7 +32,7 @@ before, after = map(libs, sys.argv[1:])
 removed = {"lib/arm64-v8a/libfeelime_" + library + ".so" for library in ("rime", "smoke")}
 if before.keys() - after.keys() != removed or not after.items() <= before.items():
     sys.exit("Unexpected native library changes")
-if "lib/arm64-v8a/libfeelime_pinyin.so" not in after:
+if "lib/arm64-v8a/libfeelime.so" not in after:
     sys.exit("Missing independent engine")
 PY
 mv "$work/test.apk" "$out"

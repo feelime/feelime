@@ -76,7 +76,7 @@ class EngineBenchmark : Instrumentation() {
         check(prefs.all.isEmpty() && PinyinBackend.current(app) == "rime")
         EngineDataStore.ensureSync(app)
         if (missingLibrary) {
-            check(!File(app.applicationInfo.nativeLibraryDir, "libfeelime_pinyin.so").exists())
+            check(!File(app.applicationInfo.nativeLibraryDir, "libfeelime.so").exists())
             PinyinBackend.set(app, "feelime")
             val engine = EngineFactory.create(app, InputMode.PINYIN, null, allowPersonalization = true)
             val session = Session("fallback", engine, InputMode.PINYIN)

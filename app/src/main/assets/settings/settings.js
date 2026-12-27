@@ -7552,8 +7552,8 @@ function renderKeyboards(state) {
                 (en ? "Japanese dictionary · 18 MiB" : "日语词库 · 18 MiB");
             text.append(hint);
             button.addEventListener("click", () => showKbConfirm(
-                en ? "Download the Japanese dictionary from jsDelivr or GitHub (18 MiB)? Mobile data charges may apply." :
-                    "从 jsDelivr 或 GitHub 下载日语词库（18 MiB）？使用移动网络可能产生流量费用。",
+                en ? "Download the Japanese dictionary from the selected model source (18 MiB)? Mobile data charges may apply." :
+                    "从当前模型下载源下载日语词库（18 MiB）？使用移动网络可能产生流量费用。",
                 () => call("downloadJapanese"), en ? "Download" : "下载", null,
                 en ? "Japanese dictionary" : "日语词库"));
             row.append(button);

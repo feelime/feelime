@@ -1,6 +1,8 @@
 {
   "_comment": "精干 11 段门禁证据失效映射（2026-12 AVD <10min 重构）。保留双 bump 豁免与 Kotlin 子模块精准路由，未分类核心 Java 文件保守兜底触发全局。",
   "global_triggers": [
+    "libfeelime/**",
+    "app/src/feelime/**",
     "app/build.gradle.kts",
     "build.gradle.kts",
     "settings.gradle.kts",

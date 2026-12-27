@@ -1,6 +1,9 @@
 package com.feelime.ime.engine
 
 import android.content.Context
+import com.feelime.ime.MODEL_DISTRIBUTION_ROOTS
+import com.feelime.ime.ModelFileSpec
+import com.feelime.ime.ModelSpec
 import java.io.File
 import java.security.MessageDigest
 import org.json.JSONObject
@@ -19,13 +22,22 @@ object EngineDataStore {
     private const val MANIFEST_ASSET = "$ASSET_ROOT/MANIFEST.json"
 
     private const val JAPANESE = "mozc/mozc.data"
-    private const val REVISION = "49847927dc03ae20f2cedf93d2de34b607fa26e3"
-    private const val DATA_PATH = "app/src/main/assets/engine-data/$JAPANESE"
-    private val japaneseSources = listOf(
-        "https://cdn.jsdelivr.net/gh/feelime/feelime@$REVISION/$DATA_PATH",
-        "https://raw.githubusercontent.com/feelime/feelime/$REVISION/$DATA_PATH",
-    )
-    private var nextSource = 0
+    internal fun japaneseModel(context: Context): ModelSpec? {
+        val entry = manifest(context)?.files?.get(JAPANESE) ?: return null
+        return ModelSpec(
+            id = "mozc", title = "日语词库", role = "mozc", version = "1.0.0",
+            files = listOf(ModelFileSpec(JAPANESE, entry.sha256, entry.bytes, "mozc.data")),
+            sources = MODEL_DISTRIBUTION_ROOTS.mapValues { (_, root) -> root + "mozc/" },
+            importable = false,
+        )
+    }
+
+    // Retain an existing APK deployment on upgrade. New downloads are sealed
+    // by ModelStore under files/models/mozc and survive engine data updates.
+    private fun japaneseRoot(context: Context, bundled: File, bytes: Long): File {
+        val downloaded = File(context.filesDir, "models")
+        return if (File(downloaded, JAPANESE).length() == bytes) downloaded else bundled
+    }
 
     @Volatile private var mismatch = false
     @Volatile private var deployFailed = false
@@ -85,47 +97,10 @@ object EngineDataStore {
         }
     }
 
-    private fun japaneseReady(context: Context): Boolean {
-        val file = readyFile(context, JAPANESE) ?: return false
-        return file.length() == manifest(context)?.files?.get(JAPANESE)?.bytes
-    }
-
-    @Volatile private var download = "missing"
-
-    fun japaneseStatus(context: Context): String = if (japaneseReady(context)) "ready" else download
-
-    @Synchronized
-    fun downloadJapanese(context: Context, complete: () -> Unit) {
-        if (download.startsWith("loading") || japaneseReady(context)) return
-        // Only change source on explicit retry. Never spend another 18 MiB automatically.
-        val url = japaneseSources[nextSource]
-        nextSource = (nextSource + 1) % japaneseSources.size
-        download = "loading0"
-        val app = context.applicationContext
-        kotlin.concurrent.thread(name = "MozcDictionary") {
-            download = try {
-                ensure(app)
-                val entry = checkNotNull(manifest(app)?.files?.get(JAPANESE))
-                val file = File(checkNotNull(readyRoot(app)), JAPANESE)
-                val conn = java.net.URL(url).openConnection() as javax.net.ssl.HttpsURLConnection
-                try {
-                    conn.connectTimeout = 15000
-                    conn.readTimeout = 30000
-                    conn.instanceFollowRedirects = false
-                    check(conn.responseCode == 200)
-                    DictionaryFile.install(file, entry.bytes, entry.sha256, { download = "loading$it" }) {
-                        conn.inputStream
-                    }
-                } finally {
-                    conn.disconnect()
-                }
-                "missing" // readiness is determined by the file, including after a restart
-            } catch (e: Exception) {
-                android.util.Log.w("FeelimeEngine", "Japanese dictionary download failed", e)
-                "error"
-            }
-            complete()
-        }
+    internal fun japaneseReady(context: Context): Boolean {
+        val bytes = manifest(context)?.files?.get(JAPANESE)?.bytes ?: return false
+        val bundled = readyRoot(context) ?: return false
+        return File(japaneseRoot(context, bundled, bytes), JAPANESE).length() == bytes
     }
 
     /** 已部署版本目录内经 MANIFEST 校验部署的文件；未就绪返回 null。 */
@@ -192,8 +167,11 @@ object EngineDataStore {
      * a hash mismatch sets the mismatch flag and also returns null.
      */
     fun verifyGroup(context: Context, group: String): File? {
-        val root = readyRoot(context) ?: return null
+        val bundled = readyRoot(context) ?: return null
         val manifest = manifest(context) ?: return null
+        val root = if (group == "mozc") {
+            japaneseRoot(context, bundled, manifest.files[JAPANESE]?.bytes ?: return null)
+        } else bundled
         manifest.files.forEach { (path, entry) ->
             if (!path.startsWith("$group/")) return@forEach
             val file = File(root, path)

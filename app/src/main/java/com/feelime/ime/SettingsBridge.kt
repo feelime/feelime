@@ -7,6 +7,7 @@ import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.content.ClipboardManager
 import android.content.Context
+import com.feelime.ime.engine.EngineDataStore
 import android.content.SharedPreferences
 import android.net.Uri
 import android.os.Build
@@ -1023,7 +1024,7 @@ class SettingsBridge(
                 put("today", today)
                 put("total", total)
             })
-            .put("japaneseDictionary", com.feelime.ime.engine.EngineDataStore.japaneseStatus(context))
+            .put("japaneseDictionary", japaneseDictionaryStatus())
             .put("feelimeOnly", BuildConfig.FEELIME_ONLY)
             .put("pinyinEngine", com.feelime.ime.engine.PinyinBackend.current(context))
             .put("dpScheme", com.feelime.ime.engine.DoublePinyinScheme.resolve(context))
@@ -1691,11 +1692,20 @@ class SettingsBridge(
 
     private fun modelStoreSpeedRunning(): Boolean = modelStore.speedTestInFlight()
 
+    private fun japaneseDictionaryStatus(): String {
+        if (EngineDataStore.japaneseReady(context)) return "ready"
+        val model = EngineDataStore.japaneseModel(context) ?: return "error"
+        if (modelStore.state(model) == ModelStore.State.DOWNLOADING) {
+            return "loading" + lastPercent.get().coerceIn(0, 100)
+        }
+        return if (modelStore.lastDownloadError(model.id) != null) "error" else "missing"
+    }
+
     @JavascriptInterface
     fun downloadJapanese(token: String) = guarded(token) {
-        com.feelime.ime.engine.EngineDataStore.downloadJapanese(context) {
-            notifyModelsChanged()
-            pushState()
+        if (!EngineDataStore.japaneseReady(context)) {
+            // The keyboard dialog already confirmed mobile data use.
+            EngineDataStore.japaneseModel(context)?.let { startModelDownload(it, allowMetered = true) }
         }
         pushState()
     }
@@ -1703,7 +1713,7 @@ class SettingsBridge(
     @JavascriptInterface
     fun japaneseStatus(token: String): String {
         if (closed || pageToken.isEmpty() || token != pageToken) return ""
-        return com.feelime.ime.engine.EngineDataStore.japaneseStatus(context)
+        return japaneseDictionaryStatus()
     }
 
     /** The next editor session reads the choice without interrupting a live composition. */

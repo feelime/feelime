@@ -552,6 +552,10 @@ print_duration_summary() {
 }
 
 run_local_lint() {
+    local native="$HERE/../../app/build/verify-libfeelime"
+    cmake -S "$HERE/../../libfeelime" -B "$native" -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=ON
+    cmake --build "$native" --parallel 2
+    (cd "$native" && ctest --output-on-failure)
     node "$HERE/css_lint.js"
     node -e "require('$HERE/check_legacy_web.js')"
     python3 "$HERE/../generate-keyboard-data.py" --check

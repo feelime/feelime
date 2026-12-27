@@ -40,8 +40,8 @@ val pinyinAssets = layout.buildDirectory.dir("generated/feelimePinyin/assets")
 val pinyinIndex = pinyinAssets.map { it.file("pinyin.fpy") }
 val generatePinyinIndex = tasks.register<Exec>("generatePinyinIndex") {
     val table = rootProject.file("scripts/data/luna_pinyin.table.txt")
-    val packer = rootProject.file("spikes/pinyin/pack.py")
-    inputs.files(table, packer, rootProject.file("spikes/pinyin/build.py"),
+    val packer = rootProject.file("libfeelime/tools/pack.py")
+    inputs.files(table, packer, rootProject.file("libfeelime/tools/build.py"),
         rootProject.file("scripts/research/rime-dicts/feelime-extra.dict.yaml"))
     outputs.file(pinyinIndex)
     val python = providers.gradleProperty("feelimePython").orElse("python3").get()
@@ -135,7 +135,7 @@ val checkEngineArtifacts = tasks.register("checkEngineArtifacts") {
         val bundleRoot = File(projectDir, "src/feelime")
         val generated = pinyinAssets.get().asFile
         val expected = setOf("app/build/generated/feelimePinyin/assets/pinyin.fpy",
-            "app/src/feelime/jniLibs/arm64-v8a/libfeelime_pinyin.so")
+            "app/src/feelime/jniLibs/arm64-v8a/libfeelime.so")
         val bundled = listOf(bundleRoot, generated).flatMap { dir ->
             dir.walkTopDown().filter { it.isFile }.map { it.relativeTo(rootDir).invariantSeparatorsPath }
         }.toSet()
@@ -712,8 +712,8 @@ android {
             }
             (pinyinDir ?: bundledChineseEngine).let { dir ->
                 check((pinyinDir == null || dir.resolve("assets/pinyin.fpy").isFile) &&
-                    dir.resolve("jniLibs/arm64-v8a/libfeelime_pinyin.so").isFile) {
-                    "Run spikes/pinyin/prepare-android.sh before enabling FEELIME_PINYIN_DIR"
+                    dir.resolve("jniLibs/arm64-v8a/libfeelime.so").isFile) {
+                    "Run libfeelime/tools/prepare-android.sh before enabling FEELIME_PINYIN_DIR"
                 }
                 val neural = dir.resolve("assets/pinyin.onnx").isFile
                 check(neural == dir.resolve("assets/pinyin.vocab").isFile) { "Incomplete pinyin model" }

@@ -1,7 +1,7 @@
 #include "user_dictionary.h"
 #include "search.h"
 #include "spelling.h"
-#include <jni.h>
+#include "internal.h"
 #include <bit>
 #include <span>
 #include <cstring>
@@ -50,14 +50,14 @@ struct Packed {
     }
 };
 
-// JNI only, independent of the FPY1 file format. The header is followed by
+// Batch format, independent of the FPY1 file format. The header is followed by
 // exactly length UTF-8 bytes. Headers after the first may be unaligned.
-static void appendChoice(std::string& out, size_t consumed, float score, bool single, std::string_view text) {
     struct Header {
         uint16_t keys, single;
         uint32_t length;
         float score;
     };
+static void appendChoice(std::string& out, size_t consumed, float score, bool single, std::string_view text) {
     static_assert(sizeof(Header) == 12 && std::endian::native == std::endian::little);
     if (!consumed || consumed > 256 || text.empty() || text.size() > INT32_MAX)
         throw std::invalid_argument("candidate");
@@ -67,12 +67,14 @@ static void appendChoice(std::string& out, size_t consumed, float score, bool si
     out.append(text);
 }
 
-struct Decoder {
+struct fe_session {
     Packed dict;
     Search<Packed, true> session;
     std::string raw;
-    jobject mapping = nullptr;
-    Decoder(const char* bytes, size_t size, std::string_view table, bool nineKey, bool literal)
+    std::string batch;
+    std::vector<size_t> offsets;
+    bool grouped = false;
+    fe_session(const char* bytes, size_t size, std::string_view table, bool nineKey, bool literal)
         : dict(bytes, size, table, nineKey, literal), session(dict) {}
 
     // Each matching FPY1 range is already sorted by descending prior.
@@ -161,84 +163,80 @@ struct Decoder {
     }
 };
 
-extern "C" JNIEXPORT jlong JNICALL
-Java_com_feelime_ime_engine_PinyinDecoder_createSpelling(JNIEnv* env, jobject, jobject buffer, jboolean nineKey, jboolean literal, jbyteArray mappings) {
-    // An empty array selects literal spelling in the host replay.
-    if (!buffer || !mappings) return 0;
-    const auto* bytes = static_cast<const char*>(env->GetDirectBufferAddress(buffer));
-    auto size = env->GetDirectBufferCapacity(buffer);
-    if (!bytes || size < 8) return 0;
-    try {
-        std::string table(env->GetArrayLength(mappings), '\0');
-        if (!table.empty()) env->GetByteArrayRegion(mappings, 0, table.size(), reinterpret_cast<jbyte*>(table.data()));
-        if (env->ExceptionCheck()) return 0;
-        auto decoder = std::make_unique<Decoder>(bytes, size, table, nineKey, literal);
-        decoder->mapping = env->NewGlobalRef(buffer);
-        if (!decoder->mapping) return 0;
-        return reinterpret_cast<jlong>(decoder.release());
-    }
-    catch (...) { return 0; }
+int fe_validate(const void *data, size_t size) {
+    return userdict::valid(static_cast<const char*>(data), size);
 }
 
-extern "C" JNIEXPORT jbyteArray JNICALL
-Java_com_feelime_ime_engine_PinyinDecoder_decodeBatch(JNIEnv* env, jobject, jlong handle, jbyteArray keys, jboolean grouped) {
-    if (!handle) return nullptr;
+fe_session *open_verified(const void *data, size_t size, std::string_view table, unsigned flags) {
+    if (!data || size < 8 || flags & ~(FE_T9 | FE_LITERAL | FE_GROUPED)) return nullptr;
     try {
-        auto decoder = reinterpret_cast<Decoder*>(handle);
-        std::string result;
-        if (keys) {
-            std::string next(env->GetArrayLength(keys), '\0');
-            env->GetByteArrayRegion(keys, 0, next.size(), reinterpret_cast<jbyte*>(next.data()));
-            if (env->ExceptionCheck()) return nullptr;
-            result = decoder->query(next, grouped);
-        } else result = decoder->more();
-        // NewStringUTF uses modified UTF-8, incompatible with non-BMP characters.
-        auto out = env->NewByteArray(result.size());
-        if (out) env->SetByteArrayRegion(out, 0, result.size(), reinterpret_cast<const jbyte*>(result.data()));
-        return out;
+        auto session = new fe_session(static_cast<const char*>(data), size, table,
+                                      flags & FE_T9, flags & FE_LITERAL);
+        session->grouped = flags & FE_GROUPED;
+        return session;
     } catch (...) { return nullptr; }
 }
 
-extern "C" JNIEXPORT void JNICALL
-Java_com_feelime_ime_engine_PinyinDecoder_destroy(JNIEnv* env, jobject, jlong handle) {
-    if (!handle) return;
-    auto decoder = reinterpret_cast<Decoder*>(handle);
-    env->DeleteGlobalRef(decoder->mapping);
-    delete decoder;
+fe_session *fe_open(const void *data, size_t size, const char *table, size_t length, unsigned flags) {
+    if ((!table && length) || !fe_validate(data,size)) return nullptr;
+    return open_verified(data, size, {table ? table : "", length}, flags);
 }
 
-extern "C" JNIEXPORT jboolean JNICALL
-Java_com_feelime_ime_engine_CompiledBase_validate(JNIEnv* env, jobject, jobject buffer) {
-    auto size = env->GetDirectBufferCapacity(buffer);
-    return size > 0 && userdict::valid(static_cast<const char*>(env->GetDirectBufferAddress(buffer)),size);
+void fe_close(fe_session *session) { delete session; }
+
+std::string_view fe_batch(const fe_session *s) { return s->batch; }
+
+static int publish(fe_session *s, std::string batch) {
+    s->batch = std::move(batch);
+    for (size_t i = 0; i < s->batch.size();) {
+        Header h;
+        std::memcpy(&h, s->batch.data()+i, sizeof h);
+        s->offsets.push_back(i);
+        i += sizeof h + h.length;
+    }
+    return static_cast<int>(s->offsets.size());
 }
 
-extern "C" JNIEXPORT jboolean JNICALL
-Java_com_feelime_ime_engine_CompiledBase_compile(JNIEnv* env, jobject, jobjectArray inputs,
-        jintArray columns, jbyteArray syllables, jbyteArray destination) {
+int fe_query_grouped(fe_session *s, std::string_view keys, bool grouped) {
+    if (!s || keys.size() > 256) return -1;
+    s->offsets.clear();
+    try { return publish(s, s->query(std::string(keys), grouped)); }
+    catch (...) { s->offsets.clear(); return -1; }
+}
+
+int fe_query(fe_session *s, const char *keys, size_t length) {
+    if (!s || (!keys && length)) return -1;
+    return fe_query_grouped(s, {keys ? keys : "", length}, s->grouped);
+}
+
+int fe_next(fe_session *s) {
+    if (!s) return -1;
+    s->offsets.clear();
+    try { return publish(s, s->more()); }
+    catch (...) { s->offsets.clear(); return -1; }
+}
+
+int fe_get(const fe_session *s, size_t index, fe_candidate *out) {
+    if (!s || !out || index >= s->offsets.size()) return 0;
+    const char *p = s->batch.data()+s->offsets[index];
+    Header h;
+    std::memcpy(&h, p, sizeof h);
+    *out = {p+sizeof h, h.length, h.keys, h.score, h.single};
+    return 1;
+}
+
+int fe_compile(const fe_source *sources, size_t count, const char *syllables,
+               size_t length, const char *destination) {
+    if (!sources || !count || !syllables || !destination) return 0;
     try {
-        auto count = env->GetArrayLength(inputs);
-        if (count <= 0 || env->GetArrayLength(columns)/3 != count) return false;
-        std::vector<jint> fields(count*3);
-        env->GetIntArrayRegion(columns,0,fields.size(),fields.data());
-        if (env->ExceptionCheck()) return false;
-        auto read = [&](jbyteArray input) {
-            std::string data(env->GetArrayLength(input),0);
-            env->GetByteArrayRegion(input,0,data.size(),reinterpret_cast<jbyte*>(data.data()));
-            if (env->ExceptionCheck()) throw std::runtime_error("byte array");
-            return data;
-        };
-        userdict::Compiler compiler(read(syllables));
-        // Open one private file at a time. The largest permitted archive
-        // would otherwise retain 150 MiB of source mappings until a Java GC.
-        for (bool missing : {false,true}) for (int i=0; i<count; ++i) {
-            if (!missing && fields[3*i+1] < 0) continue;
-            auto path = static_cast<jbyteArray>(env->GetObjectArrayElement(inputs,i));
-            if (!path) return false;
-            compiler.read({read(path),fields[3*i],fields[3*i+1],fields[3*i+2]},missing);
-            env->DeleteLocalRef(path);
+        userdict::Compiler compiler(std::string(syllables, length));
+        for (bool missing : {false,true}) for (size_t i=0; i<count; ++i) {
+            const auto& f = sources[i];
+            if (!f.path || f.text < 0 || f.code < -1 || f.weight < -1) return 0;
+            if (!missing && f.code < 0) continue;
+            compiler.read({f.path, f.text, f.code, f.weight}, missing);
         }
-        compiler.write(read(destination));
-        return true;
-    } catch (...) { return false; }
+        compiler.write(destination);
+        return 1;
+    } catch (...) { return 0; }
 }
