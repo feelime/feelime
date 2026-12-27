@@ -6,7 +6,8 @@ jdk=$(dirname "$(dirname "$(readlink -f "$(command -v javac)")")")
 g++ -std=c++20 -shared -fPIC -O2 -Wall -Wextra -I"$jdk/include" -I"$jdk/include/linux" \
   android.cpp -o "$d/libfeelime_pinyin.so"
 stdlib=$(find "$HOME/.gradle/caches/modules-2/files-2.1/org.jetbrains.kotlin/kotlin-stdlib" -name 'kotlin-stdlib-*.jar' | sort -V | tail -1)
-cp="../../app/build/tmp/kotlin-classes/directDebug:$stdlib:$d"
+json=$(find "$HOME/.gradle/caches/modules-2/files-2.1/org.json/json" -name 'json-*.jar' | sort -V | tail -1)
+cp="../../app/build/tmp/kotlin-classes/directDebug:$stdlib:$json:$d"
 javac -cp "$cp" -d "$d" HostReplay.java ShapeSweep.java
 java -ea -Xmx128m -cp "$cp" ShapeSweep
 make

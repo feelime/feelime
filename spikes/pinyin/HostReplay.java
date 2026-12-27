@@ -540,7 +540,9 @@ public class HostReplay {
         var next = Files.createTempDirectory(root, "other-");
         String header = "---\nname:\tjia\nversion: '1'\n";
         String table = header + "columns: [text, weight]\n...\n银行\t90000\n霏灵霏\t40000\n";
+        Files.writeString(slot.resolve("feelime-orphan.tmp"),"interrupted");
         Files.writeString(slot.resolve("a.dict.yaml"),table);
+        Files.writeString(next.resolve("meta.json"), "{\"sha\":\"stable\"}");
         Files.writeString(slot.resolve("z.dict.yaml"),header + "columns:\n  - code\n  - text\n  - weight\n...\n" +
             "yin\t银\t200\nxing\t行\t500\nhang\t行\t400\nfei\t霏\t10\nling\t灵\t15\n" +
             "nv\t女\t2\nnü\t女\t20\nnv\t钕\t12\nfooobar\t直出\t30\nfei ling\t霏玲\t200\n");
@@ -584,11 +586,23 @@ public class HostReplay {
                 Files.writeString(staged.resolve("source.dict.yaml"), "\ufeff" + header +
                     "...  \r\n" + "a".repeat(9000) + "\n飞翎\tfei ling\t100");
                 base.stage(staged.toFile(),py);
-                base.publish(staged.toFile(),next.toFile(),"{}");
+                try {
+                    base.publish(staged.toFile(),next.toFile(),"{\"sha\":\"different\"}");
+                    throw new AssertionError("slot collision accepted");
+                } catch (IllegalStateException expected) {}
+                assert Files.readString(next.resolve("source.dict.yaml")).contains("飞铃");
+                Files.copy(next.resolve("source.dict.yaml"), staged.resolve("source.dict.yaml"),
+                    java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                base.stage(staged.toFile(),py);
+                var oldIndex = next.resolve(CompiledBase.INDEX);
+                var oldInode = Files.getAttribute(oldIndex, "unix:ino");
+                base.publish(staged.toFile(),next.toFile(),"{\"sha\":\"stable\"}");
+                assert !oldInode.equals(Files.getAttribute(oldIndex, "unix:ino"));
+                assert !Files.exists(slot.resolve("feelime-orphan.tmp"));
                 var fresh = new PinyinDecoder(() -> full, () -> null)
                     .withBase(true, () -> base.open(next.toFile(), () -> py));
                 fresh.open();
-                assert fresh.query("feiling").get(0).getText().equals("飞翎");
+                assert fresh.query("feiling").get(0).getText().equals("飞铃");
                 assert other.query("feiling").get(0).getText().equals("飞铃");
                 fresh.close();
             } finally { deleteSlot(staged); }

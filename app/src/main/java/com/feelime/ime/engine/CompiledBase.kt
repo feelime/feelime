@@ -1,6 +1,7 @@
 package com.feelime.ime.engine
 
 import java.io.File
+import org.json.JSONObject
 import java.io.FileInputStream
 import java.nio.ByteBuffer
 import java.nio.channels.FileChannel
@@ -53,12 +54,14 @@ internal object CompiledBase {
         val meta = File(source, "meta.json")
         meta.writeText(metadata)
         if (slot.isDirectory) {
-            // Slot names are content hashes. Refreshing the same source
-            // must never remove the old slot or truncate a mapped index.
-            for (file in checkNotNull(source.listFiles())) {
-                if (file != meta) check(file.renameTo(File(slot, file.name)))
-            }
-            check(meta.renameTo(File(slot, meta.name)))
+            // Reimporting the same content never rewrites live source files.
+            // A 12-digit directory prefix alone cannot establish identity.
+            val current = File(slot, meta.name)
+            val sha = JSONObject(metadata).getString("sha")
+            check(sha.isNotBlank() && JSONObject(current.readText()).getString("sha") == sha)
+            val index = File(source, INDEX)
+            if (index.isFile) check(index.renameTo(File(slot, INDEX)))
+            check(meta.renameTo(current))
         } else {
             slot.parentFile?.mkdirs()
             check(source.renameTo(slot))
@@ -75,6 +78,10 @@ internal object CompiledBase {
     }
 
     private fun build(slot: File, target: File, syllables: ByteArray): ByteBuffer {
+        // open() serializes live builds. stage() owns a private directory.
+        slot.listFiles()?.filter {
+            it.isFile && it.name.startsWith("feelime-") && it.name.endsWith(".tmp")
+        }?.forEach { check(it.delete()) }
         val files = slot.listFiles().orEmpty().filter {
             it.isFile && it.name.endsWith(".dict.yaml") && it.length() > 0
         }.sortedBy { it.name }
