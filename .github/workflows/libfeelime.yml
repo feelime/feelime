@@ -3,11 +3,17 @@ on:
   pull_request:
     paths:
       - 'libfeelime/**'
+      - 'app/src/feelime/**'
+      - 'app/src/main/java/com/feelime/ime/engine/**'
+      - 'app/build.gradle.kts'
       - '.github/workflows/libfeelime.yml'
   push:
     branches: [main]
     paths:
       - 'libfeelime/**'
+      - 'app/src/feelime/**'
+      - 'app/src/main/java/com/feelime/ime/engine/**'
+      - 'app/build.gradle.kts'
       - '.github/workflows/libfeelime.yml'
 permissions:
   contents: read

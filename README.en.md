@@ -38,7 +38,7 @@ customization and WebDAV backups send data to services you choose. See the
   consecutive word coinage, per-engine user lexicons, a unified candidate
   pool, next-word association and one-handed mode
 - **Multilingual**: English, French, Russian, Japanese romaji with offline
-  dictionary candidates
+  dictionary candidates. Download the Japanese dictionary once from the keyboard list.
 - **Voice input**: bilingual streaming recognition, final-pass correction,
   local punctuation recovery
 - **Customizable symbol keys**: mix literal text, special keys and
@@ -61,6 +61,12 @@ The dictionary engine data (Chinese/Western/Japanese/association, ~66 MB) ships 
 repository; `checkEngineArtifacts` verifies every file's SHA-256 at build
 time. Regenerate via the pinned pipeline — see
 [AGENTS.md "词典引擎数据"](AGENTS.md) (Chinese).
+
+Both APK variants use the selected model source for the optional Mozc
+dictionary (18 MiB). Automatic selection, Gitee, GitHub, GHProxy and custom
+mirrors are supported. Existing installations can reuse the matching dictionary.
+
+See [libfeelime](libfeelime/README.md) for the standalone C API and native build.
 
 The full APK ships with voice models; `-PfeelimeModels=thin` builds a slim
 APK that downloads models on first use (in-app, offline afterwards).
