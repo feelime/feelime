@@ -10,7 +10,14 @@ python3 build.py "$d/rime-frost-96278d8/cn_dicts" > "$d/lex.tsv"
 out="$d/android"
 mkdir -p "$out/assets" "$out/jniLibs/arm64-v8a"
 python3 pack.py "$d/lex.tsv" "$out/assets/pinyin.fpy"
-echo "e771be5b71d37894ea84675bb043da62f8f388c07c44ccca66a61e024e0a5819  $out/assets/pinyin.fpy" | sha256sum -c -
+python3 - "$out/assets/pinyin.fpy" <<'PYTHON'
+import hashlib, json, pathlib, sys
+manifest = json.loads(pathlib.Path("../../third_party/manifest.json").read_text(encoding="utf8"))
+index = next(row for row in manifest["outputs"] if row["apkPath"] == "assets/pinyin.fpy")
+data = pathlib.Path(sys.argv[1]).read_bytes()
+if len(data) != index["bytes"] or hashlib.sha256(data).hexdigest() != index["sha256"]:
+    sys.exit("pinyin.fpy does not match third_party/manifest.json")
+PYTHON
 "$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android26-clang++" \
   -std=c++20 -O3 -Wall -Wextra -fPIC -fvisibility=hidden -shared -Wl,-z,max-page-size=16384 \
   -Wl,--no-undefined -Wl,-s android.cpp -o "$out/jniLibs/arm64-v8a/libfeelime_pinyin.so"

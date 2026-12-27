@@ -1,7 +1,8 @@
 """Compile the pinned frost subset to reverse-key sorted rows."""
 from collections import Counter
 from pathlib import Path
-import math
+from decimal import Decimal, localcontext
+from functools import lru_cache
 import re
 import sys
 
@@ -16,6 +17,14 @@ EXACT = {
     "在\tzai\t1.43632e+06": "1436325",
 }
 EXTRA = Path(__file__).resolve().parents[2] / "scripts/research/rime-dicts/feelime-extra.dict.yaml"
+
+
+@lru_cache(maxsize=65536)
+def log_ratio(n, d):
+    # Decimal.ln is correctly rounded independent of the host libm.
+    with localcontext() as ctx:
+        ctx.prec = 40
+        return float(round((Decimal(n) / d).ln(), 6))
 
 
 def compile_rows(paths, *, desktop=True):
@@ -62,8 +71,8 @@ def compile_rows(paths, *, desktop=True):
             by_word[word] += freq + 1
     for (key, mask, word), freq in sorted(words.items(), key=lambda t: (
             t[0][0], t[0][1], -t[1], t[0][2])):
-        score = round(math.log((freq+1)/total), 6)
-        reading = round(math.log((freq+1)/by_word[word]), 6) if desktop else None
+        score = log_ratio(freq+1, total)
+        reading = log_ratio(freq+1, by_word[word]) if desktop else None
         yield key, mask, word, score, reading
     print(counts, file=sys.stderr)
 

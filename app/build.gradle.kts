@@ -44,7 +44,8 @@ val generatePinyinIndex = tasks.register<Exec>("generatePinyinIndex") {
     inputs.files(table, packer, rootProject.file("spikes/pinyin/build.py"),
         rootProject.file("scripts/research/rime-dicts/feelime-extra.dict.yaml"))
     outputs.file(pinyinIndex)
-    commandLine("python3", "-B", packer, table, pinyinIndex.get().asFile)
+    val python = providers.gradleProperty("feelimePython").orElse("python3").get()
+    commandLine(python, "-B", packer, table, pinyinIndex.get().asFile)
 }
 
 // fail-fast audit binding the production engine artifacts in this
@@ -97,6 +98,10 @@ val checkEngineArtifacts = tasks.register("checkEngineArtifacts") {
             }
         }
         val outputs = (groovy.json.JsonSlurper().parse(thirdParty) as Map<*, *>)["outputs"] as List<Map<*, *>>
+        val overrideIndex = pinyinDir?.resolve("assets/pinyin.fpy")
+        if (overrideIndex != null && (!overrideIndex.isFile || sha256(overrideIndex) != sha256(pinyinIndex.get().asFile))) {
+            failures += "FEELIME_PINYIN_DIR must use the audited pinyin.fpy"
+        }
         var bound = 0
         for (entry in outputs) {
             val rel = entry["path"] as String

@@ -2,7 +2,6 @@ package com.feelime.ime.engine
 
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
-import java.security.MessageDigest
 
 internal data class PinyinChoice(val consumed: Int, val text: String, val score: Double, val single: Boolean)
 
@@ -43,7 +42,7 @@ internal class PinyinDecoder @JvmOverloads constructor(
         check(handle == 0L)
         System.loadLibrary("feelime_pinyin")
         val replacement = custom?.invoke()
-        val buffer = replacement ?: verified(map)
+        val buffer = replacement ?: bundled(map)
         handle = createSpelling(buffer, nineKey, replacement != null && literalCodes, mappings?.invoke()?.also { check(it.isNotEmpty()) } ?: ByteArray(0))
         check(handle != 0L)
     }
@@ -96,19 +95,15 @@ internal class PinyinDecoder @JvmOverloads constructor(
         private var dictionary: ByteBuffer? = null
 
         @Synchronized
-        private fun verified(map: () -> ByteBuffer): ByteBuffer {
+        private fun bundled(map: () -> ByteBuffer): ByteBuffer {
             dictionary?.let { return it }
             val buffer = map().asReadOnlyBuffer()
             buffer.clear()
-            check(buffer.isDirect && buffer.capacity() == 25022463)
-            val digest = MessageDigest.getInstance("SHA-256").apply { update(buffer.duplicate()) }
-            if (digest.digest().joinToString("") { "%02x".format(it) } != SHA256) {
-                throw EngineFailure(EngineCode.ENGINE_DATA_MISMATCH)
-            }
+            // Gradle pins the installed asset (including debug overrides).
+            // Private mappings still go through CompiledBase.validate.
+            check(buffer.isDirect && buffer.remaining() >= 8)
             dictionary = buffer
             return buffer
         }
-
-        private const val SHA256 = "e771be5b71d37894ea84675bb043da62f8f388c07c44ccca66a61e024e0a5819"
     }
 }

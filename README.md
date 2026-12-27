@@ -41,8 +41,9 @@ Feelime 是一个 Android 离线输入法：键盘区域由本地 HTML/CSS/JavaS
 
 ## 构建与安装
 
-标准 Android 开发环境即可（Linux/macOS，需要 `ANDROID_HOME` 指向
-Android SDK）：
+Linux/macOS 需要 Android SDK 和 Python 3，设置 `ANDROID_HOME` 指向 SDK。
+Gradle 默认调用 `python3` 离线生成拼音索引。若系统只有 `python`（如 Windows），
+可加 `-PfeelimePython=python`，或把 `feelimePython` 设为解释器的完整路径。
 
 ```bash
 ./scripts/setup-assets.sh     # 首次：下载 sherpa-onnx AAR 与模型（SHA-256 校验）

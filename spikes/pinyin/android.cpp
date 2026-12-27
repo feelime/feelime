@@ -163,6 +163,8 @@ struct Decoder {
 
 extern "C" JNIEXPORT jlong JNICALL
 Java_com_feelime_ime_engine_PinyinDecoder_createSpelling(JNIEnv* env, jobject, jobject buffer, jboolean nineKey, jboolean literal, jbyteArray mappings) {
+    // An empty array selects literal spelling in the host replay.
+    if (!buffer || !mappings) return 0;
     const auto* bytes = static_cast<const char*>(env->GetDirectBufferAddress(buffer));
     auto size = env->GetDirectBufferCapacity(buffer);
     if (!bytes || size < 8) return 0;
@@ -180,6 +182,7 @@ Java_com_feelime_ime_engine_PinyinDecoder_createSpelling(JNIEnv* env, jobject, j
 
 extern "C" JNIEXPORT jbyteArray JNICALL
 Java_com_feelime_ime_engine_PinyinDecoder_decodeBatch(JNIEnv* env, jobject, jlong handle, jbyteArray keys, jboolean grouped) {
+    if (!handle) return nullptr;
     try {
         auto decoder = reinterpret_cast<Decoder*>(handle);
         std::string result;
@@ -198,6 +201,7 @@ Java_com_feelime_ime_engine_PinyinDecoder_decodeBatch(JNIEnv* env, jobject, jlon
 
 extern "C" JNIEXPORT void JNICALL
 Java_com_feelime_ime_engine_PinyinDecoder_destroy(JNIEnv* env, jobject, jlong handle) {
+    if (!handle) return;
     auto decoder = reinterpret_cast<Decoder*>(handle);
     env->DeleteGlobalRef(decoder->mapping);
     delete decoder;

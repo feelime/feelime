@@ -11,15 +11,15 @@
       "inputSha256": {
         "scripts/data/luna_pinyin.table.txt": "4ed14c3cc779a4e7922601a87771dd9100fefc82c79bae13d6962a74480839f7",
         "scripts/research/rime-dicts/feelime-extra.dict.yaml": "be0620c2df101bf53ad036ecee1963fc165ea9bbfb7e22238ab99cd25f1330ed",
-        "spikes/pinyin/android.cpp": "b864a7536b126093a71be7ca4492983b1f19170e242b3549d59319b88390c56a",
-        "spikes/pinyin/build.py": "40eb92e042a8ab54d2f1b517eda0c0f9cfa700c3ef5ee4b57f908596f9c47015",
+        "spikes/pinyin/android.cpp": "d98b1c5d538f6d2a88af5d46b19360f3afff67b99207575d005325bdfa551829",
+        "spikes/pinyin/build.py": "e1c77be0617b03b74bb586f0093ab550f118921c30ca734b50c8f18508c1c4c9",
         "spikes/pinyin/pack.py": "d4f539bfcbbed4efd6d2fcfa5df6da1263bd0ccebb33d0008ad6b85e07ff84ef",
         "spikes/pinyin/search.h": "41526ca712beab3db8b2cc986b66d868365d615e4b4aba5d07c517a4db2b489a",
         "spikes/pinyin/spelling.h": "3d319a772be537a6e20cbb0206148bd6c3016aa133832e475facc8a7a7835867",
         "spikes/pinyin/user_dictionary.h": "9690252a8aa6b8bf503ef023d14f5e0202824ec049af4076c8aaa5e1427219a3"
       },
       "script": "spikes/pinyin/prepare-android.sh",
-      "scriptSha256": "c4c72bfa2c2cec3c6b274256304f40d9e989b60fcb079e6d5c87dc84301e2498"
+      "scriptSha256": "a9d39ced4c0ae4e1017da74ceff72789ab6178a44da59fdeddac10060975b7d6"
     },
     "hunspell-jni": {
       "androidNdkVersion": "28.0.13004108",
@@ -512,7 +512,7 @@
       "buildRecipe": "feelime-pinyin",
       "bytes": 125368,
       "path": "app/src/feelime/jniLibs/arm64-v8a/libfeelime_pinyin.so",
-      "sha256": "535f0233970f0b1dc2ba53becc7973e6c09bac8ec3d42da18cb40ee4dae56129",
+      "sha256": "fcc0f9aaf28b49bd2f0397342b249b9449ab0aef9658b7ba1e46f6db0ad8c328",
       "sources": [
         "feelime-pinyin",
         "android-ndk"
