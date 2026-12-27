@@ -1,6 +1,7 @@
 package com.feelime.ime.engine
 
 import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.security.MessageDigest
 
 internal data class PinyinChoice(val consumed: Int, val text: String, val score: Double, val single: Boolean)
@@ -58,11 +59,7 @@ internal class PinyinDecoder @JvmOverloads constructor(
 
     private fun decode(keys: ByteArray?): List<PinyinChoice> {
         check(handle != 0L)
-        val bytes = checkNotNull(decodeKeys(handle, keys, marker != null))
-        return bytes.toString(Charsets.UTF_8).lineSequence().filter { it.isNotEmpty() }.map {
-            val parts = it.split('\t', limit = 4)
-            PinyinChoice(parts[0].toInt(), parts[3], parts[1].toDouble(), parts[2] == "1")
-        }.toList()
+        return parseChoices(checkNotNull(decodeBatch(handle, keys, marker != null)))
     }
 
     @Synchronized
@@ -72,10 +69,29 @@ internal class PinyinDecoder @JvmOverloads constructor(
     }
 
     private external fun createSpelling(buffer: ByteBuffer, nineKey: Boolean, literal: Boolean, mappings: ByteArray): Long
-    private external fun decodeKeys(handle: Long, keys: ByteArray?, grouped: Boolean): ByteArray?
+    private external fun decodeBatch(handle: Long, keys: ByteArray?, grouped: Boolean): ByteArray?
     private external fun destroy(handle: Long)
 
     companion object {
+        // See appendChoice in android.cpp. Length is measured in UTF-8 bytes.
+        internal fun parseChoices(bytes: ByteArray): List<PinyinChoice> {
+            if (bytes.isEmpty()) return emptyList()
+            val data = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
+            val choices = ArrayList<PinyinChoice>(32)
+            while (data.hasRemaining()) {
+                check(data.remaining() >= 12)
+                val keys = data.short.toInt()
+                val single = data.short.toInt()
+                val length = data.int
+                val score = data.float.toDouble()
+                check(keys in 1..256 && single in 0..1 && length in 1..data.remaining() && score.isFinite())
+                val text = String(bytes, data.position(), length, Charsets.UTF_8)
+                data.position(data.position() + length)
+                choices.add(PinyinChoice(keys, text, score, single == 1))
+            }
+            return choices
+        }
+
         // A single immutable APK mapping per process. Never cache a session or input.
         private var dictionary: ByteBuffer? = null
 

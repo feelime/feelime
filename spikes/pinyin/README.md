@@ -229,3 +229,32 @@ PYTHONPATH=scripts/verify python3 scripts/verify/manual/device_pinyin_base_verif
 测试从 41448、8105、base、ext、others、tencent 六表生成 ZIP，添加引用子表的主文件和只在测试包出现的高权重词「霏灵霏」。通过系统文件选择器导入后，核对按原始子表字节计算的词库指纹、FPY 索引条数，并确认没有生成 Rime 基底。全拼、自然码双拼和九宫格都要先后上屏「霏灵霏」和原表中的「贝叶斯定理」。计时从点击文件到设置页显示目标词库生效，包含文件选择器返回和界面轮询。此计时不含压缩和传输。测试结束后删除临时词库。
 
 Android 14 模拟器实测生成 996,448 条索引，占 39,913,303 字节。同一份不含主文件的包在优化前后各测一次，分别用时 9.10 秒和 6.23 秒。增加主文件后测得 7.46 秒，索引大小与条数一致。样本量有限，不能据此推算真机耗时。
+
+### Android 双引擎按键对照
+
+使用上面的 Nova 文件。脚本按样本编号的 SHA-256 排序，每个分组取 64 条，分别转成无分隔全拼、九宫格数字和自然码双拼。另取仓库中 172 条短测，分别输入全拼和九宫格。共 1,112 组输入。复测请用新的编号包，避免读取已有用户数据。以下命令在仓库根目录运行。设备须独占，先按项目约定取得设备锁。
+
+```sh
+python3 spikes/pinyin/device_benchmark.py "$d/benchmark.tsv" --nova "$d/nova.tsv"
+export FEELIME_APP_ID_SUFFIX=.dev39
+pkg=com.feelime.ime$FEELIME_APP_ID_SUFFIX
+./gradlew :app:assembleDirectDebug :app:assembleDirectDebugAndroidTest \
+  -PfeelimeModels=thin -PfeelimeEngineBench=true
+# 在空闲测试设备安装 direct/debug 和 androidTest/direct/debug 下的两个 APK。
+# 启动设置页，核对内置键盘 VERSION，与源码一致后再继续。
+adb shell am start -W -n "$pkg/com.feelime.ime.SetupActivity"
+adb shell run-as "$pkg" cat files/keyboard/built-in/VERSION
+cat app/src/main/assets/keyboard/VERSION
+for target in "$pkg" "$pkg.test"; do adb shell cmd package compile -m speed -f "$target"; done
+adb shell -T "run-as $pkg sh -c 'cat >files/benchmark.tsv'" <"$d/benchmark.tsv"
+adb shell am instrument -w "$pkg.test/com.feelime.ime.engine.EngineBenchmark"
+# 检查 BENCH_OK 后取回记录。对照前一版时附加 --baseline 旧结果.tsv。
+adb exec-out run-as "$pkg" cat files/benchmark-results.tsv >"$d/results.tsv"
+python3 spikes/pinyin/device_benchmark.py "$d/benchmark.tsv" --results "$d/results.tsv"
+```
+
+每种布局的两个引擎各预热 20 次，逐条、逐轮交替先后顺序。关闭个性化、模糊音和神经重排。每条先重置，再逐键计时，含同步派发、JNI、候选生成和状态返回，排除重置、界面、进程通信和编辑器。重置会影响首键，报告分别给出首键、后续键和末键的第 95 百分位耗时。启动记录包含引擎创建和 Start，资源部署在计时前完成，后续布局会复用进程内缓存。
+
+只统计末键后可见的前三个候选，要求原始键串一致、候选文字完整匹配答案。未实际点选或检查上屏后的剩余编码。三轮重复用于观察耗时波动，同一条答案只计一次。调试包预编译后仍有调试开销，不能据此推算正式版或端到端延迟。
+
+JNI 的 decodeBatch 使用小端二进制记录，每条为 12 字节头和 UTF-8 文字。分数保留原始单精度，旧接口会先按小数点后六位舍入。FPY1 文件格式不变。自行指定 FEELIME_PINYIN_DIR 的实验包需要用当前 prepare-android.sh 重新生成动态库。

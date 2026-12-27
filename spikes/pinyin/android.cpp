@@ -2,6 +2,7 @@
 #include "search.h"
 #include "spelling.h"
 #include <jni.h>
+#include <bit>
 #include <span>
 #include <cstring>
 #include <stdexcept>
@@ -49,6 +50,23 @@ struct Packed {
     }
 };
 
+// JNI only, independent of the FPY1 file format. The header is followed by
+// exactly length UTF-8 bytes. Headers after the first may be unaligned.
+static void appendChoice(std::string& out, size_t consumed, float score, bool single, std::string_view text) {
+    struct Header {
+        uint16_t keys, single;
+        uint32_t length;
+        float score;
+    };
+    static_assert(sizeof(Header) == 12 && std::endian::native == std::endian::little);
+    if (!consumed || consumed > 256 || text.empty() || text.size() > INT32_MAX)
+        throw std::invalid_argument("candidate");
+    const Header header{static_cast<uint16_t>(consumed), static_cast<uint16_t>(single),
+                        static_cast<uint32_t>(text.size()), score};
+    out.append(reinterpret_cast<const char*>(&header), sizeof(header));
+    out.append(text);
+}
+
 struct Decoder {
     Packed dict;
     Search<Packed, true> session;
@@ -89,14 +107,14 @@ struct Decoder {
             });
             initialized = true;
         }
-        const auto n = std::to_string(consumed(session.covered()));
+        const auto n = consumed(session.covered());
         std::string result;
         for (int i = 0; i < 32 && !ranges.empty();) {
             auto r = ranges.top();
             ranges.pop();
             const auto text = dict.text(*r.word);
             if (sent.insert(text).second) {
-                result += n + "\t" + std::to_string(r.score()) + "\t1\t" + text + "\n";
+                appendChoice(result, n, r.score(), true, text);
                 ++i;
             }
             if (++r.word != r.end) ranges.push(r);
@@ -121,9 +139,9 @@ struct Decoder {
             raw += next[i];
         }
         std::string result;
+        if (!next.empty()) result.reserve(1024);
         session.menu([&](size_t n, const Path& path) {
-            result += std::to_string(consumed(n)) + "\t" + std::to_string(path.score) +
-                      (path.single ? "\t1\t" : "\t0\t") + path.text + "\n";
+            appendChoice(result, consumed(n), path.score, path.single, path.text);
         }, !dict.spelling.empty(), grouped ? 5 : 4);
         return result;
     }
@@ -147,7 +165,7 @@ Java_com_feelime_ime_engine_PinyinDecoder_createSpelling(JNIEnv* env, jobject, j
 }
 
 extern "C" JNIEXPORT jbyteArray JNICALL
-Java_com_feelime_ime_engine_PinyinDecoder_decodeKeys(JNIEnv* env, jobject, jlong handle, jbyteArray keys, jboolean grouped) {
+Java_com_feelime_ime_engine_PinyinDecoder_decodeBatch(JNIEnv* env, jobject, jlong handle, jbyteArray keys, jboolean grouped) {
     try {
         auto decoder = reinterpret_cast<Decoder*>(handle);
         std::string result;

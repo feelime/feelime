@@ -628,6 +628,9 @@ android {
     // model bytes in an incremental build.
     defaultConfig {
         applicationId = "com.feelime.ime"
+        if (project.findProperty("feelimeEngineBench") == "true") {
+            testInstrumentationRunner = "com.feelime.ime.engine.EngineBenchmark"
+        }
         minSdk = 26
         targetSdk = 36
         buildConfigField("boolean", "PINYIN_NEURAL", "false")

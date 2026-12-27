@@ -11,7 +11,7 @@
       "inputSha256": {
         "scripts/data/luna_pinyin.table.txt": "4ed14c3cc779a4e7922601a87771dd9100fefc82c79bae13d6962a74480839f7",
         "scripts/research/rime-dicts/feelime-extra.dict.yaml": "be0620c2df101bf53ad036ecee1963fc165ea9bbfb7e22238ab99cd25f1330ed",
-        "spikes/pinyin/android.cpp": "e4af78a6a03f35dcdfc7172ca58d9756a3f21c49ca7f1edd5bdce8f4262545e0",
+        "spikes/pinyin/android.cpp": "52809c05b6bb4507f4dc40f1bbd92822d1bc61c2287230830a57de6a9e4ee36e",
         "spikes/pinyin/build.py": "40eb92e042a8ab54d2f1b517eda0c0f9cfa700c3ef5ee4b57f908596f9c47015",
         "spikes/pinyin/pack.py": "d4f539bfcbbed4efd6d2fcfa5df6da1263bd0ccebb33d0008ad6b85e07ff84ef",
         "spikes/pinyin/search.h": "65cf2ddc70e46513efe37b8d527af3ec5e702b7d7f06baa28733e09014f76522",
@@ -510,9 +510,9 @@
     {
       "apkPath": "lib/arm64-v8a/libfeelime_pinyin.so",
       "buildRecipe": "feelime-pinyin",
-      "bytes": 124416,
+      "bytes": 123224,
       "path": "app/src/feelime/jniLibs/arm64-v8a/libfeelime_pinyin.so",
-      "sha256": "02c72b54ece31373aa7605a75a0b87088bc39a6b4ea1b07d035fb126036e95b8",
+      "sha256": "12585941840afd10fe89577b4af6e0e5fc6d232d54e9e2fbede9472e74ada123",
       "sources": [
         "feelime-pinyin",
         "android-ndk"
