@@ -13,7 +13,7 @@ from contextlib import ExitStack
 from pathlib import Path
 
 from device_pinyin_engine_verify import (
-    backend, candidates, check, clear, commit, current_keyboard, d, expect, first, mode,
+    backend, candidates, check, clear, commit, composition, current_keyboard, d, expect, first, mode,
     native, restore_ime, restore_pref, run_isolated, switch, tap_code, ui,
 )
 
@@ -232,6 +232,8 @@ def run():
     # Exercise both the native beam limit (24) and the per-reading cap (32).
     tail = ["词" + chr(0x4e00 + i) for i in range(55)]
     data += "".join(f"{word}\tfei ling fei\t{100-i}\n" for i, word in enumerate(tail))
+    initials = [chr(0x5100 + i) for i in range(40)]
+    data += "".join(f"{word}\tling\t{100-i}\n" for i, word in enumerate(initials))
     sha = hashlib.sha256(data.encode()).hexdigest()
     slot = sha[:12]
     root = "files/rime-user-dict/slots/" + slot
@@ -285,7 +287,7 @@ def run():
         else:
             check(app("mkdir -p files/rime-user-dict/slots && mkdir " + root + " && echo OK") == "OK", "创建测试槽")
             for name, value in [("source.dict.yaml", data), ("meta.json", json.dumps(
-                    dict(name="Test", sha=sha, entries=3 + len(tail), installedAt=1)))]:
+                    dict(name="Test", sha=sha, entries=3 + len(tail) + len(initials), installedAt=1)))]:
                 payload = base64.b64encode(value.encode()).decode()
                 check(app("echo " + payload + " | base64 -d > " + root + "/" + name + " && echo OK") == "OK", name)
             native("activateBaseDictSlot", slot)
@@ -365,6 +367,15 @@ def run():
         clear()
         tap_code("feilingfei")
         expect(candidates, lambda v: v and tail[-1] in v[:3], "学习末页选词")
+        clear()
+        tap_code("lingfei")
+        items = expect(scroll, lambda v: v and initials[-1] in v, "翻到低频首字", timeout=25)
+        check([w for w in items if w in initials] == initials, "首字完整、有序且无重复")
+        ui.keyboard_text_tap(initials[-1], "#candidates .candidate")
+        composition(initials[-1] + "fei")
+        first("霏")
+        commit(initials[-1] + "霏")
+        clear()
         ui.sev("document.activeElement?.blur(); true")
         native("clearBaseDict")
         expect(lambda: ui.sev("lastState.baseDict"), lambda v: v and v.get("mode") == "builtin"

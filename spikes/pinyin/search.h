@@ -156,9 +156,11 @@ public:
         return n;
     }
     template<class Visit>
-    void coveredGroups(Visit visit) const {
-        const auto n = covered();
-        if (n) dict.groups(std::string_view(keys).substr(0, n), boundary, visit, true);
+    size_t coveredGroups(Visit visit, bool initial = false) const {
+        auto prefix = std::string_view(keys).substr(0, covered());
+        if (initial) prefix = prefix.substr(0, dict.spelling.initialSpan(prefix, boundary));
+        if (!prefix.empty()) dict.groups(prefix, boundary, visit, true);
+        return prefix.size();
     }
     std::string pending() const { return keys.substr(covered()); }
     const std::vector<Path>& candidates() const {

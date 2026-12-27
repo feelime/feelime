@@ -1,4 +1,5 @@
 #include "engine.h"
+#include "spelling.h"
 #include <cassert>
 #include <iostream>
 
@@ -7,6 +8,20 @@ void input(Session& s, std::string_view keys) {
 }
 
 int main(int argc, char** argv) {
+    const char* table = "xi\txi\t-\nxian\txian\t-\nan\tan\t-\nhao\thao\t-\nh\thao\tc\n";
+    Spelling py(table, false);
+    std::vector<bool> bounds(9);
+    assert(py.initialSpan("xian", bounds) == 0);
+    assert(py.initialSpan("xianhao", bounds) == 4);
+    assert(py.initialSpan("xianh", bounds) == 4);
+    assert(py.initialSpan("xianq", bounds) == 0);
+    bounds[2] = true;
+    assert(py.initialSpan("xianhao", bounds) == 2);
+    Spelling t9(table, true);
+    assert(t9.initialSpan("94an426", bounds) == 2);
+    assert(t9.initialSpan("yi26426", bounds) == 0);
+    bounds[1] = true;
+    assert(py.initialSpan("xianhao", bounds) == 0);
     std::istringstream rows(
         "a 1 啊 -1 0\n"
         "i 1 一 -1 0\n"

@@ -393,6 +393,29 @@ public class HostReplay {
             } while (true);
             assert missing.isEmpty() : code + missing;
             assert replay.send(new EngineCommand.Choose(revision,rare.getId())).getCommit().equals("𬤊");
+            String tail = t9 ? "426" : code.equals("ui") ? "hk" : "hao";
+            for (String separator : List.of("", "'")) {
+                String raw = code + separator + tail;
+                page = replay.type(raw);
+                rare = null;
+                for (int i = 0; ; ++i) {
+                    assert i < 5000 : raw;
+                    for (var item : page.getCandidates()) {
+                        if ("𬤊".equals(item.getText())) {
+                            assert rare == null : raw;
+                            rare = item;
+                            revision = replay.last.getRevision();
+                        }
+                    }
+                    if (!page.getHasNextPage()) break;
+                    page = replay.send(new EngineCommand.PageNext(replay.last.getRevision()));
+                }
+                assert rare != null : "missing prefix for " + raw;
+                var selected = replay.send(new EngineCommand.Choose(revision,rare.getId()));
+                assert selected.getCommit() == null && selected.getComposing().equals("𬤊" + tail) : selected;
+                var hao = selected.getCandidates().stream().filter(c -> c.getText().equals("好")).findFirst().orElseThrow();
+                assert replay.send(new EngineCommand.Choose(replay.last.getRevision(),hao.getId())).getCommit().equals("𬤊好");
+            }
             replay.send(EngineCommand.Close.INSTANCE);
         }
         System.out.println("PASS all 416 stock shi entries and supplementary character commit via shi/ui/744");

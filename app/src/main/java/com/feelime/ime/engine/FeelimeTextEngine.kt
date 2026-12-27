@@ -43,7 +43,7 @@ private class CodeSession(
     private val selected = mutableListOf<PinyinChoice>()
     private var choices = emptyList<PinyinChoice>()
     private var extended: MutableList<PinyinChoice>? = null
-    private var seen: MutableSet<String>? = null
+    private var seen: MutableSet<Pair<Int, String>>? = null
     private var exhausted = true
     private var undoSelection = false
     private var page = 0
@@ -98,11 +98,10 @@ private class CodeSession(
                 break
             }
             val output = extended ?: choices.toMutableList().also { extended = it; choices = it }
-            // Every native batch covers the same span. A shorter prefix
-            // with the same label must not hide the full commit.
-            val existing = seen ?: output.asSequence().filter { it.consumed == batch.first().consumed }
-                .mapTo(hashSetOf()) { it.text }.also { seen = it }
-            batch.filterTo(output) { existing.add(it.text) }
+            // A label that consumes only the first syllable must not
+            // hide a full commit with the same text, or vice versa.
+            val existing = seen ?: output.mapTo(hashSetOf()) { it.consumed to it.text }.also { seen = it }
+            batch.filterTo(output) { existing.add(it.consumed to it.text) }
         }
         val items = choices.subList(start, minOf(start + PAGE_SIZE, choices.size)).mapIndexed { i, value ->
             val id = stableCandidateId("feelime-$generation", page, i, value.text)

@@ -150,7 +150,7 @@ CPH2423 真机、内置键盘 3.76.25、启用神经模型的实验包通过以�
 
 在另一个空白模拟器上为上述命令加 `--migration`，主机需安装 `rime_dict_manager`。专项通过 Rime 全拼和自然码实际选词，切到 Feelime 后确认没有自动带入学习记录。导出后调用[离线迁移工具](../../docs/design/userdata.md)，连续两次导入同一个文件，核对全拼、九宫格和四种双拼的首选以及 SQLite 中的权重。
 
-常规 APK 新增 25,022,463 字节的词库和 124,416 字节的 arm64 库（压缩前）。直装调试 APK 中两份文件的摘要、直装与 Play 两种 release 合并结果均与清单一致。直装 release 的 R8 保留了 PinyinDecoder 的类名及三个 JNI 方法。合并与混淆检查不等同于安装签名发布版后的完整设备回归。
+常规 APK 新增 25,022,463 字节的词库和 125,368 字节的 arm64 库（压缩前）。直装调试 APK 中两份文件的摘要、直装与 Play 两种 release 合并结果均与清单一致。直装 release 的 R8 保留了 PinyinDecoder 的类名及三个 JNI 方法。合并与混淆检查不等同于安装签名发布版后的完整设备回归。
 
 ### 移除 Rime 动态库的隔离测试
 
@@ -172,7 +172,13 @@ export PYTHONPATH="$PWD/scripts/verify" FEELIME_VERIFY_FRESH_PROFILE=1
 export FEELIME_UI_DUMP_JAR=/data/local/tmp/isolated-ui.jar
 adb install -t "$TMPDIR/isolated.apk"
 adb push "$TMPDIR/ui-dump/feelime-ui-dump.jar" "$FEELIME_UI_DUMP_JAR"
-adb shell ime enable "$FEELIME_PKG/com.feelime.ime.FeelimeService"
+# 安装成功后系统可能仍在更新输入法列表。
+svc="$FEELIME_PKG/com.feelime.ime.FeelimeService"
+for i in $(seq 1 60); do
+    adb shell ime list -a -s | grep -Fx "$svc" && break
+    sleep 1
+done
+adb shell ime enable "$svc" || exit 1
 # 第一台临时模拟器
 python3 scripts/verify/manual/device_pinyin_engine_verify.py --isolated
 python3 scripts/verify/manual/device_pinyin_base_verify.py --isolated --documents
@@ -217,6 +223,12 @@ PYTHONPATH=scripts/verify python3 scripts/verify/manual/device_pinyin_base_verif
 通过系统文件选择器导入拼音词库，回到内置后重新激活，检查两次操作均未生成 Rime 词典。临时移走源表使切换失败，确认 Feelime 仍能上屏「霏灵霏」。恢复源表后切回 Rime，核对同一词条，再回内置验证「你好」。
 
 改用 `--documents --cached` 时，先生成 Rime 缓存，再恢复内置并从 Feelime 重新激活旧槽。打开新的模糊音组合后切回 Rime，核对首次会话没有降级，且全拼和九键的索引都已补齐。
+
+### 分段选词的低频首字
+
+宿主回放先检查单独输入 shi、ui 和 744 的全部 416 个词条。接着分别连打 shihao、uihk、744426，翻页选择「𬤊」后核对未选部分为 hao、hk、426，再选「好」上屏「𬤊好」。同一组输入还会在首音节后加撇号再测一次。
+
+上面的隔离包词库测试会从文件选择器导入含有 55 个同音整词和 40 个额外同音首字的词库。实测输入 lingfei 后按顺序翻到第 40 个测试首字「儧」，无重复或遗漏。点选后仍可用 fei 选择「霏」上屏「儧霏」。这些读音只用于验证导入词库和分页。
 
 ### 大型拼音词库
 

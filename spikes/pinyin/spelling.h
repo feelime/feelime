@@ -1,4 +1,6 @@
 #pragma once
+#include <cmath>
+#include <limits>
 #include <map>
 #include <queue>
 #include <set>
@@ -19,6 +21,10 @@ class Spelling {
     }
     std::map<std::string, std::vector<Alias>, std::less<>> aliases;
     size_t longest = 0;
+    bool accepts(const Alias& a, std::string_view typed) const {
+        return !nineKey || std::equal(a.spelling.begin(), a.spelling.end(), typed.begin(),
+            [](char spelling, char key) { return key < 'a' || key == spelling; });
+    }
 public:
     Spelling(std::string_view table, bool t9) : nineKey(t9) {
         std::string key;
@@ -44,6 +50,34 @@ public:
         }
     }
     bool empty() const { return aliases.empty(); }
+
+    // Only when paging past whole words. Find the longest first syllable
+    // among minimum-cost spellings of the entire covered input. A greedy
+    // prefix can leave an invalid suffix. A whole word may occupy the
+    // entire beam, so its parents need not expose individual syllables.
+    size_t initialSpan(std::string_view keys, const std::vector<bool>& bounds) const {
+        if (keys.size() < 2 || empty()) return 0;
+        std::string lookup(keys);
+        if (nineKey) std::transform(keys.begin(), keys.end(), lookup.begin(), digit);
+        std::vector<float> best(keys.size()+1, std::numeric_limits<float>::infinity());
+        best.back() = 0;
+        size_t span = 0;
+        for (size_t pos = keys.size(); pos-- > 0;) {
+            for (size_t n = 1; n <= std::min(longest, keys.size()-pos); ++n) {
+                if (n > 1 && bounds[pos+n-1]) break;
+                if (!std::isfinite(best[pos+n])) continue;
+                auto found = aliases.find(std::string_view(lookup).substr(pos, n));
+                if (found == aliases.end()) continue;
+                for (const auto& a : found->second) {
+                    const float cost = a.cost + best[pos+n];
+                    if (cost > best[pos] || !accepts(a, keys.substr(pos, n))) continue;
+                    best[pos] = cost;
+                    if (!pos) span = n;
+                }
+            }
+        }
+        return span < keys.size() ? span : 0;
+    }
 
     template<class Entries, class Visit>
     void matchGroups(const Entries& words, const char* pool, std::string_view keys,
@@ -99,8 +133,7 @@ public:
                 for (const auto& a : found->second) {
                     // A side-strip pick replaces digits with letters. Only
                     // those positions are constrained within this bucket.
-                    if (nineKey && !std::equal(a.spelling.begin(), a.spelling.end(), keys.begin()+pos,
-                            [](char spelling, char typed) { return typed < 'a' || typed == spelling; })) continue;
+                    if (!accepts(a, keys.substr(pos, len))) continue;
                     const float cost = s.cost + a.cost;
                     const bool shortCode = s.abbreviated || a.cost == 7.f;
                     int& budget = shortCode ? abbreviated : cost > 0 ? fuzzy : exact;

@@ -87,6 +87,8 @@ struct Decoder {
     };
     std::priority_queue<Range> ranges;
     bool initialized = false;
+    bool initial = false;
+    size_t span = 0;
     std::unordered_set<std::string_view> sent;
 
     size_t consumed(size_t n) const {
@@ -95,26 +97,38 @@ struct Decoder {
         return i + (i < raw.size() && raw[i] == '\'');
     }
 
+    void beginRanges(bool prefix) {
+        initial = prefix;
+        sent.clear();
+        if (!prefix) for (const auto& path : session.candidates()) sent.insert(path.text);
+        std::unordered_set<const Packed::Word*> added;
+        span = consumed(session.coveredGroups([&](size_t pos, auto first, auto last, float cost) {
+            // Spelling visits cheaper aliases first. Never offer a multi-
+            // syllable abbreviation as a reading of the initial syllable.
+            if (!pos && (!prefix || first->starts <= 1) && added.insert(&*first).second)
+                ranges.push({&*first, &*first + (last-first), cost});
+        }, prefix));
+    }
+
     std::string more() {
         if (!initialized) {
-            for (const auto& path : session.candidates()) sent.insert(path.text);
-            std::unordered_set<const Packed::Word*> added;
-            session.coveredGroups([&](size_t pos, auto first, auto last, float cost) {
-                // Spelling visits cheaper aliases first. A second alias
-                // for the same range cannot improve its score.
-                if (!pos && added.insert(&*first).second)
-                    ranges.push({&*first, &*first + (last-first), cost});
-            });
+            beginRanges(false);
             initialized = true;
         }
-        const auto n = consumed(session.covered());
         std::string result;
-        for (int i = 0; i < 32 && !ranges.empty();) {
+        for (int i = 0; i < 32;) {
+            if (ranges.empty()) {
+                // An empty batch signals exhaustion. Skip directly to the
+                // prefix if all complete matches were already displayed.
+                if (initial || i || !span) break;
+                beginRanges(true);
+                if (ranges.empty()) break;
+            }
             auto r = ranges.top();
             ranges.pop();
             const auto text = dict.text(*r.word);
             if (sent.insert(text).second) {
-                appendChoice(result, n, r.score(), true, text);
+                appendChoice(result, span, r.score(), true, text);
                 ++i;
             }
             if (++r.word != r.end) ranges.push(r);
