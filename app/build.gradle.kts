@@ -159,7 +159,7 @@ val checkEngineArtifacts = tasks.register("checkEngineArtifacts") {
         // 反向守卫：engine-data 下只允许运行时清单登记过的文件（外加清单
         // 自身）。上一条只核对「清单里有的文件」——多出来的文件静默打包
         // 进 APK。2026-11-09 #91 全链重编时，生成脚本把词库源
-        // luna_pinyin.table.txt（18MB，txt 还在 noCompress 名单里）拷回
+        // luna_pinyin.table.txt（18MB，当时 txt 在 noCompress 名单里）拷回
         // assets，APK 凭空胖 18MB，直到 1.4.12 查包体积才被发现；运行时
         // 部署只读 MANIFEST，这份文件从头到尾没被消费过。
         val engineDataDir = File(projectDir, "src/main/assets/engine-data")
@@ -792,7 +792,8 @@ android {
     kotlinOptions { jvmTarget = "17" }
 
     androidResources {
-        noCompress += listOf("fpy", "onnx", "txt", "vocab")
+        // FPY is memory-mapped. Text dictionaries and spelling tables are streamed.
+        noCompress += listOf("fpy", "onnx", "tokens.txt", "vocab")
     }
 
     packaging {
