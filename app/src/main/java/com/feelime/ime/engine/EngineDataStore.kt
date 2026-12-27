@@ -34,9 +34,14 @@ object EngineDataStore {
 
     // Retain an existing APK deployment on upgrade. New downloads are sealed
     // by ModelStore under files/models/mozc and survive engine data updates.
-    private fun japaneseRoot(context: Context, bundled: File, bytes: Long): File {
+    private fun japaneseRoot(context: Context): File? {
+        val bytes = manifest(context)?.files?.get(JAPANESE)?.bytes ?: return null
         val downloaded = File(context.filesDir, "models")
-        return if (File(downloaded, JAPANESE).length() == bytes) downloaded else bundled
+        // Settings may be opened before the IME has deployed any bundled data.
+        if (File(downloaded, "mozc/INSTALL.json").isFile && File(downloaded, JAPANESE).length() == bytes) {
+            return downloaded
+        }
+        return readyRoot(context)?.takeIf { File(it, JAPANESE).length() == bytes }
     }
 
     @Volatile private var mismatch = false
@@ -69,7 +74,7 @@ object EngineDataStore {
                 else -> Unit
             }
         }
-        val root = readyRoot(context) ?: return false
+        val root = readyRoot(context) ?: return mode == InputMode.JAPANESE && japaneseReady(context)
         return when (mode) {
             InputMode.DIRECT -> true
             // 外挂键盘是独立菜单项，就绪由键盘目录的 available 字段判定；
@@ -97,11 +102,7 @@ object EngineDataStore {
         }
     }
 
-    internal fun japaneseReady(context: Context): Boolean {
-        val bytes = manifest(context)?.files?.get(JAPANESE)?.bytes ?: return false
-        val bundled = readyRoot(context) ?: return false
-        return File(japaneseRoot(context, bundled, bytes), JAPANESE).length() == bytes
-    }
+    internal fun japaneseReady(context: Context): Boolean = japaneseRoot(context) != null
 
     /** 已部署版本目录内经 MANIFEST 校验部署的文件；未就绪返回 null。 */
     fun readyFile(context: Context, path: String): File? {
@@ -167,11 +168,8 @@ object EngineDataStore {
      * a hash mismatch sets the mismatch flag and also returns null.
      */
     fun verifyGroup(context: Context, group: String): File? {
-        val bundled = readyRoot(context) ?: return null
+        val root = (if (group == "mozc") japaneseRoot(context) else readyRoot(context)) ?: return null
         val manifest = manifest(context) ?: return null
-        val root = if (group == "mozc") {
-            japaneseRoot(context, bundled, manifest.files[JAPANESE]?.bytes ?: return null)
-        } else bundled
         manifest.files.forEach { (path, entry) ->
             if (!path.startsWith("$group/")) return@forEach
             val file = File(root, path)
