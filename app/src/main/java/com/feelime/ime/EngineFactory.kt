@@ -29,7 +29,7 @@ object EngineFactory {
     fun create(context: Context, mode: InputMode, keyboardId: String?, allowPersonalization: Boolean): TextEngine {
         fun guarded(schema: String?, primary: () -> TextEngine, rime: () -> TextEngine?): TextEngine {
             // Rime cannot honor the current session's no-learning guarantee.
-            if (!allowPersonalization) return primary()
+            if (BuildConfig.FEELIME_ONLY || !allowPersonalization) return primary()
             return StartupFallback(schema, primary, {
                 if (BaseDictInstaller.rimeAvailable(context, mode)) rime() else null
             }) {

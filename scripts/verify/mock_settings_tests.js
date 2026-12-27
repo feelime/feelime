@@ -93,6 +93,7 @@ class MockSettingsNative {
     addImeTile(...a) { this._rec('addImeTile', a); }
     requestMic(...a) { this._rec('requestMic', a); }
     openAppStore(...a) { this._rec('openAppStore', a); }
+    downloadJapanese(...a) { this._rec('downloadJapanese', a); }
     setDoublePinyinScheme(...a) { this._rec('setDoublePinyinScheme', a); }
     setModelBackend(...a) { this._rec('setModelBackend', a); }
     setModelDownloadSource(...a) { this._rec('setModelDownloadSource', a); }
@@ -1527,6 +1528,22 @@ test('navigation: home entry buttons open their group; the sub-page back button 
     equal(world.doc.querySelector('[data-page="home"]').hidden, false, 'back returns home');
     equal(world.doc.querySelector('[data-page="input"]').hidden, true, 'input page hidden');
     equal(world.lastCall('reportPage').args, ['home', 'home', world.token], 'back reports home');
+});
+
+test('Japanese dictionary waits for confirmation and preserves the keyboard toggle', () => {
+    const world = new SettingsWorld();
+    world.push({ ...BASE_STATE, japaneseDictionary: 'missing' });
+    const box = world.$('kbMode_japanese');
+    assert(box.disabled, 'missing data cannot be selected');
+    const button = box.parentElement.parentElement.children[2];
+    button.click();
+    world.$('kbConfirmCancel').click();
+    equal(world.native.of('downloadJapanese').length, 0, 'cancel does not download');
+    button.click();
+    world.$('kbConfirmOk').click();
+    equal(world.lastCall('downloadJapanese').args, [world.token], 'confirmed download');
+    world.push({ ...BASE_STATE, japaneseDictionary: 'ready' });
+    assert(!world.$('kbMode_japanese').disabled, 'keyboard enabled after verification');
 });
 
 test('input page splits fuzzy and keyboards into third-level pages (2026-09-30 acceptance)', () => {

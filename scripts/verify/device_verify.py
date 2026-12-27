@@ -1299,6 +1299,34 @@ def type_word(keyboard, word, wait=0.12):
 
 
 # ---------------------------------------------------------------- test cases
+def prepare_japanese():
+    """Offline language tests use the exact published dictionary from this checkout."""
+    import hashlib
+    from pathlib import Path
+    if not PKG.startswith("com.feelime.ime.dev"):
+        return  # Release profiles must download through settings.
+    root = Path(__file__).resolve().parents[2] / "app/src/main/assets/engine-data"
+    version = hashlib.sha256((root / "MANIFEST.json").read_bytes()).hexdigest()
+    src = root / "mozc/mozc.data"
+    dest = f"files/engine-data/versions/{version}/mozc"
+    expected = hashlib.sha256(src.read_bytes()).hexdigest()
+    if shell(f"run-as {PKG} sha256sum {dest}/mozc.data 2>/dev/null").startswith(expected):
+        return
+    for _ in range(60):
+        if shell(f"run-as {PKG} ls files/engine-data/versions/{version}/.ready").strip().endswith("/.ready"):
+            break
+        time.sleep(0.25)
+    else:
+        raise RuntimeError("engine-data deployment not ready")
+    command = (f"mkdir -p {dest} && cat >{dest}/gate.tmp && "
+               f"sha256sum {dest}/gate.tmp | grep -q ^{expected} && mv {dest}/gate.tmp {dest}/mozc.data")
+    with src.open("rb") as data:
+        subprocess.run(["adb", "-s", SERIAL, "shell", "-T", f"run-as {PKG} sh -c {shlex.quote(command)}"],
+                       stdin=data, check=True, timeout=120)
+    # Re-read readiness before the first keyboard menu is opened.
+    app_hard_reset()
+
+
 def prepare():
     # #H 形态夹具单跑兜底：run-all 的 reset/sweep 已 pin（传 FEELIME_GATE_PRE_SWEPT=1），
     # 首次进入可直接跳过重复 force-stop + pin；脚本内二次调 prepare() 或单跑仍照常执行。
@@ -2269,6 +2297,7 @@ def case_settings_entry(kb):
 
 def main():
     prepare()
+    prepare_japanese()
     kb = fresh_kb(refocus=True)
     if not kb:
         record("keyboard geometry detected", False)

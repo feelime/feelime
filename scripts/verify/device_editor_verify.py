@@ -42,6 +42,7 @@ def exact_text(description):
 
 def main():
     d.prepare()
+    d.prepare_japanese()
 
     # Normalize the engine mode BEFORE the first fixture: the coordinator
     # persists the last mode across runs (earlier suites leave Japanese), and

@@ -873,7 +873,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
     });
   }
   __name(translateStaticUi, "translateStaticUi");
-  const KEYBOARD_VERSION = "3.76.28";
+  const KEYBOARD_VERSION = "3.76.29";
   const isShortCode = /* @__PURE__ */ __name((text) => /^[0-9]{1,6}$/.test(text), "isShortCode");
   const PAIR_OPEN_SYMBOLS = /* @__PURE__ */ new Set(["(", "\uFF08", "[", "\u3010", "{", "\u300A", "\u300C", "\u300E"]);
   const EXCLUSIVE_VIEWS = {
@@ -10927,11 +10927,43 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       this.expandTab = "freq";
       document.querySelectorAll("[data-expand-tab]").forEach((el) => el.classList.toggle("active", el.dataset.expandTab === "freq"));
     }
-    /** #103 插入符：preeditCaret 中置（0<c<长度）时把宿主元素拆成
-     *  前/光标/后三节点。光标是空 CSS 元素不进 textContent——不污染
-     *  既有文本断言与复制；端点/不支持（-1）不渲染。T9 显示转换
-     *  （数字→拼音）首期未开放：白名单模式下 preeditCaret 与显示
-     *  串同域（全拼/双拼 preedit=原始码序列化）。 */
+    // Match the first candidate's readings against the active scheme. Keep
+    // explicit separators and selected Hanzi at their existing offsets.
+    preeditBreaks(text) {
+      if (!["pinyin", "double-pinyin"].includes(this.mode) || this.addonPickEnabled()) return [];
+      const match = /[a-zü;]+$/.exec(text);
+      if (!match || match[0].length > 64 || match[0].length < 2) return [];
+      const keys = match[0].replace(/ü/g, "v");
+      const edges = this.addonEdges();
+      const first = this.preeditFirst;
+      const word = typeof first === "string" ? first : first == null ? void 0 : first.text;
+      const count = /^[\u3400-\u9fff]+$/.test(word || "") && !/[a-z]/.test(text.slice(0, match.index)) ? word.length : 0;
+      const hints = count && this.preeditReadings;
+      const paths = Array.from({ length: keys.length + 1 }, () => /* @__PURE__ */ new Map());
+      paths[0].set(0, { cost: 0, ends: [] });
+      for (let end = 1; end <= keys.length; end++) {
+        for (let i = end - 1; i >= Math.max(0, end - 6); --i) {
+          const part = keys.slice(i, end);
+          const readings = edges[part];
+          if (!Array.isArray(readings)) continue;
+          const cost = (this.mode === "double-pinyin" ? part.length === 2 : readings.includes(part)) ? 1 : 3;
+          paths[i].forEach((path, n) => {
+            const prev = paths[end].get(n + 1);
+            const mismatch = hints && hints[n] && !hints[n].some((r) => readings.includes(r));
+            const score = path.cost + cost + (mismatch ? 100 : 0);
+            if (!prev || prev.cost > score) {
+              paths[end].set(n + 1, { cost: score, ends: path.ends.concat(match.index + end) });
+            }
+          });
+        }
+      }
+      const complete = paths[keys.length];
+      let best = complete.get(count);
+      if (!best) complete.forEach((p) => {
+        if (!best || p.cost < best.cost) best = p;
+      });
+      return best ? best.ends.slice(0, -1) : [];
+    }
     renderPreeditCaret(el, text) {
       if (!el || typeof text !== "string" || !text) return;
       let c;
@@ -10939,20 +10971,31 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
         c = this.caretDisplayOffset(this.localCaret, text);
       } else {
         c = this.preeditCaret;
-        if (!Number.isInteger(c) || c <= 0 || c >= text.length) return;
+        if (!Number.isInteger(c) || c <= 0 || c >= text.length) c = -1;
       }
       this.renderPreeditCaretAt(el, c, text);
     }
     /** #103 v2.1 按显示域 index 落插入符（0..len 含端点；越界不画）。 */
     renderPreeditCaretAt(el, c, text) {
-      if (!el || typeof text !== "string" || !Number.isInteger(c) || c < 0 || c > text.length) return;
-      const caret = document.createElement("span");
-      caret.className = "preedit-caret";
-      const before = document.createElement("span");
-      before.textContent = text.slice(0, c);
-      const after = document.createElement("span");
-      after.textContent = text.slice(c);
-      el.replaceChildren(before, caret, after);
+      if (!el || typeof text !== "string" || !Number.isInteger(c) || c > text.length) return;
+      const breaks = this.preeditBreaks(text);
+      if (!breaks.length && c < 0) return;
+      const nodes = [];
+      let start = 0;
+      for (const end of [.../* @__PURE__ */ new Set([...breaks, c, text.length])].filter((i) => i >= 0).sort((a, b) => a - b)) {
+        const span = document.createElement("span");
+        span.textContent = text.slice(start, end);
+        if (breaks.includes(start)) span.className = "preedit-syllable";
+        nodes.push(span);
+        if (end === c) {
+          const caret = document.createElement("span");
+          caret.className = "preedit-caret";
+          nodes.push(caret);
+          if (end === text.length) nodes.push(document.createElement("span"));
+        }
+        start = end;
+      }
+      el.replaceChildren(...nodes);
     }
     renderExpanded() {
       const strip = document.getElementById("expandGrid");
@@ -11709,12 +11752,17 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
     }
     /** M4 composing chrome: preedit line, toolbar swap, enter label. */
     updateComposing(state, rawInput) {
+      var _a;
       if (this.variantReplaying) return;
       const wasComposing = this.composing;
       this.composing = !!state.composing;
       if (wasComposing && !this.composing && this.caseMode) {
         this.caseMode = null;
         this.updateCaseKeyVisual();
+      }
+      if (rawInput !== void 0 && (!state.hasPreviousPage || rawInput !== this.lastRawInput)) {
+        this.preeditFirst = (_a = state.candidates) == null ? void 0 : _a[0];
+        this.preeditReadings = state.firstReadings;
       }
       if (this.composing && rawInput !== void 0) this.lastRawInput = rawInput;
       this.lastDisplayInput = this.composing && typeof state.displayComposing === "string" ? state.displayComposing : "";

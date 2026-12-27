@@ -77,6 +77,7 @@ def main():
         raise SystemExit(f"APK not found: {apk}")
 
     d.prepare()
+    d.prepare_japanese()
     # 模式记忆可能停在 T9/stroke：fresh_kb 的几何门按 qwerty 完整性判定
     # （t9 套件同款坑）——先回全拼再取几何。
     token = d.devtools_eval("window.Feelime && window.Feelime.debugState ? "

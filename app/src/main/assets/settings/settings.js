@@ -4150,7 +4150,7 @@ renderPairPickers();
 
 /** 双拼方案 + 键位图（dp-data.js 的 window.FeelimeDp 提供各方案键位）。 */
 function renderDoublePinyin(state) {
-    $("sec-pinyin-engine").hidden = !state.pinyinEngine;
+    $("sec-pinyin-engine").hidden = !state.pinyinEngine || state.feelimeOnly;
     $("pinyinEngine").value = state.pinyinEngine || "rime";
     const select = $("dpScheme");
     if (!select) return;
@@ -7447,7 +7447,9 @@ function selectedModeOrder(state) {
 
 let kbRowDragActive = false;
 let kbPendingState = null;
+let japanesePoll;
 function renderKeyboards(state) {
+    clearTimeout(japanesePoll);
     if (kbRowDragActive) { kbPendingState = state; return; }
     const host = $("kbModeList");
     if (!host) return;
@@ -7534,6 +7536,42 @@ function renderKeyboards(state) {
         row.classList.toggle("enabled", box.checked);
         box.addEventListener("change", () => row.classList.toggle("enabled", box.checked));
         row.append(lab);
+        const status = state.japaneseDictionary;
+        if (id === "japanese" && status && status !== "ready") {
+            const en = uiLocale === "en";
+            const loading = status.startsWith("loading");
+            box.disabled = true;
+            box.hidden = true;
+            const button = document.createElement("button");
+            button.className = "btn small";
+            button.disabled = loading;
+            button.textContent = loading ? status.slice(7) + "%" :
+                status === "error" ? (en ? "Retry" : "重试") : (en ? "Download" : "下载");
+            const hint = document.createElement("small");
+            hint.textContent = status === "error" ? (en ? "Download failed. Check network and storage." : "下载失败，请检查网络和存储空间") :
+                (en ? "Japanese dictionary · 18 MiB" : "日语词库 · 18 MiB");
+            text.append(hint);
+            button.addEventListener("click", () => showKbConfirm(
+                en ? "Download the Japanese dictionary from jsDelivr or GitHub (18 MiB)? Mobile data charges may apply." :
+                    "从 jsDelivr 或 GitHub 下载日语词库（18 MiB）？使用移动网络可能产生流量费用。",
+                () => call("downloadJapanese"), en ? "Download" : "下载", null,
+                en ? "Japanese dictionary" : "日语词库"));
+            row.append(button);
+            if (loading) {
+                const poll = () => {
+                    const next = call("japaneseStatus");
+                    if (!next) return;
+                    if (!next.startsWith("loading")) {
+                        lastState.japaneseDictionary = next;
+                        renderKeyboards(lastState);
+                        return;
+                    }
+                    button.textContent = next.slice(7) + "%";
+                    japanesePoll = setTimeout(poll, 500);
+                };
+                japanesePoll = setTimeout(poll, 500);
+            }
+        }
         host.append(row);
     });
     if ($("keyboardEnabledCount")) $("keyboardEnabledCount").textContent = String(selected.length);

@@ -150,13 +150,15 @@ CPH2423 真机、内置键盘 3.76.25、启用神经模型的实验包通过以�
 
 在另一个空白模拟器上为上述命令加 `--migration`，主机需安装 `rime_dict_manager`。专项通过 Rime 全拼和自然码实际选词，切到 Feelime 后确认没有自动带入学习记录。导出后调用[离线迁移工具](../../docs/design/userdata.md)，连续两次导入同一个文件，核对全拼、九宫格和四种双拼的首选以及 SQLite 中的权重。
 
-常规 APK 新增 25,022,463 字节的词库和 125,368 字节的 arm64 库（压缩前）。普通文本词典允许压缩，拼音索引、ONNX 模型、vocab 和 tokens.txt 保持未压缩。使用 bundletool 1.18.0 按 Android 14、arm64-v8a、420 dpi、zh-CN 生成 Play Release 分包，与直装 Release 对照。16 项相关资产和动态库的 CRC 均一致，两边 DEX 均保留拼音、基础词库编译和 Hunspell 的 JNI 类名与方法名。这里检查的是构建产物，设备回归使用调试包。
+常规 APK 新增 25,022,463 字节的词库和 125,368 字节的 arm64 库（压缩前）。普通文本和拼音索引在 APK 中压缩。首次使用内置拼音索引时，解压到应用私有目录并校验大小和 SHA-256，后续按摘要复用只读映射，占用约 24 MiB 存储。ONNX 模型、vocab 和 tokens.txt 保持未压缩。使用 bundletool 1.18.0 按 Android 14、arm64-v8a、420 dpi、zh-CN 生成 Play Release 分包，与直装 Release 对照。16 项相关资产和动态库的 CRC 均一致，两边 DEX 均保留拼音、基础词库编译和 Hunspell 的 JNI 类名与方法名。这里检查的是构建产物，设备回归使用调试包。
 
 Android 14 模拟器固定使用 Feelime，完整直装调试包 424.8 MiB。通过模型清单校验后，扣除识别模型的 APK 占 96.5 MiB，预算 98.1 MiB。应用私有数据 73.6 MiB。依次加载全拼、日语、法语和俄语后，主进程 PSS 比英文 Direct 增加 69.5 MiB。这是模拟器读数，真机仍需单独验证 80 MiB 的发布标准。
 
 ### 移除 Rime 动态库的隔离测试
 
-用独立调试包验证中文输入不依赖 Rime 运行库。常规包仍然保留两个引擎。下列工具只接受带数字后缀的独立 debug 包，复制后移除 libfeelime_rime.so 和依赖它的 libfeelime_smoke.so，再用一次性密钥签名。输入 APK 不变。法语和俄语通过独立的 Hunspell 接口加载。保留原有文本拼写表和笔画码表等数据资产。
+调试构建加 `-PfeelimeOnly=true` 可直接移除 Rime 和桥接库，固定使用 Feelime 并隐藏引擎切换。Release 不受此参数影响。
+
+也可用独立调试包验证中文输入不依赖 Rime 运行库。常规包仍然保留两个引擎。下列工具只接受带数字后缀的独立 debug 包，复制后移除 libfeelime_rime.so 和依赖它的 libfeelime_smoke.so，再用一次性密钥签名。输入 APK 不变。法语和俄语通过独立的 Hunspell 接口加载。保留原有文本拼写表和笔画码表等数据资产。
 
 ```bash
 export TMPDIR="$HOME/tmp/feelime-isolated"
@@ -190,7 +192,7 @@ python3 scripts/verify/manual/device_pinyin_addon_verify.py --isolated
 python3 scripts/verify/manual/device_pinyin_engine_verify.py --isolated --languages
 ```
 
-脚本会读回已安装的 APK，核对独立引擎和未压缩的拼音词库，在切换系统输入法前先选择 Feelime。不要在此包里切回 Rime。迁移和回切测试仍使用原双引擎包。在双引擎包上单独传入 `--languages` 可以检查自研中文、法语、俄语、法语重音和 Rime 中文之间的切换。测试结束后关闭临时模拟器并清理临时目录。
+脚本会读回已安装的 APK，核对独立引擎和压缩的拼音词库，在切换系统输入法前先选择 Feelime。不要在此包里切回 Rime。迁移和回切测试仍使用原双引擎包。在双引擎包上单独传入 `--languages` 可以检查自研中文、法语、俄语、法语重音和 Rime 中文之间的切换。测试结束后关闭临时模拟器并清理临时目录。
 
 ### 分组键盘真机回归
 

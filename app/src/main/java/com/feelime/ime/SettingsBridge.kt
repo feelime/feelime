@@ -1023,6 +1023,8 @@ class SettingsBridge(
                 put("today", today)
                 put("total", total)
             })
+            .put("japaneseDictionary", com.feelime.ime.engine.EngineDataStore.japaneseStatus(context))
+            .put("feelimeOnly", BuildConfig.FEELIME_ONLY)
             .put("pinyinEngine", com.feelime.ime.engine.PinyinBackend.current(context))
             .put("dpScheme", com.feelime.ime.engine.DoublePinyinScheme.resolve(context))
             .put("spaceHoldTap", readSpaceHoldTap(context))
@@ -1689,9 +1691,25 @@ class SettingsBridge(
 
     private fun modelStoreSpeedRunning(): Boolean = modelStore.speedTestInFlight()
 
+    @JavascriptInterface
+    fun downloadJapanese(token: String) = guarded(token) {
+        com.feelime.ime.engine.EngineDataStore.downloadJapanese(context) {
+            notifyModelsChanged()
+            pushState()
+        }
+        pushState()
+    }
+
+    @JavascriptInterface
+    fun japaneseStatus(token: String): String {
+        if (closed || pageToken.isEmpty() || token != pageToken) return ""
+        return com.feelime.ime.engine.EngineDataStore.japaneseStatus(context)
+    }
+
     /** The next editor session reads the choice without interrupting a live composition. */
     @JavascriptInterface
     fun setPinyinEngine(value: String, token: String) = guarded(token) {
+        if (BuildConfig.FEELIME_ONLY) return@guarded
         com.feelime.ime.engine.BaseDictInstaller.selectBackend(
             context, value, pushEvent = { pushEvent(it) }, onFinished = { pushState() },
         )

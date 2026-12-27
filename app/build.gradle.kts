@@ -638,6 +638,12 @@ android {
         }
         minSdk = 26
         targetSdk = 36
+        val manifest = groovy.json.JsonSlurper().parse(rootProject.file("third_party/manifest.json")) as Map<*, *>
+        val index = (manifest["outputs"] as List<*>).filterIsInstance<Map<*, *>>()
+            .single { it["apkPath"] == "assets/pinyin.fpy" }
+        buildConfigField("long", "PINYIN_BYTES", index["bytes"].toString() + "L")
+        buildConfigField("String", "PINYIN_SHA256", "\"" + index["sha256"] + "\"")
+        buildConfigField("boolean", "FEELIME_ONLY", "false")
         buildConfigField("boolean", "PINYIN_NEURAL", "false")
         versionCode = 89
         // versionName 在 debug 构建追加 commit 后缀（androidComponents
@@ -701,6 +707,9 @@ android {
 
     buildTypes {
         debug {
+            if (project.findProperty("feelimeOnly") == "true") {
+                buildConfigField("boolean", "FEELIME_ONLY", "true")
+            }
             (pinyinDir ?: bundledChineseEngine).let { dir ->
                 check((pinyinDir == null || dir.resolve("assets/pinyin.fpy").isFile) &&
                     dir.resolve("jniLibs/arm64-v8a/libfeelime_pinyin.so").isFile) {
@@ -797,8 +806,9 @@ android {
     kotlinOptions { jvmTarget = "17" }
 
     androidResources {
-        // FPY is memory-mapped. Text dictionaries and spelling tables are streamed.
-        noCompress += listOf("fpy", "onnx", "tokens.txt", "vocab")
+        // Keep the audited Mozc source for offline tests, omit it from all APKs.
+        ignoreAssetsPatterns.add("mozc.data")
+        noCompress += listOf("onnx", "tokens.txt", "vocab")
     }
 
     packaging {
@@ -809,6 +819,12 @@ android {
             // abiFilters 只出 arm64-v8a——merge 任务仍会撞名，兜底去重。
             pickFirsts += "**/libonnxruntime.so"
         }
+    }
+}
+
+if (project.findProperty("feelimeOnly") == "true") {
+    androidComponents.onVariants(androidComponents.selector().withBuildType("debug")) { variant ->
+        variant.packaging.jniLibs.excludes.addAll("**/libfeelime_rime.so", "**/libfeelime_smoke.so")
     }
 }
 

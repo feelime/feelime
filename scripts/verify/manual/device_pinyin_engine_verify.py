@@ -32,8 +32,8 @@ def run_isolated(suite):
     with zipfile.ZipFile(io.BytesIO(d.adb("exec-out", "cat", path, timeout=90))) as apk:
         libs = {Path(name).name for name in apk.namelist() if name.endswith(".so")}
         check(not libs.intersection({"libfeelime_rime.so", "libfeelime_smoke.so"}), "安装包不含 Rime 和桥接库")
-        check("libfeelime_pinyin.so" in libs and apk.getinfo("assets/pinyin.fpy").compress_type == 0,
-              "独立引擎和未压缩词库")
+        check("libfeelime_pinyin.so" in libs and apk.getinfo("assets/pinyin.fpy").compress_type == zipfile.ZIP_DEFLATED,
+              "独立引擎和压缩词库")
     check(ui.launch_settings(False), "启动独立测试包")
     # Select Feelime before enabling this IME for the first time.
     native("setPinyinEngine", "feelime")

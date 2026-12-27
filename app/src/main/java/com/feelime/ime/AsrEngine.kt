@@ -120,7 +120,7 @@ class AsrEngine(
         fun onFinal(text: String)
         fun onLevel(level: Float)
         fun onStopped()
-        fun onError(message: String)
+        fun onError(message: String, missingModel: Boolean)
     }
 
     private val worker = Executors.newSingleThreadScheduledExecutor { task -> Thread(task, "feelime-asr") }
@@ -245,7 +245,8 @@ class AsrEngine(
                 idleUnload.becameIdle()
             }
             if (failure != null && !cancelled) {
-                listener.onError(failure.message ?: failure.javaClass.simpleName)
+                listener.onError(failure.message ?: failure.javaClass.simpleName,
+                    failure is Failure && failure.code == Code.MODEL_MISSING)
             } else {
                 listener.onStopped()
             }

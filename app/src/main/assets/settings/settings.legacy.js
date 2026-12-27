@@ -4107,7 +4107,7 @@ function renderPairs(state) {
 __name(renderPairs, "renderPairs");
 renderPairPickers();
 function renderDoublePinyin(state) {
-  $("sec-pinyin-engine").hidden = !state.pinyinEngine;
+  $("sec-pinyin-engine").hidden = !state.pinyinEngine || state.feelimeOnly;
   $("pinyinEngine").value = state.pinyinEngine || "rime";
   const select = $("dpScheme");
   if (!select) return;
@@ -7442,7 +7442,9 @@ function selectedModeOrder(state) {
 __name(selectedModeOrder, "selectedModeOrder");
 let kbRowDragActive = false;
 let kbPendingState = null;
+let japanesePoll;
 function renderKeyboards(state) {
+  clearTimeout(japanesePoll);
   if (kbRowDragActive) {
     kbPendingState = state;
     return;
@@ -7527,6 +7529,42 @@ function renderKeyboards(state) {
     row.classList.toggle("enabled", box.checked);
     box.addEventListener("change", () => row.classList.toggle("enabled", box.checked));
     row.append(lab);
+    const status = state.japaneseDictionary;
+    if (id === "japanese" && status && status !== "ready") {
+      const en = uiLocale === "en";
+      const loading = status.startsWith("loading");
+      box.disabled = true;
+      box.hidden = true;
+      const button = document.createElement("button");
+      button.className = "btn small";
+      button.disabled = loading;
+      button.textContent = loading ? status.slice(7) + "%" : status === "error" ? en ? "Retry" : "\u91CD\u8BD5" : en ? "Download" : "\u4E0B\u8F7D";
+      const hint = document.createElement("small");
+      hint.textContent = status === "error" ? en ? "Download failed. Check network and storage." : "\u4E0B\u8F7D\u5931\u8D25\uFF0C\u8BF7\u68C0\u67E5\u7F51\u7EDC\u548C\u5B58\u50A8\u7A7A\u95F4" : en ? "Japanese dictionary \xB7 18 MiB" : "\u65E5\u8BED\u8BCD\u5E93 \xB7 18 MiB";
+      text.append(hint);
+      button.addEventListener("click", () => showKbConfirm(
+        en ? "Download the Japanese dictionary from jsDelivr or GitHub (18 MiB)? Mobile data charges may apply." : "\u4ECE jsDelivr \u6216 GitHub \u4E0B\u8F7D\u65E5\u8BED\u8BCD\u5E93\uFF0818 MiB\uFF09\uFF1F\u4F7F\u7528\u79FB\u52A8\u7F51\u7EDC\u53EF\u80FD\u4EA7\u751F\u6D41\u91CF\u8D39\u7528\u3002",
+        () => call("downloadJapanese"),
+        en ? "Download" : "\u4E0B\u8F7D",
+        null,
+        en ? "Japanese dictionary" : "\u65E5\u8BED\u8BCD\u5E93"
+      ));
+      row.append(button);
+      if (loading) {
+        const poll = /* @__PURE__ */ __name(() => {
+          const next = call("japaneseStatus");
+          if (!next) return;
+          if (!next.startsWith("loading")) {
+            lastState.japaneseDictionary = next;
+            renderKeyboards(lastState);
+            return;
+          }
+          button.textContent = next.slice(7) + "%";
+          japanesePoll = setTimeout(poll, 500);
+        }, "poll");
+        japanesePoll = setTimeout(poll, 500);
+      }
+    }
     host.append(row);
   });
   if ($("keyboardEnabledCount")) $("keyboardEnabledCount").textContent = String(selected.length);

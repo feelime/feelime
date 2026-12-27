@@ -2,13 +2,14 @@ package com.feelime.ime.engine
 
 import android.content.Context
 import com.feelime.ime.BuildConfig
-import java.io.FileInputStream
+import java.io.File
 import java.nio.channels.FileChannel
 
 internal object PinyinBackend {
     private const val KEY = "full_pinyin_engine"
 
     fun current(context: Context): String {
+        if (BuildConfig.FEELIME_ONLY) return "feelime"
         val prefs = context.getSharedPreferences(DoublePinyinScheme.PREF_FILE, Context.MODE_PRIVATE)
         return if (runCatching { prefs.getString(KEY, null) }.getOrNull() == "feelime") "feelime" else "rime"
     }
@@ -69,10 +70,16 @@ internal object PinyinBackend {
         }
         val semicolon = schema == "double_pinyin_sogou" || schema == "double_pinyin_ziguang"
         val decoder = PinyinDecoder(mappings, semicolon, nineKey, marker) {
-            context.assets.openFd("pinyin.fpy").use { asset ->
-                FileInputStream(asset.fileDescriptor).use { stream ->
-                    stream.channel.map(FileChannel.MapMode.READ_ONLY, asset.startOffset, asset.length)
+            val dir = File(context.noBackupFilesDir, "pinyin")
+            val index = File(dir, BuildConfig.PINYIN_SHA256 + ".fpy")
+            if (!index.isFile || index.length() != BuildConfig.PINYIN_BYTES) {
+                DictionaryFile.install(index, BuildConfig.PINYIN_BYTES, BuildConfig.PINYIN_SHA256) {
+                    context.assets.open("pinyin.fpy")
                 }
+                dir.listFiles()?.filter { it != index && it.extension == "fpy" }?.forEach { it.delete() }
+            }
+            index.inputStream().use { stream ->
+                stream.channel.map(FileChannel.MapMode.READ_ONLY, 0, BuildConfig.PINYIN_BYTES)
             }
         }.withBase(schema == null && !nineKey && projection == null) {
             BaseDictInstaller.activeSourceDir(context)?.let { slot ->

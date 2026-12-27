@@ -2907,6 +2907,23 @@ test('fast scrub keeps all steps beyond the old 40-step cap', () => {
     assert(moves.length < 5, 'bounded batch avoids single-step call flood');
 });
 
+test('preedit syllables keep raw codes and cursor offsets', () => {
+    for (const [mode, keys, word, left] of [['double-pinyin','nihk','你好','ni'],
+        ['pinyin','nihao','你好','ni'], ['pinyin','xian','西安','xi'], ['pinyin','fangan','反感','fan']]) {
+        const w = fresh({ mode });
+        w.engineState({ mode, revision: 1, composing: keys, rawInput: keys, candidates: [word], hasNextPage: false,
+            firstReadings: word === '反感' ? [['fan'],['gan']] : undefined });
+        const line = w.$('preeditLine');
+        equal(line.textContent, keys, 'no whitespace added');
+        equal(line.children[0].textContent, left, 'first syllable');
+        equal(line.children[1].className, 'preedit-syllable', 'gap before second syllable');
+        w.engineState({ mode, revision: 2, composing: keys, rawInput: keys, candidates: [word],
+            hasNextPage: false, inputCaret: 1, preeditCaret: 1 });
+        equal(line.textContent, keys, 'cursor leaves raw codes intact');
+        equal(line.children[1].className, 'preedit-caret', 'caret after first key');
+    }
+});
+
 test('preedit scrub: composing space swipe moves the pinyin caret, gesture-locked; manual off keeps legacy (#103)', () => {
     // 默认开（#103 验收后，2026-11-13）；这里测的是用户手动关掉的
     // 分支——组合中空格横滑不启动（存量语义：组合中宿主光标属于组合

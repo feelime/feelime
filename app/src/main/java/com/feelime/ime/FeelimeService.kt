@@ -743,17 +743,56 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
         }
     }
 
+    private var permissionEditor: String? = null
+    private var resumeVoiceUntil = 0L
+    private var modelDialog: android.app.AlertDialog? = null
+
+    // The grant broadcast can arrive before the transparent Activity gives focus back.
+    private fun resumeAfterPermission() {
+        val expected = permissionEditor ?: return
+        if (android.os.SystemClock.uptimeMillis() >= resumeVoiceUntil) {
+            permissionEditor = null
+            return
+        }
+        val info = currentInputEditorInfo
+        if (info != null && info.inputType != 0 && editorIdentity(info) != expected) {
+            permissionEditor = null
+            return
+        }
+        if (editorIdentity(info) == expected && currentInputConnection != null) {
+            if (isInputViewShown && keyboardView?.isShown == true) {
+                permissionEditor = null
+                startVoice()
+                return
+            }
+            if (android.os.Build.VERSION.SDK_INT >= 28) requestShowSelf(0)
+            else requestShowSelfCompat()
+        }
+        main.postDelayed(resumePermission, 150)
+    }
+
+    private val resumePermission = Runnable { resumeAfterPermission() }
+
+    @Suppress("DEPRECATION")
+    private fun requestShowSelfCompat() {
+        val token = window?.window?.attributes?.token ?: return
+        getSystemService(android.view.inputmethod.InputMethodManager::class.java)
+            .showSoftInputFromInputMethod(token, 0)
+    }
+
     /** 语音权限透明 Activity 的回执（docs/design/userdata.md §2）。 */
     private val voicePermissionReceiver = object : android.content.BroadcastReceiver() {
         override fun onReceive(context: android.content.Context?, intent: android.content.Intent?) {
             when (intent?.action) {
                 VoicePermissionActivity.ACTION_VOICE_PERMISSION_GRANTED -> onMain {
-                    if (state == VoiceState.ERROR) {
-                        state = VoiceState.IDLE
-                        startVoice()
+                    if (permissionEditor != null) {
+                        resumeVoiceUntil = android.os.SystemClock.uptimeMillis() + 3000
+                        main.removeCallbacks(resumePermission)
+                        main.postDelayed(resumePermission, 180)
                     }
                 }
                 VoicePermissionActivity.ACTION_VOICE_PERMISSION_DENIED -> onMain {
+                    permissionEditor = null
                     if (state == VoiceState.ERROR) {
                         pushState(
                             message = t(
@@ -1095,6 +1134,7 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
         runCatching { com.feelime.ime.engine.CustomPhraseStore.load(applicationContext) }
         com.feelime.ime.engine.EngineDataStore.ensureAsync(applicationContext) {
             main.post { pushBridgeHello() }
+            com.feelime.ime.engine.CustomPhraseStore.prepareReadings(applicationContext)
         }
         armUiProbes()
         coordinator = TextInputCoordinator(
@@ -1224,6 +1264,13 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
                     // preeditCaret=显示串 UTF-16 偏移（插入符落点）。
                     .put("inputCaret", event.state.inputCaret)
                     .put("preeditCaret", event.state.preeditCaret)
+                if (!event.state.hasPreviousPage &&
+                    (event.stamp.mode == InputMode.PINYIN || event.stamp.mode == InputMode.DOUBLE_PINYIN)
+                ) {
+                    event.state.candidates.firstOrNull()?.let {
+                        payload.put("firstReadings", com.feelime.ime.engine.CustomPhraseStore.candidateReadings(it.text))
+                    }
+                }
                 event.degrade?.let {
                     payload
                         .put("degraded", true)
@@ -2034,6 +2081,7 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
+        modelDialog?.dismiss()
         clearInline()
         voiceViewId++
         Diagnostics.log("ui", "inputViewHidden finishing=$finishingInput")
@@ -2140,6 +2188,8 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
     }
 
     override fun onDestroy() {
+        main.removeCallbacks(resumePermission)
+        modelDialog?.dismiss()
         clearInline()
         associationContextGeneration += 1
         associationGeneration += 1
@@ -2222,6 +2272,7 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) !=
             PackageManager.PERMISSION_GRANTED
         ) {
+            permissionEditor = editorIdentity(currentInputEditorInfo)
             // 首用直弹系统权限窗（docs/design/userdata.md §2）：Service 不能
             // requestPermissions，用透明 Activity 代发；授权后广播回来重试，
             // 拒绝则落到原有的去设置页手动路径。
@@ -2245,6 +2296,7 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
                         ),
                 )
             }.onFailure { failure ->
+                permissionEditor = null
                 android.util.Log.w("FeelimeService", "voice permission activity launch dropped", failure)
                 pushState(
                     message = t(
@@ -3939,7 +3991,32 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
         pushState()
     }
 
-    override fun onError(message: String) = onMain {
+    private fun showMissingModel() {
+        val token = keyboardView?.windowToken ?: return
+        modelDialog?.dismiss()
+        val dialog = android.app.AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            .setTitle(t(this, "请先下载语音模型", "Download speech models"))
+            .setMessage(t(this,
+                "请在「语音识别」中选择识别模式并下载对应模型。\n\n旧机型或内存较小的设备建议选「仅整句」。\n\n较新或内存充足的设备可以试试「流式＋整句」，边说边出字，结束后再整句校正。",
+                "Choose a recognition mode and download its models in Speech recognition.\n\nFor older devices or limited memory, choose Sentence only.\n\nFor newer devices or more memory, try Streaming + sentence for live text and final corrections."))
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(t(this, "去下载", "Open settings")) { _, _ -> openSetup("asrMode") }
+            .create()
+        dialog.window?.apply {
+            attributes = attributes.apply { this.token = token }
+            setType(android.view.WindowManager.LayoutParams.TYPE_APPLICATION_ATTACHED_DIALOG)
+            addFlags(android.view.WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM)
+        }
+        dialog.setOnDismissListener { if (modelDialog === dialog) modelDialog = null }
+        try {
+            dialog.show()
+            modelDialog = dialog
+        } catch (_: android.view.WindowManager.BadTokenException) {
+            // The editor closed before WindowManager attached the dialog.
+        }
+    }
+
+    override fun onError(message: String, missingModel: Boolean) = onMain {
         val session = voiceSession
         val cancelled = voiceCancelRequested || session?.cancelled == true || !acceptAsrResults
         if (session != null && session.editorGeneration == inputConnectionGeneration) {
@@ -3955,6 +4032,12 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
         state = VoiceState.ERROR
         if (session == null || session.editorGeneration == inputConnectionGeneration) {
             coordinator.endVoiceSession()
+        }
+        if (missingModel) {
+            state = VoiceState.IDLE
+            pushState()
+            if (!cancelled && isInputViewShown) showMissingModel()
+            return@onMain
         }
         val english = when {
             message.contains("热词词表校验失败") -> "Hotword vocabulary is damaged. Reinstall the app."

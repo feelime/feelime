@@ -91,7 +91,7 @@ internal class PinyinDecoder @JvmOverloads constructor(
             return choices
         }
 
-        // A single immutable APK mapping per process. Never cache a session or input.
+        // A single immutable bundled mapping per process. Never cache a session or input.
         private var dictionary: ByteBuffer? = null
 
         @Synchronized
@@ -99,8 +99,8 @@ internal class PinyinDecoder @JvmOverloads constructor(
             dictionary?.let { return it }
             val buffer = map().asReadOnlyBuffer()
             buffer.clear()
-            // Gradle pins the installed asset (including debug overrides).
-            // Private mappings still go through CompiledBase.validate.
+            // Gradle pins the asset and extraction verifies it before publishing.
+            // Imported mappings still go through CompiledBase.validate.
             check(buffer.isDirect && buffer.remaining() >= 8)
             dictionary = buffer
             return buffer
