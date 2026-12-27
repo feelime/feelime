@@ -1,0 +1,30 @@
+name: libfeelime
+on:
+  pull_request:
+    paths:
+      - 'libfeelime/**'
+      - '.github/workflows/libfeelime.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'libfeelime/**'
+      - '.github/workflows/libfeelime.yml'
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        shared: ['ON', 'OFF']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: libfeelime
+      - name: Build standalone library and C client
+        run: |
+          cmake -S libfeelime -B build -DBUILD_SHARED_LIBS=${{ matrix.shared }} -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --parallel 2
+          ctest --test-dir build --output-on-failure
+          cmake --install build --prefix "$RUNNER_TEMP/prefix"

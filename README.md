@@ -81,6 +81,7 @@ adb install -r app/build/outputs/apk/direct/debug/app-direct-debug.apk
 | [AGENTS.md](AGENTS.md) | 工程约定、常用命令、验证门禁（AI 协作手册） |
 | [docs/design/keyboard.md](docs/design/keyboard.md) | 产品与交互语义权威文档（代码注释的 §N 出处） |
 | [Rime 与 Feelime 中文引擎对比](docs/design/chinese-engines.md) | 架构、功能兼容、真机延迟、候选命中、资源与迁移 |
+| [libfeelime](libfeelime/README.md) | 独立拼音解码库的构建、C 接口和词库格式 |
 | [docs/design/appearance.md](docs/design/appearance.md) | 外观方案与新增元素检查单 |
 | [docs/product/requirements.md](docs/product/requirements.md) | 需求清单与已知边界 |
 | [docs/testing/verification.md](docs/testing/verification.md) | 验证方法与门禁 |
