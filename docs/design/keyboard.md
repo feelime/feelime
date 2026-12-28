@@ -906,9 +906,12 @@ tile 点按 no-op（typeof 守卫），绝不画假状态。二级内容（快�
 
 ### 8.1 manifest 与能力门控
 
-- 包内 `manifest.json` 为 canonical JSON（确定性序列化，纯 Kotlin 解析，
-  不引 JSON 依赖）：`minNativeApi`、`requiredCapabilities`、逐文件
-  `sha256`、Ed25519 签名。
+- 包内清单 `feelime-keyboard.json` 为 canonical JSON（确定性序列化，纯
+  Kotlin 解析，不引 JSON 依赖）：`formatVersion`、`keyboardVersion`、
+  `minNativeApi`、`requiredCapabilities`、`keyId`、`payload`（逐文件
+  `bytes` + `sha256`），可选 `maxTestedNativeApi`。Ed25519 签名是独立文件
+  `feelime-keyboard.sig`，不写在清单里。字段要求与最小示例见
+  [自制键盘包](../development/custom-keyboard.md)。
 - 握手门控：键盘 `minNativeApi ≤ NATIVE_API_VERSION` 且
   `requiredCapabilities ⊆ native CAPABILITIES` 才允许加载（§5.3/§5.4）。
 - 更新源：设置页保存一个 **metainfo URL**（`{"keyboard_version":…,
@@ -921,6 +924,10 @@ tile 点按 no-op（typeof 守卫），绝不画假状态。二级内容（快�
 
 ### 8.2 包结构与校验
 
+- zip 根目录只允许 `feelime-keyboard.json`、`feelime-keyboard.sig`、
+  `index.html`、`keyboard.css`、`keyboard.js`、`keyboard.legacy.js`、
+  `VERSION`；除签名在 debug 构建可省外缺一不可，多出其他文件报
+  `UNKNOWN_ENTRY`。
 - 结构检查先于内容读取：zip 条目路径安全（无 `../`、无绝对路径）、
   大小有界（内容 ≤10MiB 上限）、bounded inflate（不信 header 声明的
   尺寸）。

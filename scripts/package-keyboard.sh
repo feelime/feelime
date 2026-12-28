@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Build a Feelime keyboard hot-update ZIP from the bundled keyboard.
-# Usage: scripts/package-keyboard.sh [--unsigned] [output.zip]
+# Usage: scripts/package-keyboard.sh [--unsigned] [--dir DIR] [output.zip]
+#   --dir DIR:        package a custom keyboard from DIR instead of the
+#                     bundled one (docs/development/custom-keyboard.md)
 #   signed (default): Ed25519 signature, the production update path
 #                     (Env: FEELIME_SIGNING_KEY, PEM private key;
 #                      FEELIME_KEY_ID overrides the manifest keyId, used for
@@ -18,8 +20,16 @@ KEY_ID=${FEELIME_KEY_ID:-feelime-release-2026-08}
 
 UNSIGNED=0
 ARGS=()
-for arg in "$@"; do
-    if [ "$arg" = "--unsigned" ]; then UNSIGNED=1; else ARGS+=("$arg"); fi
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --unsigned) UNSIGNED=1 ;;
+        --dir)
+            KEYBOARD_DIR=${2:?--dir needs a directory}
+            shift
+            ;;
+        *) ARGS+=("$1") ;;
+    esac
+    shift
 done
 OUT=${ARGS[0]:-feelime-keyboard.zip}
 
@@ -33,6 +43,9 @@ fi
 
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
+for name in index.html keyboard.css keyboard.js keyboard.legacy.js VERSION; do
+    [ -f "$KEYBOARD_DIR/$name" ] || { echo "missing keyboard file: $KEYBOARD_DIR/$name" >&2; exit 1; }
+done
 cp "$KEYBOARD_DIR"/{index.html,keyboard.css,keyboard.js,keyboard.legacy.js,VERSION} "$WORK/"
 
 VERSION=$(tr -d '\n' < "$WORK/VERSION")
@@ -73,9 +86,14 @@ def canonical(value):
         return b"{" + b",".join(canonical(k) + b":" + canonical(v) for k, v in items) + b"}"
     raise SystemExit(f"unsupported type {type(value)}")
 
-capabilities = ast.literal_eval(re.search(
+declared = re.search(
     r"REQUIRED_CAPABILITIES = (\[[^\]]*\])",
-    files["keyboard.js"].decode(), re.S).group(1))
+    files["keyboard.js"].decode(), re.S)
+if declared is None:
+    raise SystemExit("keyboard.js must declare: const REQUIRED_CAPABILITIES = ['text-input-v1', ...]")
+capabilities = ast.literal_eval(declared.group(1))
+if not capabilities:
+    raise SystemExit("REQUIRED_CAPABILITIES must not be empty")
 if len(capabilities) != len(set(capabilities)):
     raise SystemExit("duplicate keyboard required capability")
 

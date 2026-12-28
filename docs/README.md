@@ -13,6 +13,8 @@
 - [`development/building.md`](development/building.md) — **新机器 / 换环境**
   从零到出 APK 的完整步骤（前置组件、~/.config/feelime 配置、gradle 代理、
   setup-assets.sh、构建命令与首包核验），含四个必踩坑的规避方法。
+- [`development/custom-keyboard.md`](development/custom-keyboard.md) — 自制
+  HTML 键盘包：包结构、清单字段、最小示例、打包与本地导入。
 
 ## design/ — 产品与键盘设计
 
