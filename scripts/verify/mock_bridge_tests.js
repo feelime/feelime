@@ -3246,6 +3246,54 @@ test('hwSessionReset drops queued actions and hw-origin punctuation (#H)', () =>
         'hw-origin pending punctuation cancelled (no commit into the next editor)');
 });
 
+test('flypy hardware punctuation pairs quotes independently and resets between editors', () => {
+    const world = fresh({ mode: 'flypy', engineDataReady: FLYPY_READY });
+    const keyboard = world.context.window.Feelime;
+    for (const ch of `"''",.?!:;()<>[]{}/\\^_|"`) keyboard.hwKey('char', ch.codePointAt(0), 5);
+    keyboard.hwSessionReset(6);
+    keyboard.hwKey('char', 34, 6);
+    equal(world.native.of('hwCommit').map(c => c.args[0]).join(''), '“‘’”，。？！：；（）《》「」『』、、……——·““');
+    equal(world.native.of('hwKeyChar').length, 0);
+});
+
+test('flypy hardware quote waits for the letter, then the candidate, before the next key', () => {
+    const world = fresh({ mode: 'flypy', engineDataReady: FLYPY_READY });
+    const keyboard = world.context.window.Feelime;
+    keyboard.hwKey('char', 34, 5);
+    keyboard.hwKey('char', 110, 5);
+    keyboard.hwKey('char', 34, 5);
+    equal(world.native.of('hwCommit').length, 1);
+    world.engineState({ mode: 'flypy', revision: 1, hwDoneSeq: 1, composing: 'n', rawInput: 'n',
+        candidates: [{ id: 'n1', text: '你' }], hasNextPage: false });
+    equal(world.native.of('hwChoose').length, 1);
+    keyboard.hwKey('char', 104, 5);
+    equal(world.native.of('hwKeyChar').length, 1);
+    world.engineState({ mode: 'flypy', revision: 2, hwDoneSeq: 2, composing: '', rawInput: '',
+        candidates: [], hasNextPage: false });
+    equal(world.native.of('hwCommit').map(c => c.args[0]).join(''), '“”');
+    equal(world.native.of('hwKeyChar')[1].args[0], 'h');
+});
+
+test('flypy punctuation keeps unmatched codes and never leaks to the next editor', () => {
+    const world = fresh({ mode: 'flypy', engineDataReady: FLYPY_READY });
+    world.engineState({ mode: 'flypy', revision: 1, composing: 'xy', rawInput: 'xy',
+        candidates: [], hasNextPage: false });
+    world.context.window.Feelime.hwKey('char', 39, 5);
+    equal(world.native.of('hwEnter').length, 1);
+    world.context.window.Feelime.hwSessionReset(6);
+    world.engineState({ mode: 'flypy', revision: 2, hwDoneSeq: 1, composing: '', rawInput: '',
+        candidates: [], hasNextPage: false });
+    equal(world.native.of('hwCommit').length, 0);
+});
+
+test('non-flypy hardware quotes and double pinyin semicolons still reach their engines', () => {
+    for (const mode of ['pinyin', 'double-pinyin', 'french']) {
+        const world = fresh({ mode });
+        for (const ch of `'";`) world.context.window.Feelime.hwKey('char', ch.codePointAt(0), 3);
+        equal(world.native.of('hwKeyChar').map(c => c.args[0]).join(''), `'";`);
+    }
+});
+
 test('hwKey: physical comma rides the same two-step flow as the soft keycap (#H)', () => {
     const world = fresh({ mode: 'pinyin' });
     world.engineState({ mode: 'pinyin', revision: 1, composing: 'ni', rawInput: 'ni',

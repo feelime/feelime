@@ -531,7 +531,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
         });
     }
 
-    const KEYBOARD_VERSION = '3.76.30';
+    const KEYBOARD_VERSION = '3.76.31';
     const isShortCode = text => /^[0-9]{1,6}$/.test(text);
     const PAIR_OPEN_SYMBOLS = new Set(['(', '（', '[', '【', '{', '《', '「', '『']);
     // #39-12 收口：整屏级互斥视图注册表（单一事实源）。统计浮层、
@@ -772,6 +772,14 @@ const TOOL_CATALOG = {
 };
 // #H 硬键盘接字符的模式（design §2，与 native hwCharModes 同源集）。
 const HW_TEXT_MODES = new Set(['pinyin', 'double-pinyin', 'flypy', 'french', 'russian', 'japanese']);
+// 音形只用字母编码。物理标点统一在键盘侧处理，避免依赖已导入的 Rime 方案。
+// 引号在实际提交时才决定开闭，选词取消或切换输入框不会消耗半对引号。
+const FLYPY_HW_PUNCT = {
+    ',': '，', '.': '。', '?': '？', '!': '！', ':': '：', ';': '；',
+    '"': '“”', "'": '‘’', '(': '（', ')': '）', '<': '《', '>': '》',
+    '[': '「', ']': '」', '{': '『', '}': '』', '/': '、', '\\': '、',
+    '^': '……', '_': '——', '|': '·',
+};
 // #103 组合光标模式白名单（与 native PREEDIT_SCRUB_MODES 同步）：首期
 // 全拼/双拼。T9 数字键横滑=字母选择、形码/音形显示映射未做，不放开。
 const PREEDIT_SCRUB_MODES = new Set(['pinyin', 'double-pinyin']);
@@ -3600,8 +3608,8 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
          * gcc 构建正常，机制未明，见 keyboard.md §9.6），先按 id 确认池头
          * 候选，回声收掉组合后 commitText 直发全角标点；空闲态照旧发
          * ASCII 走引擎 punctuator 转全角。 */
-        enginePunct(ascii, hwSeq, hwGen) {
-            const fullwidth = ascii === ',' ? '，' : '。';
+        enginePunct(ascii, hwSeq, hwGen, flypySymbol) {
+            const fullwidth = flypySymbol || (ascii === ',' ? '，' : '。');
             // #H 空闲标点（codex 复审 P1-1 残余）：不走 sendText→
             // Native.key（无会话身份）——hw 路径直发 hwKeyChar（带
             // gen 终检 + consumed=false 时 coordinator 原子补交 ASCII
@@ -3620,12 +3628,13 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                 // 跨会话的迟到补发不得落进新编辑器）。
                 const candidate = this.englishOrderedPool(this.expandCandidates || []).find(item =>
                     !String(item.id).startsWith('alt:'));
-                if (candidate) {
+                if (candidate || flypySymbol) {
                     this.pendingPunct = {
                         text: fullwidth, raw: this.lastRawInput, at: Date.now(),
                         ...(hwGen !== undefined ? { gen: hwGen } : {}),
                     };
-                    this.choosePoolCandidate(candidate, hwSeq, hwGen);
+                    if (candidate) this.choosePoolCandidate(candidate, hwSeq, hwGen);
+                    else this.enterAction(hwSeq, hwGen); // 无候选时保留原码
                     return;
                 }
             }
@@ -4932,6 +4941,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
         hwSessionReset(gen) {
             if (gen !== undefined && gen !== null) this.hwGen = Number(gen) || 0;
             this.hwQueue.length = 0;
+            this.hwOpenQuotes = null;
             this.hwWaitSeq = 0;
             if (this.pendingPunct && this.pendingPunct.gen !== undefined) {
                 this.pendingPunct = null;
@@ -4975,7 +4985,9 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             // 水位（design §4.1 六审 B2 终案）。中文 `,`/`.` 虽是 char，
             // 但 enginePunct 读组合/池（codex 评审 P1-6：不等水位会拿
             // 旧池确认、或在前一字母回声前误走空闲通道）——同样要等。
-            const stateDep = job.needsState ||
+            const flypySymbol = job.kind === 'char' && this.mode === 'flypy'
+                ? FLYPY_HW_PUNCT[String.fromCodePoint(job.value)] : null;
+            const stateDep = job.needsState || flypySymbol ||
                 (job.kind === 'char' && (job.value === 44 || job.value === 46) &&
                     this.chineseSymMode());
             if (stateDep && (this.hwDoneSeq || 0) < (this.hwWaitSeq || 0)) {
@@ -4986,7 +4998,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             }
             this.hwQueue.shift();
             this.hwDraining = true;
-            try { this.hwRun(job); } finally {
+            try { this.hwRun(job, flypySymbol); } finally {
                 this.hwDraining = false;
             }
             // 字母等无后续屏障的动作，下一项立即可评估；状态依赖动作
@@ -5002,7 +5014,20 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             }, Math.max(10, 120 - (Date.now() - job.at)));
         }
 
-        hwRun(job) {
+        hwCommitPunct(text, gen) {
+            if (text === '“”' || text === '‘’') {
+                if (this.hwQuoteGen !== gen || !this.hwOpenQuotes) {
+                    this.hwQuoteGen = gen;
+                    this.hwOpenQuotes = new Set();
+                }
+                const closing = this.hwOpenQuotes.delete(text);
+                if (!closing) this.hwOpenQuotes.add(text);
+                text = text[closing ? 1 : 0];
+            }
+            this.call(() => Native.hwCommit(text, gen, this.token));
+        }
+
+        hwRun(job, flypySymbol) {
             if (job.kind === 'space' || job.kind === 'enter' || job.kind === 'backspace') {
                 const seq = ++this.hwSeqCounter;
                 if (job.kind === 'space') this.spaceAction(seq, this.hwGen);
@@ -5016,12 +5041,16 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             // 物理标点（中文模式）：与软键面「，」「。」同路径——组合中
             // 两步流（enginePunct），空闲 sendText。法/俄/日等非
             // chineseSymMode 走 Native.key 由各引擎处理。
-            if ((ch === ',' || ch === '.') && this.chineseSymMode()) {
+            if (flypySymbol && !this.composing) {
+                this.hwCommitPunct(flypySymbol, this.hwGen);
+                return;
+            }
+            if (flypySymbol || ((ch === ',' || ch === '.') && this.chineseSymMode())) {
                 // 空闲/两步两分支都发 hw 桥（hwKeyChar/hwChoose），seq
                 // 恒为等待目标；两步流的 choosePoolCandidate 内取 max。
                 const pseq = ++this.hwSeqCounter;
                 this.hwWaitSeq = pseq;
-                this.enginePunct(ch, pseq, this.hwGen);
+                this.enginePunct(ch, pseq, this.hwGen, flypySymbol);
                 return;
             }
             // 其余全部进引擎：物理 case 原样（不走 applyCase/软
@@ -13350,7 +13379,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                     // 的编辑器切换由原生执行处兜住）；软键盘路径照旧
                     // sendSymbol。
                     if (pending.gen !== undefined && typeof Native.hwCommit === 'function') {
-                        this.call(() => Native.hwCommit(pending.text, pending.gen, this.token));
+                        this.hwCommitPunct(pending.text, pending.gen);
                     } else {
                         this.sendSymbol(pending.text);
                     }

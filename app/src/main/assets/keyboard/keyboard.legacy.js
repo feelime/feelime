@@ -873,7 +873,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
     });
   }
   __name(translateStaticUi, "translateStaticUi");
-  const KEYBOARD_VERSION = "3.76.30";
+  const KEYBOARD_VERSION = "3.76.31";
   const isShortCode = /* @__PURE__ */ __name((text) => /^[0-9]{1,6}$/.test(text), "isShortCode");
   const PAIR_OPEN_SYMBOLS = /* @__PURE__ */ new Set(["(", "\uFF08", "[", "\u3010", "{", "\u300A", "\u300C", "\u300E"]);
   const EXCLUSIVE_VIEWS = {
@@ -1232,6 +1232,29 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
     paste: "toolPaste"
   };
   const HW_TEXT_MODES = /* @__PURE__ */ new Set(["pinyin", "double-pinyin", "flypy", "french", "russian", "japanese"]);
+  const FLYPY_HW_PUNCT = {
+    ",": "\uFF0C",
+    ".": "\u3002",
+    "?": "\uFF1F",
+    "!": "\uFF01",
+    ":": "\uFF1A",
+    ";": "\uFF1B",
+    '"': "\u201C\u201D",
+    "'": "\u2018\u2019",
+    "(": "\uFF08",
+    ")": "\uFF09",
+    "<": "\u300A",
+    ">": "\u300B",
+    "[": "\u300C",
+    "]": "\u300D",
+    "{": "\u300E",
+    "}": "\u300F",
+    "/": "\u3001",
+    "\\": "\u3001",
+    "^": "\u2026\u2026",
+    "_": "\u2014\u2014",
+    "|": "\xB7"
+  };
   const PREEDIT_SCRUB_MODES = /* @__PURE__ */ new Set(["pinyin", "double-pinyin"]);
   const TOOLBAR_DEFAULT = { left: ["ctrl", "ime"], right: ["clipboard", "favorites", "mic"] };
   const MIN_NATIVE_API = 1;
@@ -3617,22 +3640,23 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
      * gcc 构建正常，机制未明，见 keyboard.md §9.6），先按 id 确认池头
      * 候选，回声收掉组合后 commitText 直发全角标点；空闲态照旧发
      * ASCII 走引擎 punctuator 转全角。 */
-    enginePunct(ascii, hwSeq, hwGen) {
-      const fullwidth = ascii === "," ? "\uFF0C" : "\u3002";
+    enginePunct(ascii, hwSeq, hwGen, flypySymbol) {
+      const fullwidth = flypySymbol || (ascii === "," ? "\uFF0C" : "\u3002");
       if (hwSeq !== void 0 && hwSeq !== null && !this.composing) {
         this.call(() => typeof Native.hwKeyChar === "function" ? Native.hwKeyChar(ascii, hwSeq, hwGen, this.token) : this.sendText(ascii));
         return;
       }
       if (this.composing) {
         const candidate = this.englishOrderedPool(this.expandCandidates || []).find((item) => !String(item.id).startsWith("alt:"));
-        if (candidate) {
+        if (candidate || flypySymbol) {
           this.pendingPunct = {
             text: fullwidth,
             raw: this.lastRawInput,
             at: Date.now(),
             ...hwGen !== void 0 ? { gen: hwGen } : {}
           };
-          this.choosePoolCandidate(candidate, hwSeq, hwGen);
+          if (candidate) this.choosePoolCandidate(candidate, hwSeq, hwGen);
+          else this.enterAction(hwSeq, hwGen);
           return;
         }
       }
@@ -4749,6 +4773,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
     hwSessionReset(gen) {
       if (gen !== void 0 && gen !== null) this.hwGen = Number(gen) || 0;
       this.hwQueue.length = 0;
+      this.hwOpenQuotes = null;
       this.hwWaitSeq = 0;
       if (this.pendingPunct && this.pendingPunct.gen !== void 0) {
         this.pendingPunct = null;
@@ -4782,7 +4807,8 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
         this.hwArmDrainTimer(job);
         return;
       }
-      const stateDep = job.needsState || job.kind === "char" && (job.value === 44 || job.value === 46) && this.chineseSymMode();
+      const flypySymbol = job.kind === "char" && this.mode === "flypy" ? FLYPY_HW_PUNCT[String.fromCodePoint(job.value)] : null;
+      const stateDep = job.needsState || flypySymbol || job.kind === "char" && (job.value === 44 || job.value === 46) && this.chineseSymMode();
       if (stateDep && (this.hwDoneSeq || 0) < (this.hwWaitSeq || 0)) {
         if (Date.now() - job.at > 120) {
           if (window.__diagHwTimeouts != null) window.__diagHwTimeouts++;
@@ -4794,7 +4820,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       this.hwQueue.shift();
       this.hwDraining = true;
       try {
-        this.hwRun(job);
+        this.hwRun(job, flypySymbol);
       } finally {
         this.hwDraining = false;
       }
@@ -4807,7 +4833,19 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
         this.hwDrain();
       }, Math.max(10, 120 - (Date.now() - job.at)));
     }
-    hwRun(job) {
+    hwCommitPunct(text, gen) {
+      if (text === "\u201C\u201D" || text === "\u2018\u2019") {
+        if (this.hwQuoteGen !== gen || !this.hwOpenQuotes) {
+          this.hwQuoteGen = gen;
+          this.hwOpenQuotes = /* @__PURE__ */ new Set();
+        }
+        const closing = this.hwOpenQuotes.delete(text);
+        if (!closing) this.hwOpenQuotes.add(text);
+        text = text[closing ? 1 : 0];
+      }
+      this.call(() => Native.hwCommit(text, gen, this.token));
+    }
+    hwRun(job, flypySymbol) {
       if (job.kind === "space" || job.kind === "enter" || job.kind === "backspace") {
         const seq2 = ++this.hwSeqCounter;
         if (job.kind === "space") this.spaceAction(seq2, this.hwGen);
@@ -4818,10 +4856,14 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       }
       if (job.kind !== "char") return;
       const ch = String.fromCodePoint(job.value);
-      if ((ch === "," || ch === ".") && this.chineseSymMode()) {
+      if (flypySymbol && !this.composing) {
+        this.hwCommitPunct(flypySymbol, this.hwGen);
+        return;
+      }
+      if (flypySymbol || (ch === "," || ch === ".") && this.chineseSymMode()) {
         const pseq = ++this.hwSeqCounter;
         this.hwWaitSeq = pseq;
-        this.enginePunct(ch, pseq, this.hwGen);
+        this.enginePunct(ch, pseq, this.hwGen, flypySymbol);
         return;
       }
       const seq = ++this.hwSeqCounter;
@@ -11791,7 +11833,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
         if (!this.composing && !staleGen) {
           this.pendingPunct = null;
           if (pending.gen !== void 0 && typeof Native.hwCommit === "function") {
-            this.call(() => Native.hwCommit(pending.text, pending.gen, this.token));
+            this.hwCommitPunct(pending.text, pending.gen);
           } else {
             this.sendSymbol(pending.text);
           }
