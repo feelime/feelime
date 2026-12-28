@@ -4,7 +4,8 @@ package com.feelime.ime
  * sentence models both restore punctuation without a separate model. */
 enum class AsrEngineKind(val value: String) {
     DEFAULT("default"),
-    XASR("xasr");
+    XASR("xasr"),
+    TINYASR("tinyasr");
 
     val streamingRole: String get() = if (this == XASR) "asr-xasr-streaming" else "asr-streaming"
     val finalRole: String get() = if (this == XASR) "asr-xasr-final" else "asr-final"
@@ -15,6 +16,7 @@ enum class AsrEngineKind(val value: String) {
 
     /** The roles a recording of this engine loads under [mode]. */
     fun rolesFor(mode: AsrRecognitionMode): List<String> = buildList {
+        if (this@AsrEngineKind == TINYASR) return@buildList // Language selects the pack.
         if (mode.usesStreaming) add(streamingRole)
         if (mode.usesFinal) {
             add(finalRole)
@@ -28,6 +30,7 @@ enum class AsrEngineKind(val value: String) {
 
         fun fromValue(value: String?): AsrEngineKind = when (value) {
             // "cyime" is issue #120's old value, migrated to XASR.
+            "tinyasr" -> TINYASR
             null, "xasr", "cyime" -> XASR
             else -> DEFAULT
         }
@@ -68,6 +71,7 @@ internal data class AsrModelSnapshot(
     val engine: AsrEngineKind,
     val mode: AsrRecognitionMode,
     val roles: List<Role>,
+    val language: String? = null,
 ) {
     data class Role(
         val name: String,
@@ -114,6 +118,7 @@ internal data class AsrModelSnapshot(
             mode: AsrRecognitionMode = AsrRecognitionMode.TWO_PASS,
             sourceFor: (String) -> ModelSource?,
         ): AsrModelSnapshot {
+            require(engine != AsrEngineKind.TINYASR) { "TinyASR requires a language" }
             // DEFAULT never touches the XASR roles: capturing them would
             // invalidate the warm chain whenever they are installed/removed.
             // XASR captures both sets because it may fall back to DEFAULT.

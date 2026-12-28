@@ -54,6 +54,22 @@ internal class ModelArchiveImporter(
             val magic = readMagic(buffered)
             onStatus("validating")
             when {
+                model.languages.isNotEmpty() -> {
+                    val spec = model.files.single()
+                    require(spec.gunzip && spec.bytes <= maxExpandedBytes && spec.downloadBytes <= maxArchiveBytes)
+                    val wire = File(stagingRoot, ".download")
+                    wire.outputStream().use { copyUnknown(buffered, it, spec.downloadBytes) }
+                    if (sha256(wire) != spec.wireSha256) throw IOException("模型包与所选语言或版本不匹配")
+                    wire.inputStream().buffered().use { raw ->
+                        java.util.zip.GZIPInputStream(raw, BUFFER_SIZE).use { gzip ->
+                            File(stagingRoot, spec.path.substringAfter('/')).outputStream().use {
+                                copyUnknown(gzip, it, spec.bytes)
+                            }
+                        }
+                    }
+                    if (!wire.delete()) throw IOException("无法清理模型压缩包")
+                    found.add(spec.path)
+                }
                 magic[0] == 'B'.code.toByte() && magic[1] == 'Z'.code.toByte() -> {
                     BZip2CompressorInputStream(buffered, true).use { compressed ->
                         TarArchiveInputStream(compressed).use { archive ->

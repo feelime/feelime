@@ -514,6 +514,7 @@ val generateModelManifest = tasks.register("generateModelManifest") {
     // as an input ONLY (not an input dir of the asset merge), so a model
     // byte change reruns digesting without repackaging anything else.
     inputs.file(rootProject.file("models/manifest.json"))
+    inputs.file(rootProject.file("models/tinyasr.json"))
     // LAN mirrors are an explicit directDebug-only opt-in. Including this
     // file merely because it exists would leak a private hostname into a
     // release/Play manifest and could make a production build prefer it.
@@ -594,6 +595,21 @@ val generateModelManifest = tasks.register("generateModelManifest") {
                     }
                 }
             }
+        }
+        // TinyASR language packs are always optional, even in full builds.
+        val tiny = groovy.json.JsonSlurper().parse(rootProject.file("models/tinyasr.json")) as Map<*, *>
+        val languages = mutableSetOf<String>()
+        for (file in tiny["files"] as List<Map<String, Any>>) {
+            val path = (file.getValue("downloadPath") as String).removeSuffix(".gz")
+            val id = "tinyasr-" + path.removeSuffix(".tzf")
+            val codes = file.getValue("languages") as List<String>
+            check(codes.isNotEmpty() && codes.all { languages.add(it) })
+            val spec = file - "languages" + mapOf("path" to "$id/$path", "gunzip" to true)
+            (manifest["models"] as MutableList<Any>).add(mapOf(
+                "id" to id, "role" to id, "title" to "TinyASR · $path",
+                "version" to file["sha256"], "sources" to tiny["sources"],
+                "languages" to codes, "files" to listOf(spec),
+            ))
         }
         File(outDir, "manifest.json").writeText(
             groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(manifest)),

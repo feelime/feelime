@@ -558,6 +558,8 @@ def main():
                "fresh thin install required; clear only files/models before retry")
         return 1
 
+    # The bilingual suite should never download every optional language pack.
+    models = [model for model in models if not model.get("languages")]
     expected_ids = [model.get("id") for model in models]
     # Cards to tap, in page order: the default plan's three models behind one
     # card, every other model on its own card.  Taps and status reads go by

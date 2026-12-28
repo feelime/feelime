@@ -181,6 +181,7 @@ class MockSettingsNative {
     setAsrToggles(...a) { this._rec('setAsrToggles', a); }
     setAsrIdleUnload(...a) { this._rec('setAsrIdleUnload', a); }
     setAsrHotwordsEnabled(...a) { this._rec('setAsrHotwordsEnabled', a); }
+    setTinyAsr(...a) { this._rec('setTinyAsr', a); }
     setAsrEngine(...a) { this._rec('setAsrEngine', a); }
     setAsrRecognitionMode(...a) { this._rec('setAsrRecognitionMode', a); }
     importBgImage(...a) { this._rec('importBgImage', a); }
@@ -4393,6 +4394,31 @@ test('ASR idle unloading defaults off and is controlled by native state', () => 
     world.push({ ...BASE_STATE, uiLanguage: 'en', uiLocale: 'en', asr: { idleUnload: true } });
     assert(toggle.checked, 'native enabled');
     assert(world.doc.querySelector('[data-i18n="voice.asr.idleUnloadHint"]').textContent.includes('5 minutes'), 'English hint');
+});
+
+test('TinyASR selects its own source, only shows the selected pack and copies its upstream link', () => {
+    const world = new SettingsWorld();
+    const pack = { id: 'tinyasr-zh', title: 'TinyASR', state: 'missing', sizeBytes: 49000000,
+        downloadBytes: 37000000, links: { modelscope: 'https://example.org/zh.tzf.gz' } };
+    world.push({ ...BASE_STATE, models: [...BASE_STATE.models, pack], asr: {
+        engine: 'tinyasr', tinySource: 'auto', tinyLanguage: 'zh-Hans', tinyLanguages: ['zh-Hans', 'zh-Hant', 'no-Bokmål']
+    } });
+    equal(world.$('asrEngine').value, 'tinyasr', 'engine');
+    equal(world.$('tinyOptions').hidden, false, 'options visible');
+    equal(world.$('btnOpenModelSources').hidden, true, 'legacy sources hidden');
+    equal(world.$('asrModeRow').hidden, true, 'integrated mode');
+    const row = world.doc.querySelector('.model[data-id="tinyasr-zh"]');
+    equal(row.hidden, false, 'active pack');
+    row.querySelector('[data-action="import"]').click();
+    equal(world.lastCall('openModelDocument').args, ['tinyasr-zh', world.token], 'pick gzip for pack');
+    world.$('tinyMs').click();
+    equal(world.lastCall('copyText').args, [pack.links.modelscope, world.token], 'copy actual link');
+    world.$('tinySource').value = 'huggingface';
+    world.$('tinySource').listeners.find(l => l.type === 'change').handler();
+    equal(world.lastCall('setTinyAsr').args, ['zh-Hans', 'huggingface', world.token], 'save source');
+    world.push(BASE_STATE);
+    equal(world.$('tinyOptions').hidden, true, 'options hidden after switching back');
+    equal(world.$('btnOpenModelSources').hidden, false, 'legacy source restored');
 });
 
 test('ASR dropdowns preserve choices and explain effective fallback', () => {

@@ -73,6 +73,7 @@ data class ModelSpec(
     val urls: List<String> = emptyList(),
     /** Whether this model has a compatible local archive. Independent of APK packaging. */
     val importable: Boolean = true,
+    val languages: List<String> = emptyList(),
 ) {
     val dir: String get() = files.first().path.substringBefore('/')
     val totalBytes: Long get() = files.sumOf { it.bytes }
@@ -215,6 +216,7 @@ class ModelManifest(val models: List<ModelSpec>) {
                         ?.toMap()
                         .orEmpty(),
                     urls = (map["urls"] as? List<*>)?.filterIsInstance<String>().orEmpty(),
+                    languages = (map["languages"] as? List<*>)?.filterIsInstance<String>().orEmpty(),
                     importable = map["importable"] != false,
                 )
             }.orEmpty()
@@ -602,8 +604,10 @@ class ModelStore(
 
     private fun effectiveDownloadUrls(model: ModelSpec, listener: Listener, transport: ModelConnectionFactory): List<String> {
         val config = modelDownloadSource()
-        var selected = config.source.value
-        if (config.source == ModelDownloadSource.AUTO) {
+        var selected = if (model.languages.isEmpty()) config.source.value else
+            context.getSharedPreferences(AsrSettings.PREFS, Context.MODE_PRIVATE)
+                .getString(AsrSettings.KEY_TINY_SOURCE, null)?.takeIf { it in model.sources } ?: "auto"
+        if (selected == "auto") {
             activeDownloadSource = "auto"
             listener.onSource(model.id, "auto")
             val results = probeDownloadSources(model, transport)

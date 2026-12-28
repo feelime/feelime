@@ -980,6 +980,14 @@ const I18N = {
     "voice.downloadSource.speedTest": "\u6D4B\u901F",
     "voice.downloadSource.testing": "\u6D4B\u901F\u4E2D\u2026",
     "voice.downloadSource.gitee": "Gitee \u955C\u50CF\uFF08\u9ED8\u8BA4\uFF09",
+    "voice.tiny.size": "\u4E0B\u8F7D {download}\uFF0C\u5B89\u88C5\u540E\u5360\u7528 {installed}",
+    "voice.tiny.language": "\u8BC6\u522B\u8BED\u8A00",
+    "voice.tiny.pc": "\u7528\u7535\u8111\u4E0B\u8F7D",
+    "voice.tiny.help": "\u590D\u5236\u4EFB\u4E00\u94FE\u63A5\u5230\u7535\u8111\u6D4F\u89C8\u5668\u4E0B\u8F7D\uFF0C\u5C06 .tzf.gz \u539F\u6587\u4EF6\u4F20\u5230\u624B\u673A\uFF0C\u5728\u4E0B\u65B9\u6A21\u578B\u7BA1\u7406\u4E2D\u5BFC\u5165\uFF0C\u65E0\u9700\u89E3\u538B\u3002",
+    "voice.tiny.hint": "\u6BCF\u6B21\u9009\u4E00\u79CD\u8BED\u8A00\uFF0C\u6A21\u578B\u6309\u9700\u4E0B\u8F7D\u3002\u81EA\u5E26\u6D41\u5F0F\u9884\u89C8\u548C\u6574\u53E5\u8BC6\u522B\u3002",
+    "voice.tiny.copy": "\u590D\u5236 {name} \u94FE\u63A5",
+    "voice.downloadSource.modelscope": "ModelScope",
+    "voice.downloadSource.huggingface": "Hugging Face",
     "voice.downloadSource.github": "GitHub \u76F4\u8FDE",
     "voice.downloadSource.ghproxy": "GitHub\uFF08gh-proxy \u52A0\u901F\uFF09",
     "voice.downloadSource.fastest": "\u6700\u5FEB \u2713",
@@ -2199,6 +2207,14 @@ const I18N = {
     "voice.downloadSource.speedTest": "Speed test",
     "voice.downloadSource.testing": "Testing\u2026",
     "voice.downloadSource.gitee": "Gitee mirror (default)",
+    "voice.tiny.size": "Download {download}, installed size {installed}",
+    "voice.tiny.language": "Speech language",
+    "voice.tiny.pc": "Download on a computer",
+    "voice.tiny.help": "Copy either link, download the .tzf.gz file on a computer and transfer it to your phone. Import it under model management below without extracting it.",
+    "voice.tiny.hint": "Choose one language per recording. Packs download on demand and include streaming preview and final recognition.",
+    "voice.tiny.copy": "Copy {name} link",
+    "voice.downloadSource.modelscope": "ModelScope",
+    "voice.downloadSource.huggingface": "Hugging Face",
     "voice.downloadSource.github": "GitHub direct",
     "voice.downloadSource.ghproxy": "GitHub (gh-proxy)",
     "voice.downloadSource.fastest": "fastest \u2713",
@@ -4216,6 +4232,10 @@ function renderVoice(state) {
   const modelBusy = models.some((model) => model.state === "downloading" || model.state === "importing");
   $("asrEngine").disabled = modelBusy;
   $("asrMode").disabled = modelBusy;
+  $("tinyLanguage").disabled = modelBusy;
+  $("tinySource").disabled = modelBusy;
+  const tiny = state.asr && state.asr.engine === "tinyasr";
+  $("btnOpenModelSources").hidden = !!tiny;
   models.forEach((model) => {
     current.add(model.id);
     let node = existing.get(model.id);
@@ -4225,7 +4245,7 @@ function renderVoice(state) {
     }
     updateModelRow(node, model);
     const selectedSet = state.asr && state.asr.engine === "xasr" ? "xasr-set" : "default-set";
-    node.hidden = models.some((x) => x.id === selectedSet) && model.id !== selectedSet;
+    node.hidden = tiny ? !model.id.startsWith("tinyasr-") : model.id.startsWith("tinyasr-") || models.some((x) => x.id === selectedSet) && model.id !== selectedSet;
   });
   existing.forEach((node, id) => {
     if (!current.has(id)) node.remove();
@@ -4371,8 +4391,8 @@ function updateModelRow(node, model) {
   const importer = node.querySelector('[data-action="import"]');
   const members = Array.isArray(model.members) ? model.members : null;
   node.querySelector(".model-name").textContent = modelTitle(model);
-  const hasArchive = model.downloadBytes > model.sizeBytes && model.state !== "built_in" && model.state !== "installed";
-  node.querySelector(".model-size").textContent = hasArchive ? t("model.transferSize", { download: mb(model.downloadBytes), installed: mb(model.sizeBytes) }) : mb(model.sizeBytes);
+  const hasArchive = (model.downloadBytes > model.sizeBytes || model.id.startsWith("tinyasr-")) && model.state !== "built_in" && model.state !== "installed";
+  node.querySelector(".model-size").textContent = hasArchive ? t(model.id.startsWith("tinyasr-") ? "voice.tiny.size" : "model.transferSize", { download: mb(model.downloadBytes), installed: mb(model.sizeBytes) }) : mb(model.sizeBytes);
   node.querySelectorAll("[data-action]").forEach((button) => {
     const key = {
       download: model.state === "broken" ? "model.redownload" : "model.download",
@@ -4610,13 +4630,35 @@ function clockLabel(epochMs) {
 __name(clockLabel, "clockLabel");
 function renderAsr(state) {
   const asr = state.asr || {};
-  const engine = asr.engine === "xasr" ? "xasr" : "default";
+  const tiny = asr.engine === "tinyasr";
+  const engine = tiny ? "tinyasr" : asr.engine === "xasr" ? "xasr" : "default";
+  $("tinyOptions").hidden = !tiny;
+  ["asrModeRow", "asrModeHint", "sec-hotwords", "numItnRow", "asrCompactSingleLettersRow"].forEach((id) => {
+    $(id).hidden = tiny;
+  });
+  if (tiny) {
+    const select = $("tinyLanguage");
+    select.textContent = "";
+    const names = typeof Intl !== "undefined" && typeof Intl.DisplayNames === "function" ? new Intl.DisplayNames([uiLocale], { type: "language" }) : null;
+    for (const code of asr.tinyLanguages || []) {
+      const option = document.createElement("option");
+      option.value = code;
+      const base = code.split(/[-_]/)[0];
+      const label = names ? names.of(base) : base;
+      option.textContent = label === code ? code : label + " \xB7 " + code;
+      select.append(option);
+    }
+    select.value = asr.tinyLanguage;
+    $("tinySource").value = asr.tinySource || "auto";
+    $("tinyMs").textContent = t("voice.tiny.copy", { name: "ModelScope" });
+    $("tinyHf").textContent = t("voice.tiny.copy", { name: "Hugging Face" });
+  }
   $("asrEngine").value = engine;
   const xasrOff = engine === "xasr" && asr.engineReady !== true;
   const xasrFailed = engine === "xasr" && asr.engineReady === true && asr.engineLoadFailed === true;
-  $("asrEngineHint").textContent = t(engine !== "xasr" ? "voice.asr.engine.hintDefault" : xasrOff ? "voice.asr.engine.hintMissing" : xasrFailed ? "voice.asr.engine.hintLoadFailed" : "voice.asr.engine.hintXasr");
+  $("asrEngineHint").textContent = tiny ? t("voice.tiny.hint") : t(engine !== "xasr" ? "voice.asr.engine.hintDefault" : xasrOff ? "voice.asr.engine.hintMissing" : xasrFailed ? "voice.asr.engine.hintLoadFailed" : "voice.asr.engine.hintXasr");
   $("asrLastEngine").textContent = asr.lastEngine && Number(asr.lastEngineAt) > 0 ? t("voice.asr.lastEngine.used", {
-    engine: t(asr.lastEngine === "xasr" ? "voice.asr.engine.xasr" : "voice.asr.engine.default"),
+    engine: asr.lastEngine === "tinyasr" ? "TinyASR" : t(asr.lastEngine === "xasr" ? "voice.asr.engine.xasr" : "voice.asr.engine.default"),
     time: clockLabel(asr.lastEngineAt) || "?"
   }) : t("voice.asr.lastEngine.never");
   const mode = asr.mode === "streaming_only" ? "streaming_only" : asr.mode === "final_only" ? "final_only" : "two_pass";
@@ -4640,7 +4682,7 @@ function renderAsr(state) {
   if (document.activeElement !== $("stripPeriod")) $("stripPeriod").checked = !!asr.stripPeriod;
   if (document.activeElement !== $("numItn")) $("numItn").checked = asr.itn === true;
   if (document.activeElement !== $("numItnForceAll")) $("numItnForceAll").checked = asr.itnForceAll === true;
-  $("numItnForceAllRow").hidden = asr.itn !== true;
+  $("numItnForceAllRow").hidden = tiny || asr.itn !== true;
   if (document.activeElement !== $("asrCompactSingleLetters")) {
     $("asrCompactSingleLetters").checked = asr.compactSingleLetters === true;
   }
@@ -8486,6 +8528,15 @@ $("modelConsentConfirm").addEventListener("click", () => {
   call("confirmModelDownload", id, true);
 });
 let asrHotwordsSubmitted = null;
+for (const id of ["tinyLanguage", "tinySource"]) {
+  $(id).addEventListener("change", () => call("setTinyAsr", $("tinyLanguage").value, $("tinySource").value));
+}
+for (const [id, source] of [["tinyMs", "modelscope"], ["tinyHf", "huggingface"]]) {
+  $(id).addEventListener("click", () => {
+    const pack = lastState.models.find((model) => model.id.startsWith("tinyasr-"));
+    if (pack && pack.links) call("copyText", pack.links[source]);
+  });
+}
 $("asrEngine").addEventListener("change", (event) => call("setAsrEngine", event.target.value));
 $("asrMode").addEventListener("change", (event) => call("setAsrRecognitionMode", event.target.value));
 $("hotwordsEnabled").addEventListener("change", (event) => call("setAsrHotwordsEnabled", event.target.checked));

@@ -61,3 +61,7 @@ and https://github.com/square/okio/tree/parent-3.6.0.
 离线语音活动检测使用 Silero VAD v5.1.2（MIT，见 licenses/Silero-VAD.txt）。
 https://github.com/snakers4/silero-vad/blob/6478567951ae5c9979ad7b234185b5515f4be7a1/src/silero_vad/data/silero_vad.onnx
 SHA-256 2623a2953f6ff3d2c1e61740c6cdb7168133479b267dfef114a4a3cc5bdd788f
+
+TinyASR (GPL-3.0-or-later)
+https://github.com/dkaraush/tinyasr/tree/39021c5372df3d311c9968583c60331e03ab097b
+Language packs downloaded separately from TelegramMessenger/TinyASR.

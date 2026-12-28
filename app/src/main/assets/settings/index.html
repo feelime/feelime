@@ -1430,9 +1430,17 @@
       <p class="hint" id="voiceFirstGuide" hidden data-i18n="voice.firstGuide">拖动话筒可以移动或贴边。点上方键盘图标展开，点工具栏的绿色话筒返回。</p>
     </section>
     <section class="card voice-choice-card" id="sec-voice" aria-label="识别版本与模式">
-      <div class="row language-row"><label class="row-label" for="asrEngine" data-i18n="voice.asr.engine.label">识别版本</label><select class="select" id="asrEngine"><option value="default" data-i18n="voice.asr.engine.default">标准版</option><option value="xasr" data-i18n="voice.asr.engine.xasr">X-ASR 2026</option></select></div>
+      <div class="row language-row"><label class="row-label" for="asrEngine" data-i18n="voice.asr.engine.label">识别版本</label><select class="select" id="asrEngine"><option value="default" data-i18n="voice.asr.engine.default">标准版</option><option value="xasr" data-i18n="voice.asr.engine.xasr">X-ASR 2026</option><option value="tinyasr">TinyASR</option></select></div>
       <p class="hint field-hint" id="asrEngineHint" aria-live="polite"></p>
-      <div class="row language-row"><label class="row-label" for="asrMode" data-i18n="voice.asr.mode.label">识别模式</label><select class="select" id="asrMode"><option value="auto" data-i18n="voice.asr.mode.auto">自动选择</option><option value="streaming_only" data-i18n="voice.asr.mode.streamingOnly">仅流式</option><option value="two_pass" data-i18n="voice.asr.mode.twoPass">流式＋整句</option><option value="final_only" data-i18n="voice.asr.mode.finalOnly">仅整句</option></select></div>
+      <div id="tinyOptions" hidden>
+        <div class="row language-row"><label class="row-label" for="tinyLanguage" data-i18n="voice.tiny.language">识别语言</label><select class="select" id="tinyLanguage"></select></div>
+        <div class="row language-row"><label class="row-label" for="tinySource" data-i18n="voice.downloadSource.label">模型下载源</label><select class="select" id="tinySource"><option value="auto" data-i18n="voice.downloadSource.auto">自动探测</option><option value="modelscope">ModelScope</option><option value="huggingface">Hugging Face</option></select></div>
+        <details><summary class="settings-disclosure" data-i18n="voice.tiny.pc">用电脑下载</summary>
+          <p class="hint" data-i18n="voice.tiny.help">复制任一链接到电脑浏览器下载，将 .tzf.gz 原文件传到手机，在下方模型管理中导入，无需解压。</p>
+          <div class="actions"><button class="btn" id="tinyMs" type="button">ModelScope</button><button class="btn" id="tinyHf" type="button">Hugging Face</button></div>
+        </details>
+      </div>
+      <div class="row language-row" id="asrModeRow"><label class="row-label" for="asrMode" data-i18n="voice.asr.mode.label">识别模式</label><select class="select" id="asrMode"><option value="auto" data-i18n="voice.asr.mode.auto">自动选择</option><option value="streaming_only" data-i18n="voice.asr.mode.streamingOnly">仅流式</option><option value="two_pass" data-i18n="voice.asr.mode.twoPass">流式＋整句</option><option value="final_only" data-i18n="voice.asr.mode.finalOnly">仅整句</option></select></div>
       <p class="hint field-hint" id="asrModeHint" aria-live="polite"></p>
       <p class="hint" id="asrLastEngine" hidden></p>
       <div class="voice-models" id="modelRows"></div>
@@ -1445,11 +1453,11 @@
       <div class="section-heading"><h2 id="asrTitle" data-i18n="voice.asr.title">识别选项</h2></div>
       <label class="row switch-row" for="voiceReadyHaptic"><span class="row-label"><span data-i18n="voice.readyHaptic">语音就绪时震动</span></span><input type="checkbox" id="voiceReadyHaptic" class="toggle"></label>
       <label class="row switch-row" for="stripPeriod"><span class="row-label"><span data-i18n="voice.asr.stripPeriod">去掉句尾句号</span><small data-i18n="voice.asr.stripHint">问号和叹号保留</small></span><input type="checkbox" id="stripPeriod" class="toggle"></label>
-      <label class="row switch-row" for="asrCompactSingleLetters">
+      <label class="row switch-row" id="asrCompactSingleLettersRow" for="asrCompactSingleLetters">
         <span class="row-label"><span data-i18n="voice.asr.compactSingleLetters">去掉单个英文字母旁的空格</span><small data-i18n="voice.asr.compactSingleLettersHint"></small></span>
         <input type="checkbox" id="asrCompactSingleLetters" class="toggle">
       </label>
-      <label class="row switch-row" for="numItn"><span class="row-label"><span data-i18n="voice.asr.numItn">数字自动转换</span><small data-i18n="voice.asr.numItnHint">例如：三个 → 3个</small></span><input type="checkbox" id="numItn" class="toggle"></label>
+      <label class="row switch-row" id="numItnRow" for="numItn"><span class="row-label"><span data-i18n="voice.asr.numItn">数字自动转换</span><small data-i18n="voice.asr.numItnHint">例如：三个 → 3个</small></span><input type="checkbox" id="numItn" class="toggle"></label>
       <label class="row switch-row" id="numItnForceAllRow" for="numItnForceAll" hidden><span class="row-label"><span data-i18n="voice.asr.numItnForceAll">强制全部转为阿拉伯数字</span><small data-i18n="voice.asr.numItnForceAllHint">跳过语境判断，所有中文数字均直接转换</small></span><input type="checkbox" id="numItnForceAll" class="toggle"></label>
       <label class="row switch-row" for="asrIdleUnload"><span class="row-label"><span data-i18n="voice.asr.idleUnload">空闲时释放模型</span><small data-i18n="voice.asr.idleUnloadHint">5 分钟后释放，再次使用需重新加载</small></span><input type="checkbox" id="asrIdleUnload" class="toggle"></label>
       <label class="row switch-row" for="asrEchoCancellation"><span class="row-label"><span data-i18n="voice.asr.echoCancellation">回声消除与降噪</span><small data-i18n="voice.asr.echoCancellationHint">外放音乐或视频时减少串音干扰；部分机型可能影响收音</small></span><input type="checkbox" id="asrEchoCancellation" class="toggle"></label>

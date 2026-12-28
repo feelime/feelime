@@ -38,6 +38,14 @@
       "command": "FEELIME_M0_INPUTS=<verified-inputs> FEELIME_M0_NDK=<verified-r29> FEELIME_M0_NDK_ARCHIVE=<verified-r29-archive> FEELIME_M0_BAZELISK=<verified-bazelisk> FEELIME_M0_REPOSITORY_CACHE_SEED=<verified-cache> FEELIME_M0_REPOSITORY_CACHE_MANIFEST=<verified-cache-manifest> FEELIME_M0_WORK=<new-empty-dir> scripts/research/build-mozc-android.sh",
       "script": "scripts/research/build-mozc-android.sh",
       "scriptSha256": "9f740964c020466f6fd7669d22dbb4bfa7268bef5e5a84bcbaa3317225a38f40"
+    },
+    "tinyasr": {
+      "command": "scripts/build-tinyasr.sh",
+      "script": "scripts/build-tinyasr.sh",
+      "scriptSha256": "f7ccb586aab52e984bd693b11ce1250ea1ec44ea284c43f92a07e7f35aba1be9",
+      "inputSha256": {
+        "third_party/tinyasr/bridge.c": "93974c9bb54befdc6580fd6b32d8efc065cd83298bed8158fb283b1eec75b147"
+      }
     }
   },
   "builder": "user-controlled-x86_64-builder",
@@ -534,6 +542,17 @@
         "feelime-original-adapters",
         "hunspell"
       ]
+    },
+    {
+      "apkPath": "lib/arm64-v8a/libtinyasr.so",
+      "buildRecipe": "tinyasr",
+      "bytes": 920872,
+      "path": "app/src/main/jniLibs/arm64-v8a/libtinyasr.so",
+      "sha256": "f8a211a6aa99bc4c04e24fdff58d938abd219b49bf298b757d2e2ff08f5b2fb7",
+      "sources": [
+        "tinyasr",
+        "feelime-original-adapters"
+      ]
     }
   ],
   "schemaVersion": 2,
@@ -946,6 +965,21 @@
       "name": "rime-frost",
       "origin": "https://github.com/gaboolic/rime-frost",
       "revision": "96278d8"
+    },
+    {
+      "name": "tinyasr",
+      "origin": "https://github.com/dkaraush/tinyasr",
+      "revision": "39021c5372df3d311c9968583c60331e03ab097b",
+      "license": "GPL-3.0-or-later",
+      "licenseFiles": [
+        "third_party/tinyasr/LICENSE"
+      ],
+      "buildRecipe": "tinyasr",
+      "apkPaths": [
+        "lib/arm64-v8a/libtinyasr.so"
+      ],
+      "modified": "none",
+      "correspondingSource": "Pinned upstream revision in scripts/build-tinyasr.sh, JNI in third_party/tinyasr/bridge.c"
     }
   ],
   "status": "closed-for-g1-review",

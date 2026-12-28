@@ -1163,6 +1163,9 @@ class SettingsBridge(
                 // back to DEFAULT at load (AsrEngine records it). Together
                 // they say which engine the next recording really runs.
                 .put("engine", AsrEngineKind.fromValue(asrPrefs().getString(AsrSettings.KEY_ENGINE, null)).value)
+                .put("tinyLanguage", tinyLanguage())
+                .put("tinySource", asrPrefs().getString(AsrSettings.KEY_TINY_SOURCE, "auto"))
+                .put("tinyLanguages", JSONArray(modelStore.manifest().models.flatMap { it.languages }))
                 .put("mode", currentAsrMode().value)
                 .put("engineReady", AsrEngineKind.XASR.rolesFor(currentAsrMode()).all { modelStore.sourceFor(it) != null })
                 .put("engineLoadFailed", asrPrefs().contains(AsrSettings.KEY_ENGINE_LOAD_FAILURE))
@@ -1225,7 +1228,10 @@ class SettingsBridge(
         // Punctuation is shared by the two sets and may appear in both cards.
         val managedIds = (DefaultModelSet.members(modelStore.manifest()) + XasrModelSet.members(modelStore.manifest())).map { it.id }.toSet()
         for ((id, members) in sets) put(setJson(id, modelSetTitle(id), members))
+        val language = if (asrPrefs().getString(AsrSettings.KEY_ENGINE, null) == AsrEngineKind.TINYASR.value)
+            tinyLanguage() else null
         for (model in modelStore.manifest().models) {
+            if (model.languages.isNotEmpty() && language !in model.languages) continue
             if (model.id !in managedIds) put(modelJson(model, modelStore.state(model)))
         }
     }
@@ -1234,6 +1240,11 @@ class SettingsBridge(
         val error = modelStore.lastDownloadError(model.id)
         return JSONObject()
             .put("id", model.id)
+            .apply {
+                if (model.languages.isNotEmpty()) put("links", JSONObject(
+                    model.sources.mapValues { it.value + model.files.single().downloadPath }
+                ))
+            }
             .put("title", modelTitle(model))
             .put("sizeBytes", model.totalBytes)
             .put("downloadBytes", model.totalDownloadBytes)
@@ -4158,6 +4169,18 @@ class SettingsBridge(
     @JavascriptInterface
     fun setAsrEchoCancellation(enabled: Boolean, token: String) = guarded(token) {
         asrPrefs().edit().putBoolean(AsrSettings.KEY_ECHO_CANCELLATION, enabled).commit()
+        pushState()
+    }
+
+    private fun tinyLanguage() =
+        asrPrefs().getString(AsrSettings.KEY_TINY_LANGUAGE, null) ?: AsrSettings.DEFAULT_TINY_LANGUAGE
+
+    @JavascriptInterface
+    fun setTinyAsr(language: String, source: String, token: String) = guarded(token) {
+        val pack = modelStore.manifest().models.firstOrNull { language in it.languages } ?: return@guarded
+        if (source != "auto" && source !in pack.sources) return@guarded
+        asrPrefs().edit().putString(AsrSettings.KEY_TINY_LANGUAGE, language)
+            .putString(AsrSettings.KEY_TINY_SOURCE, source).commit()
         pushState()
     }
 

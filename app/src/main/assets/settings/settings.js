@@ -847,6 +847,14 @@ const I18N = {
         "voice.downloadSource.speedTest": "测速",
         "voice.downloadSource.testing": "测速中…",
         "voice.downloadSource.gitee": "Gitee 镜像（默认）",
+        "voice.tiny.size": "下载 {download}，安装后占用 {installed}",
+        "voice.tiny.language": "识别语言",
+        "voice.tiny.pc": "用电脑下载",
+        "voice.tiny.help": "复制任一链接到电脑浏览器下载，将 .tzf.gz 原文件传到手机，在下方模型管理中导入，无需解压。",
+        "voice.tiny.hint": "每次选一种语言，模型按需下载。自带流式预览和整句识别。",
+        "voice.tiny.copy": "复制 {name} 链接",
+        "voice.downloadSource.modelscope": "ModelScope",
+        "voice.downloadSource.huggingface": "Hugging Face",
         "voice.downloadSource.github": "GitHub 直连",
         "voice.downloadSource.ghproxy": "GitHub（gh-proxy 加速）",
         "voice.downloadSource.fastest": "最快 ✓",
@@ -2065,6 +2073,14 @@ const I18N = {
         "voice.downloadSource.speedTest": "Speed test",
         "voice.downloadSource.testing": "Testing…",
         "voice.downloadSource.gitee": "Gitee mirror (default)",
+        "voice.tiny.size": "Download {download}, installed size {installed}",
+        "voice.tiny.language": "Speech language",
+        "voice.tiny.pc": "Download on a computer",
+        "voice.tiny.help": "Copy either link, download the .tzf.gz file on a computer and transfer it to your phone. Import it under model management below without extracting it.",
+        "voice.tiny.hint": "Choose one language per recording. Packs download on demand and include streaming preview and final recognition.",
+        "voice.tiny.copy": "Copy {name} link",
+        "voice.downloadSource.modelscope": "ModelScope",
+        "voice.downloadSource.huggingface": "Hugging Face",
         "voice.downloadSource.github": "GitHub direct",
         "voice.downloadSource.ghproxy": "GitHub (gh-proxy)",
         "voice.downloadSource.fastest": "fastest ✓",
@@ -4265,6 +4281,10 @@ function renderVoice(state) {
     const current = new Set();
     const modelBusy = models.some(model => model.state === "downloading" || model.state === "importing");
     $("asrEngine").disabled = modelBusy; $("asrMode").disabled = modelBusy;
+    $("tinyLanguage").disabled = modelBusy;
+    $("tinySource").disabled = modelBusy;
+    const tiny = state.asr && state.asr.engine === "tinyasr";
+    $("btnOpenModelSources").hidden = !!tiny;
     models.forEach(model => {
         current.add(model.id);
         let node = existing.get(model.id);
@@ -4275,7 +4295,8 @@ function renderVoice(state) {
         updateModelRow(node, model);
         const selectedSet = state.asr && state.asr.engine === "xasr" ? "xasr-set" : "default-set";
         // Legacy single-model fixtures remain visible; production exposes two sets.
-        node.hidden = models.some(x => x.id === selectedSet) && model.id !== selectedSet;
+        node.hidden = tiny ? !model.id.startsWith("tinyasr-")
+            : model.id.startsWith("tinyasr-") || (models.some(x => x.id === selectedSet) && model.id !== selectedSet);
     });
     existing.forEach((node, id) => { if (!current.has(id)) node.remove(); });
     const sourceKey = source.active || "";
@@ -4424,10 +4445,10 @@ function updateModelRow(node, model) {
     const importer = node.querySelector('[data-action="import"]');
     const members = Array.isArray(model.members) ? model.members : null;
     node.querySelector(".model-name").textContent = modelTitle(model);
-    const hasArchive = model.downloadBytes > model.sizeBytes &&
+    const hasArchive = (model.downloadBytes > model.sizeBytes || model.id.startsWith("tinyasr-")) &&
         model.state !== "built_in" && model.state !== "installed";
     node.querySelector(".model-size").textContent = hasArchive
-        ? t("model.transferSize", { download: mb(model.downloadBytes), installed: mb(model.sizeBytes) })
+        ? t(model.id.startsWith("tinyasr-") ? "voice.tiny.size" : "model.transferSize", { download: mb(model.downloadBytes), installed: mb(model.sizeBytes) })
         : mb(model.sizeBytes);
     node.querySelectorAll("[data-action]").forEach(button => {
         const key = {
@@ -4673,7 +4694,29 @@ function clockLabel(epochMs) {
 
 function renderAsr(state) {
     const asr = state.asr || {};
-    const engine = asr.engine === "xasr" ? "xasr" : "default";
+    const tiny = asr.engine === "tinyasr";
+    const engine = tiny ? "tinyasr" : asr.engine === "xasr" ? "xasr" : "default";
+    $("tinyOptions").hidden = !tiny;
+    ["asrModeRow", "asrModeHint", "sec-hotwords", "numItnRow", "asrCompactSingleLettersRow"].forEach(id => {
+        $(id).hidden = tiny;
+    });
+    if (tiny) {
+        const select = $("tinyLanguage");
+        select.textContent = "";
+        const names = typeof Intl !== "undefined" && typeof Intl.DisplayNames === "function" ? new Intl.DisplayNames([uiLocale], { type: "language" }) : null;
+        for (const code of asr.tinyLanguages || []) {
+            const option = document.createElement("option");
+            option.value = code;
+            const base = code.split(/[-_]/)[0];
+            const label = names ? names.of(base) : base;
+            option.textContent = label === code ? code : label + " · " + code;
+            select.append(option);
+        }
+        select.value = asr.tinyLanguage;
+        $("tinySource").value = asr.tinySource || "auto";
+        $("tinyMs").textContent = t("voice.tiny.copy", { name: "ModelScope" });
+        $("tinyHf").textContent = t("voice.tiny.copy", { name: "Hugging Face" });
+    }
     $("asrEngine").value = engine;
     // The native side falls back to the default engine while the X-ASR engine's
     // model files are missing, and also when they are present but failed to
@@ -4681,7 +4724,7 @@ function renderAsr(state) {
     // the "X-ASR engine's models present" flag - only an explicit true counts.
     const xasrOff = engine === "xasr" && asr.engineReady !== true;
     const xasrFailed = engine === "xasr" && asr.engineReady === true && asr.engineLoadFailed === true;
-    $("asrEngineHint").textContent = t(engine !== "xasr" ? "voice.asr.engine.hintDefault"
+    $("asrEngineHint").textContent = tiny ? t("voice.tiny.hint") : t(engine !== "xasr" ? "voice.asr.engine.hintDefault"
         : xasrOff ? "voice.asr.engine.hintMissing"
         : xasrFailed ? "voice.asr.engine.hintLoadFailed"
         : "voice.asr.engine.hintXasr");
@@ -4690,7 +4733,7 @@ function renderAsr(state) {
     // still switched (a chain already in memory starts at once).
     $("asrLastEngine").textContent = asr.lastEngine && Number(asr.lastEngineAt) > 0
         ? t("voice.asr.lastEngine.used", {
-            engine: t(asr.lastEngine === "xasr" ? "voice.asr.engine.xasr" : "voice.asr.engine.default"),
+            engine: asr.lastEngine === "tinyasr" ? "TinyASR" : t(asr.lastEngine === "xasr" ? "voice.asr.engine.xasr" : "voice.asr.engine.default"),
             time: clockLabel(asr.lastEngineAt) || "?",
         })
         : t("voice.asr.lastEngine.never");
@@ -4719,7 +4762,7 @@ function renderAsr(state) {
     if (document.activeElement !== $("stripPeriod")) $("stripPeriod").checked = !!asr.stripPeriod;
     if (document.activeElement !== $("numItn")) $("numItn").checked = asr.itn === true;
     if (document.activeElement !== $("numItnForceAll")) $("numItnForceAll").checked = asr.itnForceAll === true;
-    $("numItnForceAllRow").hidden = asr.itn !== true;
+    $("numItnForceAllRow").hidden = tiny || asr.itn !== true;
     if (document.activeElement !== $("asrCompactSingleLetters")) {
         $("asrCompactSingleLetters").checked = asr.compactSingleLetters === true;
     }
@@ -8583,6 +8626,15 @@ $("modelConsentConfirm").addEventListener("click", () => {
 });
 
 let asrHotwordsSubmitted = null;
+for (const id of ["tinyLanguage", "tinySource"]) {
+    $(id).addEventListener("change", () => call("setTinyAsr", $("tinyLanguage").value, $("tinySource").value));
+}
+for (const [id, source] of [["tinyMs", "modelscope"], ["tinyHf", "huggingface"]]) {
+    $(id).addEventListener("click", () => {
+        const pack = lastState.models.find(model => model.id.startsWith("tinyasr-"));
+        if (pack && pack.links) call("copyText", pack.links[source]);
+    });
+}
 $("asrEngine").addEventListener("change", event => call("setAsrEngine", event.target.value));
 $("asrMode").addEventListener("change", event => call("setAsrRecognitionMode", event.target.value));
 $("hotwordsEnabled").addEventListener("change", event => call("setAsrHotwordsEnabled", event.target.checked));

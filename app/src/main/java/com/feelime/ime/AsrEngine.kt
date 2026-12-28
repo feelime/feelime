@@ -194,7 +194,9 @@ class AsrEngine(
     @Synchronized fun isWarm(): Boolean =
         chainReady() && loadedModels == selectedModels()
 
-    private fun chainReady(): Boolean = loadedModels?.mode?.isReady(
+    private var tiny: TinyAsr? = null
+
+    private fun chainReady(): Boolean = tiny != null || loadedModels?.mode?.isReady(
         streamingReady = recognizer != null,
         finalReady = finalPassRecognizer?.isReady == true,
     ) == true
@@ -220,7 +222,8 @@ class AsrEngine(
             val failure = try {
                 if (!released.get() && ensureRecognizer(trace) && !stopRequested.get() && !cancelRequested.get()) {
                     Diagnostics.log("asr", "ready ${trace.configuration()}")
-                    runCatching { SileroVad(context) }
+                    if (loadedEngine == AsrEngineKind.TINYASR) recordTiny(trace)
+                    else runCatching { SileroVad(context) }
                         .onFailure {
                             Diagnostics.log("asr", "stage=VAD_LOAD code=${trace.failureCode(it)} fallback=unfiltered")
                             Log.w(TAG, "VAD unavailable, continuing without filtering", it)
@@ -288,6 +291,8 @@ class AsrEngine(
     /** Called only on the ASR worker, after the previous recording has
      * released its recorder/stream. Never replace native handles mid-decode. */
     private fun releaseRecognizerChain() {
+        tiny?.close()
+        tiny = null
         runCatching { postProcessor?.release() }.onFailure { Log.w(TAG, "Punctuation release failed", it) }
         postProcessor = null
         runCatching { finalPassRecognizer?.release() }.onFailure { Log.w(TAG, "Final-pass release failed", it) }
@@ -299,6 +304,13 @@ class AsrEngine(
 
     private fun selectedModels(): AsrModelSnapshot {
         val engine = AsrEngineKind.fromValue(preferences.getString(AsrSettings.KEY_ENGINE, null))
+        if (engine == AsrEngineKind.TINYASR) {
+            val language = preferences.getString(AsrSettings.KEY_TINY_LANGUAGE, null) ?: AsrSettings.DEFAULT_TINY_LANGUAGE
+            val pack = modelStore.manifest().models.firstOrNull { language in it.languages }
+                ?: return AsrModelSnapshot(modelStore.modelBackend(), engine, AsrRecognitionMode.TWO_PASS, emptyList(), language)
+            val role = AsrModelSnapshot.Role(pack.role, modelStore.sourceFor(pack.role), pack.id, pack.version, pack.files)
+            return AsrModelSnapshot(modelStore.modelBackend(), engine, AsrRecognitionMode.TWO_PASS, listOf(role), language)
+        }
         val mode = AsrSettings.recognitionMode(context)
         // Settings can change while a large downloaded file is verified.
         // Retry a changed backend instead of constructing a mixed chain.
@@ -338,7 +350,13 @@ class AsrEngine(
             // The XASR set is all or nothing: without the roles its mode
             // needs, the chain would be a different engine, so a set that
             // fails to load falls back to DEFAULT.
-            if (engine == AsrEngineKind.XASR) {
+            if (engine == AsrEngineKind.TINYASR) {
+                val role = selected.roles.singleOrNull()
+                val source = role?.source ?: throw Failure(Code.MODEL_MISSING, t(context,
+                    "请先下载所选语言的 TinyASR 模型", "Download the selected TinyASR language pack first"))
+                tiny = TinyAsr(context, source.pathFor(role.files.single().path), checkNotNull(selected.language))
+                engine
+            } else if (engine == AsrEngineKind.XASR) {
                 val xasrFailure = loadXasrChain(selected)
                 if (xasrFailure == null) {
                     AsrEngineKind.XASR
@@ -491,6 +509,47 @@ class AsrEngine(
         }
     }
 
+    private fun recordTiny(trace: AsrDiagnostics) {
+        val recognizer = checkNotNull(tiny)
+        val strip = preferences.getBoolean(AsrSettings.KEY_STRIP_FINAL_PERIOD, true)
+        check(ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
+            PackageManager.PERMISSION_GRANTED) { "请先在 Feelime 设置页授予麦克风权限" }
+        trace.stage = Stage.MIC_START
+        val activeRecorder = startRecorder()
+        val queue = AsrAudioQueue(MAX_PENDING_CHUNKS)
+        audioQueue = queue
+        var captureThread: Thread? = null
+        try {
+            running.set(true)
+            if (stopRequested.get() || cancelRequested.get()) { running.set(false); return }
+            trace.stage = Stage.AUDIO_INPUT
+            captureThread = startCapture(activeRecorder, queue)
+            noteRecordingEngine()
+            trace.listening = true
+            listener.onListening()
+            trace.stage = Stage.STREAM_DECODE
+            recognizer.record(queue::take, { released.get() || cancelRequested.get() }) { text, final ->
+                if (!final) listener.onPartial(text)
+                else if (text.isNotBlank()) {
+                    val result = if (strip && !text.endsWith("...")) EnglishTextNormalizer.stripTrailingPeriod(text) else text
+                    if (result.isNotBlank()) {
+                        trace.producedFinal = true
+                        listener.onFinal(result)
+                    }
+                }
+            }
+            if (!cancelRequested.get() && !released.get()) listener.onPartial("")
+        } finally {
+            running.set(false)
+            queue.cancel()
+            runCatching { activeRecorder.stop() }
+            captureThread?.join()
+            audioQueue = null
+            releaseRecorder()
+            listener.onLevel(0f)
+        }
+    }
+
     private fun recordLoop(vad: SileroVad?, trace: AsrDiagnostics) {
         trace.stage = Stage.HOTWORDS
         check(
@@ -502,6 +561,7 @@ class AsrEngine(
         // recognizer, even if the settings page changes during this recording.
         val source = checkNotNull(loadedModels?.sourceFor(loadedEngine.streamingRole)) { "语音模型未安装" }
         val hotwords = when (loadedEngine) {
+            AsrEngineKind.TINYASR -> error("TinyASR owns its streaming pass")
             AsrEngineKind.DEFAULT -> AsrHotwords.encode(context, source)
             AsrEngineKind.XASR -> AsrHotwords.encodeXasr(context, source)
         }
