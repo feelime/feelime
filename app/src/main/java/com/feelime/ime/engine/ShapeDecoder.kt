@@ -2,17 +2,9 @@ package com.feelime.ime.engine
 
 import java.io.InputStream
 
-internal abstract class ShapeDecoder : CodeDecoder {
-    override fun punctuation(key: Char) = when (key) {
-        ',' -> "，"
-        '.' -> "。"
-        else -> key.toString()
-    }
-}
-
 /** The bundled table is frequency ordered. Match wildcards on original rows
  * instead of retaining all 145k expanded rows in the IME heap. */
-internal class StrokeDecoder(private val source: () -> InputStream) : ShapeDecoder() {
+internal class StrokeDecoder(private val source: () -> InputStream) : CodeDecoder {
     private data class Row(val code: String, val text: String)
     private var rows = emptyList<Row>()
     override fun open() {
@@ -91,7 +83,7 @@ internal class StrokeDecoder(private val source: () -> InputStream) : ShapeDecod
 
 /** Normalized, private flypy.dict.yaml. Index original UTF-8 row offsets,
  * never materialize a map of every word and every possible prefix. */
-internal class FlypyDecoder(private val source: () -> InputStream) : ShapeDecoder() {
+internal class FlypyDecoder(private val source: () -> InputStream) : CodeDecoder {
     override val maxCodeLength = 4
     override val separator = false
     override val autoSelectUnique = true

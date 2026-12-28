@@ -57,6 +57,39 @@ class EngineRecoveryTest {
         assertTrue(failed.closed)
     }
 
+    @Test fun chinesePunctuationAtRestAndAfterComposition() {
+        val engine = FeelimeTextEngine(Decoder())
+        engine.send(EngineCommand.Start)
+        val input = ",.?!:;()<>[]{}\\/^_|+-@"
+        assertEquals("，。？！：；（）《》「」『』、、……——·+-@",
+            input.map { engine.key(it).state.commit }.joinToString(""))
+        engine.key('n')
+        engine.key('i')
+        assertEquals("你！", engine.key('!').state.commit)
+        assertEquals("，", engine.key(',').state.commit)
+    }
+
+    @Test fun quotesBelongToTheSessionAndDoNotReplaceSpellingKeys() {
+        val engine = FeelimeTextEngine(Decoder())
+        engine.send(EngineCommand.Start)
+        assertEquals("“", engine.key('"').state.commit)
+        assertEquals("‘", engine.key('\'').state.commit)
+        engine.key('x')
+        engine.key('i')
+        assertEquals("xi'", engine.key('\'').state.inputKeys)
+        engine.send(EngineCommand.Backspace)
+        engine.send(EngineCommand.EnterRaw)
+        assertEquals("’", engine.key('\'').state.commit)
+        assertEquals("”", engine.key('"').state.commit)
+        assertEquals("“", engine.key('"').state.commit)
+        val other = FeelimeTextEngine(object : Decoder() {
+            override fun accepts(key: Char) = key == ';' || super.accepts(key)
+        })
+        other.send(EngineCommand.Start)
+        assertEquals("“", other.key('"').state.commit)
+        assertEquals(";", other.key(';').state.inputKeys)
+    }
+
     @Test fun implicitSeparatorAndPartialSelectionUndo() {
         val engine = FeelimeTextEngine(Decoder())
         engine.send(EngineCommand.Start)

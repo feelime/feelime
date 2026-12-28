@@ -56,6 +56,35 @@ private class CodeSession(
 
     override fun closeNative() = decoder.close()
 
+    // Only reached after spelling keys (including separators and scheme-specific
+    // semicolons) have been handled. Paired quotes belong to this editor session.
+    private var singleOpen = false
+    private var doubleOpen = false
+
+    private fun punctuation(key: Char): String = when (key) {
+        ',' -> "，"
+        '.' -> "。"
+        '?' -> "？"
+        '!' -> "！"
+        ':' -> "："
+        ';' -> "；"
+        '\'' -> (if (singleOpen) "’" else "‘").also { singleOpen = !singleOpen }
+        '"' -> (if (doubleOpen) "”" else "“").also { doubleOpen = !doubleOpen }
+        '(' -> "（"
+        ')' -> "）"
+        '<' -> "《"
+        '>' -> "》"
+        '[' -> "「"
+        ']' -> "」"
+        '{' -> "『"
+        '}' -> "』"
+        '/', '\\' -> "、"
+        '^' -> "……"
+        '_' -> "——"
+        '|' -> "·"
+        else -> key.toString()
+    }
+
     private fun refresh() {
         generation++
         page = 0
@@ -166,7 +195,7 @@ private class CodeSession(
                     val top = choices.firstOrNull()
                     val text = if (top == null) decoder.visibleText(keys.substring(offset))
                         else top.text + decoder.visibleText(keys.substring(offset + top.consumed))
-                    val symbol = if (cp < 128) decoder.punctuation(cp.toChar()) else String(Character.toChars(cp))
+                    val symbol = if (cp < 128) punctuation(cp.toChar()) else String(Character.toChars(cp))
                     commit = finish(prefix + text + symbol)
                 }
             }

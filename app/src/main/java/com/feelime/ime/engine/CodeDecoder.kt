@@ -15,7 +15,6 @@ internal interface CodeDecoder {
     fun endsInPick(keys: String): Boolean = false
     fun display(keys: String): String = keys
     fun visibleText(raw: String): String = raw
-    fun punctuation(key: Char): String = key.toString()
     val maxCodeLength: Int get() = 256
     val separator: Boolean get() = true
     val autoSelectUnique: Boolean get() = false

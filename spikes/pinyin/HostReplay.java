@@ -80,6 +80,11 @@ public class HostReplay {
 
     void check() {
         send(EngineCommand.Start.INSTANCE);
+        assert "，".equals(type(",").getCommit());
+        assert "。".equals(type(".").getCommit());
+        assert "“".equals(type("\"").getCommit());
+        assert "你好！".equals(type("nihao!").getCommit());
+        assert "”".equals(type("\"").getCommit());
         var first = type("nihao");
         assert first.getCandidates().get(0).getText().equals("你好");
         var ni = first.getCandidates().stream().filter(c -> c.getText().equals("你")).findFirst().orElseThrow();
