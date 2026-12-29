@@ -80,7 +80,7 @@ export ANDROID_HOME=/opt/android-sdk   # 换成 SDK 实际位置，写进 ~/.bas
 ./scripts/setup-assets.sh
 ```
 
-- 内容：sherpa-onnx AAR + 自带标点的 X-ASR 流式和整句模型、Silero VAD，全部 SHA-256
+- 内容：sherpa-onnx AAR + 自带标点的 X-ASR 整句模型、Silero VAD，全部 SHA-256
   校验（模型清单哈希与 `models/manifest.json` 同源）；
 - 位置：`~/.config/feelime/{android,models-xasr,models-test}`，所有 worktree/clone 共享，
   重复跑已校验的文件零流量；
@@ -110,7 +110,7 @@ Dev 版本号包含北京时间和 Git 短哈希，例如 `1.7.0-rc1.20261229-19
 每个目录保留最新一次构建。用 `./scripts/build-debug.sh -PfeelimeModels=thin` 生成精简包。
 
 装机脚本仍使用 `app/build/outputs/apk/direct/debug/app-direct-debug.apk`
-（full 约 340MB）。日常装机走 `./scripts/install-debug-apk.sh <serial>`。
+（full 约 236 MiB）。日常装机走 `./scripts/install-debug-apk.sh <serial>`。
 
 ### 发布 X-ASR 到 ModelScope
 
@@ -139,7 +139,7 @@ keytool -list -v -keystore ~/.config/feelime/debug.keystore \
   -storepass "$FEELIME_DEBUG_STORE_PASSWORD" -alias androiddebugkey | grep SHA256
 ```
 
-- `unzip` 计数 full 包应为 10，thin 包应为 0，两个包都应有 `assets/silero_vad.onnx`；
+- `unzip` 计数 full 包应为 5（仅 xasr-punct-final），thin 包应为 0，两个包都应有 `assets/silero_vad.onnx`；
 - **两个 SHA-256 必须一致**：不一致说明没走共享 debug.keystore，装机即
   §2.1 说的卸载重装事故。
 

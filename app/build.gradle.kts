@@ -455,6 +455,7 @@ val modelPack = (properties["feelimeModels"] as? String) ?: "full"
 // Thin-build handwriting subtree (see sourceSets below): copied so the
 // packaged asset path matches the full build exactly.
 val thinInkAssetsDir = layout.buildDirectory.dir("generated/thinInkAssets")
+val fullAssetsDir = layout.buildDirectory.dir("generated/fullModelAssets")
 
 // Keep exact stroke codes for characters the handwriting model cannot emit.
 // Filter at build time so the first pen stroke never scans the full dictionary.
@@ -575,7 +576,7 @@ val generateModelManifest = tasks.register("generateModelManifest") {
                 model["urls"] = devPrefixes + existing
             }
             val bundledLocally = File(modelsDir ?: repoModelsDir, modelDir).isDirectory
-            check(model["bundled"] == true || !bundledLocally) {
+            check(model["bundled"] == true || model["role"] == "asr-xasr-streaming" || !bundledLocally) {
                 "Unexpected legacy model $modelDir. Run scripts/setup-assets.sh in a clean model directory."
             }
             for (file in model["files"] as List<MutableMap<Any?, Any?>>) {
@@ -594,7 +595,7 @@ val generateModelManifest = tasks.register("generateModelManifest") {
                 if (file["gunzip"] == true) {
                     val wireSha = file["downloadSha256"] as? String
                     val wireBytes = (file["downloadBytes"] as? Number)?.toLong()
-                    check(modelPack != "full" || !bundledLocally || local.isFile) { "gunzip file ${file["path"]} missing from local model tree" }
+                    check(modelPack != "full" || model["bundled"] != true || local.isFile) { "gunzip file ${file["path"]} missing from local model tree" }
                     check(!wireSha.isNullOrEmpty() && wireSha.length == 64 && wireBytes != null && wireBytes > 0) {
                         "gunzip file ${file["path"]} needs static downloadSha256/downloadBytes"
                     }
@@ -666,11 +667,11 @@ android {
         buildConfigField("String", "PINYIN_SHA256", "\"" + index["sha256"] + "\"")
         buildConfigField("boolean", "FEELIME_ONLY", "false")
         buildConfigField("boolean", "PINYIN_NEURAL", "false")
-        versionCode = 90
+        versionCode = 91
         // versionName 在 debug 构建追加北京时间和 commit 后缀（androidComponents
         // 段）：测试包连续重装时 OS/安装器不再识别成同一版本（用户
         // 2026-10-04 裁定）。release 恒纯净版本号。
-        versionName = "1.7.0-rc1"
+        versionName = "1.7.0"
 
         ndk {
             abiFilters += "arm64-v8a"
@@ -694,7 +695,7 @@ android {
             // Full model bytes belong to direct APKs only.  Play receives the
             // same tree through the install-time PAD pack below; keeping this
             // source set flavor-specific prevents duplicate bundle assets.
-            getByName("direct") { modelsDir?.let { assets.srcDirs(it) } }
+            getByName("direct") { assets.srcDir(fullAssetsDir) }
         } else {
             // Thin build ships the 6.6MB handwriting model (issue #32: small
             // enough to bundle, saves every thin user the first-run download);
@@ -853,6 +854,14 @@ if (project.findProperty("feelimeOnly") == "true") {
 // input. Bind the model mode explicitly and clear the merge output before a
 // mode-changing execution; this makes a thin build safe immediately after a
 // full build without requiring a manual clean.
+// Both APK and Play must exclude cached streaming files from earlier releases.
+val prepareFullModelAssets = tasks.register<Sync>("prepareFullModelAssets") {
+    from(modelsDir ?: repoModelsDir) {
+        include("xasr-punct-final/**", "handwriting/**")
+    }
+    into(fullAssetsDir)
+}
+
 tasks.register<Sync>("prepareThinInkAssets") {
     // Sync (not Copy): files removed from the source tree (e.g. stale
     // model backups) must not linger in the generated dir and ride along
@@ -870,13 +879,11 @@ tasks.configureEach {
     ) {
         inputs.property("feelimeModels", modelPack)
     }
-    // Anything consuming main/direct assets (merge, package, lint model
-    // writers) must see the copied handwriting subtree first in thin mode.
-    if (modelPack == "thin" &&
-        (name.startsWith("mergeDirect") || name.startsWith("packageDirect") ||
-            name.contains("LintVitalReportModel"))
+    if (name.startsWith("mergeDirect") || name.startsWith("packageDirect") ||
+        name.contains("LintVitalReportModel")
     ) {
-        dependsOn("prepareThinInkAssets")
+        if (modelPack == "thin") dependsOn("prepareThinInkAssets")
+        else dependsOn(prepareFullModelAssets)
     }
 }
 

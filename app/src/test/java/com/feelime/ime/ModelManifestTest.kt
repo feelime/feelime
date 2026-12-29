@@ -288,7 +288,7 @@ class ModelManifestTest {
         assertEquals(ModelBackend.AUTO, ModelBackend.defaultFor(playDistribution = true))
         assertEquals(ModelBackend.REMOTE, ModelBackend.defaultFor(playDistribution = false))
         assertEquals(ModelBackend.AUTO, ModelBackend.defaultFor(
-            playDistribution = false, bundledStreamingModel = true,
+            playDistribution = false, bundledFinalModel = true,
         ))
     }
 

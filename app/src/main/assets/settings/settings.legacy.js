@@ -1014,7 +1014,7 @@ const I18N = {
     "voice.mic.permission": "\u9EA6\u514B\u98CE\u6743\u9650",
     "voice.mic.hint": "\u8BED\u97F3\u8F93\u5165\u5FC5\u9700\uFF0C\u5168\u7A0B\u672C\u5730\u5904\u7406",
     "voice.mic.action": "\u53BB\u6388\u6743",
-    "voice.models.note": "\u5B8C\u6574\u7248\u5185\u7F6E X-ASR 2026\u3002\u7CBE\u7B80\u7248\u6309\u8BC6\u522B\u6A21\u5F0F\u4E0B\u8F7D\u6240\u9700\u6A21\u578B\uFF0C\u6807\u51C6\u7248\u5F15\u64CE\u53EF\u53E6\u884C\u4E0B\u8F7D\u3002",
+    "voice.models.note": "\u5B8C\u6574\u7248\u5185\u7F6E X-ASR 2026 \u6574\u53E5\u6A21\u578B\uFF0C\u6D41\u5F0F\u6A21\u578B\u6309\u9700\u4E0B\u8F7D\u3002\u7CBE\u7B80\u7248\u6309\u8BC6\u522B\u6A21\u5F0F\u4E0B\u8F7D\u6240\u9700\u6A21\u578B\uFF0C\u6807\u51C6\u7248\u5F15\u64CE\u53EF\u53E6\u884C\u4E0B\u8F7D\u3002",
     "voice.asr.title": "\u8BED\u97F3\u8BC6\u522B\u8BBE\u7F6E",
     "voice.asr.badge": "\u8BC6\u522B",
     "voice.asr.stripPeriod": "\u53BB\u6389\u53E5\u5C3E\u53E5\u53F7",
@@ -2243,7 +2243,7 @@ const I18N = {
     "voice.mic.permission": "Microphone permission",
     "voice.mic.hint": "Required for voice input; processing stays on this device",
     "voice.mic.action": "Allow",
-    "voice.models.note": "The full package includes X-ASR 2026. The thin package downloads models for your mode. Standard is available separately.",
+    "voice.models.note": "The full package includes the X-ASR 2026 sentence model. Streaming is an optional download. The thin package downloads models for your mode. Standard is available separately.",
     "voice.asr.title": "Voice recognition options",
     "voice.asr.badge": "Recognition",
     "voice.asr.stripPeriod": "Remove final periods",
@@ -2842,7 +2842,9 @@ Object.assign(I18N.en, {
   "experience.clipPaste": "Paste newly copied text"
 });
 Object.assign(I18N.zh, {
-  "voice.asr.engine.label": "\u8BC6\u522B\u7248\u672C",
+  "voice.asr.engine.label": "\u6A21\u578B",
+  "voice.asr.choice.xasr": "X-ASR 2026\uFF08\u66F4\u51C6\u786E\uFF0C\u9002\u5408\u65B0\u8BBE\u5907\uFF09",
+  "voice.asr.choice.tinyasr": "TinyASR\uFF08\u66F4\u5C0F\uFF0C\u9002\u5408\u5165\u95E8\u8BBE\u5907\uFF0C\u652F\u6301\u591A\u8BED\u8A00\uFF09",
   "voice.asr.engine.default": "\u6807\u51C6\u7248",
   "voice.asr.engine.xasr": "X-ASR 2026",
   "voice.asr.engine.hintDefault": "\u4F7F\u7528\u6807\u51C6\u7248\uFF0C\u6A21\u578B\u5360\u7528\u8F83\u5C0F\u3002",
@@ -2855,8 +2857,8 @@ Object.assign(I18N.zh, {
   "voice.asr.mode.streamingOnly": "\u4EC5\u6D41\u5F0F",
   "voice.asr.mode.finalOnly": "\u4EC5\u6574\u53E5",
   "voice.mode.streaming_only": "\u5B9E\u65F6\u51FA\u5B57\uFF0C\u5185\u5B58\u5360\u7528\u4F4E\uFF0C\u957F\u53E5\u51C6\u786E\u7387\u7565\u4F4E\u3002",
-  "voice.mode.two_pass": "\u5B9E\u65F6\u9884\u89C8\u540E\u6574\u53E5\u6821\u6B63\uFF0C\u66F4\u51C6\u786E\uFF0C\u5185\u5B58\u5360\u7528\u8F83\u9AD8\u3002",
-  "voice.mode.final_only": "\u6574\u53E5\u8BC6\u522B\u66F4\u51C6\u786E\uFF0C\u6CA1\u6709\u5B9E\u65F6\u6587\u5B57\u9884\u89C8\u3002",
+  "voice.mode.two_pass": "\u8FB9\u8BF4\u8FB9\u9884\u89C8\uFF0C\u6700\u7EC8\u7ED3\u679C\u7531\u6574\u53E5\u6A21\u578B\u751F\u6210\u3002\u9700\u4E0B\u8F7D\u6D41\u5F0F\u6A21\u578B\uFF0C\u5360\u7528\u66F4\u591A\u5185\u5B58\u3002",
+  "voice.mode.final_only": "\u9ED8\u8BA4\u4F18\u5148\u4FDD\u8BC1\u8BC6\u522B\u51C6\u786E\u5EA6\uFF0C\u505C\u987F\u6216\u677E\u624B\u540E\u51FA\u5B57\u3002\u9700\u8981\u5B9E\u65F6\u9884\u89C8\u65F6\uFF0C\u9009\u62E9\u300C\u6D41\u5F0F\uFF0B\u6574\u53E5\u300D\u5E76\u4E0B\u8F7D\u6D41\u5F0F\u6A21\u578B\u3002",
   "voice.asr.title": "\u8BC6\u522B\u9009\u9879",
   "voice.readyHaptic": "\u8BED\u97F3\u5C31\u7EEA\u65F6\u9707\u52A8",
   "voice.asr.numItn": "\u6570\u5B57\u81EA\u52A8\u8F6C\u6362",
@@ -2910,7 +2912,9 @@ Object.assign(I18N.zh, {
   "hero.tag": "\u8F93\u5165\u6CD5\u8BBE\u7F6E"
 });
 Object.assign(I18N.en, {
-  "voice.asr.engine.label": "Recognition version",
+  "voice.asr.engine.label": "Model",
+  "voice.asr.choice.xasr": "X-ASR 2026 (more accurate, for newer devices)",
+  "voice.asr.choice.tinyasr": "TinyASR (smaller, multilingual, for entry-level devices)",
   "voice.asr.engine.default": "Standard",
   "voice.asr.engine.xasr": "X-ASR 2026",
   "voice.asr.engine.hintDefault": "Standard recognition with smaller models.",
@@ -2923,8 +2927,8 @@ Object.assign(I18N.en, {
   "voice.asr.mode.streamingOnly": "Streaming only",
   "voice.asr.mode.finalOnly": "Sentence only",
   "voice.mode.streaming_only": "Live text, lower memory use; less accurate for long sentences.",
-  "voice.mode.two_pass": "Live preview with sentence correction; uses more memory.",
-  "voice.mode.final_only": "More accurate sentence recognition; no live preview.",
+  "voice.mode.two_pass": "Live preview with sentence recognition for the final text. Requires the streaming model and more memory.",
+  "voice.mode.final_only": "For accuracy, text appears on pause or release. For live preview, select Streaming + sentence and download the streaming model.",
   "voice.asr.title": "Recognition options",
   "voice.readyHaptic": "Vibrate when ready",
   "voice.asr.numItn": "Convert numbers",
@@ -4704,11 +4708,11 @@ function renderAsr(state) {
     engine: asr.lastEngine === "tinyasr" ? "TinyASR" : t(asr.lastEngine === "xasr" ? "voice.asr.engine.xasr" : "voice.asr.engine.default"),
     time: clockLabel(asr.lastEngineAt) || "?"
   }) : t("voice.asr.lastEngine.never");
-  const mode = asr.mode === "streaming_only" ? "streaming_only" : asr.mode === "final_only" ? "final_only" : "two_pass";
+  const mode = asr.mode === "streaming_only" ? "streaming_only" : asr.mode === "two_pass" ? "two_pass" : "final_only";
   const selection = asr.modeSelection || (asr.mode ? mode : "auto");
   $("asrMode").value = ["two_pass", "streaming_only", "final_only"].includes(selection) ? selection : "auto";
   const autoOption = $("asrMode").querySelector('option[value="auto"]');
-  if (autoOption) autoOption.textContent = t("voice.asr.mode.auto") + " \xB7 " + t(mode === "two_pass" ? "voice.asr.mode.twoPass" : mode === "final_only" ? "voice.asr.mode.finalOnly" : "voice.asr.mode.streamingOnly");
+  if (autoOption) autoOption.textContent = t("voice.asr.mode.auto") + " \xB7 " + t("voice.asr.mode.finalOnly");
   $("asrModeHint").textContent = t("voice.mode." + mode);
   $("hotwordsEnabled").checked = asr.hotwordsEnabled !== false;
   $("hotwordsEditor").hidden = asr.hotwordsEnabled === false;

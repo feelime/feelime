@@ -43,8 +43,6 @@ download_and_verify \
 python3 "$PROJECT_DIR/scripts/setup-xasr.py" "$MODELS_ROOT"
 echo "Feelime X-ASR models are ready: $MODELS_ROOT"
 
-# The :feelime-models PAD module resolves its assets through the in-tree
-# path (gitignored); keep it pointing at the shared tree so Play builds see
-# the same verified bytes as direct builds.
+# Keep the in-tree fallback for builds outside the shared configuration.
 mkdir -p "$PROJECT_DIR/app/src/modelAssets"
 ln -sfn "$MODELS_ROOT" "$PROJECT_DIR/app/src/modelAssets/full"

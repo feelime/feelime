@@ -4504,11 +4504,11 @@ test('TinyASR selects its own source, only shows the selected pack and copies it
 
 test('ASR dropdowns preserve choices and explain effective fallback', () => {
     const world = new SettingsWorld();
-    const base = { ...BASE_STATE, asr: { engine: 'xasr', mode: 'two_pass', modeSelection: 'auto', engineReady: true, hotwords: 'GPU:12' } };
+    const base = { ...BASE_STATE, asr: { engine: 'xasr', mode: 'final_only', modeSelection: 'auto', engineReady: true, hotwords: 'GPU:12' } };
     world.push(base);
     equal(world.$('asrEngine').value, 'xasr', 'saved version');
     equal(world.$('asrMode').value, 'auto', 'automatic choice remains automatic');
-    assert(world.$('asrModeHint').textContent.includes('内存'), 'mode tradeoff');
+    assert(world.$('asrModeHint').textContent.includes('下载流式模型'), 'streaming is optional');
     world.$('asrEngine').value = 'default';
     world.$('asrEngine').listeners.find(l => l.type === 'change').handler({ target: world.$('asrEngine') });
     equal(world.lastCall('setAsrEngine').args, ['default', world.token], 'authenticated version change');

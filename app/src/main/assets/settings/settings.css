@@ -1611,6 +1611,7 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1; }
 .voice-choice-card .field-hint { margin: 0 0 13px; font-size: 12px; }
 .voice-choice-card .row-label { flex: 0 0 auto; }
 .voice-choice-card .select { max-width: 72%; }
+#asrEngine + .select-trigger .select-value { white-space: normal; line-height: 1.45; }
 .voice-choice-card .source-entry { margin-top: 12px; padding-top: 14px; border-top: 1px solid var(--line); width: 100%; text-align: left; background: transparent; }
 .voice-choice-card .source-entry .row-label { flex: 1; font-size: 12px; }
 .voice-models .model { padding: 3px 0; margin: 0; border: 0; border-radius: 0; background: transparent; }

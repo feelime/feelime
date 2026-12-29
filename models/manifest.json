@@ -92,7 +92,7 @@
       "id": "x-asr-punct-streaming-zh-en",
       "role": "asr-xasr-streaming",
       "version": "2026-06-05-punct",
-      "bundled": true,
+      "bundled": false,
       "files": [
         {
           "path": "xasr-punct-streaming/encoder.int8.onnx",

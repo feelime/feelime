@@ -1158,7 +1158,6 @@ class SettingsBridge(
                 .put("hotwords", asrPrefs().getString(AsrSettings.KEY_HOTWORDS, "") ?: "")
                 .put("hotwordsEnabled", asrPrefs().getBoolean(AsrSettings.KEY_HOTWORDS_ENABLED, true))
                 .put("modeSelection", asrPrefs().getString(AsrSettings.KEY_RECOGNITION_MODE, "auto") ?: "auto")
-                .put("totalMemoryBytes", AsrSettings.totalMemory(context))
                 // engine = saved choice; mode = how a recording runs (which
                 // models to load). engineReady = every XASR role the mode
                 // needs is present (the same lookup AsrModelSnapshot

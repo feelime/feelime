@@ -1429,8 +1429,8 @@
       <p class="hint" data-i18n="voice.firstHint">打开输入框时只显示悬浮话筒和键盘图标。点一下开始，再点停止。也可以按住说话，松开结束。</p>
       <p class="hint" id="voiceFirstGuide" hidden data-i18n="voice.firstGuide">拖动话筒可以移动或贴边。点上方键盘图标展开，点工具栏的绿色话筒返回。</p>
     </section>
-    <section class="card voice-choice-card" id="sec-voice" aria-label="识别版本与模式">
-      <div class="row language-row"><label class="row-label" for="asrEngine" data-i18n="voice.asr.engine.label">识别版本</label><select class="select" id="asrEngine"><option value="default" data-i18n="voice.asr.engine.default">标准版</option><option value="xasr" data-i18n="voice.asr.engine.xasr">X-ASR 2026</option><option value="tinyasr">TinyASR</option></select></div>
+    <section class="card voice-choice-card" id="sec-voice" aria-label="模型与识别模式">
+      <div class="row language-row"><label class="row-label" for="asrEngine" data-i18n="voice.asr.engine.label">模型</label><select class="select" id="asrEngine"><option value="default" data-i18n="voice.asr.engine.default">标准版</option><option value="xasr" data-i18n="voice.asr.choice.xasr">X-ASR 2026（更准确，适合新设备）</option><option value="tinyasr" data-i18n="voice.asr.choice.tinyasr">TinyASR（更小，适合入门设备，支持多语言）</option></select></div>
       <p class="hint field-hint" id="asrEngineHint" aria-live="polite"></p>
       <div id="tinyOptions" hidden>
         <div class="row language-row"><label class="row-label" for="tinyLanguage" data-i18n="voice.tiny.language">识别语言</label><select class="select" id="tinyLanguage"></select></div>

@@ -1,6 +1,5 @@
 package com.feelime.ime
 
-import android.app.ActivityManager
 import android.content.Context
 
 /** 语音识别设置（feelime_asr prefs）： 的两个用户可调项。 */
@@ -29,14 +28,8 @@ object AsrSettings {
     const val KEY_HOTWORDS = "hotwords"
     const val KEY_HOTWORDS_ENABLED = "hotwords_enabled"
 
-    fun totalMemory(context: Context): Long {
-        val manager = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager ?: return 0
-        return ActivityManager.MemoryInfo().also(manager::getMemoryInfo).totalMem
-    }
-
-    fun recognitionMode(context: Context): AsrRecognitionMode = AsrRecognitionMode.forMemory(
+    fun recognitionMode(context: Context): AsrRecognitionMode = AsrRecognitionMode.fromValue(
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_RECOGNITION_MODE, null),
-        totalMemory(context),
     )
     /** 默认常驻；开启后录音结束空闲五分钟卸载，下次使用重新加载。 */
     const val KEY_IDLE_UNLOAD = "idle_unload"

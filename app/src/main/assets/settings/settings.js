@@ -881,7 +881,7 @@ const I18N = {
         "voice.mic.permission": "麦克风权限",
         "voice.mic.hint": "语音输入必需，全程本地处理",
         "voice.mic.action": "去授权",
-        "voice.models.note": "完整版内置 X-ASR 2026。精简版按识别模式下载所需模型，标准版引擎可另行下载。",
+        "voice.models.note": "完整版内置 X-ASR 2026 整句模型，流式模型按需下载。精简版按识别模式下载所需模型，标准版引擎可另行下载。",
         "voice.asr.title": "语音识别设置",
         "voice.asr.badge": "识别",
         "voice.asr.stripPeriod": "去掉句尾句号",
@@ -2109,7 +2109,7 @@ const I18N = {
         "voice.mic.permission": "Microphone permission",
         "voice.mic.hint": "Required for voice input; processing stays on this device",
         "voice.mic.action": "Allow",
-        "voice.models.note": "The full package includes X-ASR 2026. The thin package downloads models for your mode. Standard is available separately.",
+        "voice.models.note": "The full package includes the X-ASR 2026 sentence model. Streaming is an optional download. The thin package downloads models for your mode. Standard is available separately.",
         "voice.asr.title": "Voice recognition options",
         "voice.asr.badge": "Recognition",
         "voice.asr.stripPeriod": "Remove final periods",
@@ -2697,7 +2697,9 @@ Object.assign(I18N.en, {
 });
 // Shared concise copy for the refreshed settings.
 Object.assign(I18N.zh, {
-    "voice.asr.engine.label": "识别版本",
+    "voice.asr.engine.label": "模型",
+    "voice.asr.choice.xasr": "X-ASR 2026（更准确，适合新设备）",
+    "voice.asr.choice.tinyasr": "TinyASR（更小，适合入门设备，支持多语言）",
     "voice.asr.engine.default": "标准版",
     "voice.asr.engine.xasr": "X-ASR 2026",
     "voice.asr.engine.hintDefault": "使用标准版，模型占用较小。",
@@ -2710,8 +2712,8 @@ Object.assign(I18N.zh, {
     "voice.asr.mode.streamingOnly": "仅流式",
     "voice.asr.mode.finalOnly": "仅整句",
     "voice.mode.streaming_only": "实时出字，内存占用低，长句准确率略低。",
-    "voice.mode.two_pass": "实时预览后整句校正，更准确，内存占用较高。",
-    "voice.mode.final_only": "整句识别更准确，没有实时文字预览。",
+    "voice.mode.two_pass": "边说边预览，最终结果由整句模型生成。需下载流式模型，占用更多内存。",
+    "voice.mode.final_only": "默认优先保证识别准确度，停顿或松手后出字。需要实时预览时，选择「流式＋整句」并下载流式模型。",
     "voice.asr.title": "识别选项",
     "voice.readyHaptic": "语音就绪时震动",
     "voice.asr.numItn": "数字自动转换",
@@ -2765,7 +2767,9 @@ Object.assign(I18N.zh, {
     "hero.tag": "输入法设置"
 });
 Object.assign(I18N.en, {
-    "voice.asr.engine.label": "Recognition version",
+    "voice.asr.engine.label": "Model",
+    "voice.asr.choice.xasr": "X-ASR 2026 (more accurate, for newer devices)",
+    "voice.asr.choice.tinyasr": "TinyASR (smaller, multilingual, for entry-level devices)",
     "voice.asr.engine.default": "Standard",
     "voice.asr.engine.xasr": "X-ASR 2026",
     "voice.asr.engine.hintDefault": "Standard recognition with smaller models.",
@@ -2778,8 +2782,8 @@ Object.assign(I18N.en, {
     "voice.asr.mode.streamingOnly": "Streaming only",
     "voice.asr.mode.finalOnly": "Sentence only",
     "voice.mode.streaming_only": "Live text, lower memory use; less accurate for long sentences.",
-    "voice.mode.two_pass": "Live preview with sentence correction; uses more memory.",
-    "voice.mode.final_only": "More accurate sentence recognition; no live preview.",
+    "voice.mode.two_pass": "Live preview with sentence recognition for the final text. Requires the streaming model and more memory.",
+    "voice.mode.final_only": "For accuracy, text appears on pause or release. For live preview, select Streaming + sentence and download the streaming model.",
     "voice.asr.title": "Recognition options",
     "voice.readyHaptic": "Vibrate when ready",
     "voice.asr.numItn": "Convert numbers",
@@ -4780,11 +4784,11 @@ function renderAsr(state) {
         })
         : t("voice.asr.lastEngine.never");
     // Recognition mode: which models a recording loads (two-pass / streaming-only / final-only).
-    const mode = asr.mode === "streaming_only" ? "streaming_only" : asr.mode === "final_only" ? "final_only" : "two_pass";
+    const mode = asr.mode === "streaming_only" ? "streaming_only" : asr.mode === "two_pass" ? "two_pass" : "final_only";
     const selection = asr.modeSelection || (asr.mode ? mode : "auto");
     $("asrMode").value = ["two_pass", "streaming_only", "final_only"].includes(selection) ? selection : "auto";
     const autoOption = $("asrMode").querySelector('option[value="auto"]');
-    if (autoOption) autoOption.textContent = t("voice.asr.mode.auto") + " · " + t(mode === "two_pass" ? "voice.asr.mode.twoPass" : mode === "final_only" ? "voice.asr.mode.finalOnly" : "voice.asr.mode.streamingOnly");
+    if (autoOption) autoOption.textContent = t("voice.asr.mode.auto") + " · " + t("voice.asr.mode.finalOnly");
     $("asrModeHint").textContent = t("voice.mode." + mode);
     $("hotwordsEnabled").checked = asr.hotwordsEnabled !== false;
     $("hotwordsEditor").hidden = asr.hotwordsEnabled === false;

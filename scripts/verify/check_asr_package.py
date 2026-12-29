@@ -12,9 +12,9 @@ def check(apk, pack):
         raise ValueError('Expected full or thin')
     manifest = Path(__file__).resolve().parents[2] / 'models/manifest.json'
     models = json.loads(manifest.read_text())['models']
-    roles = {'asr-xasr-streaming', 'asr-xasr-final'}
+    roles = {'asr-xasr-final'}
     if {m['role'] for m in models if m.get('bundled')} != roles:
-        raise ValueError('Expected exactly the two native-punctuation X-ASR sets')
+        raise ValueError('Expected only the X-ASR sentence model with native punctuation')
     expected = {'assets/silero_vad.onnx': '2623a2953f6ff3d2c1e61740c6cdb7168133479b267dfef114a4a3cc5bdd788f'}
     if pack == 'full':
         for model in models:

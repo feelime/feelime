@@ -3,6 +3,7 @@ package com.feelime.ime
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AsrModelSnapshotTest {
@@ -59,15 +60,12 @@ class AsrModelSnapshotTest {
         assertNotEquals(first, next)
     }
 
-    @Test fun automaticModeUsesPhysicalMemoryAndPreservesManualChoices() {
-        val gib = 1024L * 1024 * 1024
-        assertEquals(AsrRecognitionMode.FINAL_ONLY, AsrRecognitionMode.forMemory(null, 0))
-        assertEquals(AsrRecognitionMode.FINAL_ONLY, AsrRecognitionMode.forMemory(null, 8 * gib))
-        assertEquals(AsrRecognitionMode.FINAL_ONLY, AsrRecognitionMode.forMemory("auto", 10 * gib - 1))
-        assertEquals(AsrRecognitionMode.TWO_PASS, AsrRecognitionMode.forMemory("auto", 10 * gib))
-        assertEquals(AsrRecognitionMode.TWO_PASS, AsrRecognitionMode.forMemory(null, 12 * gib))
-        assertEquals(AsrRecognitionMode.FINAL_ONLY, AsrRecognitionMode.forMemory("final_only", 8 * gib))
-        assertEquals(AsrRecognitionMode.STREAMING_ONLY, AsrRecognitionMode.forMemory("streaming_only", 16 * gib))
+    @Test fun automaticModeRequiresOnlyTheBundledSentenceModel() {
+        for (value in listOf(null, "auto", "unknown")) {
+            val mode = AsrRecognitionMode.fromValue(value)
+            assertEquals(listOf("asr-xasr-final"), AsrEngineKind.XASR.rolesFor(mode))
+            assertTrue(mode.isReady(streamingReady = false, finalReady = true))
+        }
     }
 
     private val xasrRoles = listOf("asr-xasr-streaming", "asr-xasr-final")
@@ -200,8 +198,8 @@ class AsrModelSnapshotTest {
         assertEquals(AsrRecognitionMode.TWO_PASS, AsrRecognitionMode.fromValue("two_pass"))
         assertEquals(AsrRecognitionMode.STREAMING_ONLY, AsrRecognitionMode.fromValue("streaming_only"))
         assertEquals(AsrRecognitionMode.FINAL_ONLY, AsrRecognitionMode.fromValue("final_only"))
-        assertEquals(AsrRecognitionMode.TWO_PASS, AsrRecognitionMode.fromValue(null))
-        assertEquals(AsrRecognitionMode.TWO_PASS, AsrRecognitionMode.fromValue("nonsense"))
+        assertEquals(AsrRecognitionMode.FINAL_ONLY, AsrRecognitionMode.fromValue(null))
+        assertEquals(AsrRecognitionMode.FINAL_ONLY, AsrRecognitionMode.fromValue("nonsense"))
 
         assertEquals(listOf("asr-streaming", "asr-final", "punctuation"),
             AsrEngineKind.DEFAULT.rolesFor(AsrRecognitionMode.TWO_PASS))

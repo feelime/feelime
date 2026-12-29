@@ -150,8 +150,8 @@ enum class ModelBackend(val value: String) {
 
         /** Full installs must work offline on first launch. Thin direct
          * installs start with downloads; an explicit saved choice wins. */
-        fun defaultFor(playDistribution: Boolean, bundledStreamingModel: Boolean = false): ModelBackend =
-            if (playDistribution || bundledStreamingModel) AUTO else REMOTE
+        fun defaultFor(playDistribution: Boolean, bundledFinalModel: Boolean = false): ModelBackend =
+            if (playDistribution || bundledFinalModel) AUTO else REMOTE
     }
 }
 
@@ -463,7 +463,7 @@ class ModelStore(
         backendPreferences.getString(KEY_MODEL_BACKEND, null),
     ) ?: ModelBackend.defaultFor(
         BuildConfig.PLAY_DISTRIBUTION,
-        manifest().byRole(AsrEngineKind.XASR.streamingRole)?.let(::assetsComplete) == true,
+        manifest().byRole(AsrEngineKind.XASR.finalRole)?.let(::assetsComplete) == true,
     )
 
     fun setModelBackend(backend: ModelBackend) {
