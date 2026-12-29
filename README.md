@@ -25,8 +25,8 @@ Feelime 是一个 Android 离线输入法：键盘区域由本地 HTML/CSS/JavaS
   运行，音频与文本不出设备；WebView 关闭网络与文件访问，CSP 禁外链
 - **现代界面**：统一的色彩体系与交互语言，自动适配亮/暗主题（详见
   [docs/design/appearance.md](docs/design/appearance.md)）
-- **语音输入**：中英混合流式识别 + 整句纠错 + 本地标点恢复，长按空格
-  即说即上。可在「语音识别 → 识别版本」选择 [TinyASR](docs/design/keyboard.md#123-模型管理)，按需下载约 29–38 MiB 的语言包。也可开启[语音优先模式](docs/product/voice-first.md)，只显示可拖动、可贴边的悬浮话筒和键盘按钮。
+- **语音输入**：中英混合整句识别，支持实时预览和本地标点恢复，长按空格
+  即说即上。可在「语音识别 → 模型」选择 [TinyASR](docs/design/keyboard.md#123-模型管理)，按需下载约 29–38 MiB 的语言包。也可开启[语音优先模式](docs/product/voice-first.md)，只显示可拖动、可贴边的悬浮话筒和键盘按钮。
 - **中文**：全拼和 T9 九宫格（支持模糊音）、双拼（自然码/小鹤/搜狗/紫光）、
   笔画五键（通配与分词造句）、简体、连续造词、独立用户词库、统一候选池
   （候选条与展开区共用全量候选，拖动自动加载）、中文联想、单手模式
@@ -111,7 +111,7 @@ sherpa-onnx AAR、ONNX 模型与语音测试音频不提交 Git；
 `scripts/setup-assets.sh` 从官方 release 下载并校验 SHA-256：
 
 ```text
-X-ASR 2026 streaming + final (int8, native punctuation)
+X-ASR 2026 sentence recognition (int8, native punctuation), optional streaming preview
 Silero VAD v5.1.2
 ```
 

@@ -8,8 +8,8 @@
   1. sha 三方链：本地 APK → nginx share 中转 → 设备文件（三方一致才装）
   2. thin 覆盖安装 + versionName 断言（升级路径）
   3. 打字冒烟：设置页「输入测试」导航（uiautomator 找入口，不写死列表
-     坐标）→ tap textarea 唤键盘 → 硬编码键位表打 nihao → 空格上屏 →
-     dump 断言 EditText 文本（宽松：组合残留或上屏成功都算链路活，
+     坐标）→ tap textarea 唤键盘 → 按当前键位表打 ni（全拼、双拼通用） → 空格上屏 →
+     dump 断言 EditText 文本（输入测试框应有「你」，
      commitText 后 a11y 文本滞后是已知坑，另存截图供人工复核）
   4. full 覆盖安装 + versionName + logcat 查 ORT/sherpa 引擎 init
   5. 产出：--verify-sha 用的 sha 清单 + 冒烟日志 + 截图目录
@@ -21,7 +21,7 @@
       --full <path>/feelime-v1.4.10-full.apk \
       --share-url http://gpu.x.felix021.cn/share --share-dir ~/docker/nginx/html/share
 
-键位表当前按 ace（1080×2412，qwerty 竖屏全拼）实测坐标硬编码；分辨率
+键位表当前按 ace（1080×2412，qwerty 竖屏，底部导航栏可见）实测坐标硬编码；分辨率
 不符直接拒绝（换设备先实测坐标再扩展表）。手写/语音深验证不在本脚本
 （周回归+人工面），本脚本只保「R8 后输入链路活着」。
 """
@@ -33,10 +33,7 @@ import sys
 import time
 
 # ace 1080×2412 实测键位（v1.4.10 冒烟实录；显示坐标×1.205=物理）
-KEYS_1080x2412 = {
-    "a": (213, 2040), "h": (658, 2040), "i": (836, 2040), "o": (925, 2040),
-    "n": (710, 2190), "space": (540, 2340),
-}
+KEYS_1080x2412 = {"n": (755, 2044), "i": (808, 1740), "space": (525, 2195)}
 RESOLUTIONS = {(1080, 2412): KEYS_1080x2412}
 
 
@@ -129,7 +126,7 @@ def main():
     p.add_argument("--adb", default="adb -s emulator-5554")
     p.add_argument("--remote-cmd", default="ssh ace-adb",
                    help="在设备侧宿主执行命令的方式（wget 用）")
-    p.add_argument("--out", default=pathlib.Path("~/tmp/release-smoke").expanduser())
+    p.add_argument("--out", type=pathlib.Path, default=pathlib.Path("~/tmp/release-smoke").expanduser())
     args = p.parse_args()
     adbcmd = args.adb
     # adb 走远端宿主（如 "ssh ace-adb adb -s ..."）时 pull 落不了本地：
@@ -196,7 +193,7 @@ def main():
         sys.exit("REJECT: testInput textarea not found")
     must(adbcmd, "shell", "input", "tap", str(ta[0]), str(ta[1]))
     time.sleep(2)
-    for ch in "nihao":
+    for ch in "ni":
         x, y = keymap[ch]
         must(adbcmd, "shell", "input", "tap", str(x), str(y))
         time.sleep(0.25)
@@ -205,11 +202,11 @@ def main():
     must(adbcmd, "shell", "input", "tap", str(sx), str(sy))
     time.sleep(1.2)
     xml = ui_dump(adbcmd)
-    field = None
-    import re
-    for m in re.finditer(r'<node [^>]*class="android.widget.EditText"[^>]*text="([^"]*)"', xml):
-        field = m.group(1)
-    ok = field and ("你好" in field or "nihao" in field)
+    # UIAutomator writes text before class on some Android versions.
+    import xml.etree.ElementTree as ET
+    field = next((node.get("text", "") for node in ET.fromstring(xml).iter("node")
+                  if node.get("class") == "android.widget.EditText"), "")
+    ok = "你" in field
     print(f"typing smoke: field={field!r} -> {'PASS' if ok else 'CHECK SCREENSHOT'}")
     screenshot(adbcmd, args.out, f"typed-{args.ver}", remote_host=remote_host)
     must(adbcmd, "shell", "input", "keyevent", "4")  # 收键盘

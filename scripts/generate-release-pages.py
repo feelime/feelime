@@ -78,9 +78,9 @@ code{{overflow-wrap:anywhere;font-size:.85rem}}li{{margin:8px 0}}
 <p class="muted">{version} · 键盘 {keyboardVersion} · {date} · <a href="index-{prevVersion}.html">上一版（{prevVersion}）</a> · <a href="https://github.com/feelime/feelime/releases/tag/v{version}">GitHub Release</a></p>
 <section>
 <a class="download" href="feelime-v{version}-full.apk" download>下载完整安装包 · {full_mib} MiB</a>
-<p>完整包内置语音模型，安装后即可离线使用。正式签名，旧版用户覆盖安装即可，保留设置、常用语、用户词库与输入统计。</p>
+<p>完整版内置 X-ASR 2026 整句模型，安装后即可离线使用。流式预览可在「语音识别」页按需下载。正式签名，旧版用户覆盖安装即可，保留设置、常用语、用户词库与输入统计。</p>
 <p class="muted">SHA-256<br><code>{full_sha}</code></p>
-<p><a class="download" style="background:#3a6ea5" href="feelime-v{version}-thin.apk" download>下载精简版（无语音） · {thin_mib} MiB</a></p>
+<p><a class="download" style="background:#3a6ea5" href="feelime-v{version}-thin.apk" download>下载精简版（语音模型按需下载） · {thin_mib} MiB</a></p>
 <p>精简版不含内置语音模型，拼音 / 双拼 / 九宫格 T9 / 候选 / 联想全部功能不变；需要语音时在设置的「语音识别」页下载模型，或改装完整版（两者签名一致，可互相覆盖安装）。</p>
 <p class="muted">精简版 SHA-256<br><code>{thin_sha}</code></p>
 </section>
@@ -145,8 +145,8 @@ def update_googleplay(html, meta, art):
     # 1. 副标题：alpha 最新行整行替换
     html = sub_or_die(
         html,
-        r'<p class="sub">alpha 最新 [^<]*</p>',
-        f'<p class="sub">alpha 最新 {v}（versionCode {vc}，{meta["date"]}） · production 在架 1.4.5（75，2026-10-23 上架） · 全部文件位于 ~/share/feelime/googleplay/ · 截图与图文素材为 1.0.2 时期制作，仍然可用</p>',
+        r'<p class="sub">alpha (?:最新|已提交审核) [^<]*</p>',
+        f'<p class="sub">alpha 已提交审核 {v}（versionCode {vc}，{meta["date"]}） · production 在架 1.4.5（75，2026-10-23 上架） · 全部文件位于 ~/share/feelime/googleplay/ · 截图与图文素材为 1.0.2 时期制作，仍然可用</p>',
         1, "副标题 alpha 行")
     # 2. 产物表：在上一版行后插入本版行
     prev_row = re.compile(
@@ -158,7 +158,7 @@ def update_googleplay(html, meta, art):
     summary = meta.get("materialSummary", meta["headline"])
     card = (
         f'<tr><th>Play 当前版本</th><td><span class="file">feelime-play-release-{v}.aab</span><br>'
-        f'versionCode {vc} · **alpha 在架**（{meta["date"]}） · production 在架 1.4.5（75，2026-10-23 上架；两轮 closed testing 12人×28天 后获准）<br>'
+        f'versionCode {vc} · alpha 已提交审核（{meta["date"]}） · production 在架 1.4.5（75，2026-10-23 上架；两轮 closed testing 12人×28天 后获准）<br>'
         f'<span class="muted" style="color:#9aa0b4">{meta["date"]} · {summary}</span></td></tr>')
     html = sub_or_die(html, r'<tr><th>Play 当前版本</th>.*?</tr>', card, 1, "Play 当前版本卡")
     # 4. GitHub release 链接行首插入
