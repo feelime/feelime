@@ -75,7 +75,7 @@ data class ModelSpec(
     val importable: Boolean = true,
     val languages: List<String> = emptyList(),
     /** A one-time choice in the download confirmation, independent of ASR preferences. */
-    val sourceOverride: ModelDownloadSource? = null,
+    val sourceOverride: String? = null,
 ) {
     val dir: String get() = files.first().path.substringBefore('/')
     val totalBytes: Long get() = files.sumOf { it.bytes }
@@ -612,7 +612,7 @@ class ModelStore(
 
     private fun effectiveDownloadUrls(model: ModelSpec, listener: Listener, transport: ModelConnectionFactory): List<String> {
         val config = modelDownloadSource(model.role.startsWith("asr-xasr-"))
-        var selected = model.sourceOverride?.value ?: if (model.languages.isEmpty()) config.source.value else
+        var selected = model.sourceOverride ?: if (model.languages.isEmpty()) config.source.value else
             context.getSharedPreferences(AsrSettings.PREFS, Context.MODE_PRIVATE)
                 .getString(AsrSettings.KEY_TINY_SOURCE, null)?.takeIf { it in model.sources } ?: "auto"
         if (selected == "auto") {
@@ -651,6 +651,15 @@ class ModelStore(
         if (installedSource(model) != null) return State.INSTALLED
         if (bundled) return State.BUILT_IN
         return if (installRecord(model) == null) State.MISSING else State.BROKEN
+    }
+
+    fun partialBytes(model: ModelSpec): Long = model.files.sumOf { file ->
+        val dest = File(File(modelRoot(), model.dir), file.path.substringAfter('/'))
+        val wire = File(dest.path + ".part").length()
+        val split = if (file.downloadParts > 1) (1..file.downloadParts).sumOf {
+            File(dest.path + ".part$it").length()
+        } else 0L
+        maxOf(wire, split).coerceAtMost(file.downloadBytes)
     }
 
     /** Non-null only when a downloaded copy exists (the 删除 button target). */

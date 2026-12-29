@@ -30,10 +30,32 @@ internal class ModelDownloadNetwork(
         .connectTimeout(10, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
         .build()
-    val transport = CancellableModelTransport(
+    // A switch interrupts only the current HTTP calls. Keep the same network
+    // callback and metered-data consent until the whole download finishes.
+    var source: String? = null
+    var switching = false
+    var transport = newTransport()
+        private set
+    var probeTransport = newProbeTransport()
+        private set
+
+    fun switchSource(value: String) {
+        source = value
+        switching = true
+        transport.close()
+        probeTransport.close()
+    }
+
+    fun resumeAfterSwitch() {
+        switching = false
+        transport = newTransport()
+        probeTransport = newProbeTransport()
+    }
+
+    private fun newTransport() = CancellableModelTransport(
         client, BuildConfig.DEBUG && !BuildConfig.PLAY_DISTRIBUTION, ::check,
     )
-    val probeTransport = CancellableModelTransport(
+    private fun newProbeTransport() = CancellableModelTransport(
         client.newBuilder().connectTimeout(2, TimeUnit.SECONDS)
             .readTimeout(2, TimeUnit.SECONDS).callTimeout(8, TimeUnit.SECONDS).build(),
         BuildConfig.DEBUG && !BuildConfig.PLAY_DISTRIBUTION, ::check,

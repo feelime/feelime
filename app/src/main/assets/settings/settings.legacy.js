@@ -3183,19 +3183,29 @@ window.FeelimeSettings = {
         render(lastState);
         break;
       case "modelProgress":
-        if (event.id === "mozc") {
-          updateJapaneseProgress(event);
-          break;
+        if ((transfer == null ? void 0 : transfer.id) === event.id) {
+          transfer.progress = event;
+          updateTransfer();
         }
+        if (event.id === "mozc") break;
         renderProgress(event);
         break;
+      case "modelDownloadEnded":
+        if (event.id === (transfer == null ? void 0 : transfer.id)) endTransfer();
+        break;
       case "modelDownloadConfirmation":
+        if (transferVisible()) closeKbConfirm(false);
         renderModelConsent(event);
         break;
       case "modelDownloadError":
+        if (event.id === (transfer == null ? void 0 : transfer.id)) {
+          const failed = transfer;
+          const visible = transferVisible();
+          endTransfer();
+          if (visible) showDownload(failed.model, event.message || eventText(event, "error.MODEL_DOWNLOAD_FAILED"), event.partialBytes);
+        }
         if (event.id === "mozc") {
           lastState.japanesePartialBytes = event.partialBytes || 0;
-          if (japaneseProgressVisible()) showJapaneseDownload(lastState, event.message || t("error.MODEL_DOWNLOAD_FAILED"));
           break;
         }
         lastModelError = event;
@@ -3203,12 +3213,11 @@ window.FeelimeSettings = {
         setNote("modelNote", eventText(event, "error.MODEL_DOWNLOAD_FAILED"));
         break;
       case "modelDownloadSource":
-        if (event.id === "mozc") {
-          if (japaneseProgressVisible()) {
-            $("kbConfirmMessage").textContent = event.source === "auto" ? t("voice.downloadSource.probing") : t("voice.downloadSource.active", { source: t("voice.downloadSource." + event.source) });
-          }
-          break;
+        if ((transfer == null ? void 0 : transfer.id) === event.id) {
+          transfer.active = event.source;
+          updateTransfer();
         }
+        if (event.id === "mozc") break;
         $("activeModelSource").hidden = false;
         $("activeModelSource").textContent = event.source === "auto" ? t("voice.downloadSource.probing") : t("voice.downloadSource.active", { source: t("voice.downloadSource." + event.source) });
         break;
@@ -4274,7 +4283,7 @@ function renderVoice(state) {
   });
   const sourceKey = source.active || "";
   const sourceLabel = sourceKey ? t("voice.downloadSource." + sourceKey) : "";
-  $("activeModelSource").hidden = !sourceKey;
+  $("activeModelSource").hidden = !sourceKey || (transfer == null ? void 0 : transfer.id) === "mozc";
   $("activeModelSource").textContent = sourceKey === "auto" ? t("voice.downloadSource.probing") : t("voice.downloadSource.active", { source: sourceLabel });
   $("modelSourceSummary").textContent = t("voice.downloadSource." + (source.mode || "auto"));
 }
@@ -4365,7 +4374,8 @@ function buildModelRow(model) {
     if (kind === "download") buttonNode.addEventListener("click", () => {
       lastModelError = null;
       setNote("modelNote", "");
-      call("downloadModel", model.id);
+      if ((transfer == null ? void 0 : transfer.id) === model.id) showTransfer();
+      else showDownload((lastState.models || []).find((m) => m.id === model.id) || model);
     });
     if (kind === "cancel") buttonNode.addEventListener("click", () => call("cancelModelDownload"));
     if (kind === "remove") buttonNode.addEventListener("click", () => call("deleteModel", model.id));
@@ -4465,6 +4475,7 @@ function updateModelRow(node, model) {
       bar.hidden = false;
       bar.firstElementChild.style.width = `${lastPercentFor(model.id)}%`;
       cancel.hidden = false;
+      download.hidden = false;
       importer.hidden = true;
       break;
     case "importing":
@@ -4511,7 +4522,10 @@ function updateModelRow(node, model) {
     management.querySelector(".model-management-label").textContent = t("voice.model.manage");
   }
   node.querySelector(".model-actions").hidden = download.hidden && cancel.hidden;
-  if (!download.hidden && !model.errorCode) download.textContent = t("model.download") + " \xB7 " + mb(model.downloadBytes || model.sizeBytes);
+  if (model.state === "downloading") {
+    download.textContent = uiLocale === "en" ? "Progress / Source" : "\u8FDB\u5EA6\u4E0E\u6362\u6E90";
+    download.setAttribute("aria-label", download.textContent);
+  } else if (!download.hidden && !model.errorCode) download.textContent = t("model.download") + " \xB7 " + mb(model.downloadBytes || model.sizeBytes);
 }
 __name(updateModelRow, "updateModelRow");
 function renderModelMembers(node, model) {
@@ -7411,8 +7425,11 @@ function showKbConfirm(message, onOk, okLabel, onCancel, title) {
   modal.classList.toggle("transfer-confirm", !!title);
   $("kbConfirmOk").classList.toggle("danger", !title);
   $("kbConfirmOk").classList.toggle("primary", !!title);
-  $("japaneseSourceRow").hidden = true;
-  $("japaneseProgress").hidden = true;
+  $("transferStatus").hidden = true;
+  $("transferPause").hidden = true;
+  $("transferSourceRow").hidden = true;
+  $("transferProgress").hidden = true;
+  $("kbConfirmOk").disabled = false;
   $("kbConfirmOk").hidden = false;
   $("kbConfirmMessage").textContent = message;
   $("kbConfirmOk").textContent = okLabel || t("common.confirm");
@@ -7511,51 +7528,109 @@ function selectedModeOrder(state) {
 __name(selectedModeOrder, "selectedModeOrder");
 let kbRowDragActive = false;
 let kbPendingState = null;
-function japaneseProgressVisible() {
-  return !$("kbConfirmModal").hidden && !$("japaneseProgress").hidden;
+let transfer = null;
+function transferVisible() {
+  return !$("kbConfirmModal").hidden && !$("transferProgress").hidden;
 }
-__name(japaneseProgressVisible, "japaneseProgressVisible");
-function updateJapaneseProgress(event) {
-  if (!japaneseProgressVisible()) return;
-  const percent = Math.min(100, Math.max(0, Number(event.percent) || 0));
-  $("japaneseProgressBar").style.width = percent + "%";
-  $("kbConfirmMessage").textContent = percent === 100 ? uiLocale === "en" ? "Verifying dictionary\u2026" : "\u6B63\u5728\u6821\u9A8C\u8BCD\u5E93\u2026" : t("model.downloadingBytes", { percent, done: mb(event.doneBytes), total: mb(event.totalBytes) });
+__name(transferVisible, "transferVisible");
+function endTransfer() {
+  if (transferVisible()) closeKbConfirm(false);
+  transfer = null;
 }
-__name(updateJapaneseProgress, "updateJapaneseProgress");
-function showJapaneseProgress(percent) {
+__name(endTransfer, "endTransfer");
+function sourcePicker(model, selected) {
+  var _a;
+  const picker = $("transferSource");
+  picker.replaceChildren();
+  const japanese = model.id === "mozc";
+  const sources = ["auto", ...model.sources || []];
+  if (japanese ? lastState.japaneseCustomAvailable : !model.id.startsWith("tinyasr-") && ((_a = lastState.modelDownloadSource) == null ? void 0 : _a.mode) === "custom") sources.push("custom");
+  for (const key of sources) {
+    const option = document.createElement("option");
+    option.value = key;
+    option.textContent = t("voice.downloadSource." + key);
+    picker.append(option);
+  }
+  picker.value = sources.includes(selected) ? selected : "auto";
+  $("transferSourceRow").hidden = false;
+}
+__name(sourcePicker, "sourcePicker");
+function updateTransfer() {
+  if (!transferVisible() || !transfer) return;
   const en = uiLocale === "en";
-  showKbConfirm(percent ? (en ? "Downloading\u2026 " : "\u4E0B\u8F7D\u4E2D ") + percent + "%" : en ? "Connecting\u2026" : "\u6B63\u5728\u8FDE\u63A5\u2026", null, null, null, en ? "Japanese dictionary" : "\u65E5\u8BED\u8BCD\u5E93");
-  $("japaneseProgress").hidden = false;
-  $("japaneseProgressBar").style.width = percent + "%";
-  $("kbConfirmOk").hidden = true;
-  $("kbConfirmCancel").textContent = en ? "Run in background" : "\u540E\u53F0\u4E0B\u8F7D";
+  const { progress, active } = transfer;
+  const percent = Math.min(100, Math.max(0, Number(progress == null ? void 0 : progress.percent) || 0));
+  $("transferProgressBar").style.width = percent + "%";
+  $("kbConfirmMessage").textContent = percent === 100 ? en ? "Verifying\u2026" : "\u6B63\u5728\u6821\u9A8C\u2026" : (progress == null ? void 0 : progress.totalBytes) ? t("model.downloadingBytes", { percent, done: mb(progress.doneBytes), total: mb(progress.totalBytes) }) + (progress.member ? " \xB7 " + progress.member : "") : (en ? "Downloading\u2026 " : "\u4E0B\u8F7D\u4E2D ") + percent + "%";
+  $("transferStatus").textContent = active === "auto" ? t("voice.downloadSource.probing") : active ? (en ? "Current source \xB7 " : "\u5F53\u524D\u6765\u6E90 \xB7 ") + t("voice.downloadSource." + active) : en ? "Connecting\u2026" : "\u6B63\u5728\u8FDE\u63A5\u2026";
 }
-__name(showJapaneseProgress, "showJapaneseProgress");
-function showJapaneseDownload(state, error) {
+__name(updateTransfer, "updateTransfer");
+function showTransfer() {
   const en = uiLocale === "en";
-  const saved = Number(state.japanesePartialBytes) || 0;
-  const label = saved ? en ? "Resume" : "\u7EE7\u7EED\u4E0B\u8F7D" : error ? en ? "Retry" : "\u91CD\u8BD5" : en ? "Download" : "\u4E0B\u8F7D";
-  const info = saved ? (en ? "Saved " : "\u5DF2\u4FDD\u7559 ") + mb(saved) + " / 18 MiB" : en ? "Japanese dictionary \xB7 18 MiB" : "\u65E5\u8BED\u8BCD\u5E93 \xB7 18 MiB";
+  showKbConfirm("", () => {
+    const source = $("transferSource").value;
+    transfer.source = source;
+    transfer.active = "";
+    showTransfer();
+    call("switchDownloadSource", transfer.id, source);
+  }, en ? "Switch" : "\u66F4\u6362\u6E90", null, modelTitle(transfer.model));
+  sourcePicker(transfer.model, transfer.source);
+  $("transferProgress").hidden = false;
+  $("transferStatus").hidden = false;
+  $("transferPause").hidden = false;
+  $("transferPause").textContent = en ? "Pause" : "\u6682\u505C";
+  $("kbConfirmOk").disabled = true;
+  $("kbConfirmCancel").textContent = en ? "Background" : "\u540E\u53F0\u4E0B\u8F7D";
+  updateTransfer();
+}
+__name(showTransfer, "showTransfer");
+$("transferSource").addEventListener("change", () => {
+  if (transferVisible()) $("kbConfirmOk").disabled = $("transferSource").value === transfer.source;
+});
+$("transferPause").addEventListener("click", () => {
+  closeKbConfirm(false);
+  call("cancelModelDownload");
+});
+function japaneseModel() {
+  return {
+    id: "mozc",
+    title: uiLocale === "en" ? "Japanese dictionary" : "\u65E5\u8BED\u8BCD\u5E93",
+    downloadBytes: 18 * 1024 * 1024,
+    sources: lastState.japaneseSources || ["modelscope", "gitee", "github", "ghproxy"]
+  };
+}
+__name(japaneseModel, "japaneseModel");
+function showDownload(model, error, saved) {
+  var _a, _b;
+  if (transfer) {
+    if (!pendingModelConsent) showTransfer();
+    return;
+  }
+  const en = uiLocale === "en";
+  const japanese = model.id === "mozc";
+  const label = saved ? en ? "Resume" : "\u7EE7\u7EED\u4E0B\u8F7D" : error ? en ? "Retry" : "\u91CD\u8BD5" : t("model.download");
+  const size = mb(model.downloadBytes || model.sizeBytes);
+  const info = saved ? (en ? "Saved " : "\u5DF2\u4FDD\u7559 ") + mb(saved) + " / " + size : size;
   showKbConfirm(
-    [error, info, en ? "Mobile data charges may apply." : "\u4F7F\u7528\u79FB\u52A8\u7F51\u7EDC\u53EF\u80FD\u4EA7\u751F\u6D41\u91CF\u8D39\u7528\u3002"].filter(Boolean).join("\n"),
+    [error, info, japanese && (en ? "Mobile data charges may apply." : "\u4F7F\u7528\u79FB\u52A8\u7F51\u7EDC\u53EF\u80FD\u4EA7\u751F\u6D41\u91CF\u8D39\u7528\u3002")].filter(Boolean).join("\n"),
     () => {
-      const source = $("japaneseSource").value;
-      showJapaneseProgress(0);
-      call("downloadJapanese", source);
+      const source = $("transferSource").value;
+      transfer = { model, id: model.id, source };
+      showTransfer();
+      if (japanese) call("downloadJapanese", source);
+      else call("downloadModel", model.id, source);
     },
     label,
     null,
-    en ? "Japanese dictionary" : "\u65E5\u8BED\u8BCD\u5E93"
+    modelTitle(model)
   );
-  $("japaneseCustom").hidden = !state.japaneseCustomAvailable;
-  $("japaneseSource").value = "auto";
-  $("japaneseSourceRow").hidden = false;
+  sourcePicker(model, japanese ? "auto" : model.id.startsWith("tinyasr-") ? (_a = lastState.asr) == null ? void 0 : _a.tinySource : (_b = lastState.modelDownloadSource) == null ? void 0 : _b.mode);
 }
-__name(showJapaneseDownload, "showJapaneseDownload");
+__name(showDownload, "showDownload");
 let japanesePoll;
 function renderKeyboards(state) {
   clearTimeout(japanesePoll);
-  if (japaneseProgressVisible() && state.japaneseDictionary === "ready") closeKbConfirm(false);
+  if ((transfer == null ? void 0 : transfer.id) === "mozc" && state.japaneseDictionary === "ready") endTransfer();
   if (kbRowDragActive) {
     kbPendingState = state;
     return;
@@ -7658,8 +7733,8 @@ function renderKeyboards(state) {
         hint.textContent = (en ? "Saved " : "\u5DF2\u4FDD\u7559 ") + mb(state.japanesePartialBytes);
       }
       button.addEventListener("click", () => {
-        if (loading) showJapaneseProgress(parseInt(button.textContent, 10) || 0);
-        else showJapaneseDownload(state, status === "error" && !state.japanesePartialBytes ? hint.textContent : "");
+        if (loading && (transfer == null ? void 0 : transfer.id) === "mozc") showTransfer();
+        else showDownload(japaneseModel(), status === "error" && !state.japanesePartialBytes ? hint.textContent : "", state.japanesePartialBytes);
       });
       row.append(button);
       if (loading) {
@@ -8575,7 +8650,7 @@ $("flickSwap").addEventListener("change", (event) => call("setFlickSwap", event.
 $("doubleShiftLock").addEventListener("change", (event) => call("setDoubleShiftLock", event.target.checked));
 $("popupSnap").addEventListener("change", submitFeelOptions);
 $("btnOpenModelSources").addEventListener("click", () => showPage("modelsources"));
-$("activeModelSource").addEventListener("click", () => showPage("modelsources"));
+$("activeModelSource").addEventListener("click", () => transfer ? showTransfer() : showPage("modelsources"));
 $("spaceHoldEdit").addEventListener("click", openSpaceHoldEditor);
 $("btnSpeedTest").addEventListener("click", () => {
   setNote("modelNote", "");
@@ -8589,12 +8664,14 @@ $("modelConsentCancel").addEventListener("click", () => {
   if (!pendingModelConsent) return;
   const id = pendingModelConsent.id;
   hideModelConsent();
+  if ((transfer == null ? void 0 : transfer.id) === id) endTransfer();
   call("confirmModelDownload", id, false);
 });
 $("modelConsentConfirm").addEventListener("click", () => {
   if (!pendingModelConsent) return;
   const id = pendingModelConsent.id;
   hideModelConsent();
+  if ((transfer == null ? void 0 : transfer.id) === id) showTransfer();
   call("confirmModelDownload", id, true);
 });
 let asrHotwordsSubmitted = null;

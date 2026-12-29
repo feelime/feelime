@@ -55,8 +55,8 @@ def download():
     assert settings("document.querySelector('#kbMode_japanese').closest('.keyboard-choice-row')"
                     ".querySelector(':scope > button').click(); true")
     assert settings("document.querySelector('#kbConfirmMessage').textContent.includes('18 MiB')")
-    assert settings("document.querySelector('#japaneseSource').value === 'auto'")
-    settings("document.querySelector('#japaneseSource').value = 'custom'; document.querySelector('#kbConfirmOk').click(); true")
+    assert settings("document.querySelector('#transferSource').value === 'auto'")
+    settings("document.querySelector('#transferSource').value = 'custom'; document.querySelector('#kbConfirmOk').click(); true")
 
 
 def verify(port):
