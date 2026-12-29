@@ -6,7 +6,9 @@
 #   signed (default): Ed25519 signature, the production update path
 #                     (Env: FEELIME_SIGNING_KEY, PEM private key;
 #                      FEELIME_KEY_ID overrides the manifest keyId, used for
-#                      throwaway test identities)
+#                      throwaway test identities). A custom keyboard signed
+#                      with your own key installs on release builds after the
+#                      user confirms the mismatch; keep the default keyId.
 #   --unsigned:       no signature - installs ONLY on debug builds
 #                     (BuildConfig.DEBUG allows unsigned packages); this is
 #                     the fast intranet loop: publish the ZIP, update from

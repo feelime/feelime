@@ -1,8 +1,9 @@
 # 自制键盘包
 
-把自己写的 HTML 键盘装进 Feelime。未签名的包只能装在直装 debug 构建
-（`app-direct-debug.apk`，应用名 Feelime Dev）上。设计语义见
-[keyboard.md §8](../design/keyboard.md)。
+把自己写的 HTML 键盘装进 Feelime。正式版就能装：用自己的密钥签名，导入时
+确认即可，不需要 debug 构建。设计语义见
+[keyboard.md §8](../design/keyboard.md) 和
+[userdata.md §3](../design/userdata.md)。
 
 ## 包里有什么
 
@@ -11,6 +12,7 @@ zip 根目录（不要套文件夹）恰好是这些文件，多一个、少一�
 | 文件 | 说明 |
 | --- | --- |
 | `feelime-keyboard.json` | 清单，由打包脚本生成。**不叫 `manifest.json`** |
+| `feelime-keyboard.sig` | 清单的 Ed25519 签名，由打包脚本生成；仅未签名包没有 |
 | `index.html` | 键盘页面 |
 | `keyboard.css` | 样式。CSP 禁止内联 `<style>` 和 `style="…"`，样式要放这里 |
 | `keyboard.js` | 脚本，须含 `REQUIRED_CAPABILITIES = [...]` 字面量供打包脚本读取 |
@@ -102,14 +104,31 @@ document.addEventListener('touchstart', event => {
 
 ## 打包与导入
 
-需要 bash 和 python3，不需要 Android 构建环境：
+需要 bash、python3 和 OpenSSL 3 以上（macOS 自带的 LibreSSL 不支持
+Ed25519，需另装），不需要 Android 构建环境：
 
 ```bash
-scripts/package-keyboard.sh --unsigned --dir my-keyboard my-keyboard.zip
+# 只需一次：生成自己的签名密钥，妥善保存，不要提交或分享
+openssl genpkey -algorithm ed25519 -out my-keyboard.key
+
+FEELIME_SIGNING_KEY=my-keyboard.key \
+  scripts/package-keyboard.sh --dir my-keyboard my-keyboard.zip
 ```
 
-把 zip 传到手机，在 Feelime Dev 的设置里打开「键盘热更新」，点
-「从本地 ZIP 导入」。「恢复内置」可以随时换回自带键盘。
+不要设置 `FEELIME_KEY_ID`：清单里的 `keyId` 必须保持默认值，换成别的会报
+`KEY_UNKNOWN`，无法确认导入。
+
+把 zip 传到手机，在 Feelime 设置里打开「键盘热更新」，点「从本地 ZIP
+导入」。因为不是官方密钥签的，会提示「键盘包签名不符」，点「仍要导入」，
+重启后仍然生效。「恢复内置」可以随时换回自带键盘。
+
+键盘能读到你输入的内容，只导入自己写的或信得过的包。
+
+### 未签名包（仅 debug 构建）
+
+直装 debug 构建（`app-direct-debug.apk`，应用名 Feelime Dev）可以装未签名
+包，打包时用 `--unsigned` 代替签名密钥。正式版会报 `SIGNATURE_MISSING`，
+且不能确认导入。Releases 页不提供 debug 构建，需要[自行编译](building.md)。
 
 ## 清单字段
 
@@ -119,8 +138,9 @@ scripts/package-keyboard.sh --unsigned --dir my-keyboard my-keyboard.zip
 - `keyboardVersion`：与 `VERSION` 内容一致。
 - `minNativeApi`：当前为 `1`。
 - `requiredCapabilities`：非空、按字典序排列、不重复。
-- `keyId`：1..64 个字符；未签名包也必须有。
-- `payload`：恰好列出上表除清单外的五个文件，每个值为
+- `keyId`：固定用 `feelime-release-2026-08`（`ReleaseKeys.KEY_ID`）；未签名包
+  也必须有这个字段。
+- `payload`：恰好列出上表除清单和签名外的五个文件，每个值为
   `{"bytes":长度,"sha256":"小写十六进制"}`。
 - 可选 `maxTestedNativeApi`；不能有其他字段。
 - 必须是 canonical JSON：UTF-8 无 BOM，键按字典序，没有空格、缩进和
