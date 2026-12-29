@@ -3055,17 +3055,30 @@ window.FeelimeSettings = {
                 render(lastState);
                 break;
             case "modelProgress":
+                if (event.id === "mozc") { updateJapaneseProgress(event); break; }
                 renderProgress(event);
                 break;
             case "modelDownloadConfirmation":
                 renderModelConsent(event);
                 break;
             case "modelDownloadError":
+                if (event.id === "mozc") {
+                    lastState.japanesePartialBytes = event.partialBytes || 0;
+                    if (japaneseProgressVisible()) showJapaneseDownload(lastState, event.message || t("error.MODEL_DOWNLOAD_FAILED"));
+                    break;
+                }
                 lastModelError = event;
                 if (!pendingModelConsent || pendingModelConsent.id === String(event.id || "")) hideModelConsent();
                 setNote("modelNote", eventText(event, "error.MODEL_DOWNLOAD_FAILED"));
                 break;
             case "modelDownloadSource":
+                if (event.id === "mozc") {
+                    if (japaneseProgressVisible()) {
+                        $("kbConfirmMessage").textContent = event.source === "auto" ? t("voice.downloadSource.probing")
+                            : t("voice.downloadSource.active", { source: t("voice.downloadSource." + event.source) });
+                    }
+                    break;
+                }
                 $("activeModelSource").hidden = false;
                 $("activeModelSource").textContent = event.source === "auto" ? t("voice.downloadSource.probing") : t("voice.downloadSource.active", { source: t("voice.downloadSource." + event.source) });
                 break;
@@ -7401,6 +7414,8 @@ function showKbConfirm(message, onOk, okLabel, onCancel, title) {
     $("kbConfirmOk").classList.toggle("danger", !title);
     $("kbConfirmOk").classList.toggle("primary", !!title);
     $("japaneseSourceRow").hidden = true;
+    $("japaneseProgress").hidden = true;
+    $("kbConfirmOk").hidden = false;
     $("kbConfirmMessage").textContent = message;
     $("kbConfirmOk").textContent = okLabel || t("common.confirm");
     $("kbConfirmCancel").textContent = t("common.cancel");
@@ -7499,9 +7514,50 @@ function selectedModeOrder(state) {
 
 let kbRowDragActive = false;
 let kbPendingState = null;
+function japaneseProgressVisible() {
+    return !$("kbConfirmModal").hidden && !$("japaneseProgress").hidden;
+}
+
+function updateJapaneseProgress(event) {
+    if (!japaneseProgressVisible()) return;
+    const percent = Math.min(100, Math.max(0, Number(event.percent) || 0));
+    $("japaneseProgressBar").style.width = percent + "%";
+    $("kbConfirmMessage").textContent = percent === 100
+        ? (uiLocale === "en" ? "Verifying dictionary…" : "正在校验词库…")
+        : t("model.downloadingBytes", { percent, done: mb(event.doneBytes), total: mb(event.totalBytes) });
+}
+
+function showJapaneseProgress(percent) {
+    const en = uiLocale === "en";
+    showKbConfirm(percent ? (en ? "Downloading… " : "下载中 ") + percent + "%" :
+        (en ? "Connecting…" : "正在连接…"), null, null, null, en ? "Japanese dictionary" : "日语词库");
+    $("japaneseProgress").hidden = false;
+    $("japaneseProgressBar").style.width = percent + "%";
+    $("kbConfirmOk").hidden = true;
+    $("kbConfirmCancel").textContent = en ? "Run in background" : "后台下载";
+}
+
+function showJapaneseDownload(state, error) {
+    const en = uiLocale === "en";
+    const saved = Number(state.japanesePartialBytes) || 0;
+    const label = saved ? (en ? "Resume" : "继续下载") : error ? (en ? "Retry" : "重试") : (en ? "Download" : "下载");
+    const info = saved ? (en ? "Saved " : "已保留 ") + mb(saved) + " / 18 MiB" :
+        (en ? "Japanese dictionary · 18 MiB" : "日语词库 · 18 MiB");
+    showKbConfirm([error, info, en ? "Mobile data charges may apply." : "使用移动网络可能产生流量费用。"].filter(Boolean).join("\n"),
+        () => {
+            const source = $("japaneseSource").value;
+            showJapaneseProgress(0);
+            call("downloadJapanese", source);
+        }, label, null, en ? "Japanese dictionary" : "日语词库");
+    $("japaneseCustom").hidden = !state.japaneseCustomAvailable;
+    $("japaneseSource").value = "auto";
+    $("japaneseSourceRow").hidden = false;
+}
+
 let japanesePoll;
 function renderKeyboards(state) {
     clearTimeout(japanesePoll);
+    if (japaneseProgressVisible() && state.japaneseDictionary === "ready") closeKbConfirm(false);
     if (kbRowDragActive) { kbPendingState = state; return; }
     const host = $("kbModeList");
     if (!host) return;
@@ -7596,22 +7652,20 @@ function renderKeyboards(state) {
             box.hidden = true;
             const button = document.createElement("button");
             button.className = "btn small";
-            button.disabled = loading;
+            button.disabled = false;
             button.textContent = loading ? status.slice(7) + "%" :
                 status === "error" ? (en ? "Retry" : "重试") : (en ? "Download" : "下载");
             const hint = document.createElement("small");
             hint.textContent = status === "error" ? (en ? "Download failed. Check network and storage." : "下载失败，请检查网络和存储空间") :
                 (en ? "Japanese dictionary · 18 MiB" : "日语词库 · 18 MiB");
             text.append(hint);
+            if (!loading && state.japanesePartialBytes > 0) {
+                button.textContent = en ? "Resume" : "继续下载";
+                hint.textContent = (en ? "Saved " : "已保留 ") + mb(state.japanesePartialBytes);
+            }
             button.addEventListener("click", () => {
-                showKbConfirm(
-                    en ? "Download the Japanese dictionary (18 MiB)? Mobile data charges may apply." :
-                        "下载日语词库（18 MiB）？使用移动网络可能产生流量费用。",
-                    () => call("downloadJapanese", $("japaneseSource").value), en ? "Download" : "下载", null,
-                    en ? "Japanese dictionary" : "日语词库");
-                $("japaneseCustom").hidden = state.japaneseSource !== "custom";
-                $("japaneseSource").value = state.japaneseSource || "auto";
-                $("japaneseSourceRow").hidden = false;
+                if (loading) showJapaneseProgress(parseInt(button.textContent, 10) || 0);
+                else showJapaneseDownload(state, status === "error" && !state.japanesePartialBytes ? hint.textContent : "");
             });
             row.append(button);
             if (loading) {

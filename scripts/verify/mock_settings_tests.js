@@ -1547,7 +1547,7 @@ test('navigation: home entry buttons open their group; the sub-page back button 
 
 test('Japanese dictionary waits for confirmation and preserves the keyboard toggle', () => {
     const world = new SettingsWorld();
-    world.push({ ...BASE_STATE, japaneseDictionary: 'missing' });
+    world.push({ ...BASE_STATE, japaneseDictionary: 'missing', japaneseSource: 'gitee' });
     const box = world.$('kbMode_japanese');
     assert(box.disabled, 'missing data cannot be selected');
     const button = box.parentElement.parentElement.children[2];
@@ -1560,7 +1560,16 @@ test('Japanese dictionary waits for confirmation and preserves the keyboard togg
     world.$('japaneseSource').value = 'modelscope';
     world.$('kbConfirmOk').click();
     equal(world.lastCall('downloadJapanese').args, ['modelscope', world.token], 'confirmed download from ModelScope');
+    assert(!world.$('japaneseProgress').hidden && !world.$('kbConfirmModal').hidden, 'progress dialog visible');
+    world.FeelimeSettings().onEvent({ type: 'modelProgress', id: 'mozc', percent: 42, doneBytes: 420, totalBytes: 1000 });
+    equal(world.$('japaneseProgressBar').style.width, '42%', 'dictionary progress');
+    world.FeelimeSettings().onEvent({ type: 'modelDownloadError', id: 'mozc', message: '连接中断', partialBytes: 1048576 });
+    equal(world.$('kbConfirmOk').textContent, '继续下载', 'resume when partial data exists');
+    equal(world.$('japaneseSource').value, 'auto', 'retry probes again');
+    world.$('kbConfirmOk').click();
+    equal(world.lastCall('downloadJapanese').args, ['auto', world.token], 'resume with automatic source');
     world.push({ ...BASE_STATE, japaneseDictionary: 'ready' });
+    assert(world.$('kbConfirmModal').hidden, 'close after verification');
     assert(!world.$('kbMode_japanese').disabled, 'keyboard enabled after verification');
 });
 

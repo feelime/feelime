@@ -1025,7 +1025,8 @@ class SettingsBridge(
                 put("total", total)
             })
             .put("japaneseDictionary", japaneseDictionaryStatus())
-            .put("japaneseSource", modelStore.modelDownloadSource().source.value)
+            .put("japaneseCustomAvailable", modelStore.modelDownloadSource().source == ModelDownloadSource.CUSTOM)
+            .put("japanesePartialBytes", japanesePartialBytes())
             .put("feelimeOnly", BuildConfig.FEELIME_ONLY)
             .put("pinyinEngine", com.feelime.ime.engine.PinyinBackend.current(context))
             .put("dpScheme", com.feelime.ime.engine.DoublePinyinScheme.resolve(context))
@@ -1419,7 +1420,10 @@ class SettingsBridge(
      *  （一次流量确认管到最后一件事下完），进度按整套累计上报。 */
     private fun startModelDownload(model: ModelSpec, allowMetered: Boolean = false, set: ModelSetDownload? = null): Unit = synchronized(lifecycleLock) {
         if (closed) return
-        if (set == null && modelDownloadNetwork != null) return
+        if (set == null && modelDownloadNetwork != null) {
+            if (model.id == "mozc") pushModelError(model.id, "MODEL_IMPORT_BUSY")
+            return
+        }
         val session = set?.session ?: openDownloadSession(model.id, allowMetered) ?: return
         val listener = object : ModelStore.Listener {
             override fun onProgress(modelId: String, doneBytes: Long, totalBytes: Long) {
@@ -1452,7 +1456,7 @@ class SettingsBridge(
             if (!accepted) {
                 endModelDownload(session, set)
                 // 整套开跑时撞上别的模型正在导入（单件路径原来只是静默不动）。
-                if (set != null) pushModelError(set.id, "MODEL_IMPORT_BUSY")
+                if (set != null || model.id == "mozc") pushModelError(set?.id ?: model.id, "MODEL_IMPORT_BUSY")
             }
         }
     }
@@ -1579,6 +1583,7 @@ class SettingsBridge(
         pushEvent(
             JSONObject()
                 .put("type", "modelDownloadError")
+                .put("partialBytes", if (id == "mozc") japanesePartialBytes() else 0L)
                 .put("id", id)
                 .put("code", code)
                 .put("message", message)
@@ -1708,6 +1713,12 @@ class SettingsBridge(
     }
 
     private fun modelStoreSpeedRunning(): Boolean = modelStore.speedTestInFlight()
+
+    private fun japanesePartialBytes(): Long {
+        val file = EngineDataStore.japaneseModel(context)?.files?.singleOrNull() ?: return 0L
+        val part = java.io.File(context.filesDir, "models/${file.path}.part")
+        return part.length().takeIf { it in 1..file.bytes } ?: 0L
+    }
 
     private fun japaneseDictionaryStatus(): String {
         if (EngineDataStore.japaneseReady(context)) return "ready"
