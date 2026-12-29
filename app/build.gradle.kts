@@ -1,6 +1,11 @@
+import com.android.build.api.artifact.SingleArtifact
 import java.io.File
 import java.io.FileInputStream
 import java.security.MessageDigest
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import java.util.zip.ZipFile
 
 // Machine-local build environment: ~/.config/feelime/env.sh (see AGENTS.md,
@@ -514,6 +519,7 @@ val generateModelManifest = tasks.register("generateModelManifest") {
     // as an input ONLY (not an input dir of the asset merge), so a model
     // byte change reruns digesting without repackaging anything else.
     inputs.file(rootProject.file("models/manifest.json"))
+    inputs.file(rootProject.file("models/tinyasr.json"))
     // LAN mirrors are an explicit directDebug-only opt-in. Including this
     // file merely because it exists would leak a private hostname into a
     // release/Play manifest and could make a production build prefer it.
@@ -595,6 +601,21 @@ val generateModelManifest = tasks.register("generateModelManifest") {
                 }
             }
         }
+        // TinyASR language packs are always optional, even in full builds.
+        val tiny = groovy.json.JsonSlurper().parse(rootProject.file("models/tinyasr.json")) as Map<*, *>
+        val languages = mutableSetOf<String>()
+        for (file in tiny["files"] as List<Map<String, Any>>) {
+            val path = (file.getValue("downloadPath") as String).removeSuffix(".gz")
+            val id = "tinyasr-" + path.removeSuffix(".tzf")
+            val codes = file.getValue("languages") as List<String>
+            check(codes.isNotEmpty() && codes.all { languages.add(it) })
+            val spec = file - "languages" + mapOf("path" to "$id/$path", "gunzip" to true)
+            (manifest["models"] as MutableList<Any>).add(mapOf(
+                "id" to id, "role" to id, "title" to "TinyASR · $path",
+                "version" to file["sha256"], "sources" to tiny["sources"],
+                "languages" to codes, "files" to listOf(spec),
+            ))
+        }
         File(outDir, "manifest.json").writeText(
             groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(manifest)),
         )
@@ -646,7 +667,7 @@ android {
         buildConfigField("boolean", "FEELIME_ONLY", "false")
         buildConfigField("boolean", "PINYIN_NEURAL", "false")
         versionCode = 90
-        // versionName 在 debug 构建追加 commit 后缀（androidComponents
+        // versionName 在 debug 构建追加北京时间和 commit 后缀（androidComponents
         // 段）：测试包连续重装时 OS/安装器不再识别成同一版本（用户
         // 2026-10-04 裁定）。release 恒纯净版本号。
         versionName = "1.7.0-rc1"
@@ -978,19 +999,31 @@ dependencies {
     testImplementation("org.json:json:20240303")
 }
 
-// debug 构建 versionName 追加 commit 后缀（2026-10-04 用户裁定）：
-// dev 测试包连发时 OS/安装器不再识别成同一版本（同 versionName 重装
-// 在部分 ROM 上会复用缓存/提示异常）。git 不可用（源码包场景）时静默
-// 回落纯净版本号。release 不动。
+// 同一次构建的 direct / play 共用时间戳。只有 Dev 包追加版本后缀。
 androidComponents {
+    val buildTime = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss", Locale.ROOT)
+        .withZone(ZoneId.of("Asia/Shanghai")).format(Instant.now())
+    val shortCommit = providers.exec {
+        commandLine("git", "rev-parse", "--short", "HEAD")
+    }.standardOutput.asText.map { it.trim() }
+
     onVariants(selector().withBuildType("debug")) { variant ->
-        val short = providers.exec {
-            commandLine("git", "rev-parse", "--short", "HEAD")
-        }.standardOutput.asText.get().trim()
-        if (short.isNotEmpty()) {
-            variant.outputs.forEach { output ->
-                output.versionName.set(output.versionName.get() + "." + short)
-            }
+        val output = variant.outputs.single()
+        val version = "${output.versionName.get()}.$buildTime.${shortCommit.get()}"
+        output.versionName.set(version)
+
+        // 保留 AGP 的固定装机路径，另给每个渠道输出一份可直接分享的 APK。
+        val channel = variant.flavorName
+        val label = variant.applicationId.get().substringAfterLast('.').replaceFirstChar { it.uppercaseChar() }
+        val fileName = "Feelime-$label-$version-$channel-$modelPack.apk"
+        val apkDir = variant.artifacts.get(SingleArtifact.APK)
+        val suffix = variant.name.replaceFirstChar { it.uppercaseChar() }
+        val export = tasks.register<Sync>("export${suffix}Apk") {
+            from(apkDir) { include("*.apk") }
+            into(layout.buildDirectory.dir("outputs/dev/$channel/$modelPack"))
+            rename { fileName }
+            doLast { logger.lifecycle("Dev APK: ${destinationDir.resolve(fileName)}") }
         }
+        tasks.matching { it.name == "assemble$suffix" }.configureEach { dependsOn(export) }
     }
 }

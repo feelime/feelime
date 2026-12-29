@@ -98,6 +98,7 @@ class MockSettingsNative {
     setModelBackend(...a) { this._rec('setModelBackend', a); }
     setModelDownloadSource(...a) { this._rec('setModelDownloadSource', a); }
     testModelDownloadSpeed(...a) { this._rec('testModelDownloadSpeed', a); return true; }
+    switchDownloadSource(...a) { this._rec('switchDownloadSource', a); }
     downloadModel(...a) { this._rec('downloadModel', a); }
     openModelDocument(...a) { this._rec('openModelDocument', a); }
     openKeyboardDocument(...a) { this._rec('openKeyboardDocument', a); }
@@ -181,6 +182,8 @@ class MockSettingsNative {
     setAsrToggles(...a) { this._rec('setAsrToggles', a); }
     setAsrIdleUnload(...a) { this._rec('setAsrIdleUnload', a); }
     setAsrHotwordsEnabled(...a) { this._rec('setAsrHotwordsEnabled', a); }
+    setTinyStreaming(...a) { this._rec('setTinyStreaming', a); }
+    setTinyAsr(...a) { this._rec('setTinyAsr', a); }
     setAsrEngine(...a) { this._rec('setAsrEngine', a); }
     setAsrRecognitionMode(...a) { this._rec('setAsrRecognitionMode', a); }
     importBgImage(...a) { this._rec('importBgImage', a); }
@@ -531,7 +534,8 @@ test('model row renders state copy and the 下载/取消/删除 buttons hit the 
     equal(cancel.hidden, true, 'cancel hidden when idle');
     equal(remove.hidden, true, 'remove hidden when missing');
     download.click();
-    equal(world.lastCall('downloadModel').args, ['m-stream', world.token], 'downloadModel args');
+    world.$('kbConfirmOk').click();
+    equal(world.lastCall('downloadModel').args, ['m-stream', 'auto', world.token], 'downloadModel args');
     const importer = row.querySelector('[data-action="import"]');
     assert(importer && !importer.hidden, 'import action visible when missing');
     importer.click();
@@ -542,7 +546,12 @@ test('model row renders state copy and the 下载/取消/删除 buttons hit the 
     ] });
     equal(row.querySelector('.model-status').textContent, '下载中 0%', 'downloading copy');
     const [dl2, cancel2, remove2] = ['download', 'cancel', 'remove', 'import'].map(action => row.querySelector('[data-action="' + action + '"]'));
-    equal(dl2.hidden, true, 'download hidden while downloading');
+    equal(dl2.hidden, false, 'reopen progress while downloading');
+    world.$('kbConfirmCancel').click();
+    dl2.click();
+    assert(!world.$('transferProgress').hidden && !world.$('kbConfirmModal').hidden, 'reopens progress');
+    world.FeelimeSettings().onEvent({ type: 'modelDownloadEnded', id: 'm-stream' });
+    assert(world.$('kbConfirmModal').hidden, 'close when model finishes');
     equal(cancel2.hidden, false, 'cancel shown while downloading');
     cancel2.click();
     equal(world.lastCall('cancelModelDownload').args, [world.token], 'cancelModelDownload token');
@@ -581,6 +590,19 @@ test('model source rows persist choices and render speed test results', () => {
     world.push({ ...BASE_STATE, modelDownloadSource: { mode: 'gitee', customBase: '' },
         modelSourceSpeed: { gitee: 120, github: 800, ghproxy: -1, running: true } });
     equal(world.$('btnSpeedTest').disabled, true, 'button disabled while running');
+});
+
+test('X-ASR offers ModelScope without exposing it for standard models', () => {
+    const world = new SettingsWorld();
+    const rows = () => [...world.$('modelSourceRows').querySelectorAll('.source-row')];
+    world.push({ ...BASE_STATE, asr: { engine: 'xasr' }, modelDownloadSource: { mode: 'modelscope' },
+        modelSourceSpeed: { modelscope: 64, github: 400 } });
+    const ms = rows().find(row => row.textContent.includes('ModelScope'));
+    assert(ms && ms.className.includes('active') && ms.textContent.includes('最快'), 'selected fastest source');
+    ms.click();
+    equal(world.lastCall('setModelDownloadSource').args, ['modelscope', '', world.token], 'save ModelScope');
+    world.push({ ...BASE_STATE, asr: { engine: 'default' }, modelDownloadSource: { mode: 'auto' } });
+    assert(!rows().some(row => row.textContent.includes('ModelScope')), 'standard sources unchanged');
 });
 
 test('persistent model failure stays visible with detail and keeps retry/import actions', () => {
@@ -746,7 +768,8 @@ test('model retry clears the old error across state and locale refreshes, then s
 
     const row = world.doc.querySelector('.model[data-id="m-stream"]');
     row.querySelector('[data-action="download"]').click();
-    equal(world.lastCall('downloadModel').args, ['m-stream', world.token], 'retry call');
+    world.$('kbConfirmOk').click();
+    equal(world.lastCall('downloadModel').args, ['m-stream', 'auto', world.token], 'retry call');
     equal(world.$('modelNote').textContent, '', 'retry clears the old note immediately');
 
     world.push({ ...BASE_STATE, models: [
@@ -1532,7 +1555,7 @@ test('navigation: home entry buttons open their group; the sub-page back button 
 
 test('Japanese dictionary waits for confirmation and preserves the keyboard toggle', () => {
     const world = new SettingsWorld();
-    world.push({ ...BASE_STATE, japaneseDictionary: 'missing' });
+    world.push({ ...BASE_STATE, japaneseDictionary: 'missing', japaneseSource: 'gitee' });
     const box = world.$('kbMode_japanese');
     assert(box.disabled, 'missing data cannot be selected');
     const button = box.parentElement.parentElement.children[2];
@@ -1540,10 +1563,47 @@ test('Japanese dictionary waits for confirmation and preserves the keyboard togg
     world.$('kbConfirmCancel').click();
     equal(world.native.of('downloadJapanese').length, 0, 'cancel does not download');
     button.click();
+    equal(world.$('transferSourceRow').hidden, false, 'dictionary has its own source picker');
+    equal(world.$('transferSource').value, 'auto', 'automatic by default');
+    world.$('transferSource').value = 'modelscope';
     world.$('kbConfirmOk').click();
-    equal(world.lastCall('downloadJapanese').args, [world.token], 'confirmed download');
+    equal(world.lastCall('downloadJapanese').args, ['modelscope', world.token], 'confirmed download from ModelScope');
+    assert(!world.$('transferProgress').hidden && !world.$('kbConfirmModal').hidden, 'progress dialog visible');
+    world.FeelimeSettings().onEvent({ type: 'modelProgress', id: 'mozc', percent: 42, doneBytes: 420, totalBytes: 1000 });
+    equal(world.$('transferProgressBar').style.width, '42%', 'dictionary progress');
+    world.$('transferSource').value = 'github';
+    world.$('transferSource').dispatchEvent({ type: 'change' });
+    world.$('kbConfirmOk').click();
+    equal(world.lastCall('switchDownloadSource').args, ['mozc', 'github', world.token], 'switch without losing the task');
+    equal(world.$('transferProgressBar').style.width, '42%', 'switch preserves displayed progress');
+    world.FeelimeSettings().onEvent({ type: 'modelDownloadError', id: 'mozc', message: '连接中断', partialBytes: 1048576 });
+    equal(world.$('kbConfirmOk').textContent, '继续下载', 'resume when partial data exists');
+    equal(world.$('transferSource').value, 'auto', 'retry probes again');
+    world.$('kbConfirmOk').click();
+    equal(world.lastCall('downloadJapanese').args, ['auto', world.token], 'resume with automatic source');
     world.push({ ...BASE_STATE, japaneseDictionary: 'ready' });
+    assert(world.$('kbConfirmModal').hidden, 'close after verification');
     assert(!world.$('kbMode_japanese').disabled, 'keyboard enabled after verification');
+});
+
+test('TinyASR keeps only its own sources, keeps the selection during progress and resumes after failure', () => {
+    const world = new SettingsWorld();
+    const id = 'tinyasr-zh';
+    world.push({ ...BASE_STATE, asr: { engine: 'tinyasr', tinySource: 'auto' },
+        models: [{ id, title: 'TinyASR 中文', state: 'missing', sizeBytes: 2000000,
+            sources: ['modelscope', 'huggingface'] }] });
+    world.doc.querySelector('.model[data-id="tinyasr-zh"]').querySelector('[data-action="download"]').click();
+    const picker = world.$('transferSource');
+    equal([...picker.querySelectorAll('option')].map(o => o.value), ['auto', 'modelscope', 'huggingface'], 'per-model sources');
+    world.$('kbConfirmOk').click();
+    picker.value = 'huggingface';
+    picker.dispatchEvent({ type: 'change' });
+    world.FeelimeSettings().onEvent({ type: 'modelProgress', id, percent: 25, doneBytes: 500000, totalBytes: 2000000 });
+    equal(picker.value, 'huggingface', 'progress does not reset picker');
+    world.$('kbConfirmOk').click();
+    equal(world.lastCall('switchDownloadSource').args, [id, 'huggingface', world.token], 'switch TinyASR source');
+    world.FeelimeSettings().onEvent({ type: 'modelDownloadError', id, partialBytes: 500000, message: '连接中断' });
+    equal(world.$('kbConfirmOk').textContent, '继续下载', 'resume from saved bytes');
 });
 
 test('input page splits fuzzy and keyboards into third-level pages (2026-09-30 acceptance)', () => {
@@ -4408,6 +4468,40 @@ test('ASR idle unloading defaults off and is controlled by native state', () => 
     assert(world.doc.querySelector('[data-i18n="voice.asr.idleUnloadHint"]').textContent.includes('5 minutes'), 'English hint');
 });
 
+test('TinyASR selects its own source, only shows the selected pack and copies its upstream link', () => {
+    const world = new SettingsWorld();
+    const pack = { id: 'tinyasr-zh', title: 'TinyASR', state: 'missing', sizeBytes: 49000000,
+        downloadBytes: 37000000, links: { modelscope: 'https://example.org/zh.tzf.gz' } };
+    world.push({ ...BASE_STATE, models: [...BASE_STATE.models, pack], asr: {
+        engine: 'tinyasr', tinySource: 'auto', tinyLanguage: 'zh-Hans', tinyLanguages: ['zh-Hans', 'zh-Hant', 'no-Bokmål']
+    } });
+    equal(world.$('asrEngine').value, 'tinyasr', 'engine');
+    equal(world.$('tinyOptions').hidden, false, 'options visible');
+    const streaming = world.$('tinyStreaming');
+    equal(streaming.checked, false, 'existing installations default to final only');
+    streaming.checked = true;
+    streaming.listeners.find(l => l.type === 'change').handler({ target: streaming });
+    equal(world.lastCall('setTinyStreaming').args, [true, world.token], 'streaming opt-in');
+    equal(world.$('btnOpenModelSources').hidden, true, 'legacy sources hidden');
+    equal(world.$('asrModeRow').hidden, true, 'integrated mode');
+    const row = world.doc.querySelector('.model[data-id="tinyasr-zh"]');
+    equal(row.hidden, false, 'active pack');
+    row.querySelector('[data-action="import"]').click();
+    equal(world.lastCall('openModelDocument').args, ['tinyasr-zh', world.token], 'pick gzip for pack');
+    world.$('tinyMs').click();
+    equal(world.lastCall('copyText').args, [pack.links.modelscope, world.token], 'copy actual link');
+    world.$('tinySource').value = 'huggingface';
+    world.$('tinySource').listeners.find(l => l.type === 'change').handler();
+    equal(world.lastCall('setTinyAsr').args, ['zh-Hans', 'huggingface', world.token], 'save source');
+    world.push(BASE_STATE);
+    equal(world.$('tinyOptions').hidden, true, 'options hidden after switching back');
+    streaming.checked = false;
+    world.push({ ...BASE_STATE, asr: { engine: 'tinyasr', tinyStreaming: true } });
+    equal(streaming.checked, true, 'saved streaming choice restored');
+    world.push(BASE_STATE);
+    equal(world.$('btnOpenModelSources').hidden, false, 'legacy source restored');
+});
+
 test('ASR dropdowns preserve choices and explain effective fallback', () => {
     const world = new SettingsWorld();
     const base = { ...BASE_STATE, asr: { engine: 'xasr', mode: 'two_pass', modeSelection: 'auto', engineReady: true, hotwords: 'GPU:12' } };
@@ -4501,7 +4595,8 @@ test('the default plan renders as one card: Download and Delete act on the set, 
     const actions = ['download', 'cancel', 'remove', 'import'].map(action => row.querySelector('[data-action="' + action + '"]'));
     equal(actions[0].hidden, false, 'download visible');
     actions[0].click();
-    equal(world.lastCall('downloadModel').args, ['default-set', world.token], 'download targets the set id');
+    world.$('kbConfirmOk').click();
+    equal(world.lastCall('downloadModel').args, ['default-set', 'auto', world.token], 'download targets the set id');
     // 已经下下来的一件可以删掉腾空间（原来三张卡各自能删）。
     equal(actions[2].hidden, false, 'remove shown when a downloaded member exists');
     equal(actions[3].textContent, '导入单个模型', 'import label names the set behaviour');

@@ -842,11 +842,22 @@ const I18N = {
         "voice.backend.auto": "安装包优先",
         "voice.backend.remote": "使用下载模型",
         "voice.backend.hint": "切换后下次录音生效。选择下载模型后，请在下方补齐所需模型再录音。",
+        "japanese.source": "下载源",
         "voice.downloadSource.label": "模型下载源",
         "voice.downloadSource.pick": "点选项即保存；「测速」比较各源延迟",
         "voice.downloadSource.speedTest": "测速",
         "voice.downloadSource.testing": "测速中…",
-        "voice.downloadSource.gitee": "Gitee 镜像（默认）",
+        "voice.downloadSource.gitee": "Gitee 镜像",
+        "voice.tiny.size": "下载 {download}，安装后占用 {installed}",
+        "voice.tiny.language": "识别语言",
+        "voice.tiny.pc": "用电脑下载",
+        "voice.tiny.help": "复制任一链接到电脑浏览器下载，将 .tzf.gz 原文件传到手机，在下方模型管理中导入，无需解压。",
+        "voice.tiny.hint": "每次选一种语言，模型按需下载。默认仅整句识别。",
+        "voice.tiny.streaming": "流式识别",
+        "voice.tiny.streamingHint": "关闭时在断句或松手后出字。开启后边说边预览，再用整句结果修正。",
+        "voice.tiny.copy": "复制 {name} 链接",
+        "voice.downloadSource.modelscope": "ModelScope",
+        "voice.downloadSource.huggingface": "Hugging Face",
         "voice.downloadSource.github": "GitHub 直连",
         "voice.downloadSource.ghproxy": "GitHub（gh-proxy 加速）",
         "voice.downloadSource.fastest": "最快 ✓",
@@ -854,7 +865,7 @@ const I18N = {
         "voice.downloadSource.custom": "自定义源",
         "voice.downloadSource.customPlaceholder": "例如：https://example.com/download/handwriting/（单个模型的频道目录）",
         "voice.downloadSource.save": "保存自定义源",
-        "voice.downloadSource.hint": "下载后会校验文件完整性；默认走 Gitee 国内镜像，也可选 GitHub 直连或 gh-proxy 加速。",
+        "voice.downloadSource.hint": "自动探测会比较各源的下载速度。下载后会校验文件完整性。",
         "voice.holdSpace": "长按空格",
         "voice.holdSpaceHint": "长按空格键触发的动作；「语音输入」显示麦克风，「关闭」则长按无响应。",
         "voice.hold.voice": "语音输入",
@@ -2061,11 +2072,22 @@ const I18N = {
         "voice.backend.auto": "Prefer app models",
         "voice.backend.remote": "Downloaded models",
         "voice.backend.hint": "Changes apply to the next recording. After selecting downloaded models, download any missing models below before recording.",
+        "japanese.source": "Download source",
         "voice.downloadSource.label": "Model download source",
         "voice.downloadSource.pick": "Tap an option to save it; \"Speed test\" compares latency",
         "voice.downloadSource.speedTest": "Speed test",
         "voice.downloadSource.testing": "Testing…",
-        "voice.downloadSource.gitee": "Gitee mirror (default)",
+        "voice.downloadSource.gitee": "Gitee mirror",
+        "voice.tiny.size": "Download {download}, installed size {installed}",
+        "voice.tiny.language": "Speech language",
+        "voice.tiny.pc": "Download on a computer",
+        "voice.tiny.help": "Copy either link, download the .tzf.gz file on a computer and transfer it to your phone. Import it under model management below without extracting it.",
+        "voice.tiny.hint": "Choose one language per recording. Packs download on demand. Final results only by default.",
+        "voice.tiny.streaming": "Streaming recognition",
+        "voice.tiny.streamingHint": "When off, text appears at sentence breaks or when you stop. Turn on for a live preview followed by corrections.",
+        "voice.tiny.copy": "Copy {name} link",
+        "voice.downloadSource.modelscope": "ModelScope",
+        "voice.downloadSource.huggingface": "Hugging Face",
         "voice.downloadSource.github": "GitHub direct",
         "voice.downloadSource.ghproxy": "GitHub (gh-proxy)",
         "voice.downloadSource.fastest": "fastest ✓",
@@ -2073,7 +2095,7 @@ const I18N = {
         "voice.downloadSource.custom": "Custom source",
         "voice.downloadSource.customPlaceholder": "For example: https://example.com/download/handwriting/ (one model's channel directory)",
         "voice.downloadSource.save": "Save custom source",
-        "voice.downloadSource.hint": "Downloads are verified after transfer. Defaults to the Gitee mirror; GitHub direct and gh-proxy accelerated sources are also available.",
+        "voice.downloadSource.hint": "Automatic mode compares download speeds. Files are verified after transfer.",
         "voice.holdSpace": "Hold space",
         "voice.holdSpaceHint": "What a long-press on the space bar does; Voice shows the mic glyph, Off disables the hold.",
         "voice.hold.voice": "Voice input",
@@ -3035,17 +3057,41 @@ window.FeelimeSettings = {
                 render(lastState);
                 break;
             case "modelProgress":
+                if (transfer?.id === event.id) {
+                    transfer.progress = event;
+                    updateTransfer();
+                }
+                if (event.id === "mozc") break;
                 renderProgress(event);
                 break;
+            case "modelDownloadEnded":
+                if (event.id === transfer?.id) endTransfer();
+                break;
             case "modelDownloadConfirmation":
+                if (transferVisible()) closeKbConfirm(false);
                 renderModelConsent(event);
                 break;
             case "modelDownloadError":
+                if (event.id === transfer?.id) {
+                    const failed = transfer;
+                    const visible = transferVisible();
+                    endTransfer();
+                    if (visible) showDownload(failed.model, event.message || eventText(event, "error.MODEL_DOWNLOAD_FAILED"), event.partialBytes);
+                }
+                if (event.id === "mozc") {
+                    lastState.japanesePartialBytes = event.partialBytes || 0;
+                    break;
+                }
                 lastModelError = event;
                 if (!pendingModelConsent || pendingModelConsent.id === String(event.id || "")) hideModelConsent();
                 setNote("modelNote", eventText(event, "error.MODEL_DOWNLOAD_FAILED"));
                 break;
             case "modelDownloadSource":
+                if (transfer?.id === event.id) {
+                    transfer.active = event.source;
+                    updateTransfer();
+                }
+                if (event.id === "mozc") break;
                 $("activeModelSource").hidden = false;
                 $("activeModelSource").textContent = event.source === "auto" ? t("voice.downloadSource.probing") : t("voice.downloadSource.active", { source: t("voice.downloadSource." + event.source) });
                 break;
@@ -4255,7 +4301,7 @@ function renderVoice(state) {
     if (document.activeElement !== $("modelDownloadCustom")) {
         $("modelDownloadCustom").value = source.customBase || "";
     }
-    renderModelSourceRows(source, state.modelSourceSpeed || {});
+    renderModelSourceRows(source, state.modelSourceSpeed || {}, state.asr?.engine === "xasr");
     $("modelSourceCustomBox").hidden = source.mode !== "custom";
     const mic = state.mic || {};
     setLed("micRow", !!mic.granted);
@@ -4267,6 +4313,10 @@ function renderVoice(state) {
     const current = new Set();
     const modelBusy = models.some(model => model.state === "downloading" || model.state === "importing");
     $("asrEngine").disabled = modelBusy; $("asrMode").disabled = modelBusy;
+    $("tinyLanguage").disabled = modelBusy;
+    $("tinySource").disabled = modelBusy;
+    const tiny = state.asr && state.asr.engine === "tinyasr";
+    $("btnOpenModelSources").hidden = !!tiny;
     models.forEach(model => {
         current.add(model.id);
         let node = existing.get(model.id);
@@ -4277,22 +4327,23 @@ function renderVoice(state) {
         updateModelRow(node, model);
         const selectedSet = state.asr && state.asr.engine === "xasr" ? "xasr-set" : "default-set";
         // Legacy single-model fixtures remain visible; production exposes two sets.
-        node.hidden = models.some(x => x.id === selectedSet) && model.id !== selectedSet;
+        node.hidden = tiny ? !model.id.startsWith("tinyasr-")
+            : model.id.startsWith("tinyasr-") || (models.some(x => x.id === selectedSet) && model.id !== selectedSet);
     });
     existing.forEach((node, id) => { if (!current.has(id)) node.remove(); });
     const sourceKey = source.active || "";
     const sourceLabel = sourceKey ? t("voice.downloadSource." + sourceKey) : "";
-    $("activeModelSource").hidden = !sourceKey;
+    $("activeModelSource").hidden = !sourceKey || transfer?.id === "mozc";
     $("activeModelSource").textContent = sourceKey === "auto" ? t("voice.downloadSource.probing") : t("voice.downloadSource.active", { source: sourceLabel });
     $("modelSourceSummary").textContent = t("voice.downloadSource." + (source.mode || "auto"));
 }
 
 /** 下载源单选行（podic UpdateSourcePicker 语义）：●/○ 选中、行内显示
  * 测速结果（ms/不可用/最快✓），点行即保存；custom 行只展开输入框。 */
-function renderModelSourceRows(source, speed) {
+function renderModelSourceRows(source, speed, xasr) {
     const host = $("modelSourceRows");
     if (!host) return;
-    const mode = ["auto", "gitee", "github", "ghproxy", "custom"].includes(source.mode) ? source.mode : "auto";
+    const mode = ["auto", "modelscope", "gitee", "github", "ghproxy", "custom"].includes(source.mode) ? source.mode : "auto";
     const entries = Object.entries(speed).filter(([key]) => key !== "running");
     const values = entries.filter(([key]) => key !== "custom").map(([, value]) => value).filter(value => value > 0);
     const fastest = values.length ? Math.min(...values) : null;
@@ -4304,6 +4355,7 @@ function renderModelSourceRows(source, speed) {
     host.querySelectorAll(".source-row").forEach(node => node.remove());
     [
         ["auto", "voice.downloadSource.auto"],
+        ...(xasr ? [["modelscope", "voice.downloadSource.modelscope"]] : []),
         ["gitee", "voice.downloadSource.gitee"],
         ["github", "voice.downloadSource.github"],
         ["ghproxy", "voice.downloadSource.ghproxy"],
@@ -4376,7 +4428,8 @@ function buildModelRow(model) {
             // survive the downloading state or a later locale refresh.
             lastModelError = null;
             setNote("modelNote", "");
-            call("downloadModel", model.id);
+            if (transfer?.id === model.id) showTransfer();
+            else showDownload((lastState.models || []).find(m => m.id === model.id) || model);
         });
         if (kind === "cancel") buttonNode.addEventListener("click", () => call("cancelModelDownload"));
         if (kind === "remove") buttonNode.addEventListener("click", () => call("deleteModel", model.id));
@@ -4426,10 +4479,10 @@ function updateModelRow(node, model) {
     const importer = node.querySelector('[data-action="import"]');
     const members = Array.isArray(model.members) ? model.members : null;
     node.querySelector(".model-name").textContent = modelTitle(model);
-    const hasArchive = model.downloadBytes > model.sizeBytes &&
+    const hasArchive = (model.downloadBytes > model.sizeBytes || model.id.startsWith("tinyasr-")) &&
         model.state !== "built_in" && model.state !== "installed";
     node.querySelector(".model-size").textContent = hasArchive
-        ? t("model.transferSize", { download: mb(model.downloadBytes), installed: mb(model.sizeBytes) })
+        ? t(model.id.startsWith("tinyasr-") ? "voice.tiny.size" : "model.transferSize", { download: mb(model.downloadBytes), installed: mb(model.sizeBytes) })
         : mb(model.sizeBytes);
     node.querySelectorAll("[data-action]").forEach(button => {
         const key = {
@@ -4481,6 +4534,7 @@ function updateModelRow(node, model) {
             bar.hidden = false;
             bar.firstElementChild.style.width = `${lastPercentFor(model.id)}%`;
             cancel.hidden = false;
+            download.hidden = false;
             importer.hidden = true;
             break;
         case "importing":
@@ -4531,7 +4585,13 @@ function updateModelRow(node, model) {
         management.querySelector(".model-management-label").textContent = t("voice.model.manage");
     }
     node.querySelector(".model-actions").hidden = download.hidden && cancel.hidden;
-    if (!download.hidden && !model.errorCode) download.textContent = t("model.download") + " · " + mb(model.downloadBytes || model.sizeBytes);
+    if (model.state === "downloading") {
+        download.textContent = uiLocale === "en" ? "Progress / Source" : "进度与换源";
+        download.setAttribute("aria-label", download.textContent);
+    } else if (!download.hidden && model.partialBytes) {
+        download.textContent = (uiLocale === "en" ? "Resume" : "继续下载") + " · " + mb(model.partialBytes);
+        download.setAttribute("aria-label", download.textContent);
+    } else if (!download.hidden && !model.errorCode) download.textContent = t("model.download") + " · " + mb(model.downloadBytes || model.sizeBytes);
 }
 
 /** 整套卡片的成员列表（点「导入单个模型」展开）：每行一件，状态字与单卡
@@ -4675,7 +4735,30 @@ function clockLabel(epochMs) {
 
 function renderAsr(state) {
     const asr = state.asr || {};
-    const engine = asr.engine === "xasr" ? "xasr" : "default";
+    const tiny = asr.engine === "tinyasr";
+    const engine = tiny ? "tinyasr" : asr.engine === "xasr" ? "xasr" : "default";
+    $("tinyOptions").hidden = !tiny;
+    ["asrModeRow", "asrModeHint", "sec-hotwords", "numItnRow", "asrCompactSingleLettersRow"].forEach(id => {
+        $(id).hidden = tiny;
+    });
+    if (tiny) {
+        const select = $("tinyLanguage");
+        select.textContent = "";
+        const names = typeof Intl !== "undefined" && typeof Intl.DisplayNames === "function" ? new Intl.DisplayNames([uiLocale], { type: "language" }) : null;
+        for (const code of asr.tinyLanguages || []) {
+            const option = document.createElement("option");
+            option.value = code;
+            const base = code.split(/[-_]/)[0];
+            const label = names ? names.of(base) : base;
+            option.textContent = label === code ? code : label + " · " + code;
+            select.append(option);
+        }
+        select.value = asr.tinyLanguage;
+        $("tinyStreaming").checked = asr.tinyStreaming === true;
+        $("tinySource").value = asr.tinySource || "auto";
+        $("tinyMs").textContent = t("voice.tiny.copy", { name: "ModelScope" });
+        $("tinyHf").textContent = t("voice.tiny.copy", { name: "Hugging Face" });
+    }
     $("asrEngine").value = engine;
     // The native side falls back to the default engine while the X-ASR engine's
     // model files are missing, and also when they are present but failed to
@@ -4683,7 +4766,7 @@ function renderAsr(state) {
     // the "X-ASR engine's models present" flag - only an explicit true counts.
     const xasrOff = engine === "xasr" && asr.engineReady !== true;
     const xasrFailed = engine === "xasr" && asr.engineReady === true && asr.engineLoadFailed === true;
-    $("asrEngineHint").textContent = t(engine !== "xasr" ? "voice.asr.engine.hintDefault"
+    $("asrEngineHint").textContent = tiny ? t("voice.tiny.hint") : t(engine !== "xasr" ? "voice.asr.engine.hintDefault"
         : xasrOff ? "voice.asr.engine.hintMissing"
         : xasrFailed ? "voice.asr.engine.hintLoadFailed"
         : "voice.asr.engine.hintXasr");
@@ -4692,7 +4775,7 @@ function renderAsr(state) {
     // still switched (a chain already in memory starts at once).
     $("asrLastEngine").textContent = asr.lastEngine && Number(asr.lastEngineAt) > 0
         ? t("voice.asr.lastEngine.used", {
-            engine: t(asr.lastEngine === "xasr" ? "voice.asr.engine.xasr" : "voice.asr.engine.default"),
+            engine: asr.lastEngine === "tinyasr" ? "TinyASR" : t(asr.lastEngine === "xasr" ? "voice.asr.engine.xasr" : "voice.asr.engine.default"),
             time: clockLabel(asr.lastEngineAt) || "?",
         })
         : t("voice.asr.lastEngine.never");
@@ -4721,7 +4804,7 @@ function renderAsr(state) {
     if (document.activeElement !== $("stripPeriod")) $("stripPeriod").checked = !!asr.stripPeriod;
     if (document.activeElement !== $("numItn")) $("numItn").checked = asr.itn === true;
     if (document.activeElement !== $("numItnForceAll")) $("numItnForceAll").checked = asr.itnForceAll === true;
-    $("numItnForceAllRow").hidden = asr.itn !== true;
+    $("numItnForceAllRow").hidden = tiny || asr.itn !== true;
     if (document.activeElement !== $("asrCompactSingleLetters")) {
         $("asrCompactSingleLetters").checked = asr.compactSingleLetters === true;
     }
@@ -7351,6 +7434,11 @@ function showKbConfirm(message, onOk, okLabel, onCancel, title) {
     modal.classList.toggle("transfer-confirm", !!title);
     $("kbConfirmOk").classList.toggle("danger", !title);
     $("kbConfirmOk").classList.toggle("primary", !!title);
+    $("transferStatus").hidden = true;
+    $("transferPause").hidden = true;
+    $("transferSourceRow").hidden = true;
+    $("transferProgress").hidden = true;
+    $("kbConfirmOk").hidden = false;
     $("kbConfirmMessage").textContent = message;
     $("kbConfirmOk").textContent = okLabel || t("common.confirm");
     $("kbConfirmCancel").textContent = t("common.cancel");
@@ -7359,6 +7447,11 @@ function showKbConfirm(message, onOk, okLabel, onCancel, title) {
     modal.hidden = false;
 }
 function closeKbConfirm(runAction) {
+    if (transferVisible() && runAction && $("transferSource").value === transfer.source) {
+        openSettingsSelect($("transferSource"));
+        return;
+    }
+    if (settingsOverlay?.select === $("transferSource")) dismissSettingsOverlay(false);
     const action = runAction ? kbConfirmOkAction : kbConfirmCancelAction;
     kbConfirmOkAction = null;
     kbConfirmCancelAction = null;
@@ -7449,9 +7542,111 @@ function selectedModeOrder(state) {
 
 let kbRowDragActive = false;
 let kbPendingState = null;
+// The native bridge serializes transfers. Closing this sheet only backgrounds the task.
+let transfer = null;
+function transferVisible() {
+    return !$("kbConfirmModal").hidden && !$("transferProgress").hidden;
+}
+
+function endTransfer() {
+    if (transferVisible()) closeKbConfirm(false);
+    transfer = null;
+}
+
+function sourcePicker(model, selected) {
+    const picker = $("transferSource");
+    picker.replaceChildren();
+    const japanese = model.id === "mozc";
+    const sources = ["auto", ...(model.sources || [])];
+    if (japanese ? lastState.japaneseCustomAvailable :
+        !model.id.startsWith("tinyasr-") && lastState.modelDownloadSource?.mode === "custom") sources.push("custom");
+    for (const key of sources) {
+        const option = document.createElement("option");
+        option.value = key;
+        option.textContent = t("voice.downloadSource." + key);
+        picker.append(option);
+    }
+    picker.value = sources.includes(selected) ? selected : "auto";
+    $("transferSourceRow").hidden = false;
+}
+
+function updateTransfer() {
+    if (!transferVisible() || !transfer) return;
+    const en = uiLocale === "en";
+    const { progress, active } = transfer;
+    const percent = Math.min(100, Math.max(0, Number(progress?.percent) || 0));
+    $("transferProgressBar").style.width = percent + "%";
+    $("kbConfirmMessage").textContent = percent === 100 ? (en ? "Verifying…" : "正在校验…")
+        : progress?.totalBytes ? t("model.downloadingBytes", { percent, done: mb(progress.doneBytes), total: mb(progress.totalBytes) })
+            + (progress.member ? " · " + progress.member : "")
+        : (en ? "Downloading… " : "下载中 ") + percent + "%";
+    $("transferStatus").textContent = active === "auto" ? t("voice.downloadSource.probing")
+        : active ? (en ? "Current source · " : "当前来源 · ") + t("voice.downloadSource." + active)
+        : (en ? "Connecting…" : "正在连接…");
+}
+
+function showTransfer() {
+    const en = uiLocale === "en";
+    showKbConfirm("", () => {
+        const source = $("transferSource").value;
+        transfer.source = source;
+        transfer.active = "";
+        showTransfer();
+        call("switchDownloadSource", transfer.id, source);
+    }, en ? "Switch" : "更换源", null, modelTitle(transfer.model));
+    sourcePicker(transfer.model, transfer.source);
+    $("transferProgress").hidden = false;
+    $("transferStatus").hidden = false;
+    $("transferPause").hidden = false;
+    $("transferPause").textContent = en ? "Pause" : "暂停";
+    $("kbConfirmCancel").textContent = en ? "Background" : "后台下载";
+    updateTransfer();
+}
+
+$("transferSource").addEventListener("change", () => {
+    if (!transferVisible()) return;
+    const en = uiLocale === "en";
+    $("kbConfirmOk").textContent = $("transferSource").value === transfer.source
+        ? (en ? "Switch" : "更换源") : (en ? "Confirm" : "确认切换");
+});
+$("transferPause").addEventListener("click", () => {
+    closeKbConfirm(false);
+    call("cancelModelDownload");
+});
+
+function japaneseModel() {
+    return { id: "mozc", title: uiLocale === "en" ? "Japanese dictionary" : "日语词库",
+        downloadBytes: 18 * 1024 * 1024, sources: lastState.japaneseSources || ["modelscope", "gitee", "github", "ghproxy"] };
+}
+
+function showDownload(model, error, saved) {
+    if (transfer) {
+        if (!pendingModelConsent) showTransfer();
+        else $("modelConsent").scrollIntoView({ block: "center" });
+        return;
+    }
+    const en = uiLocale === "en";
+    const japanese = model.id === "mozc";
+    saved = saved || model.partialBytes;
+    const label = saved ? (en ? "Resume" : "继续下载") : error ? (en ? "Retry" : "重试") : t("model.download");
+    const size = mb(model.downloadBytes || model.sizeBytes);
+    const info = saved ? (en ? "Saved " : "已保留 ") + mb(saved) + " / " + size : size;
+    showKbConfirm([error, info, japanese && (en ? "Mobile data charges may apply." : "使用移动网络可能产生流量费用。")].filter(Boolean).join("\n"),
+        () => {
+            const source = $("transferSource").value;
+            transfer = { model, id: model.id, source };
+            showTransfer();
+            if (japanese) call("downloadJapanese", source);
+            else call("downloadModel", model.id, source);
+        }, label, null, modelTitle(model));
+    sourcePicker(model, japanese ? "auto" : model.id.startsWith("tinyasr-") ?
+        lastState.asr?.tinySource : lastState.modelDownloadSource?.mode);
+}
+
 let japanesePoll;
 function renderKeyboards(state) {
     clearTimeout(japanesePoll);
+    if (transfer?.id === "mozc" && state.japaneseDictionary === "ready") endTransfer();
     if (kbRowDragActive) { kbPendingState = state; return; }
     const host = $("kbModeList");
     if (!host) return;
@@ -7546,18 +7741,21 @@ function renderKeyboards(state) {
             box.hidden = true;
             const button = document.createElement("button");
             button.className = "btn small";
-            button.disabled = loading;
+            button.disabled = false;
             button.textContent = loading ? status.slice(7) + "%" :
                 status === "error" ? (en ? "Retry" : "重试") : (en ? "Download" : "下载");
             const hint = document.createElement("small");
             hint.textContent = status === "error" ? (en ? "Download failed. Check network and storage." : "下载失败，请检查网络和存储空间") :
                 (en ? "Japanese dictionary · 18 MiB" : "日语词库 · 18 MiB");
             text.append(hint);
-            button.addEventListener("click", () => showKbConfirm(
-                en ? "Download the Japanese dictionary from the selected model source (18 MiB)? Mobile data charges may apply." :
-                    "从当前模型下载源下载日语词库（18 MiB）？使用移动网络可能产生流量费用。",
-                () => call("downloadJapanese"), en ? "Download" : "下载", null,
-                en ? "Japanese dictionary" : "日语词库"));
+            if (!loading && state.japanesePartialBytes > 0) {
+                button.textContent = en ? "Resume" : "继续下载";
+                hint.textContent = (en ? "Saved " : "已保留 ") + mb(state.japanesePartialBytes);
+            }
+            button.addEventListener("click", () => {
+                if (loading && transfer?.id === "mozc") showTransfer();
+                else showDownload(japaneseModel(), status === "error" && !state.japanesePartialBytes ? hint.textContent : "", state.japanesePartialBytes);
+            });
             row.append(button);
             if (loading) {
                 const poll = () => {
@@ -8561,7 +8759,7 @@ $("flickSwap").addEventListener("change", event => call("setFlickSwap", event.ta
 $("doubleShiftLock").addEventListener("change", event => call("setDoubleShiftLock", event.target.checked));
 $("popupSnap").addEventListener("change", submitFeelOptions);
 $("btnOpenModelSources").addEventListener("click", () => showPage("modelsources"));
-$("activeModelSource").addEventListener("click", () => showPage("modelsources"));
+$("activeModelSource").addEventListener("click", () => transfer ? showTransfer() : showPage("modelsources"));
 $("spaceHoldEdit").addEventListener("click", openSpaceHoldEditor);
 $("btnSpeedTest").addEventListener("click", () => {
     setNote("modelNote", "");
@@ -8575,16 +8773,28 @@ $("modelConsentCancel").addEventListener("click", () => {
     if (!pendingModelConsent) return;
     const id = pendingModelConsent.id;
     hideModelConsent();
+    if (transfer?.id === id) endTransfer();
     call("confirmModelDownload", id, false);
 });
 $("modelConsentConfirm").addEventListener("click", () => {
     if (!pendingModelConsent) return;
     const id = pendingModelConsent.id;
     hideModelConsent();
+    if (transfer?.id === id) showTransfer();
     call("confirmModelDownload", id, true);
 });
 
 let asrHotwordsSubmitted = null;
+$("tinyStreaming").addEventListener("change", event => call("setTinyStreaming", event.target.checked));
+for (const id of ["tinyLanguage", "tinySource"]) {
+    $(id).addEventListener("change", () => call("setTinyAsr", $("tinyLanguage").value, $("tinySource").value));
+}
+for (const [id, source] of [["tinyMs", "modelscope"], ["tinyHf", "huggingface"]]) {
+    $(id).addEventListener("click", () => {
+        const pack = lastState.models.find(model => model.id.startsWith("tinyasr-"));
+        if (pack && pack.links) call("copyText", pack.links[source]);
+    });
+}
 $("asrEngine").addEventListener("change", event => call("setAsrEngine", event.target.value));
 $("asrMode").addEventListener("change", event => call("setAsrRecognitionMode", event.target.value));
 $("hotwordsEnabled").addEventListener("change", event => call("setAsrHotwordsEnabled", event.target.checked));

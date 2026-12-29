@@ -55,7 +55,8 @@ def download():
     assert settings("document.querySelector('#kbMode_japanese').closest('.keyboard-choice-row')"
                     ".querySelector(':scope > button').click(); true")
     assert settings("document.querySelector('#kbConfirmMessage').textContent.includes('18 MiB')")
-    settings("document.querySelector('#kbConfirmOk').click(); true")
+    assert settings("document.querySelector('#transferSource').value === 'auto'")
+    settings("document.querySelector('#transferSource').value = 'custom'; document.querySelector('#kbConfirmOk').click(); true")
 
 
 def verify(port):
@@ -63,6 +64,8 @@ def verify(port):
     assert "Success" in dev.shell(f"pm clear {pkg}")
     assert shared.launch_settings()
     expect_status("missing")
+    settings("call('setAsrEngine','default'); true")
+    time.sleep(1)
     settings(f"call('setModelDownloadSource','custom','http://127.0.0.1:{port}/'); true")
     time.sleep(1)
     download()

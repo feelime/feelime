@@ -5,6 +5,10 @@ import android.content.Context
 
 /** 语音识别设置（feelime_asr prefs）： 的两个用户可调项。 */
 object AsrSettings {
+    const val KEY_TINY_STREAMING = "tinyasr_streaming"
+    const val KEY_TINY_SOURCE = "tinyasr_source"
+    const val KEY_TINY_LANGUAGE = "tinyasr_language"
+    const val DEFAULT_TINY_LANGUAGE = "zh-Hans"
     const val PREFS = "feelime_asr"
     /** true = 语音结果剥掉句尾句号（默认， 行为）。 */
     const val KEY_STRIP_FINAL_PERIOD = "strip_final_period"
@@ -42,8 +46,7 @@ object AsrSettings {
 
     fun echoCancellation(context: Context): Boolean =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_ECHO_CANCELLATION, false)
-    /** 识别引擎（[AsrEngineKind.value]）：default 或 xasr（issue #124，
-     *  X-ASR 那套的可选替换；模型未装时回落 default）。 */
+    /** 识别引擎（[AsrEngineKind.value]）。只有 X-ASR 缺模型时回落到标准版。 */
     const val KEY_ENGINE = "engine"
     /** 识别模式（[AsrRecognitionMode.value]）：两段式 / 只流式 / 只整句，
      *  小内存设备只加载一个模型。 */

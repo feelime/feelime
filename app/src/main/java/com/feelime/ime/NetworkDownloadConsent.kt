@@ -28,6 +28,7 @@ data class ModelDownloadRequest(
     val id: String,
     val name: String,
     val bytes: Long,
+    val source: String = "auto",
 )
 
 enum class ModelDownloadGateAction {

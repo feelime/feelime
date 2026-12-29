@@ -30,6 +30,7 @@ class FinalPassRecognizer(
         OfflineRecognizer(
             if (it is ModelSource.Assets) context.assets else null,
             when (engine) {
+                AsrEngineKind.TINYASR -> error("TinyASR owns its final pass")
                 AsrEngineKind.DEFAULT -> paraformerConfig(it)
                 AsrEngineKind.XASR -> xasrOfflineConfig(it, AsrHotwords.xasrVocabPath(context, it, final = true))
             },

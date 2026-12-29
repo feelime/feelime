@@ -791,6 +791,7 @@ class SettingsBridge(
     private val lifecycleLock = Any()
     @Volatile private var closed = false
     private var modelDownloadNetwork: ModelDownloadNetwork? = null
+    private var downloadingModel: ModelSpec? = null
 
     /** 一次「整套下载」（[DefaultModelSet] / [XasrModelSet]）：还没开跑的
      *  成员、总进度、贯穿整轮的会话。已下完的成员按各自的下载大小计入
@@ -1004,7 +1005,7 @@ class SettingsBridge(
             .put("playDistribution", BuildConfig.PLAY_DISTRIBUTION)
             .put("modelBackend", modelStore.modelBackend().value)
             .put("modelDownloadSource", JSONObject().apply {
-                val source = modelStore.modelDownloadSource()
+                val source = modelStore.modelDownloadSource(xasrSelected())
                 put("mode", source.source.value)
                 put("customBase", source.customBase)
                 put("active", modelStore.activeDownloadSource ?: "")
@@ -1025,6 +1026,9 @@ class SettingsBridge(
                 put("total", total)
             })
             .put("japaneseDictionary", japaneseDictionaryStatus())
+            .put("japaneseCustomAvailable", modelStore.modelDownloadSource().source == ModelDownloadSource.CUSTOM)
+            .put("japanesePartialBytes", japanesePartialBytes())
+            .put("japaneseSources", JSONArray(EngineDataStore.japaneseModel(context)?.sources?.keys.orEmpty()))
             .put("feelimeOnly", BuildConfig.FEELIME_ONLY)
             .put("pinyinEngine", com.feelime.ime.engine.PinyinBackend.current(context))
             .put("dpScheme", com.feelime.ime.engine.DoublePinyinScheme.resolve(context))
@@ -1163,6 +1167,10 @@ class SettingsBridge(
                 // back to DEFAULT at load (AsrEngine records it). Together
                 // they say which engine the next recording really runs.
                 .put("engine", AsrEngineKind.fromValue(asrPrefs().getString(AsrSettings.KEY_ENGINE, null)).value)
+                .put("tinyLanguage", tinyLanguage())
+                .put("tinyStreaming", asrPrefs().getBoolean(AsrSettings.KEY_TINY_STREAMING, false))
+                .put("tinySource", asrPrefs().getString(AsrSettings.KEY_TINY_SOURCE, "auto"))
+                .put("tinyLanguages", JSONArray(modelStore.manifest().models.flatMap { it.languages }))
                 .put("mode", currentAsrMode().value)
                 .put("engineReady", AsrEngineKind.XASR.rolesFor(currentAsrMode()).all { modelStore.sourceFor(it) != null })
                 .put("engineLoadFailed", asrPrefs().contains(AsrSettings.KEY_ENGINE_LOAD_FAILURE))
@@ -1225,7 +1233,10 @@ class SettingsBridge(
         // Punctuation is shared by the two sets and may appear in both cards.
         val managedIds = (DefaultModelSet.members(modelStore.manifest()) + XasrModelSet.members(modelStore.manifest())).map { it.id }.toSet()
         for ((id, members) in sets) put(setJson(id, modelSetTitle(id), members))
+        val language = if (asrPrefs().getString(AsrSettings.KEY_ENGINE, null) == AsrEngineKind.TINYASR.value)
+            tinyLanguage() else null
         for (model in modelStore.manifest().models) {
+            if (model.languages.isNotEmpty() && language !in model.languages) continue
             if (model.id !in managedIds) put(modelJson(model, modelStore.state(model)))
         }
     }
@@ -1234,6 +1245,13 @@ class SettingsBridge(
         val error = modelStore.lastDownloadError(model.id)
         return JSONObject()
             .put("id", model.id)
+            .apply {
+                if (model.languages.isNotEmpty()) put("links", JSONObject(
+                    model.sources.mapValues { it.value + model.files.single().downloadPath }
+                ))
+            }
+            .put("sources", JSONArray(model.sources.keys))
+            .put("partialBytes", if (DefaultModelSet.needsDownload(state)) modelStore.partialBytes(model) else 0L)
             .put("title", modelTitle(model))
             .put("sizeBytes", model.totalBytes)
             .put("downloadBytes", model.totalDownloadBytes)
@@ -1272,6 +1290,10 @@ class SettingsBridge(
         return JSONObject()
             .put("id", id)
             .put("title", title)
+            .put("sources", JSONArray(members.map { it.sources.keys }.reduceOrNull { a, b -> a intersect b }.orEmpty()))
+            .put("partialBytes", states.sumOf { (member, state) ->
+                if (DefaultModelSet.needsDownload(state)) modelStore.partialBytes(member) else 0L
+            })
             .put("sizeBytes", summary.sizeBytes)
             .put("downloadBytes", summary.downloadBytes)
             .put("importable", members.any { it.importable })
@@ -1398,16 +1420,22 @@ class SettingsBridge(
     private fun endModelDownload(session: ModelDownloadNetwork, set: ModelSetDownload?) {
         lastPercent.set(-1)
         session.close()
-        if (modelDownloadNetwork === session) modelDownloadNetwork = null
+        if (modelDownloadNetwork === session) {
+            modelDownloadNetwork = null
+            downloadingModel = null
+        }
         if (set != null && modelSetDownload === set) modelSetDownload = null
     }
 
     /** 下载一个模型。[set] 非空 = 它是整套下载里的一件：沿用整套的会话
      *  （一次流量确认管到最后一件事下完），进度按整套累计上报。 */
-    private fun startModelDownload(model: ModelSpec, allowMetered: Boolean = false, set: ModelSetDownload? = null): Unit = synchronized(lifecycleLock) {
+    private fun startModelDownload(model: ModelSpec, allowMetered: Boolean = false, set: ModelSetDownload? = null, resume: ModelDownloadNetwork? = null): Unit = synchronized(lifecycleLock) {
         if (closed) return
-        if (set == null && modelDownloadNetwork != null) return
-        val session = set?.session ?: openDownloadSession(model.id, allowMetered) ?: return
+        if (resume == null && set == null && modelDownloadNetwork != null) {
+            pushModelError(model.id, "MODEL_IMPORT_BUSY")
+            return
+        }
+        val session = resume ?: set?.session ?: openDownloadSession(model.id, allowMetered) ?: return
         val listener = object : ModelStore.Listener {
             override fun onProgress(modelId: String, doneBytes: Long, totalBytes: Long) {
                 // 整套只有一个进度条：已下完成员的字节 + 这一件的进度，事件里点名这一件。
@@ -1428,7 +1456,9 @@ class SettingsBridge(
         modelDownloadNetwork = session
         var accepted = false
         try {
-            accepted = modelStore.download(model, listener, session.transport, session::check, session.probeTransport)
+            downloadingModel = model
+            val effective = session.source?.let { model.copy(sourceOverride = it) } ?: model
+            accepted = modelStore.download(effective, listener, session.transport, session::check, session.probeTransport)
             if (accepted) {
                 pushState()
                 // 整套：这一件一开跑就先把名字发出去（lastPercent 此刻是 -1，必发），
@@ -1439,7 +1469,7 @@ class SettingsBridge(
             if (!accepted) {
                 endModelDownload(session, set)
                 // 整套开跑时撞上别的模型正在导入（单件路径原来只是静默不动）。
-                if (set != null) pushModelError(set.id, "MODEL_IMPORT_BUSY")
+                pushModelError(set?.id ?: model.id, "MODEL_IMPORT_BUSY")
             }
         }
     }
@@ -1457,6 +1487,12 @@ class SettingsBridge(
         val changed = runCatching { session.check() }.isFailure
         val cancelled = session.cancelledByUser
         val reportId = if (set != null) set.id else model.id
+        if (session.switching && !closed && !changed && !cancelled && session === modelDownloadNetwork) {
+            session.resumeAfterSwitch()
+            lastPercent.set(-1)
+            startModelDownload(model, set = set, resume = session)
+            return
+        }
         if (set != null && modelSetDownload === set && !cancelled && !changed && error == null &&
             state == ModelStore.State.INSTALLED
         ) {
@@ -1471,6 +1507,9 @@ class SettingsBridge(
         }
         endModelDownload(session, set)
         if (closed) return
+        if (cancelled || (error == null && (!changed || (set == null && state == ModelStore.State.INSTALLED)))) {
+            pushEvent(JSONObject().put("type", "modelDownloadEnded").put("id", reportId))
+        }
         if (cancelled) {
             modelListener.onFinished(reportId, state, null)
         } else if (changed && (set != null || state != ModelStore.State.INSTALLED)) {
@@ -1484,14 +1523,19 @@ class SettingsBridge(
     }
 
     /** 整套下载开跑：按当下还缺的成员排队（已经下好的不重下）。 */
-    private fun startModelSetDownload(setId: String, allowMetered: Boolean): Unit = synchronized(lifecycleLock) {
-        if (closed || modelDownloadNetwork != null) return
+    private fun startModelSetDownload(setId: String, allowMetered: Boolean, source: String): Unit = synchronized(lifecycleLock) {
+        if (closed) return
+        if (modelDownloadNetwork != null) {
+            pushModelError(setId, "MODEL_IMPORT_BUSY")
+            return
+        }
         val queue = modelSetQueue(setId)
         if (queue.isEmpty()) {
             pushState()
             return
         }
         val session = openDownloadSession(setId, allowMetered) ?: return
+        session.source = source
         val set = ModelSetDownload(setId, ArrayDeque(queue), queue.sumOf { it.totalDownloadBytes }, session)
         modelSetDownload = set
         modelStore.clearDownloadError(setId)
@@ -1499,13 +1543,13 @@ class SettingsBridge(
     }
 
     /** 用户点「下载」并过了流量确认之后开跑：整套 id 走整套，其余按单件。 */
-    private fun startRequestedDownload(id: String, allowMetered: Boolean) {
+    private fun startRequestedDownload(id: String, allowMetered: Boolean, source: String) {
         if (isModelSet(id)) {
-            startModelSetDownload(id, allowMetered)
+            startModelSetDownload(id, allowMetered, source)
             return
         }
         val model = modelStore.manifest().models.firstOrNull { it.id == id } ?: return
-        startModelDownload(model, allowMetered)
+        startModelDownload(model.copy(sourceOverride = source), allowMetered)
     }
 
     /** 流量确认卡上的名字和字节数：整套 = 还缺的成员合计。 */
@@ -1566,6 +1610,11 @@ class SettingsBridge(
         pushEvent(
             JSONObject()
                 .put("type", "modelDownloadError")
+                .put("partialBytes", when {
+                    id == "mozc" -> japanesePartialBytes()
+                    isModelSet(id) -> modelSetQueue(id).sumOf(modelStore::partialBytes)
+                    else -> modelStore.manifest().models.find { it.id == id }?.let(modelStore::partialBytes) ?: 0L
+                })
                 .put("id", id)
                 .put("code", code)
                 .put("message", message)
@@ -1633,6 +1682,9 @@ class SettingsBridge(
         pushState()
     }
 
+    private fun xasrSelected() =
+        AsrEngineKind.fromValue(asrPrefs().getString(AsrSettings.KEY_ENGINE, null)) == AsrEngineKind.XASR
+
     @JavascriptInterface
     fun setModelDownloadSource(
         value: String,
@@ -1640,7 +1692,7 @@ class SettingsBridge(
         token: String,
     ) = guarded(token) {
         val source = ModelDownloadSource.fromValue(value)
-        if (!modelStore.setModelDownloadSource(source, customBase)) {
+        if (!modelStore.setModelDownloadSource(source, customBase, xasrSelected())) {
             pushEvent(
                 JSONObject()
                     .put("type", "modelSourceError")
@@ -1662,9 +1714,10 @@ class SettingsBridge(
      * modelSourceSpeed 状态推回；in-flight 时返回 false 由前端防重入。 */
     @JavascriptInterface
     fun testModelDownloadSpeed(token: String) = guarded(token) {
-        val started = modelStore.speedTestSources { results ->
+        val xasr = xasrSelected()
+        val started = modelStore.speedTestSources(xasr) { results ->
             synchronized(this@SettingsBridge) {
-                lastSourceSpeed = results
+                lastSourceSpeed = xasr to results
             }
             pushState()
         }
@@ -1682,15 +1735,21 @@ class SettingsBridge(
     }
 
     /** Last speed-test result (source value -> ms, negative = failed). */
-    private var lastSourceSpeed: Map<String, Long>? = null
+    private var lastSourceSpeed: Pair<Boolean, Map<String, Long>>? = null
 
     private fun speedState(): JSONObject = JSONObject().apply {
         val snapshot = synchronized(this@SettingsBridge) { lastSourceSpeed }
         put("running", modelStoreSpeedRunning())
-        snapshot?.forEach { (source, ms) -> put(source, ms) }
+        snapshot?.takeIf { it.first == xasrSelected() }?.second?.forEach { (source, ms) -> put(source, ms) }
     }
 
     private fun modelStoreSpeedRunning(): Boolean = modelStore.speedTestInFlight()
+
+    private fun japanesePartialBytes(): Long {
+        val file = EngineDataStore.japaneseModel(context)?.files?.singleOrNull() ?: return 0L
+        val part = java.io.File(context.filesDir, "models/${file.path}.part")
+        return part.length().takeIf { it in 1..file.bytes } ?: 0L
+    }
 
     private fun japaneseDictionaryStatus(): String {
         if (EngineDataStore.japaneseReady(context)) return "ready"
@@ -1702,10 +1761,14 @@ class SettingsBridge(
     }
 
     @JavascriptInterface
-    fun downloadJapanese(token: String) = guarded(token) {
+    fun downloadJapanese(source: String, token: String) = guarded(token) {
+        val choice = ModelDownloadSource.entries.firstOrNull { it.value == source } ?: return@guarded
+        if (choice == ModelDownloadSource.CUSTOM && modelStore.modelDownloadSource().source != choice) return@guarded
         if (!EngineDataStore.japaneseReady(context)) {
             // The keyboard dialog already confirmed mobile data use.
-            EngineDataStore.japaneseModel(context)?.let { startModelDownload(it, allowMetered = true) }
+            EngineDataStore.japaneseModel(context)?.let {
+                startModelDownload(it.copy(sourceOverride = choice.value), allowMetered = true)
+            }
         }
         pushState()
     }
@@ -3246,17 +3309,23 @@ class SettingsBridge(
     }
 
     @JavascriptInterface
-    fun downloadModel(id: String, token: String) = guarded(token) {
+    fun downloadModel(id: String, source: String, token: String) = guarded(token) {
         // 整套 id（DefaultModelSet.ID / XasrModelSet.ID）也走这里：按还缺的
         // 成员合计确认流量。没什么可下时也推一次状态：成员都好后卡片上残留的
         // 整套错误在这时清掉。
         val request = downloadRequest(id) ?: run {
+            pushEvent(JSONObject().put("type", "modelDownloadEnded").put("id", id))
             if (isModelSet(id)) pushState()
             return@guarded
         }
-        val result = modelDownloadGate.request(request, networkDecision())
+        val targets = if (isModelSet(id)) modelSetQueue(id) else modelStore.manifest().models.filter { it.id == id }
+        if (targets.any { !supportsSource(it, source) }) {
+            pushModelError(id, "INVALID_MODEL_SOURCE")
+            return@guarded
+        }
+        val result = modelDownloadGate.request(request.copy(source = source), networkDecision())
         when (result.action) {
-            ModelDownloadGateAction.START -> startRequestedDownload(id, allowMetered = false)
+            ModelDownloadGateAction.START -> startRequestedDownload(id, allowMetered = false, source = source)
             ModelDownloadGateAction.ASK -> {
                 val request = result.request ?: return@guarded
                 pushEvent(
@@ -4072,13 +4141,32 @@ class SettingsBridge(
             ModelDownloadGateAction.START -> {
                 when {
                     networkDecision() == NetworkDownloadDecision.NO_NETWORK -> pushModelError(id, "NO_NETWORK")
-                    else -> startRequestedDownload(id, allowMetered = true)
+                    else -> startRequestedDownload(id, allowMetered = true, source = result.request!!.source)
                 }
             }
             ModelDownloadGateAction.REJECTED -> Unit
             ModelDownloadGateAction.STALE,
             ModelDownloadGateAction.NO_NETWORK,
             ModelDownloadGateAction.ASK -> pushModelError(id, "STALE_CONFIRMATION")
+        }
+    }
+
+    private fun supportsSource(model: ModelSpec, source: String): Boolean =
+        source == "auto" || source in model.sources ||
+            (source == "custom" && model.languages.isEmpty() &&
+                modelStore.modelDownloadSource(model.role.startsWith("asr-xasr-")).source == ModelDownloadSource.CUSTOM)
+
+    @JavascriptInterface
+    fun switchDownloadSource(id: String, source: String, token: String) = guarded(token) {
+        synchronized(lifecycleLock) {
+            val session = modelDownloadNetwork ?: return@synchronized
+            val model = downloadingModel ?: return@synchronized
+            val set = modelSetDownload
+            if ((set?.id ?: model.id) != id || session.cancelledByUser ||
+                !supportsSource(model, source) || set?.queue?.any { !supportsSource(it, source) } == true
+            ) return@synchronized
+            modelStore.cancelDownload()
+            session.switchSource(source)
         }
     }
 
@@ -4158,6 +4246,24 @@ class SettingsBridge(
     @JavascriptInterface
     fun setAsrEchoCancellation(enabled: Boolean, token: String) = guarded(token) {
         asrPrefs().edit().putBoolean(AsrSettings.KEY_ECHO_CANCELLATION, enabled).commit()
+        pushState()
+    }
+
+    private fun tinyLanguage() =
+        asrPrefs().getString(AsrSettings.KEY_TINY_LANGUAGE, null) ?: AsrSettings.DEFAULT_TINY_LANGUAGE
+
+    @JavascriptInterface
+    fun setTinyStreaming(enabled: Boolean, token: String) = guarded(token) {
+        asrPrefs().edit().putBoolean(AsrSettings.KEY_TINY_STREAMING, enabled).commit()
+        pushState()
+    }
+
+    @JavascriptInterface
+    fun setTinyAsr(language: String, source: String, token: String) = guarded(token) {
+        val pack = modelStore.manifest().models.firstOrNull { language in it.languages } ?: return@guarded
+        if (source != "auto" && source !in pack.sources) return@guarded
+        asrPrefs().edit().putString(AsrSettings.KEY_TINY_LANGUAGE, language)
+            .putString(AsrSettings.KEY_TINY_SOURCE, source).commit()
         pushState()
     }
 

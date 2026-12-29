@@ -22,6 +22,17 @@ def check(apk, pack):
                 for spec in model['files']:
                     expected['assets/' + spec['path']] = spec['sha256']
     with ZipFile(apk) as archive:
+        packs = [m for m in json.loads(archive.read('assets/models/manifest.json'))['models']
+                 if m['id'].startswith('tinyasr-')]
+        codes = [code for pack_spec in packs for code in pack_spec['languages']]
+        if len(packs) != 37 or len(codes) != 94 or len(set(codes)) != len(codes):
+            raise ValueError('Unexpected TinyASR language coverage')
+        for model in packs:
+            if set(model['sources']) != {'modelscope', 'huggingface'} or len(model['files']) != 1:
+                raise ValueError(f"Invalid TinyASR pack {model['id']}")
+        if any(name.endswith(('.tzf', '.tzf.gz')) for name in archive.namelist()):
+            raise ValueError('TinyASR packs must be downloaded on demand')
+        archive.getinfo('lib/arm64-v8a/libtinyasr.so')
         paths = [name for name in archive.namelist() if name.startswith((
             'assets/xasr-', 'assets/asr-model/', 'assets/final-model/', 'assets/punctuation/',
             'assets/silero_vad.onnx')) and not name.endswith('/')]

@@ -21,6 +21,26 @@ class ModelArchiveImporterTest {
     val tmp = TemporaryFolder()
 
     @Test
+    fun `TinyASR import checks both wire and expanded data before installation`() {
+        val out = ByteArrayOutputStream()
+        java.util.zip.GZIPOutputStream(out).use { it.write(A) }
+        val wire = out.toByteArray()
+        val spec = ModelFileSpec(path = "tinyasr-ja/ja.tzf", bytes = A.size.toLong(), sha256 = sha256(A),
+            downloadPath = "ja.tzf.gz", gunzip = true, downloadSha256 = sha256(wire),
+            downloadBytesOverride = wire.size.toLong())
+        val staging = File(tmp.root, "stage")
+        fun load(file: ModelFileSpec) = ModelArchiveImporter().importArchive(wire.inputStream(),
+            model().copy(files = listOf(file), languages = listOf("ja")), staging)
+        load(spec)
+        assertArrayEquals(A, File(staging, "ja.tzf").readBytes())
+        for (bad in listOf(spec.copy(downloadSha256 = sha256(B)), spec.copy(sha256 = sha256(B)),
+            spec.copy(bytes = spec.bytes - 1))) {
+            assertTrue(runCatching { load(bad) }.isFailure)
+            assertFalse(staging.exists())
+        }
+    }
+
+    @Test
     fun `official tar bz2 files are extracted and verified into staging`() {
         val model = model()
         val archive = tarBz2(

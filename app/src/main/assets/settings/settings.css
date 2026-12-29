@@ -1764,6 +1764,9 @@ input[type="range"]::-moz-range-thumb { width: 15px; height: 15px; border: 2px s
     white-space: pre-line;
     word-wrap: break-word;
 }
+#kbConfirmModal.transfer-confirm .ck-modal-sheet { overflow-y: auto; }
+#kbConfirmModal.transfer-confirm .ck-modal-foot .btn { padding: 0 4px; font-size: 14px; }
+#transferProgress { flex: none; margin: 6px 0; background: var(--line); }
 #kbConfirmModal.transfer-confirm #kbConfirmMessage {
     margin: 4px 0 8px;
     color: var(--text);

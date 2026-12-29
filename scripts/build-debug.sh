@@ -3,7 +3,9 @@ set -euo pipefail
 
 PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 FEELIME_SDK="${ANDROID_HOME:-$HOME/android-sdk}"
-GRADLE_ARGS=(assembleDebug)
+# Gradle 同时输出带版本号的分发包和固定路径的装机包。
+# 例如 scripts/build-debug.sh -PfeelimeModels=thin
+GRADLE_ARGS=(assembleDebug "$@")
 
 if [[ "$(uname -m)" == "aarch64" ]]; then
     FEELIME_AAPT2="${FEELIME_AAPT2:-$HOME/.local/aapt2/aapt2}"

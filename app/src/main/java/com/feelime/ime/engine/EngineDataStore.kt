@@ -22,12 +22,15 @@ object EngineDataStore {
     private const val MANIFEST_ASSET = "$ASSET_ROOT/MANIFEST.json"
 
     private const val JAPANESE = "mozc/mozc.data"
+    internal val japaneseSources = MODEL_DISTRIBUTION_ROOTS.mapValues { (_, root) -> root + "mozc/" } +
+        ("modelscope" to "https://modelscope.cn/datasets/feelime/ime-data/resolve/d503a83088c01f030ac1ad13ac812e31baaaec43/mozc/")
+
     internal fun japaneseModel(context: Context): ModelSpec? {
         val entry = manifest(context)?.files?.get(JAPANESE) ?: return null
         return ModelSpec(
             id = "mozc", title = "日语词库", role = "mozc", version = "1.0.0",
             files = listOf(ModelFileSpec(JAPANESE, entry.sha256, entry.bytes, "mozc.data")),
-            sources = MODEL_DISTRIBUTION_ROOTS.mapValues { (_, root) -> root + "mozc/" },
+            sources = japaneseSources,
             importable = false,
         )
     }

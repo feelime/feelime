@@ -32,3 +32,4 @@
 # commons-compress 的 zstd 分支是可选依赖（R8 生成的 missing_rules），
 # 模型 zip 走 deflate，不用 zstd。
 -dontwarn com.github.luben.zstd.ZstdInputStream
+-keep class com.feelime.ime.TinyNative { *; }
