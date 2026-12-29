@@ -1434,6 +1434,7 @@
       <p class="hint field-hint" id="asrEngineHint" aria-live="polite"></p>
       <div id="tinyOptions" hidden>
         <div class="row language-row"><label class="row-label" for="tinyLanguage" data-i18n="voice.tiny.language">识别语言</label><select class="select" id="tinyLanguage"></select></div>
+        <label class="row switch-row" for="tinyStreaming"><span class="row-label"><span data-i18n="voice.tiny.streaming">流式识别</span><small data-i18n="voice.tiny.streamingHint">关闭时在断句或松手后出字。开启后边说边预览，再用整句结果修正。</small></span><input id="tinyStreaming" class="toggle" type="checkbox"></label>
         <div class="row language-row"><label class="row-label" for="tinySource" data-i18n="voice.downloadSource.label">模型下载源</label><select class="select" id="tinySource"><option value="auto" data-i18n="voice.downloadSource.auto">自动探测</option><option value="modelscope">ModelScope</option><option value="huggingface">Hugging Face</option></select></div>
         <details><summary class="settings-disclosure" data-i18n="voice.tiny.pc">用电脑下载</summary>
           <p class="hint" data-i18n="voice.tiny.help">复制任一链接到电脑浏览器下载，将 .tzf.gz 原文件传到手机，在下方模型管理中导入，无需解压。</p>

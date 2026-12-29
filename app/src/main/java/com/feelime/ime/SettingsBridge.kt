@@ -1164,6 +1164,7 @@ class SettingsBridge(
                 // they say which engine the next recording really runs.
                 .put("engine", AsrEngineKind.fromValue(asrPrefs().getString(AsrSettings.KEY_ENGINE, null)).value)
                 .put("tinyLanguage", tinyLanguage())
+                .put("tinyStreaming", asrPrefs().getBoolean(AsrSettings.KEY_TINY_STREAMING, false))
                 .put("tinySource", asrPrefs().getString(AsrSettings.KEY_TINY_SOURCE, "auto"))
                 .put("tinyLanguages", JSONArray(modelStore.manifest().models.flatMap { it.languages }))
                 .put("mode", currentAsrMode().value)
@@ -4174,6 +4175,12 @@ class SettingsBridge(
 
     private fun tinyLanguage() =
         asrPrefs().getString(AsrSettings.KEY_TINY_LANGUAGE, null) ?: AsrSettings.DEFAULT_TINY_LANGUAGE
+
+    @JavascriptInterface
+    fun setTinyStreaming(enabled: Boolean, token: String) = guarded(token) {
+        asrPrefs().edit().putBoolean(AsrSettings.KEY_TINY_STREAMING, enabled).commit()
+        pushState()
+    }
 
     @JavascriptInterface
     fun setTinyAsr(language: String, source: String, token: String) = guarded(token) {

@@ -44,7 +44,7 @@
       "script": "scripts/build-tinyasr.sh",
       "scriptSha256": "f7ccb586aab52e984bd693b11ce1250ea1ec44ea284c43f92a07e7f35aba1be9",
       "inputSha256": {
-        "third_party/tinyasr/bridge.c": "93974c9bb54befdc6580fd6b32d8efc065cd83298bed8158fb283b1eec75b147"
+        "third_party/tinyasr/bridge.c": "d3b74bac0d016d2c35af79c9ee18f8cba1b96c70cfbfca83fe0e71e765e295ec"
       }
     }
   },
@@ -546,9 +546,9 @@
     {
       "apkPath": "lib/arm64-v8a/libtinyasr.so",
       "buildRecipe": "tinyasr",
-      "bytes": 920872,
+      "bytes": 939520,
       "path": "app/src/main/jniLibs/arm64-v8a/libtinyasr.so",
-      "sha256": "f8a211a6aa99bc4c04e24fdff58d938abd219b49bf298b757d2e2ff08f5b2fb7",
+      "sha256": "83aeb14db1a5c9c029b095ee78bdb4463091395d57317cb0cec057e4eba02913",
       "sources": [
         "tinyasr",
         "feelime-original-adapters"

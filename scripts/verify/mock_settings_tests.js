@@ -181,6 +181,7 @@ class MockSettingsNative {
     setAsrToggles(...a) { this._rec('setAsrToggles', a); }
     setAsrIdleUnload(...a) { this._rec('setAsrIdleUnload', a); }
     setAsrHotwordsEnabled(...a) { this._rec('setAsrHotwordsEnabled', a); }
+    setTinyStreaming(...a) { this._rec('setTinyStreaming', a); }
     setTinyAsr(...a) { this._rec('setTinyAsr', a); }
     setAsrEngine(...a) { this._rec('setAsrEngine', a); }
     setAsrRecognitionMode(...a) { this._rec('setAsrRecognitionMode', a); }
@@ -4405,6 +4406,11 @@ test('TinyASR selects its own source, only shows the selected pack and copies it
     } });
     equal(world.$('asrEngine').value, 'tinyasr', 'engine');
     equal(world.$('tinyOptions').hidden, false, 'options visible');
+    const streaming = world.$('tinyStreaming');
+    equal(streaming.checked, false, 'existing installations default to final only');
+    streaming.checked = true;
+    streaming.listeners.find(l => l.type === 'change').handler({ target: streaming });
+    equal(world.lastCall('setTinyStreaming').args, [true, world.token], 'streaming opt-in');
     equal(world.$('btnOpenModelSources').hidden, true, 'legacy sources hidden');
     equal(world.$('asrModeRow').hidden, true, 'integrated mode');
     const row = world.doc.querySelector('.model[data-id="tinyasr-zh"]');
@@ -4418,6 +4424,10 @@ test('TinyASR selects its own source, only shows the selected pack and copies it
     equal(world.lastCall('setTinyAsr').args, ['zh-Hans', 'huggingface', world.token], 'save source');
     world.push(BASE_STATE);
     equal(world.$('tinyOptions').hidden, true, 'options hidden after switching back');
+    streaming.checked = false;
+    world.push({ ...BASE_STATE, asr: { engine: 'tinyasr', tinyStreaming: true } });
+    equal(streaming.checked, true, 'saved streaming choice restored');
+    world.push(BASE_STATE);
     equal(world.$('btnOpenModelSources').hidden, false, 'legacy source restored');
 });
 

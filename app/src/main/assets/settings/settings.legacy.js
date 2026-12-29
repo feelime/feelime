@@ -984,7 +984,9 @@ const I18N = {
     "voice.tiny.language": "\u8BC6\u522B\u8BED\u8A00",
     "voice.tiny.pc": "\u7528\u7535\u8111\u4E0B\u8F7D",
     "voice.tiny.help": "\u590D\u5236\u4EFB\u4E00\u94FE\u63A5\u5230\u7535\u8111\u6D4F\u89C8\u5668\u4E0B\u8F7D\uFF0C\u5C06 .tzf.gz \u539F\u6587\u4EF6\u4F20\u5230\u624B\u673A\uFF0C\u5728\u4E0B\u65B9\u6A21\u578B\u7BA1\u7406\u4E2D\u5BFC\u5165\uFF0C\u65E0\u9700\u89E3\u538B\u3002",
-    "voice.tiny.hint": "\u6BCF\u6B21\u9009\u4E00\u79CD\u8BED\u8A00\uFF0C\u6A21\u578B\u6309\u9700\u4E0B\u8F7D\u3002\u81EA\u5E26\u6D41\u5F0F\u9884\u89C8\u548C\u6574\u53E5\u8BC6\u522B\u3002",
+    "voice.tiny.hint": "\u6BCF\u6B21\u9009\u4E00\u79CD\u8BED\u8A00\uFF0C\u6A21\u578B\u6309\u9700\u4E0B\u8F7D\u3002\u9ED8\u8BA4\u4EC5\u6574\u53E5\u8BC6\u522B\u3002",
+    "voice.tiny.streaming": "\u6D41\u5F0F\u8BC6\u522B",
+    "voice.tiny.streamingHint": "\u5173\u95ED\u65F6\u5728\u65AD\u53E5\u6216\u677E\u624B\u540E\u51FA\u5B57\u3002\u5F00\u542F\u540E\u8FB9\u8BF4\u8FB9\u9884\u89C8\uFF0C\u518D\u7528\u6574\u53E5\u7ED3\u679C\u4FEE\u6B63\u3002",
     "voice.tiny.copy": "\u590D\u5236 {name} \u94FE\u63A5",
     "voice.downloadSource.modelscope": "ModelScope",
     "voice.downloadSource.huggingface": "Hugging Face",
@@ -2211,7 +2213,9 @@ const I18N = {
     "voice.tiny.language": "Speech language",
     "voice.tiny.pc": "Download on a computer",
     "voice.tiny.help": "Copy either link, download the .tzf.gz file on a computer and transfer it to your phone. Import it under model management below without extracting it.",
-    "voice.tiny.hint": "Choose one language per recording. Packs download on demand and include streaming preview and final recognition.",
+    "voice.tiny.hint": "Choose one language per recording. Packs download on demand. Final results only by default.",
+    "voice.tiny.streaming": "Streaming recognition",
+    "voice.tiny.streamingHint": "When off, text appears at sentence breaks or when you stop. Turn on for a live preview followed by corrections.",
     "voice.tiny.copy": "Copy {name} link",
     "voice.downloadSource.modelscope": "ModelScope",
     "voice.downloadSource.huggingface": "Hugging Face",
@@ -4649,6 +4653,7 @@ function renderAsr(state) {
       select.append(option);
     }
     select.value = asr.tinyLanguage;
+    $("tinyStreaming").checked = asr.tinyStreaming === true;
     $("tinySource").value = asr.tinySource || "auto";
     $("tinyMs").textContent = t("voice.tiny.copy", { name: "ModelScope" });
     $("tinyHf").textContent = t("voice.tiny.copy", { name: "Hugging Face" });
@@ -8528,6 +8533,7 @@ $("modelConsentConfirm").addEventListener("click", () => {
   call("confirmModelDownload", id, true);
 });
 let asrHotwordsSubmitted = null;
+$("tinyStreaming").addEventListener("change", (event) => call("setTinyStreaming", event.target.checked));
 for (const id of ["tinyLanguage", "tinySource"]) {
   $(id).addEventListener("change", () => call("setTinyAsr", $("tinyLanguage").value, $("tinySource").value));
 }

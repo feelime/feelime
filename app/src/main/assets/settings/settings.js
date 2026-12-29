@@ -851,7 +851,9 @@ const I18N = {
         "voice.tiny.language": "识别语言",
         "voice.tiny.pc": "用电脑下载",
         "voice.tiny.help": "复制任一链接到电脑浏览器下载，将 .tzf.gz 原文件传到手机，在下方模型管理中导入，无需解压。",
-        "voice.tiny.hint": "每次选一种语言，模型按需下载。自带流式预览和整句识别。",
+        "voice.tiny.hint": "每次选一种语言，模型按需下载。默认仅整句识别。",
+        "voice.tiny.streaming": "流式识别",
+        "voice.tiny.streamingHint": "关闭时在断句或松手后出字。开启后边说边预览，再用整句结果修正。",
         "voice.tiny.copy": "复制 {name} 链接",
         "voice.downloadSource.modelscope": "ModelScope",
         "voice.downloadSource.huggingface": "Hugging Face",
@@ -2077,7 +2079,9 @@ const I18N = {
         "voice.tiny.language": "Speech language",
         "voice.tiny.pc": "Download on a computer",
         "voice.tiny.help": "Copy either link, download the .tzf.gz file on a computer and transfer it to your phone. Import it under model management below without extracting it.",
-        "voice.tiny.hint": "Choose one language per recording. Packs download on demand and include streaming preview and final recognition.",
+        "voice.tiny.hint": "Choose one language per recording. Packs download on demand. Final results only by default.",
+        "voice.tiny.streaming": "Streaming recognition",
+        "voice.tiny.streamingHint": "When off, text appears at sentence breaks or when you stop. Turn on for a live preview followed by corrections.",
         "voice.tiny.copy": "Copy {name} link",
         "voice.downloadSource.modelscope": "ModelScope",
         "voice.downloadSource.huggingface": "Hugging Face",
@@ -4713,6 +4717,7 @@ function renderAsr(state) {
             select.append(option);
         }
         select.value = asr.tinyLanguage;
+        $("tinyStreaming").checked = asr.tinyStreaming === true;
         $("tinySource").value = asr.tinySource || "auto";
         $("tinyMs").textContent = t("voice.tiny.copy", { name: "ModelScope" });
         $("tinyHf").textContent = t("voice.tiny.copy", { name: "Hugging Face" });
@@ -8626,6 +8631,7 @@ $("modelConsentConfirm").addEventListener("click", () => {
 });
 
 let asrHotwordsSubmitted = null;
+$("tinyStreaming").addEventListener("change", event => call("setTinyStreaming", event.target.checked));
 for (const id of ["tinyLanguage", "tinySource"]) {
     $(id).addEventListener("change", () => call("setTinyAsr", $("tinyLanguage").value, $("tinySource").value));
 }

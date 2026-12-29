@@ -305,11 +305,13 @@ class AsrEngine(
     private fun selectedModels(): AsrModelSnapshot {
         val engine = AsrEngineKind.fromValue(preferences.getString(AsrSettings.KEY_ENGINE, null))
         if (engine == AsrEngineKind.TINYASR) {
+            val mode = if (preferences.getBoolean(AsrSettings.KEY_TINY_STREAMING, false))
+                AsrRecognitionMode.TWO_PASS else AsrRecognitionMode.FINAL_ONLY
             val language = preferences.getString(AsrSettings.KEY_TINY_LANGUAGE, null) ?: AsrSettings.DEFAULT_TINY_LANGUAGE
             val pack = modelStore.manifest().models.firstOrNull { language in it.languages }
-                ?: return AsrModelSnapshot(modelStore.modelBackend(), engine, AsrRecognitionMode.TWO_PASS, emptyList(), language)
+                ?: return AsrModelSnapshot(modelStore.modelBackend(), engine, mode, emptyList(), language)
             val role = AsrModelSnapshot.Role(pack.role, modelStore.sourceFor(pack.role), pack.id, pack.version, pack.files)
-            return AsrModelSnapshot(modelStore.modelBackend(), engine, AsrRecognitionMode.TWO_PASS, listOf(role), language)
+            return AsrModelSnapshot(modelStore.modelBackend(), engine, mode, listOf(role), language)
         }
         val mode = AsrSettings.recognitionMode(context)
         // Settings can change while a large downloaded file is verified.
@@ -527,15 +529,21 @@ class AsrEngine(
             noteRecordingEngine()
             trace.listening = true
             listener.onListening()
-            trace.stage = Stage.STREAM_DECODE
-            recognizer.record(queue::take, { released.get() || cancelRequested.get() }) { text, final ->
-                if (!final) listener.onPartial(text)
-                else if (text.isNotBlank()) {
-                    val result = if (strip && !text.endsWith("...")) EnglishTextNormalizer.stripTrailingPeriod(text) else text
-                    if (result.isNotBlank()) {
-                        trace.producedFinal = true
-                        listener.onFinal(result)
-                    }
+            fun cancelled() = released.get() || cancelRequested.get()
+            fun emitFinal(text: String) {
+                val result = if (strip && !text.endsWith("...")) EnglishTextNormalizer.stripTrailingPeriod(text) else text
+                if (result.isNotBlank() && !cancelled()) {
+                    trace.producedFinal = true
+                    listener.onFinal(result)
+                }
+            }
+            if (loadedModels?.mode == AsrRecognitionMode.FINAL_ONLY) {
+                trace.stage = Stage.FINAL_DECODE
+                recognizer.recordFinal(queue::take, ::cancelled, ::emitFinal)
+            } else {
+                trace.stage = Stage.STREAM_DECODE
+                recognizer.record(queue::take, ::cancelled) { text, final ->
+                    if (final) emitFinal(text) else listener.onPartial(text)
                 }
             }
             if (!cancelRequested.get() && !released.get()) listener.onPartial("")

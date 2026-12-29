@@ -41,6 +41,13 @@ JNIEXPORT jlong JNI(start)(ENV, jlong model, jstring language) {
     return (jlong)s;
 }
 
+static jbyteArray utf8(JNIEnv *env, const char *json) {
+    jsize n = (jsize)strlen(json);
+    jbyteArray out = (*env)->NewByteArray(env, n);
+    if (out) (*env)->SetByteArrayRegion(env, out, 0, n, (const jbyte *)json);
+    return out;
+}
+
 JNIEXPORT jbyteArray JNI(decode)(ENV, jlong session, jfloatArray samples) {
     tinyasr_session *s = (tinyasr_session *)session;
     const char *json;
@@ -57,11 +64,37 @@ JNIEXPORT jbyteArray JNI(decode)(ENV, jlong session, jfloatArray samples) {
         fail(env, "TinyASR decode failed");
         return NULL;
     }
-    jsize n = (jsize)strlen(json);
-    jbyteArray out = (*env)->NewByteArray(env, n);
-    if (out) (*env)->SetByteArrayRegion(env, out, 0, n, (const jbyte *)json);
-    return out;
+    return utf8(env, json);
 }
 
+JNIEXPORT jlong JNI(startFile)(ENV, jlong model, jstring language) {
+    char err[512] = {0};
+    const char *lang = (*env)->GetStringUTFChars(env, language, NULL);
+    if (!lang) return 0;
+    tinyasr_file *f = tinyasr_file_new((tinyasr_models *)model, lang, 4, err, sizeof err);
+    (*env)->ReleaseStringUTFChars(env, language, lang);
+    if (!f) fail(env, err);
+    return (jlong)f;
+}
+
+JNIEXPORT void JNI(pushFile)(ENV, jlong file, jfloatArray samples) {
+    tinyasr_file *f = (tinyasr_file *)file;
+    if (!samples) {
+        tinyasr_file_finish(f);
+        return;
+    }
+    jsize n = (*env)->GetArrayLength(env, samples);
+    float *pcm = (*env)->GetFloatArrayElements(env, samples, NULL);
+    if (!pcm) return;
+    tinyasr_file_push(f, pcm, n);
+    (*env)->ReleaseFloatArrayElements(env, samples, pcm, JNI_ABORT);
+}
+
+JNIEXPORT jbyteArray JNI(nextFile)(ENV, jlong file) {
+    const char *json = tinyasr_file_next((tinyasr_file *)file);
+    return json ? utf8(env, json) : NULL;
+}
+
+JNIEXPORT void JNI(endFile)(ENV, jlong file) { tinyasr_file_free((tinyasr_file *)file); }
 JNIEXPORT void JNI(end)(ENV, jlong s) { tinyasr_session_free((tinyasr_session *)s); }
 JNIEXPORT void JNI(unload)(ENV, jlong m) { tinyasr_free((tinyasr_models *)m); }

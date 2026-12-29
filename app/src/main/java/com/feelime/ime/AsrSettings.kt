@@ -5,6 +5,7 @@ import android.content.Context
 
 /** 语音识别设置（feelime_asr prefs）： 的两个用户可调项。 */
 object AsrSettings {
+    const val KEY_TINY_STREAMING = "tinyasr_streaming"
     const val KEY_TINY_SOURCE = "tinyasr_source"
     const val KEY_TINY_LANGUAGE = "tinyasr_language"
     const val DEFAULT_TINY_LANGUAGE = "zh-Hans"
