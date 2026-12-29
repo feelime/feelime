@@ -1,6 +1,11 @@
+import com.android.build.api.artifact.SingleArtifact
 import java.io.File
 import java.io.FileInputStream
 import java.security.MessageDigest
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import java.util.zip.ZipFile
 
 // Machine-local build environment: ~/.config/feelime/env.sh (see AGENTS.md,
@@ -662,7 +667,7 @@ android {
         buildConfigField("boolean", "FEELIME_ONLY", "false")
         buildConfigField("boolean", "PINYIN_NEURAL", "false")
         versionCode = 90
-        // versionName 在 debug 构建追加 commit 后缀（androidComponents
+        // versionName 在 debug 构建追加北京时间和 commit 后缀（androidComponents
         // 段）：测试包连续重装时 OS/安装器不再识别成同一版本（用户
         // 2026-10-04 裁定）。release 恒纯净版本号。
         versionName = "1.7.0-rc1"
@@ -993,19 +998,31 @@ dependencies {
     testImplementation("org.json:json:20240303")
 }
 
-// debug 构建 versionName 追加 commit 后缀（2026-10-04 用户裁定）：
-// dev 测试包连发时 OS/安装器不再识别成同一版本（同 versionName 重装
-// 在部分 ROM 上会复用缓存/提示异常）。git 不可用（源码包场景）时静默
-// 回落纯净版本号。release 不动。
+// 同一次构建的 direct / play 共用时间戳。只有 Dev 包追加版本后缀。
 androidComponents {
+    val buildTime = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss", Locale.ROOT)
+        .withZone(ZoneId.of("Asia/Shanghai")).format(Instant.now())
+    val shortCommit = providers.exec {
+        commandLine("git", "rev-parse", "--short", "HEAD")
+    }.standardOutput.asText.map { it.trim() }
+
     onVariants(selector().withBuildType("debug")) { variant ->
-        val short = providers.exec {
-            commandLine("git", "rev-parse", "--short", "HEAD")
-        }.standardOutput.asText.get().trim()
-        if (short.isNotEmpty()) {
-            variant.outputs.forEach { output ->
-                output.versionName.set(output.versionName.get() + "." + short)
-            }
+        val output = variant.outputs.single()
+        val version = "${output.versionName.get()}.$buildTime.${shortCommit.get()}"
+        output.versionName.set(version)
+
+        // 保留 AGP 的固定装机路径，另给每个渠道输出一份可直接分享的 APK。
+        val channel = variant.flavorName
+        val label = variant.applicationId.get().substringAfterLast('.').replaceFirstChar { it.uppercaseChar() }
+        val fileName = "Feelime-$label-$version-$channel-$modelPack.apk"
+        val apkDir = variant.artifacts.get(SingleArtifact.APK)
+        val suffix = variant.name.replaceFirstChar { it.uppercaseChar() }
+        val export = tasks.register<Sync>("export${suffix}Apk") {
+            from(apkDir) { include("*.apk") }
+            into(layout.buildDirectory.dir("outputs/dev/$channel/$modelPack"))
+            rename { fileName }
+            doLast { logger.lifecycle("Dev APK: ${destinationDir.resolve(fileName)}") }
         }
+        tasks.matching { it.name == "assemble$suffix" }.configureEach { dependsOn(export) }
     }
 }

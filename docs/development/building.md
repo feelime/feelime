@@ -104,7 +104,12 @@ ANDROID_HOME=$ANDROID_HOME JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 \
 ./scripts/build-debug.sh    # assembleDebug = direct+play 两渠道都出
 ```
 
-产物：`app/build/outputs/apk/direct/debug/app-direct-debug.apk`
+Dev 版本号包含北京时间和 Git 短哈希，例如 `1.7.0-rc1.20261229-193305.7f2e929`。
+分享时使用 `app/build/outputs/dev/<direct|play>/<thin|full>/` 里的 APK，
+例如 `Feelime-Dev-1.7.0-rc1.20261229-193305.7f2e929-direct-thin.apk`。
+每个目录保留最新一次构建。用 `./scripts/build-debug.sh -PfeelimeModels=thin` 生成精简包。
+
+装机脚本仍使用 `app/build/outputs/apk/direct/debug/app-direct-debug.apk`
 （full 约 340MB）。日常装机走 `./scripts/install-debug-apk.sh <serial>`。
 
 ## 5. 换环境首包核验
