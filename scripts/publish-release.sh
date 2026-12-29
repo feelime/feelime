@@ -17,7 +17,7 @@
 #   --build-only    构建两包 + 硬校验 + 归档到 release-dist（默认；= 旧 dry-run）
 #   --stage         上传「暂存」：产物不重建，读 release-dist 固定字节；
 #                   GitHub 建 draft release + 传资产 + digest 核验（不公开）
-#   --finalize      draft → 公开（可补 notes）；幂等：已 published 则仅核验
+#   --finalize      draft → 公开（可补 notes）；幂等：已 published 则重试同步 Gitee
 #   --upload        旧全流程 = build-only + stage + finalize 一条龙（含重建，
 #                   保留给不走快速流程的场景）
 #
@@ -26,6 +26,11 @@
 #   --verify-sha F  冒烟验收记录的 sha256sum 清单（相对 release-dist 的文件
 #                   名）。--stage/--upload 强制：清单必须与上传字节逐一一致，
 #                   构建不可复现/源码漂移都会在此拦下。
+#
+# 正式版公开后自动同步 Gitee，依赖 Python requests 和 FEELIME_GITEE_TOKEN_FILE
+# （默认 ~/.config/feelime/gitee-token，需分发仓库 Release 附件读写权限）。
+# 单独查看保留与清理计划：加载 scripts/feelime-env.sh 后运行
+# python3 scripts/publish-gitee-thin.py。加 --apply 才会上传、校验和清理。
 #
 # 快速发版序列（build 与 stage 分离，冒烟在中间）：
 #   build-only → ace 冒烟（记录 sha 清单）→ stage → finalize
@@ -324,6 +329,13 @@ do_finalize() {
         echo "already published: $TAG"
     fi
     gh release view "$TAG" --json url -q .url
+    if [[ "$VER" != *-rc* ]]; then
+        echo "== Gitee: mirror the last three stable thin APKs =="
+        python3 "$PROJECT_DIR/scripts/publish-gitee-thin.py" --dist "$DIST" --expect "$TAG" --apply || {
+            echo "GitHub is public. Fix the Gitee sync error and retry --finalize (no rebuild)." >&2
+            exit 1
+        }
+    fi
 }
 
 case "$MODE" in
