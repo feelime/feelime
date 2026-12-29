@@ -52,6 +52,20 @@ class MirrorTests(unittest.TestCase):
             m.sync(self.keep, None, True)
         self.api.assert_not_called()
 
+    def test_quota_retries_newest_after_rotation(self):
+        self.mirror.side_effect = [None, None, m.AttachmentQuotaExceeded(), None]
+        with patch.object(m, "gitee_releases", side_effect=[self.old, {}]):
+            m.sync(self.keep, None, True)
+        self.api.assert_called_with("DELETE", "/7/attach_files/3")
+        self.assertEqual(self.mirror.call_count, 4)
+        self.assertEqual(self.mirror.call_args.args[0], self.keep[0])
+
+    def test_quota_before_two_verified_does_not_delete(self):
+        self.mirror.side_effect = m.AttachmentQuotaExceeded()
+        with self.assertRaises(m.AttachmentQuotaExceeded):
+            m.sync(self.keep, None, True)
+        self.api.assert_not_called()
+
     def test_concurrent_release_blocks_deletion(self):
         self.github.return_value = [release(11), *self.keep[:2]]
         with self.assertRaises(SystemExit):

@@ -55,6 +55,10 @@ def metadata(release):
     return thin, notes
 
 
+class AttachmentQuotaExceeded(SystemExit):
+    pass
+
+
 def api(method, path="", **kwargs):
     token = os.environ.get("FEELIME_GITEE_TOKEN") or Path(
         os.environ.get("FEELIME_GITEE_TOKEN_FILE", "~/.config/feelime/gitee-token")
@@ -64,6 +68,9 @@ def api(method, path="", **kwargs):
     try:
         res = requests.request(method, API + path, params={"access_token": token},
                                timeout=(12, 180), allow_redirects=False, **kwargs)
+        if (method == "POST" and path.endswith("/attach_files") and res.status_code == 400
+                and "文件大小已超出仓库附件配额" in res.text):
+            raise AttachmentQuotaExceeded("Gitee attachment quota exceeded")
         if not 200 <= res.status_code < 300:
             raise SystemExit(f"Gitee {method} {path}: HTTP {res.status_code} "
                              + res.text[:180].replace(token, "***"))
@@ -145,8 +152,20 @@ def sync(releases, directory, apply, expected=None):
         tag = r["tag_name"]
         print("Keep", tag, flush=True)
         if apply:
-            mirror(r, existing.get(tag), directory)
-    # Only remove a managed APK after all three replacements verified.
+            try:
+                mirror(r, existing.get(tag), directory)
+            except AttachmentQuotaExceeded:
+                # Only rotate early when the two previous APKs passed read-back
+                # and the new APK matched GitHub before its upload.
+                if tag != releases[0]["tag_name"] or not prune(existing, keep, apply):
+                    raise
+                existing = gitee_releases()
+                mirror(r, existing.get(tag), directory)
+    prune(existing, keep, apply)
+
+
+def prune(existing, keep, apply):
+    deleted = False
     for tag, rid in obsolete(existing, keep):
         path = f"/{rid}/attach_files"
         for a in api("GET", path):
@@ -157,6 +176,8 @@ def sync(releases, directory, apply, expected=None):
                 if {r["tag_name"] for r in github_releases()} != keep:
                     raise SystemExit("GitHub releases changed during sync. Retry.")
                 api("DELETE", f"{path}/{a['id']}")
+                deleted = True
+    return deleted
 
 
 if __name__ == "__main__":
