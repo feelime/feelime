@@ -63,6 +63,8 @@ def verify(port):
     assert "Success" in dev.shell(f"pm clear {pkg}")
     assert shared.launch_settings()
     expect_status("missing")
+    settings("call('setAsrEngine','default'); true")
+    time.sleep(1)
     settings(f"call('setModelDownloadSource','custom','http://127.0.0.1:{port}/'); true")
     time.sleep(1)
     download()

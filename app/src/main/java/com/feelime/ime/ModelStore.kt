@@ -74,6 +74,8 @@ data class ModelSpec(
     /** Whether this model has a compatible local archive. Independent of APK packaging. */
     val importable: Boolean = true,
     val languages: List<String> = emptyList(),
+    /** A one-time choice in the download confirmation, independent of ASR preferences. */
+    val sourceOverride: ModelDownloadSource? = null,
 ) {
     val dir: String get() = files.first().path.substringBefore('/')
     val totalBytes: Long get() = files.sumOf { it.bytes }
@@ -610,7 +612,7 @@ class ModelStore(
 
     private fun effectiveDownloadUrls(model: ModelSpec, listener: Listener, transport: ModelConnectionFactory): List<String> {
         val config = modelDownloadSource(model.role.startsWith("asr-xasr-"))
-        var selected = if (model.languages.isEmpty()) config.source.value else
+        var selected = model.sourceOverride?.value ?: if (model.languages.isEmpty()) config.source.value else
             context.getSharedPreferences(AsrSettings.PREFS, Context.MODE_PRIVATE)
                 .getString(AsrSettings.KEY_TINY_SOURCE, null)?.takeIf { it in model.sources } ?: "auto"
         if (selected == "auto") {

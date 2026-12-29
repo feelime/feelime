@@ -2181,6 +2181,17 @@
       <div class="ck-modal-sheet" role="dialog" aria-modal="true" aria-labelledby="kbConfirmTitle" aria-describedby="kbConfirmMessage">
         <div class="ck-modal-head"><span id="kbConfirmTitle"></span></div>
         <p class="hint block" id="kbConfirmMessage"></p>
+        <div class="row language-row" id="japaneseSourceRow" hidden>
+          <label class="row-label" for="japaneseSource" data-i18n="japanese.source">下载源</label>
+          <select id="japaneseSource" class="select">
+            <option value="auto" data-i18n="voice.downloadSource.auto">自动探测</option>
+            <option value="modelscope">ModelScope</option>
+            <option value="gitee">Gitee</option>
+            <option value="github">GitHub</option>
+            <option value="ghproxy" data-i18n="voice.downloadSource.ghproxy">GitHub（gh-proxy 加速）</option>
+            <option id="japaneseCustom" value="custom" data-i18n="voice.downloadSource.custom" hidden>自定义源</option>
+          </select>
+        </div>
         <div class="ck-modal-foot">
           <button class="btn" id="kbConfirmCancel" type="button"></button>
           <button class="btn danger" id="kbConfirmOk" type="button"></button>

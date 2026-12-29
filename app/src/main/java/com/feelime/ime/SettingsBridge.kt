@@ -1025,6 +1025,7 @@ class SettingsBridge(
                 put("total", total)
             })
             .put("japaneseDictionary", japaneseDictionaryStatus())
+            .put("japaneseSource", modelStore.modelDownloadSource().source.value)
             .put("feelimeOnly", BuildConfig.FEELIME_ONLY)
             .put("pinyinEngine", com.feelime.ime.engine.PinyinBackend.current(context))
             .put("dpScheme", com.feelime.ime.engine.DoublePinyinScheme.resolve(context))
@@ -1718,10 +1719,14 @@ class SettingsBridge(
     }
 
     @JavascriptInterface
-    fun downloadJapanese(token: String) = guarded(token) {
+    fun downloadJapanese(source: String, token: String) = guarded(token) {
+        val choice = ModelDownloadSource.entries.firstOrNull { it.value == source } ?: return@guarded
+        if (choice == ModelDownloadSource.CUSTOM && modelStore.modelDownloadSource().source != choice) return@guarded
         if (!EngineDataStore.japaneseReady(context)) {
             // The keyboard dialog already confirmed mobile data use.
-            EngineDataStore.japaneseModel(context)?.let { startModelDownload(it, allowMetered = true) }
+            EngineDataStore.japaneseModel(context)?.let {
+                startModelDownload(it.copy(sourceOverride = choice), allowMetered = true)
+            }
         }
         pushState()
     }

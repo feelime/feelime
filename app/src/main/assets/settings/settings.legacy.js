@@ -975,6 +975,7 @@ const I18N = {
     "voice.backend.auto": "\u5B89\u88C5\u5305\u4F18\u5148",
     "voice.backend.remote": "\u4F7F\u7528\u4E0B\u8F7D\u6A21\u578B",
     "voice.backend.hint": "\u5207\u6362\u540E\u4E0B\u6B21\u5F55\u97F3\u751F\u6548\u3002\u9009\u62E9\u4E0B\u8F7D\u6A21\u578B\u540E\uFF0C\u8BF7\u5728\u4E0B\u65B9\u8865\u9F50\u6240\u9700\u6A21\u578B\u518D\u5F55\u97F3\u3002",
+    "japanese.source": "\u4E0B\u8F7D\u6E90",
     "voice.downloadSource.label": "\u6A21\u578B\u4E0B\u8F7D\u6E90",
     "voice.downloadSource.pick": "\u70B9\u9009\u9879\u5373\u4FDD\u5B58\uFF1B\u300C\u6D4B\u901F\u300D\u6BD4\u8F83\u5404\u6E90\u5EF6\u8FDF",
     "voice.downloadSource.speedTest": "\u6D4B\u901F",
@@ -2204,6 +2205,7 @@ const I18N = {
     "voice.backend.auto": "Prefer app models",
     "voice.backend.remote": "Downloaded models",
     "voice.backend.hint": "Changes apply to the next recording. After selecting downloaded models, download any missing models below before recording.",
+    "japanese.source": "Download source",
     "voice.downloadSource.label": "Model download source",
     "voice.downloadSource.pick": 'Tap an option to save it; "Speed test" compares latency',
     "voice.downloadSource.speedTest": "Speed test",
@@ -7394,6 +7396,7 @@ function showKbConfirm(message, onOk, okLabel, onCancel, title) {
   modal.classList.toggle("transfer-confirm", !!title);
   $("kbConfirmOk").classList.toggle("danger", !title);
   $("kbConfirmOk").classList.toggle("primary", !!title);
+  $("japaneseSourceRow").hidden = true;
   $("kbConfirmMessage").textContent = message;
   $("kbConfirmOk").textContent = okLabel || t("common.confirm");
   $("kbConfirmCancel").textContent = t("common.cancel");
@@ -7591,13 +7594,18 @@ function renderKeyboards(state) {
       const hint = document.createElement("small");
       hint.textContent = status === "error" ? en ? "Download failed. Check network and storage." : "\u4E0B\u8F7D\u5931\u8D25\uFF0C\u8BF7\u68C0\u67E5\u7F51\u7EDC\u548C\u5B58\u50A8\u7A7A\u95F4" : en ? "Japanese dictionary \xB7 18 MiB" : "\u65E5\u8BED\u8BCD\u5E93 \xB7 18 MiB";
       text.append(hint);
-      button.addEventListener("click", () => showKbConfirm(
-        en ? "Download the Japanese dictionary from the selected model source (18 MiB)? Mobile data charges may apply." : "\u4ECE\u5F53\u524D\u6A21\u578B\u4E0B\u8F7D\u6E90\u4E0B\u8F7D\u65E5\u8BED\u8BCD\u5E93\uFF0818 MiB\uFF09\uFF1F\u4F7F\u7528\u79FB\u52A8\u7F51\u7EDC\u53EF\u80FD\u4EA7\u751F\u6D41\u91CF\u8D39\u7528\u3002",
-        () => call("downloadJapanese"),
-        en ? "Download" : "\u4E0B\u8F7D",
-        null,
-        en ? "Japanese dictionary" : "\u65E5\u8BED\u8BCD\u5E93"
-      ));
+      button.addEventListener("click", () => {
+        showKbConfirm(
+          en ? "Download the Japanese dictionary (18 MiB)? Mobile data charges may apply." : "\u4E0B\u8F7D\u65E5\u8BED\u8BCD\u5E93\uFF0818 MiB\uFF09\uFF1F\u4F7F\u7528\u79FB\u52A8\u7F51\u7EDC\u53EF\u80FD\u4EA7\u751F\u6D41\u91CF\u8D39\u7528\u3002",
+          () => call("downloadJapanese", $("japaneseSource").value),
+          en ? "Download" : "\u4E0B\u8F7D",
+          null,
+          en ? "Japanese dictionary" : "\u65E5\u8BED\u8BCD\u5E93"
+        );
+        $("japaneseCustom").hidden = state.japaneseSource !== "custom";
+        $("japaneseSource").value = state.japaneseSource || "auto";
+        $("japaneseSourceRow").hidden = false;
+      });
       row.append(button);
       if (loading) {
         const poll = /* @__PURE__ */ __name(() => {

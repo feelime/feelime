@@ -842,6 +842,7 @@ const I18N = {
         "voice.backend.auto": "安装包优先",
         "voice.backend.remote": "使用下载模型",
         "voice.backend.hint": "切换后下次录音生效。选择下载模型后，请在下方补齐所需模型再录音。",
+        "japanese.source": "下载源",
         "voice.downloadSource.label": "模型下载源",
         "voice.downloadSource.pick": "点选项即保存；「测速」比较各源延迟",
         "voice.downloadSource.speedTest": "测速",
@@ -2070,6 +2071,7 @@ const I18N = {
         "voice.backend.auto": "Prefer app models",
         "voice.backend.remote": "Downloaded models",
         "voice.backend.hint": "Changes apply to the next recording. After selecting downloaded models, download any missing models below before recording.",
+        "japanese.source": "Download source",
         "voice.downloadSource.label": "Model download source",
         "voice.downloadSource.pick": "Tap an option to save it; \"Speed test\" compares latency",
         "voice.downloadSource.speedTest": "Speed test",
@@ -7398,6 +7400,7 @@ function showKbConfirm(message, onOk, okLabel, onCancel, title) {
     modal.classList.toggle("transfer-confirm", !!title);
     $("kbConfirmOk").classList.toggle("danger", !title);
     $("kbConfirmOk").classList.toggle("primary", !!title);
+    $("japaneseSourceRow").hidden = true;
     $("kbConfirmMessage").textContent = message;
     $("kbConfirmOk").textContent = okLabel || t("common.confirm");
     $("kbConfirmCancel").textContent = t("common.cancel");
@@ -7600,11 +7603,16 @@ function renderKeyboards(state) {
             hint.textContent = status === "error" ? (en ? "Download failed. Check network and storage." : "下载失败，请检查网络和存储空间") :
                 (en ? "Japanese dictionary · 18 MiB" : "日语词库 · 18 MiB");
             text.append(hint);
-            button.addEventListener("click", () => showKbConfirm(
-                en ? "Download the Japanese dictionary from the selected model source (18 MiB)? Mobile data charges may apply." :
-                    "从当前模型下载源下载日语词库（18 MiB）？使用移动网络可能产生流量费用。",
-                () => call("downloadJapanese"), en ? "Download" : "下载", null,
-                en ? "Japanese dictionary" : "日语词库"));
+            button.addEventListener("click", () => {
+                showKbConfirm(
+                    en ? "Download the Japanese dictionary (18 MiB)? Mobile data charges may apply." :
+                        "下载日语词库（18 MiB）？使用移动网络可能产生流量费用。",
+                    () => call("downloadJapanese", $("japaneseSource").value), en ? "Download" : "下载", null,
+                    en ? "Japanese dictionary" : "日语词库");
+                $("japaneseCustom").hidden = state.japaneseSource !== "custom";
+                $("japaneseSource").value = state.japaneseSource || "auto";
+                $("japaneseSourceRow").hidden = false;
+            });
             row.append(button);
             if (loading) {
                 const poll = () => {

@@ -120,6 +120,13 @@ Dev 版本号包含北京时间和 Git 短哈希，例如 `1.7.0-rc1.20261229-19
 `~/.config/feelime/modelscope.token`（权限 600）。更新后将仓库提交哈希写入
 `models/manifest.json` 两个 ModelScope 地址并更新对应单测。用未登录请求检查文件哈希和断点续传。
 
+### 发布日语词库到 ModelScope
+
+运行 `python3 scripts/publish-mozc.py` 校验 Mozc 数据并准备许可声明。加 `--upload`
+使用与 X-ASR 相同的凭据发布到 [feelime/ime-data](https://modelscope.cn/datasets/feelime/ime-data)。
+更新时先验证匿名下载和 Range 续传，再将 `EngineDataStore.japaneseSources` 中的提交哈希
+更新为已验证版本。词库仍不打入 APK。
+
 ## 5. 换环境首包核验
 
 ```bash

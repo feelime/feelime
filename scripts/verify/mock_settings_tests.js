@@ -1555,8 +1555,11 @@ test('Japanese dictionary waits for confirmation and preserves the keyboard togg
     world.$('kbConfirmCancel').click();
     equal(world.native.of('downloadJapanese').length, 0, 'cancel does not download');
     button.click();
+    equal(world.$('japaneseSourceRow').hidden, false, 'dictionary has its own source picker');
+    equal(world.$('japaneseSource').value, 'auto', 'automatic by default');
+    world.$('japaneseSource').value = 'modelscope';
     world.$('kbConfirmOk').click();
-    equal(world.lastCall('downloadJapanese').args, [world.token], 'confirmed download');
+    equal(world.lastCall('downloadJapanese').args, ['modelscope', world.token], 'confirmed download from ModelScope');
     world.push({ ...BASE_STATE, japaneseDictionary: 'ready' });
     assert(!world.$('kbMode_japanese').disabled, 'keyboard enabled after verification');
 });
