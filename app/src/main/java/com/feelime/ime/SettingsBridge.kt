@@ -1251,6 +1251,7 @@ class SettingsBridge(
                 ))
             }
             .put("sources", JSONArray(model.sources.keys))
+            .put("partialBytes", if (DefaultModelSet.needsDownload(state)) modelStore.partialBytes(model) else 0L)
             .put("title", modelTitle(model))
             .put("sizeBytes", model.totalBytes)
             .put("downloadBytes", model.totalDownloadBytes)
@@ -1290,6 +1291,9 @@ class SettingsBridge(
             .put("id", id)
             .put("title", title)
             .put("sources", JSONArray(members.map { it.sources.keys }.reduceOrNull { a, b -> a intersect b }.orEmpty()))
+            .put("partialBytes", states.sumOf { (member, state) ->
+                if (DefaultModelSet.needsDownload(state)) modelStore.partialBytes(member) else 0L
+            })
             .put("sizeBytes", summary.sizeBytes)
             .put("downloadBytes", summary.downloadBytes)
             .put("importable", members.any { it.importable })

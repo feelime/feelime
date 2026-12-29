@@ -4586,6 +4586,9 @@ function updateModelRow(node, model) {
     if (model.state === "downloading") {
         download.textContent = uiLocale === "en" ? "Progress / Source" : "进度与换源";
         download.setAttribute("aria-label", download.textContent);
+    } else if (!download.hidden && model.partialBytes) {
+        download.textContent = (uiLocale === "en" ? "Resume" : "继续下载") + " · " + mb(model.partialBytes);
+        download.setAttribute("aria-label", download.textContent);
     } else if (!download.hidden && !model.errorCode) download.textContent = t("model.download") + " · " + mb(model.downloadBytes || model.sizeBytes);
 }
 
@@ -7433,7 +7436,6 @@ function showKbConfirm(message, onOk, okLabel, onCancel, title) {
     $("transferPause").hidden = true;
     $("transferSourceRow").hidden = true;
     $("transferProgress").hidden = true;
-    $("kbConfirmOk").disabled = false;
     $("kbConfirmOk").hidden = false;
     $("kbConfirmMessage").textContent = message;
     $("kbConfirmOk").textContent = okLabel || t("common.confirm");
@@ -7443,6 +7445,11 @@ function showKbConfirm(message, onOk, okLabel, onCancel, title) {
     modal.hidden = false;
 }
 function closeKbConfirm(runAction) {
+    if (transferVisible() && runAction && $("transferSource").value === transfer.source) {
+        openSettingsSelect($("transferSource"));
+        return;
+    }
+    if (settingsOverlay?.select === $("transferSource")) dismissSettingsOverlay(false);
     const action = runAction ? kbConfirmOkAction : kbConfirmCancelAction;
     kbConfirmOkAction = null;
     kbConfirmCancelAction = null;
@@ -7590,13 +7597,15 @@ function showTransfer() {
     $("transferStatus").hidden = false;
     $("transferPause").hidden = false;
     $("transferPause").textContent = en ? "Pause" : "暂停";
-    $("kbConfirmOk").disabled = true;
     $("kbConfirmCancel").textContent = en ? "Background" : "后台下载";
     updateTransfer();
 }
 
 $("transferSource").addEventListener("change", () => {
-    if (transferVisible()) $("kbConfirmOk").disabled = $("transferSource").value === transfer.source;
+    if (!transferVisible()) return;
+    const en = uiLocale === "en";
+    $("kbConfirmOk").textContent = $("transferSource").value === transfer.source
+        ? (en ? "Switch" : "更换源") : (en ? "Confirm" : "确认切换");
 });
 $("transferPause").addEventListener("click", () => {
     closeKbConfirm(false);
@@ -7611,10 +7620,12 @@ function japaneseModel() {
 function showDownload(model, error, saved) {
     if (transfer) {
         if (!pendingModelConsent) showTransfer();
+        else $("modelConsent").scrollIntoView({ block: "center" });
         return;
     }
     const en = uiLocale === "en";
     const japanese = model.id === "mozc";
+    saved = saved || model.partialBytes;
     const label = saved ? (en ? "Resume" : "继续下载") : error ? (en ? "Retry" : "重试") : t("model.download");
     const size = mb(model.downloadBytes || model.sizeBytes);
     const info = saved ? (en ? "Saved " : "已保留 ") + mb(saved) + " / " + size : size;

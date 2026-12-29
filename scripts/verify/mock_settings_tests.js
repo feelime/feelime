@@ -1586,6 +1586,26 @@ test('Japanese dictionary waits for confirmation and preserves the keyboard togg
     assert(!world.$('kbMode_japanese').disabled, 'keyboard enabled after verification');
 });
 
+test('TinyASR keeps only its own sources, keeps the selection during progress and resumes after failure', () => {
+    const world = new SettingsWorld();
+    const id = 'tinyasr-zh';
+    world.push({ ...BASE_STATE, asr: { engine: 'tinyasr', tinySource: 'auto' },
+        models: [{ id, title: 'TinyASR 中文', state: 'missing', sizeBytes: 2000000,
+            sources: ['modelscope', 'huggingface'] }] });
+    world.doc.querySelector('.model[data-id="tinyasr-zh"]').querySelector('[data-action="download"]').click();
+    const picker = world.$('transferSource');
+    equal([...picker.querySelectorAll('option')].map(o => o.value), ['auto', 'modelscope', 'huggingface'], 'per-model sources');
+    world.$('kbConfirmOk').click();
+    picker.value = 'huggingface';
+    picker.dispatchEvent({ type: 'change' });
+    world.FeelimeSettings().onEvent({ type: 'modelProgress', id, percent: 25, doneBytes: 500000, totalBytes: 2000000 });
+    equal(picker.value, 'huggingface', 'progress does not reset picker');
+    world.$('kbConfirmOk').click();
+    equal(world.lastCall('switchDownloadSource').args, [id, 'huggingface', world.token], 'switch TinyASR source');
+    world.FeelimeSettings().onEvent({ type: 'modelDownloadError', id, partialBytes: 500000, message: '连接中断' });
+    equal(world.$('kbConfirmOk').textContent, '继续下载', 'resume from saved bytes');
+});
+
 test('input page splits fuzzy and keyboards into third-level pages (2026-09-30 acceptance)', () => {
     const world = new SettingsWorld();
     world.push({ ...BASE_STATE });
