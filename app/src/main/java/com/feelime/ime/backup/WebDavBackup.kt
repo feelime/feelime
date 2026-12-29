@@ -1,6 +1,11 @@
 package com.feelime.ime.backup
 
 import java.io.ByteArrayOutputStream
+import javax.xml.parsers.SAXParserFactory
+import org.xml.sax.Attributes
+import org.xml.sax.InputSource
+import org.xml.sax.SAXException
+import org.xml.sax.helpers.DefaultHandler
 import java.util.Base64
 import java.util.concurrent.TimeUnit
 import okhttp3.OkHttpClient
@@ -157,11 +162,17 @@ object WebDavBackup {
             val outcome = exchange(config, "PROPFIND", url, depth = "1")
             when (outcome) {
                 is Outcome.Ok -> when (outcome.value.code) {
-                    207, 200 -> parsePropfind(outcome.value.body?.toString(Charsets.UTF_8) ?: "")
-                        .filter { it.name.startsWith(FILE_PREFIX) && it.name.endsWith(".json") }
-                        .forEach { entries.putIfAbsent(it.name, it) }
+                    207, 200 -> {
+                        val files = parsePropfind(outcome.value.body?.toString(Charsets.UTF_8).orEmpty())
+                        if (files == null) {
+                            if (hardFail == null) hardFail = Outcome.Fail("BAD_LIST")
+                            continue
+                        }
+                        files.filter { it.name.startsWith(FILE_PREFIX) && it.name.endsWith(".json") }
+                            .forEach { entries.putIfAbsent(it.name, it) }
+                    }
                     401, 403 -> authDetail = authDetail ?: outcome.value.message
-                    // 404：该层不存在（子目录未建）——另一层兜底。
+                    404 -> if (url == config.base && hardFail == null) hardFail = Outcome.Fail("NOT_FOUND")
                     else -> if (hardFail == null) {
                         hardFail = Outcome.Fail("HTTP_${outcome.value.code}", outcome.value.message)
                     }
@@ -325,26 +336,71 @@ object WebDavBackup {
         "Basic " + Base64.getEncoder().encodeToString(
             "${config.user}:${config.password}".toByteArray(Charsets.UTF_8))
 
-    /** PROPFIND multistatus 解析（纯函数，JVM 可测）。服务器返回的命名
-     *  前缀不保证（D:/d:/空），正则按本地名匹配；href 取 basename 为
-     *  文件名；目录/collection 条目没有 getcontentlength，跳过——列表
-     *  只关心备份文件。 */
-    internal fun parsePropfind(xml: String): List<Entry> {
-        if (xml.isBlank()) return emptyList()
+    /** A valid empty multistatus is distinct from an unreadable directory response. */
+    internal fun parsePropfind(xml: String): List<Entry>? {
+        // Directory listings never need a DTD or external entities.
+        if (xml.isBlank() || "<!DOCTYPE" in xml) return null
         val entries = ArrayList<Entry>()
-        val response = Regex("(?is)<(?:\\w+:)?response>(.*?)</(?:\\w+:)?response>")
-        val href = Regex("(?is)<(?:\\w+:)?href[^>]*>(.*?)</(?:\\w+:)?href>")
-        val length = Regex("(?is)<(?:\\w+:)?getcontentlength[^>]*>(.*?)</(?:\\w+:)?getcontentlength>")
-        val modified = Regex("(?is)<(?:\\w+:)?getlastmodified[^>]*>(.*?)</(?:\\w+:)?getlastmodified>")
-        for (block in response.findAll(xml)) {
-            val raw = href.find(block.value)?.groupValues?.get(1)?.trim() ?: continue
-            val name = java.net.URLDecoder.decode(raw.substringAfterLast('/'), "UTF-8")
-            if (name.isEmpty()) continue
-            val size = length.find(block.value)?.groupValues?.get(1)?.trim()?.toLongOrNull() ?: -1L
-            if (size < 0) continue
-            val time = modified.find(block.value)?.groupValues?.get(1)?.trim() ?: ""
-            entries.add(Entry(name, size, time))
+        val handler = object : DefaultHandler() {
+            var depth = 0
+            var response = false
+            var collection = false
+            var failed = false
+            var href = ""
+            var size = -1L
+            var modified = ""
+            val text = StringBuilder()
+
+            override fun startElement(uri: String, local: String, qName: String, attrs: Attributes) {
+                depth++
+                if (depth == 1 && local != "multistatus") throw SAXException("Expected multistatus")
+                if (depth == 2 && local == "response") {
+                    response = true
+                    collection = false
+                    failed = false
+                    href = ""
+                    size = -1
+                    modified = ""
+                }
+                if (response && local == "collection") collection = true
+                text.setLength(0)
+            }
+
+            override fun characters(ch: CharArray, start: Int, length: Int) {
+                if (response) text.append(ch, start, length)
+            }
+
+            override fun endElement(uri: String, local: String, qName: String) {
+                if (response) when {
+                    depth == 3 && local == "status" ->
+                        failed = !text.toString().trim().substringAfter(' ').trimStart().startsWith("2")
+                    depth == 3 && local == "href" -> href = text.toString().trim()
+                    local == "getcontentlength" -> size = text.toString().trim().toLongOrNull() ?: size
+                    local == "getlastmodified" -> modified = text.toString().trim()
+                    depth == 2 -> {
+                        response = false
+                        if (!collection && !failed) fileName(href)?.let { entries.add(Entry(it, size, modified)) }
+                    }
+                }
+                depth--
+            }
         }
-        return entries
+        return try {
+            val parser = SAXParserFactory.newInstance().apply { isNamespaceAware = true }.newSAXParser()
+            parser.parse(InputSource(xml.removePrefix("\uFEFF").reader()), handler)
+            entries
+        } catch (_: SAXException) {
+            null
+        }
+    }
+
+    private fun fileName(href: String): String? {
+        val segment = href.substringBefore('?').substringBefore('#').substringAfterLast('/')
+        val name = try {
+            java.net.URLDecoder.decode(segment.replace("+", "%2B"), "UTF-8")
+        } catch (_: IllegalArgumentException) {
+            return null
+        }
+        return name.takeIf { it.isNotEmpty() && '/' !in it }
     }
 }

@@ -1108,6 +1108,7 @@ const I18N = {
     "webdav.err.NOT_FOUND": "\u5730\u5740\u4E0D\u5B58\u5728\uFF08\u68C0\u67E5\u8DEF\u5F84\uFF09",
     "webdav.err.NO_DAV": "\u8BE5\u5730\u5740\u4E0D\u652F\u6301 WebDAV",
     "webdav.err.EMPTY_URL": "\u5148\u586B\u670D\u52A1\u5668\u5730\u5740",
+    "webdav.err.BAD_LIST": "\u65E0\u6CD5\u8BFB\u53D6 WebDAV \u76EE\u5F55\uFF0C\u8BF7\u68C0\u67E5\u670D\u52A1\u5668\u5730\u5740\u548C\u76EE\u5F55\u8BBE\u7F6E",
     "webdav.err.NETWORK": "\u7F51\u7EDC\u8FDE\u63A5\u5931\u8D25",
     "webdav.err.TOO_LARGE": "\u6587\u4EF6\u8D85\u51FA\u5927\u5C0F\u4E0A\u9650",
     "webdav.err.TOO_LONG": "\u8F93\u5165\u8FC7\u957F",
@@ -2325,6 +2326,7 @@ const I18N = {
     "webdav.err.NOT_FOUND": "URL not found (check the path)",
     "webdav.err.NO_DAV": "This URL does not speak WebDAV",
     "webdav.err.EMPTY_URL": "Enter the server URL first",
+    "webdav.err.BAD_LIST": "Cannot read the WebDAV listing. Check the server URL and directory.",
     "webdav.err.NETWORK": "Network error",
     "webdav.err.TOO_LARGE": "File exceeds the size limit",
     "webdav.err.TOO_LONG": "Input too long",
@@ -8807,7 +8809,12 @@ function renderWebdavList(event) {
   } else {
     webdavCloudNames = null;
     const mapped = t("webdav.err." + (event.code || "INTERNAL"));
-    setNote("webdavNote", mapped.startsWith("webdav.err.") ? t("webdav.err.GENERIC") + "\uFF08" + (event.code || "INTERNAL") + "\uFF09" : mapped);
+    const message = mapped.startsWith("webdav.err.") ? t("webdav.err.GENERIC") + "\uFF08" + (event.code || "INTERNAL") + "\uFF09" : mapped;
+    setNote("webdavNote", message);
+    if (!$("webdavRestoreModal").hidden) {
+      $("webdavPickHint").textContent = message;
+      $("webdavPickHint").hidden = false;
+    }
   }
   if (!$("webdavBackupModal").hidden) webdavCheckDup();
   if ($("webdavRestoreModal").hidden || !event.ok) return;
@@ -8830,7 +8837,7 @@ function renderWebdavList(event) {
     time.textContent = webdavDisplayName(name);
     const size = document.createElement("span");
     size.className = "webdav-pick-size";
-    size.textContent = t(
+    size.textContent = item.size < 0 ? "" : t(
       "webdav.size.kb",
       [String(Math.max(1, Math.round(Number(item.size) / 1024)))]
     );

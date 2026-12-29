@@ -975,6 +975,7 @@ const I18N = {
         "webdav.err.NOT_FOUND": "地址不存在（检查路径）",
         "webdav.err.NO_DAV": "该地址不支持 WebDAV",
         "webdav.err.EMPTY_URL": "先填服务器地址",
+        "webdav.err.BAD_LIST": "无法读取 WebDAV 目录，请检查服务器地址和目录设置",
         "webdav.err.NETWORK": "网络连接失败",
         "webdav.err.TOO_LARGE": "文件超出大小上限",
         "webdav.err.TOO_LONG": "输入过长",
@@ -2191,6 +2192,7 @@ const I18N = {
         "webdav.err.NOT_FOUND": "URL not found (check the path)",
         "webdav.err.NO_DAV": "This URL does not speak WebDAV",
         "webdav.err.EMPTY_URL": "Enter the server URL first",
+        "webdav.err.BAD_LIST": "Cannot read the WebDAV listing. Check the server URL and directory.",
         "webdav.err.NETWORK": "Network error",
         "webdav.err.TOO_LARGE": "File exceeds the size limit",
         "webdav.err.TOO_LONG": "Input too long",
@@ -8922,8 +8924,13 @@ function renderWebdavList(event) {
     } else {
         webdavCloudNames = null;
         const mapped = t("webdav.err." + (event.code || "INTERNAL"));
-        setNote("webdavNote", mapped.startsWith("webdav.err.")
-            ? t("webdav.err.GENERIC") + "（" + (event.code || "INTERNAL") + "）" : mapped);
+        const message = mapped.startsWith("webdav.err.")
+            ? t("webdav.err.GENERIC") + "（" + (event.code || "INTERNAL") + "）" : mapped;
+        setNote("webdavNote", message);
+        if (!$("webdavRestoreModal").hidden) {
+            $("webdavPickHint").textContent = message;
+            $("webdavPickHint").hidden = false;
+        }
     }
     if (!$("webdavBackupModal").hidden) webdavCheckDup();
     if ($("webdavRestoreModal").hidden || !event.ok) return;
@@ -8946,7 +8953,7 @@ function renderWebdavList(event) {
         time.textContent = webdavDisplayName(name);
         const size = document.createElement("span");
         size.className = "webdav-pick-size";
-        size.textContent = t("webdav.size.kb",
+        size.textContent = item.size < 0 ? "" : t("webdav.size.kb",
             [String(Math.max(1, Math.round(Number(item.size) / 1024)))]);
         row.append(time, size);
         row.addEventListener("click", () => {

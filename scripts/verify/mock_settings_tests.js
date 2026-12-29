@@ -2572,6 +2572,19 @@ test('webdav: names with spaces or + are rejected up front (URL round-trip)', ()
     }
 });
 
+test('webdav: unreadable listing is visible in the picker and unknown sizes stay blank', () => {
+    const world = new SettingsWorld();
+    world.$('btnWebdavRestore').listeners.find(l => l.type === 'click').handler();
+    world.FeelimeSettings().onEvent({ type: 'webdavList', ok: false, code: 'BAD_LIST' });
+    assert(world.$('webdavPickHint').textContent.includes('无法读取 WebDAV 目录'), 'show the parse error');
+    world.FeelimeSettings().onEvent({ type: 'webdavList', ok: true, items: [
+        { name: 'feelime-backup-20261229-123456.json', size: -1, modified: '' }] });
+    const row = world.doc.querySelectorAll('#webdavPickList .webdav-pick-row')[0];
+    equal(row.querySelector('.webdav-pick-size').textContent, '', 'no invented file size');
+    row.listeners.find(l => l.type === 'click').handler();
+    equal(world.$('webdavRestoreGo').disabled, false, 'unknown size does not block restore');
+});
+
 test('webdav: restore modal lists time/size apart; pick → confirm → restore + token', () => {
     const world = new SettingsWorld();
     world.$('btnWebdavRestore').listeners.find(l => l.type === 'click').handler();

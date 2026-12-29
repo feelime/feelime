@@ -972,6 +972,7 @@ dependencies {
     implementation("org.apache.commons:commons-compress:1.28.0")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     testImplementation("junit:junit:4.13.2")
+    testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
     // JVM tests cover org.json-based parsers (GithubReleaseSource) - the
     // spike project established this pattern.
     testImplementation("org.json:json:20240303")

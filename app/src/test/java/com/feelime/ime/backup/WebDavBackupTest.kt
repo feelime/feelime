@@ -4,6 +4,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
 import java.time.LocalDateTime
 
 /**
@@ -43,8 +45,8 @@ class WebDavBackupTest {
 
     @Test
     fun parsesEntriesSkipsDirectoriesAndForeignFiles() {
-        val entries = WebDavBackup.parsePropfind(propfind)
-        // 目录（无 getcontentlength）与列表过滤外的文件不进恢复候选。
+        val entries = checkNotNull(WebDavBackup.parsePropfind(propfind))
+        // 目录不入列，非备份文件由 list 按文件名过滤。
         val names = entries.map { it.name }
         assertTrue(names.contains("feelime-backup-20261009-213905.json"))
         assertTrue(names.contains("feelime-backup-20261008-060025.json"))
@@ -63,16 +65,71 @@ class WebDavBackupTest {
               <propstat><prop><getcontentlength>5</getcontentlength></prop></propstat></response>
             </multistatus>
         """.trimIndent()
-        val entries = WebDavBackup.parsePropfind(bare)
+        val entries = checkNotNull(WebDavBackup.parsePropfind(bare))
         assertEquals(1, entries.size)
         assertEquals("feelime-backup-20261001-010101.json", entries[0].name)
         assertEquals(5L, entries[0].size)
     }
 
     @Test
-    fun blankXmlYieldsEmptyList() {
-        assertTrue(WebDavBackup.parsePropfind("").isEmpty())
-        assertTrue(WebDavBackup.parsePropfind("not xml at all").isEmpty())
+    fun readsDavAttributesOptionalSizeAndEncodedNames() {
+        val xml = """<multistatus xmlns="DAV:">
+          <response xmlns:x="urn:extra"><href>https://dav.example/files/feelime-backup-%E4%B8%AD.json</href>
+            <propstat><prop><resourcetype/><getcontentlength/></prop></propstat></response>
+          <response><href>/files/dir</href><propstat><prop>
+            <resourcetype><collection/></resourcetype><getcontentlength>0</getcontentlength>
+          </prop></propstat></response>
+          <response><href>/files/missing.json</href><status>HTTP/1.1 404 Not Found</status></response>
+          <response><href>/files/bad%xx</href></response>
+          <response><href>/files/feelime-backup-a%2Fb.json</href></response>
+          <response><href>/files/feelime-backup-a&amp;b.json</href>
+            <propstat><prop><getcontentlength>42</getcontentlength></prop></propstat></response>
+        </multistatus>"""
+        assertEquals(listOf(
+            WebDavBackup.Entry("feelime-backup-中.json", -1, ""),
+            WebDavBackup.Entry("feelime-backup-a&b.json", 42, "")
+        ), WebDavBackup.parsePropfind(xml))
+    }
+
+    @Test
+    fun listsAndDownloadsBackupWithoutSizeAndRejectsInvalidDirectories() {
+        MockWebServer().use { server ->
+            val file = "feelime-backup-20261229-123456.json"
+            val dir = "/dav/feelime-backup/"
+            val payload = """{"test":true}"""
+            val listing = """<D:multistatus xmlns:D="DAV:"><D:response xmlns:extra="urn:example">
+                  <D:href>$dir$file</D:href><D:propstat><D:prop><D:resourcetype/></D:prop>
+                  <D:status>HTTP/1.1 200 OK</D:status></D:propstat></D:response></D:multistatus>"""
+            fun listResponse(xml: String) {
+                server.enqueue(MockResponse().setResponseCode(207).setBody(xml))
+                server.enqueue(MockResponse().setResponseCode(207).setBody("<multistatus/>"))
+            }
+            listResponse(listing)
+            server.enqueue(MockResponse().setBody(payload))
+            val config = WebDavBackup.Config(server.url("/dav").toString(), "u", "p")
+            val files = WebDavBackup.list(config) as WebDavBackup.Outcome.Ok
+            assertEquals(file, files.value.single().name)
+            val restored = WebDavBackup.get(config, file) as WebDavBackup.Outcome.Ok
+            assertEquals(payload, restored.value.decodeToString())
+            assertEquals(dir, server.takeRequest().path)
+            assertEquals("/dav", server.takeRequest().path)
+            assertEquals(dir + file, server.takeRequest().path)
+            server.enqueue(MockResponse().setResponseCode(404))
+            server.enqueue(MockResponse().setResponseCode(207).setBody(listing.replace(dir, "/dav/")))
+            assertEquals(files, WebDavBackup.list(config))
+            server.enqueue(MockResponse().setResponseCode(404))
+            server.enqueue(MockResponse().setBody(payload))
+            val legacy = WebDavBackup.get(config, file) as WebDavBackup.Outcome.Ok
+            assertEquals(payload, legacy.value.decodeToString())
+            repeat(3) { server.takeRequest() }
+            assertEquals("/dav/$file", server.takeRequest().path)
+            for (invalid in listOf("<html/>", "<multistatus>", "<!DOCTYPE x><multistatus/>", "")) {
+                listResponse(invalid)
+                assertEquals(WebDavBackup.Outcome.Fail("BAD_LIST"), WebDavBackup.list(config))
+            }
+            listResponse("<multistatus/>")
+            assertEquals(WebDavBackup.Outcome.Ok(emptyList<WebDavBackup.Entry>()), WebDavBackup.list(config))
+        }
     }
 
     @Test
