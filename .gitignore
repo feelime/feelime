@@ -52,6 +52,7 @@ app/src/modelAssets
 # under app/src/test/resources/ is a deliberate, published throwaway identity).
 *.jks
 *.keystore
+*.key
 
 # Keyboard hot-update packages (any output name from scripts/package-keyboard.sh);
 # deliberate fixtures under test-fixtures/ stay addable.
