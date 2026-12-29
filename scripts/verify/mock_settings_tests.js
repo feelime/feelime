@@ -585,6 +585,19 @@ test('model source rows persist choices and render speed test results', () => {
     equal(world.$('btnSpeedTest').disabled, true, 'button disabled while running');
 });
 
+test('X-ASR offers ModelScope without exposing it for standard models', () => {
+    const world = new SettingsWorld();
+    const rows = () => [...world.$('modelSourceRows').querySelectorAll('.source-row')];
+    world.push({ ...BASE_STATE, asr: { engine: 'xasr' }, modelDownloadSource: { mode: 'modelscope' },
+        modelSourceSpeed: { modelscope: 64, github: 400 } });
+    const ms = rows().find(row => row.textContent.includes('ModelScope'));
+    assert(ms && ms.className.includes('active') && ms.textContent.includes('最快'), 'selected fastest source');
+    ms.click();
+    equal(world.lastCall('setModelDownloadSource').args, ['modelscope', '', world.token], 'save ModelScope');
+    world.push({ ...BASE_STATE, asr: { engine: 'default' }, modelDownloadSource: { mode: 'auto' } });
+    assert(!rows().some(row => row.textContent.includes('ModelScope')), 'standard sources unchanged');
+});
+
 test('persistent model failure stays visible with detail and keeps retry/import actions', () => {
     const world = new SettingsWorld();
     world.push({ ...BASE_STATE, models: [{

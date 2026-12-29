@@ -846,7 +846,7 @@ const I18N = {
         "voice.downloadSource.pick": "点选项即保存；「测速」比较各源延迟",
         "voice.downloadSource.speedTest": "测速",
         "voice.downloadSource.testing": "测速中…",
-        "voice.downloadSource.gitee": "Gitee 镜像（默认）",
+        "voice.downloadSource.gitee": "Gitee 镜像",
         "voice.tiny.size": "下载 {download}，安装后占用 {installed}",
         "voice.tiny.language": "识别语言",
         "voice.tiny.pc": "用电脑下载",
@@ -864,7 +864,7 @@ const I18N = {
         "voice.downloadSource.custom": "自定义源",
         "voice.downloadSource.customPlaceholder": "例如：https://example.com/download/handwriting/（单个模型的频道目录）",
         "voice.downloadSource.save": "保存自定义源",
-        "voice.downloadSource.hint": "下载后会校验文件完整性；默认走 Gitee 国内镜像，也可选 GitHub 直连或 gh-proxy 加速。",
+        "voice.downloadSource.hint": "自动探测会比较各源的下载速度。下载后会校验文件完整性。",
         "voice.holdSpace": "长按空格",
         "voice.holdSpaceHint": "长按空格键触发的动作；「语音输入」显示麦克风，「关闭」则长按无响应。",
         "voice.hold.voice": "语音输入",
@@ -2074,7 +2074,7 @@ const I18N = {
         "voice.downloadSource.pick": "Tap an option to save it; \"Speed test\" compares latency",
         "voice.downloadSource.speedTest": "Speed test",
         "voice.downloadSource.testing": "Testing…",
-        "voice.downloadSource.gitee": "Gitee mirror (default)",
+        "voice.downloadSource.gitee": "Gitee mirror",
         "voice.tiny.size": "Download {download}, installed size {installed}",
         "voice.tiny.language": "Speech language",
         "voice.tiny.pc": "Download on a computer",
@@ -2092,7 +2092,7 @@ const I18N = {
         "voice.downloadSource.custom": "Custom source",
         "voice.downloadSource.customPlaceholder": "For example: https://example.com/download/handwriting/ (one model's channel directory)",
         "voice.downloadSource.save": "Save custom source",
-        "voice.downloadSource.hint": "Downloads are verified after transfer. Defaults to the Gitee mirror; GitHub direct and gh-proxy accelerated sources are also available.",
+        "voice.downloadSource.hint": "Automatic mode compares download speeds. Files are verified after transfer.",
         "voice.holdSpace": "Hold space",
         "voice.holdSpaceHint": "What a long-press on the space bar does; Voice shows the mic glyph, Off disables the hold.",
         "voice.hold.voice": "Voice input",
@@ -4273,7 +4273,7 @@ function renderVoice(state) {
     if (document.activeElement !== $("modelDownloadCustom")) {
         $("modelDownloadCustom").value = source.customBase || "";
     }
-    renderModelSourceRows(source, state.modelSourceSpeed || {});
+    renderModelSourceRows(source, state.modelSourceSpeed || {}, state.asr?.engine === "xasr");
     $("modelSourceCustomBox").hidden = source.mode !== "custom";
     const mic = state.mic || {};
     setLed("micRow", !!mic.granted);
@@ -4312,10 +4312,10 @@ function renderVoice(state) {
 
 /** 下载源单选行（podic UpdateSourcePicker 语义）：●/○ 选中、行内显示
  * 测速结果（ms/不可用/最快✓），点行即保存；custom 行只展开输入框。 */
-function renderModelSourceRows(source, speed) {
+function renderModelSourceRows(source, speed, xasr) {
     const host = $("modelSourceRows");
     if (!host) return;
-    const mode = ["auto", "gitee", "github", "ghproxy", "custom"].includes(source.mode) ? source.mode : "auto";
+    const mode = ["auto", "modelscope", "gitee", "github", "ghproxy", "custom"].includes(source.mode) ? source.mode : "auto";
     const entries = Object.entries(speed).filter(([key]) => key !== "running");
     const values = entries.filter(([key]) => key !== "custom").map(([, value]) => value).filter(value => value > 0);
     const fastest = values.length ? Math.min(...values) : null;
@@ -4327,6 +4327,7 @@ function renderModelSourceRows(source, speed) {
     host.querySelectorAll(".source-row").forEach(node => node.remove());
     [
         ["auto", "voice.downloadSource.auto"],
+        ...(xasr ? [["modelscope", "voice.downloadSource.modelscope"]] : []),
         ["gitee", "voice.downloadSource.gitee"],
         ["github", "voice.downloadSource.github"],
         ["ghproxy", "voice.downloadSource.ghproxy"],

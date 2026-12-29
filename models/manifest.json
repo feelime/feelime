@@ -132,7 +132,8 @@
       "sources": {
         "gitee": "https://gitee.com/feelime/distribution/releases/download/asr-xasr-punct-streaming/",
         "github": "https://github.com/feelime/distribution/releases/download/asr-xasr-punct-streaming/",
-        "ghproxy": "https://gh-proxy.com/https://github.com/feelime/distribution/releases/download/asr-xasr-punct-streaming/"
+        "ghproxy": "https://gh-proxy.com/https://github.com/feelime/distribution/releases/download/asr-xasr-punct-streaming/",
+        "modelscope": "https://modelscope.cn/models/feelime/X-ASR/resolve/176aaec480ab325ab087576c0e163c09ecafd9e5/asr-xasr-punct-streaming/"
       },
       "title": "X-ASR 流式识别（中英，自带标点）"
     },
@@ -180,7 +181,8 @@
       "sources": {
         "gitee": "https://gitee.com/feelime/distribution/releases/download/asr-xasr-punct-final/",
         "github": "https://github.com/feelime/distribution/releases/download/asr-xasr-punct-final/",
-        "ghproxy": "https://gh-proxy.com/https://github.com/feelime/distribution/releases/download/asr-xasr-punct-final/"
+        "ghproxy": "https://gh-proxy.com/https://github.com/feelime/distribution/releases/download/asr-xasr-punct-final/",
+        "modelscope": "https://modelscope.cn/models/feelime/X-ASR/resolve/176aaec480ab325ab087576c0e163c09ecafd9e5/asr-xasr-punct-final/"
       },
       "title": "X-ASR 整句识别（中英，自带标点）"
     }

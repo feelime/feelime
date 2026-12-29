@@ -240,6 +240,11 @@ class ModelManifestTest {
         assertEquals(134017321L, final.totalDownloadBytes)
         assertEquals(MODEL_DISTRIBUTION_ROOTS["gitee"]!! + "asr-xasr-punct-final/", final.sources["gitee"])
 
+        val base = "https://modelscope.cn/models/feelime/X-ASR/resolve/176aaec480ab325ab087576c0e163c09ecafd9e5/"
+        assertEquals(base + "asr-xasr-punct-streaming/", streaming.sources["modelscope"])
+        assertEquals(base + "asr-xasr-punct-final/", final.sources["modelscope"])
+        assertEquals(setOf(streaming, final), manifest.models.filter { "modelscope" in it.sources }.toSet())
+
         // 分卷按 ceil(wire/2) 等分，两卷都压在 Gitee 单附件 100MB 以下。
         for (encoder in listOf(streamEncoder, finalEncoder)) {
             assertTrue((encoder.downloadBytes + 1) / 2 < 100_000_000L)
@@ -262,6 +267,7 @@ class ModelManifestTest {
 
     @Test
     fun modelDownloadSourceWireValuesAndLegacyMigration() {
+        assertEquals(ModelDownloadSource.MODELSCOPE, ModelDownloadSource.fromValue("modelscope"))
         assertEquals(ModelDownloadSource.GITEE, ModelDownloadSource.fromValue("gitee"))
         assertEquals(ModelDownloadSource.GITEE, ModelDownloadSource.fromValue("GITEE"))
         assertEquals(ModelDownloadSource.GITHUB, ModelDownloadSource.fromValue("github"))

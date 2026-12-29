@@ -112,6 +112,14 @@ Dev 版本号包含北京时间和 Git 短哈希，例如 `1.7.0-rc1.20261229-19
 装机脚本仍使用 `app/build/outputs/apk/direct/debug/app-direct-debug.apk`
 （full 约 340MB）。日常装机走 `./scripts/install-debug-apk.sh <serial>`。
 
+### 发布 X-ASR 到 ModelScope
+
+用 `python3 scripts/publish-xasr.py <distribution 本地镜像根目录>` 校验流式和整句文件。
+目录下应有 `asr-xasr-punct-streaming/` 和 `asr-xasr-punct-final/`，沿用发布时的 gzip 分卷。
+加 `--upload` 发布到 `feelime/X-ASR`，需要 Python 包 `modelscope` 和有写权限的
+`~/.config/feelime/modelscope.token`（权限 600）。更新后将仓库提交哈希写入
+`models/manifest.json` 两个 ModelScope 地址并更新对应单测。用未登录请求检查文件哈希和断点续传。
+
 ## 5. 换环境首包核验
 
 ```bash

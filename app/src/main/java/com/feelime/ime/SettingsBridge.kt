@@ -1004,7 +1004,7 @@ class SettingsBridge(
             .put("playDistribution", BuildConfig.PLAY_DISTRIBUTION)
             .put("modelBackend", modelStore.modelBackend().value)
             .put("modelDownloadSource", JSONObject().apply {
-                val source = modelStore.modelDownloadSource()
+                val source = modelStore.modelDownloadSource(xasrSelected())
                 put("mode", source.source.value)
                 put("customBase", source.customBase)
                 put("active", modelStore.activeDownloadSource ?: "")
@@ -1645,6 +1645,9 @@ class SettingsBridge(
         pushState()
     }
 
+    private fun xasrSelected() =
+        AsrEngineKind.fromValue(asrPrefs().getString(AsrSettings.KEY_ENGINE, null)) == AsrEngineKind.XASR
+
     @JavascriptInterface
     fun setModelDownloadSource(
         value: String,
@@ -1652,7 +1655,7 @@ class SettingsBridge(
         token: String,
     ) = guarded(token) {
         val source = ModelDownloadSource.fromValue(value)
-        if (!modelStore.setModelDownloadSource(source, customBase)) {
+        if (!modelStore.setModelDownloadSource(source, customBase, xasrSelected())) {
             pushEvent(
                 JSONObject()
                     .put("type", "modelSourceError")
@@ -1674,9 +1677,10 @@ class SettingsBridge(
      * modelSourceSpeed 状态推回；in-flight 时返回 false 由前端防重入。 */
     @JavascriptInterface
     fun testModelDownloadSpeed(token: String) = guarded(token) {
-        val started = modelStore.speedTestSources { results ->
+        val xasr = xasrSelected()
+        val started = modelStore.speedTestSources(xasr) { results ->
             synchronized(this@SettingsBridge) {
-                lastSourceSpeed = results
+                lastSourceSpeed = xasr to results
             }
             pushState()
         }
@@ -1694,12 +1698,12 @@ class SettingsBridge(
     }
 
     /** Last speed-test result (source value -> ms, negative = failed). */
-    private var lastSourceSpeed: Map<String, Long>? = null
+    private var lastSourceSpeed: Pair<Boolean, Map<String, Long>>? = null
 
     private fun speedState(): JSONObject = JSONObject().apply {
         val snapshot = synchronized(this@SettingsBridge) { lastSourceSpeed }
         put("running", modelStoreSpeedRunning())
-        snapshot?.forEach { (source, ms) -> put(source, ms) }
+        snapshot?.takeIf { it.first == xasrSelected() }?.second?.forEach { (source, ms) -> put(source, ms) }
     }
 
     private fun modelStoreSpeedRunning(): Boolean = modelStore.speedTestInFlight()

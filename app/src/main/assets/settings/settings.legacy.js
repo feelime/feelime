@@ -979,7 +979,7 @@ const I18N = {
     "voice.downloadSource.pick": "\u70B9\u9009\u9879\u5373\u4FDD\u5B58\uFF1B\u300C\u6D4B\u901F\u300D\u6BD4\u8F83\u5404\u6E90\u5EF6\u8FDF",
     "voice.downloadSource.speedTest": "\u6D4B\u901F",
     "voice.downloadSource.testing": "\u6D4B\u901F\u4E2D\u2026",
-    "voice.downloadSource.gitee": "Gitee \u955C\u50CF\uFF08\u9ED8\u8BA4\uFF09",
+    "voice.downloadSource.gitee": "Gitee \u955C\u50CF",
     "voice.tiny.size": "\u4E0B\u8F7D {download}\uFF0C\u5B89\u88C5\u540E\u5360\u7528 {installed}",
     "voice.tiny.language": "\u8BC6\u522B\u8BED\u8A00",
     "voice.tiny.pc": "\u7528\u7535\u8111\u4E0B\u8F7D",
@@ -997,7 +997,7 @@ const I18N = {
     "voice.downloadSource.custom": "\u81EA\u5B9A\u4E49\u6E90",
     "voice.downloadSource.customPlaceholder": "\u4F8B\u5982\uFF1Ahttps://example.com/download/handwriting/\uFF08\u5355\u4E2A\u6A21\u578B\u7684\u9891\u9053\u76EE\u5F55\uFF09",
     "voice.downloadSource.save": "\u4FDD\u5B58\u81EA\u5B9A\u4E49\u6E90",
-    "voice.downloadSource.hint": "\u4E0B\u8F7D\u540E\u4F1A\u6821\u9A8C\u6587\u4EF6\u5B8C\u6574\u6027\uFF1B\u9ED8\u8BA4\u8D70 Gitee \u56FD\u5185\u955C\u50CF\uFF0C\u4E5F\u53EF\u9009 GitHub \u76F4\u8FDE\u6216 gh-proxy \u52A0\u901F\u3002",
+    "voice.downloadSource.hint": "\u81EA\u52A8\u63A2\u6D4B\u4F1A\u6BD4\u8F83\u5404\u6E90\u7684\u4E0B\u8F7D\u901F\u5EA6\u3002\u4E0B\u8F7D\u540E\u4F1A\u6821\u9A8C\u6587\u4EF6\u5B8C\u6574\u6027\u3002",
     "voice.holdSpace": "\u957F\u6309\u7A7A\u683C",
     "voice.holdSpaceHint": "\u957F\u6309\u7A7A\u683C\u952E\u89E6\u53D1\u7684\u52A8\u4F5C\uFF1B\u300C\u8BED\u97F3\u8F93\u5165\u300D\u663E\u793A\u9EA6\u514B\u98CE\uFF0C\u300C\u5173\u95ED\u300D\u5219\u957F\u6309\u65E0\u54CD\u5E94\u3002",
     "voice.hold.voice": "\u8BED\u97F3\u8F93\u5165",
@@ -2208,7 +2208,7 @@ const I18N = {
     "voice.downloadSource.pick": 'Tap an option to save it; "Speed test" compares latency',
     "voice.downloadSource.speedTest": "Speed test",
     "voice.downloadSource.testing": "Testing\u2026",
-    "voice.downloadSource.gitee": "Gitee mirror (default)",
+    "voice.downloadSource.gitee": "Gitee mirror",
     "voice.tiny.size": "Download {download}, installed size {installed}",
     "voice.tiny.language": "Speech language",
     "voice.tiny.pc": "Download on a computer",
@@ -2226,7 +2226,7 @@ const I18N = {
     "voice.downloadSource.custom": "Custom source",
     "voice.downloadSource.customPlaceholder": "For example: https://example.com/download/handwriting/ (one model's channel directory)",
     "voice.downloadSource.save": "Save custom source",
-    "voice.downloadSource.hint": "Downloads are verified after transfer. Defaults to the Gitee mirror; GitHub direct and gh-proxy accelerated sources are also available.",
+    "voice.downloadSource.hint": "Automatic mode compares download speeds. Files are verified after transfer.",
     "voice.holdSpace": "Hold space",
     "voice.holdSpaceHint": "What a long-press on the space bar does; Voice shows the mic glyph, Off disables the hold.",
     "voice.hold.voice": "Voice input",
@@ -4215,6 +4215,7 @@ function setLed(rowId, ok) {
 }
 __name(setLed, "setLed");
 function renderVoice(state) {
+  var _a;
   $("voiceFirst").checked = state.voiceFirst === true;
   $("voiceFirst").disabled = typeof state.voiceFirst !== "boolean";
   $("voiceFirstGuide").hidden = !state.voiceFirst;
@@ -4223,7 +4224,7 @@ function renderVoice(state) {
   if (document.activeElement !== $("modelDownloadCustom")) {
     $("modelDownloadCustom").value = source.customBase || "";
   }
-  renderModelSourceRows(source, state.modelSourceSpeed || {});
+  renderModelSourceRows(source, state.modelSourceSpeed || {}, ((_a = state.asr) == null ? void 0 : _a.engine) === "xasr");
   $("modelSourceCustomBox").hidden = source.mode !== "custom";
   const mic = state.mic || {};
   setLed("micRow", !!mic.granted);
@@ -4261,10 +4262,10 @@ function renderVoice(state) {
   $("modelSourceSummary").textContent = t("voice.downloadSource." + (source.mode || "auto"));
 }
 __name(renderVoice, "renderVoice");
-function renderModelSourceRows(source, speed) {
+function renderModelSourceRows(source, speed, xasr) {
   const host = $("modelSourceRows");
   if (!host) return;
-  const mode = ["auto", "gitee", "github", "ghproxy", "custom"].includes(source.mode) ? source.mode : "auto";
+  const mode = ["auto", "modelscope", "gitee", "github", "ghproxy", "custom"].includes(source.mode) ? source.mode : "auto";
   const entries = Object.entries(speed).filter(([key]) => key !== "running");
   const values = entries.filter(([key]) => key !== "custom").map(([, value]) => value).filter((value) => value > 0);
   const fastest = values.length ? Math.min(...values) : null;
@@ -4276,6 +4277,7 @@ function renderModelSourceRows(source, speed) {
   host.querySelectorAll(".source-row").forEach((node) => node.remove());
   [
     ["auto", "voice.downloadSource.auto"],
+    ...xasr ? [["modelscope", "voice.downloadSource.modelscope"]] : [],
     ["gitee", "voice.downloadSource.gitee"],
     ["github", "voice.downloadSource.github"],
     ["ghproxy", "voice.downloadSource.ghproxy"],

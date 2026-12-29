@@ -93,6 +93,7 @@ data class ModelSpec(
 enum class ModelDownloadSource(val value: String) {
     AUTO("auto"),
     // Explicit mirror choices; AUTO samples them before downloading.
+    MODELSCOPE("modelscope"),
     GITEE("gitee"),
     GITHUB("github"),
     GHPROXY("ghproxy"),
@@ -103,6 +104,7 @@ enum class ModelDownloadSource(val value: String) {
             value?.lowercase(Locale.ROOT)
         ) {
             AUTO.value -> AUTO
+            MODELSCOPE.value -> MODELSCOPE
             GITEE.value -> GITEE
             GITHUB.value -> GITHUB
             GHPROXY.value -> GHPROXY
@@ -426,9 +428,9 @@ class ModelStore(
     private val worker by lazy {
         Executors.newSingleThreadExecutor { task -> Thread(task, "feelime-models") }
     }
-    /** 测速探针并发池（gitee/github/ghproxy/custom 四源并发，podic 语义）。 */
+    /** 公共镜像、X-ASR 专用的 ModelScope 和自定义源并行测速。 */
     private val speedWorker by lazy {
-        Executors.newFixedThreadPool(MODEL_DISTRIBUTION_ROOTS.size + 1) { task ->
+        Executors.newFixedThreadPool(MODEL_DISTRIBUTION_ROOTS.size + 2) { task ->
             Thread(task, "feelime-model-speed")
         }
     }
@@ -466,11 +468,13 @@ class ModelStore(
         backendPreferences.edit().putString(KEY_MODEL_BACKEND, backend.value).commit()
     }
 
-    fun modelDownloadSource(): ModelDownloadSourceConfig {
+    // X-ASR inherits the existing selection until the user chooses its own source.
+    fun modelDownloadSource(xasr: Boolean = false): ModelDownloadSourceConfig {
+        val prefix = if (xasr && backendPreferences.contains("xasr_$KEY_MODEL_DOWNLOAD_SOURCE")) "xasr_" else ""
         val source = ModelDownloadSource.fromValue(
-            backendPreferences.getString(KEY_MODEL_DOWNLOAD_SOURCE, null),
+            backendPreferences.getString(prefix + KEY_MODEL_DOWNLOAD_SOURCE, null),
         )
-        val customBase = backendPreferences.getString(KEY_MODEL_DOWNLOAD_CUSTOM, "") ?: ""
+        val customBase = backendPreferences.getString(prefix + KEY_MODEL_DOWNLOAD_CUSTOM, "") ?: ""
         // customBase 留空是合法的 dev 形态（下载时回退 dev-urls 注入的 LAN
         // 前缀）；只有显式填了非法地址才回落 gitee 默认。
         if (source == ModelDownloadSource.CUSTOM &&
@@ -485,17 +489,19 @@ class ModelStore(
      * allowed because integrity rests on the manifest SHA-256 checks, not
      * on transport.  An empty customBase is accepted: the download then
      * falls back to the dev-urls LAN prefixes embedded by the build. */
-    fun setModelDownloadSource(source: ModelDownloadSource, customBase: String): Boolean {
+    fun setModelDownloadSource(source: ModelDownloadSource, customBase: String, xasr: Boolean): Boolean {
+        if (source == ModelDownloadSource.MODELSCOPE && !xasr) return false
+        val prefix = if (xasr) "xasr_" else ""
         val normalized = customBase.trim().trimEnd('/')
         if (source == ModelDownloadSource.CUSTOM &&
             normalized.isNotBlank() && !validSourceBase(normalized)
         ) return false
-        val previous = backendPreferences.getString(KEY_MODEL_DOWNLOAD_SOURCE, null)
-        val previousBase = backendPreferences.getString(KEY_MODEL_DOWNLOAD_CUSTOM, "").orEmpty()
+        val previous = backendPreferences.getString(prefix + KEY_MODEL_DOWNLOAD_SOURCE, null)
+        val previousBase = backendPreferences.getString(prefix + KEY_MODEL_DOWNLOAD_CUSTOM, "").orEmpty()
         val changed = previous != source.value || previousBase != normalized
         backendPreferences.edit()
-            .putString(KEY_MODEL_DOWNLOAD_SOURCE, source.value)
-            .putString(KEY_MODEL_DOWNLOAD_CUSTOM, normalized)
+            .putString(prefix + KEY_MODEL_DOWNLOAD_SOURCE, source.value)
+            .putString(prefix + KEY_MODEL_DOWNLOAD_CUSTOM, normalized)
             .commit()
         // 源变了，旧错误记录的是另一条链路的失败原因——留着只会误导
         // （如 custom 指向的 LAN dev server 早没了，切到 gitee 后行上
@@ -603,7 +609,7 @@ class ModelStore(
         private set
 
     private fun effectiveDownloadUrls(model: ModelSpec, listener: Listener, transport: ModelConnectionFactory): List<String> {
-        val config = modelDownloadSource()
+        val config = modelDownloadSource(model.role.startsWith("asr-xasr-"))
         var selected = if (model.languages.isEmpty()) config.source.value else
             context.getSharedPreferences(AsrSettings.PREFS, Context.MODE_PRIVATE)
                 .getString(AsrSettings.KEY_TINY_SOURCE, null)?.takeIf { it in model.sources } ?: "auto"
@@ -783,11 +789,13 @@ class ModelStore(
      * 触发返回 false（in-flight 防重入）。8s 超时由 transport 的
      * connect/read 超时共同兜底。 */
     fun speedTestSources(
+        xasr: Boolean,
         transport: ModelConnectionFactory? = null,
         onResult: (Map<String, Long>) -> Unit,
     ): Boolean {
         if (closed || !speedTestRunning.compareAndSet(false, true)) return false
-        val config = modelDownloadSource()
+        val config = modelDownloadSource(xasr)
+        val model = manifest().byRole(if (xasr) "asr-xasr-streaming" else "asr-streaming")
         val tester = ModelSourceSpeedTester(
             connectionFactory = transport
                 ?: HttpModelConnectionFactory(
@@ -798,7 +806,7 @@ class ModelStore(
             allowHttp = allowHttp,
         )
         val bases = mutableListOf<Pair<String, String>>()
-        for ((source, root) in MODEL_DISTRIBUTION_ROOTS) bases.add(source to root)
+        model?.sources?.forEach { (source, base) -> bases.add(source to base) }
         if (config.customBase.isNotBlank()) {
             bases.add(ModelDownloadSource.CUSTOM.value to config.customBase)
         }
@@ -810,10 +818,8 @@ class ModelStore(
         val latch = java.util.concurrent.CountDownLatch(bases.size)
         for ((source, base) in bases) {
             speedWorker.execute {
-                val model = manifest().byRole("asr-xasr-streaming") ?: manifest().models.firstOrNull()
-                val modelBase = if (source == "custom") base else model?.sources?.get(source)
                 results[source] = runCatching {
-                    if (model != null && modelBase != null) tester.probeDownload(modelBase, model.files.first()) else null
+                    model?.let { tester.probeDownload(base, it.files.first()) }
                 }.getOrNull() ?: -1L
                 latch.countDown()
             }
