@@ -12,8 +12,8 @@
 | 同样的串，G 的落点很靠 H | 你搞、**你好**、你高 | 点「你好」一次完成，空格仍选「你搞」 |
 | 继续键入 `cuole` | 按当前完整输入重新判断 | 不沿用上一串的「你好」 |
 | 自然码 `nigk`，G 靠 H | 试查 `nihk`，符合条件时提示「你好」 | 仍显示原码 `nigk` |
-| 英文 `gello`，G 靠 H | 正文保持 gello，建议栏提供 hello | 点击才替换，保留大小写，紧接着退格可撤销 |
-| 英文 `good`，G 靠 H | 原词已在词表中，默认不提示 hood | 专有名词、地址等另有保护 |
+| 英文 `jave`，J 靠 H | 正文保持 jave，建议栏提供 have | 点击才替换，保留大小写，紧接着退格可撤销 |
+| 英文 `gave`，G 靠 H | 原词已在词表中，默认不提示 have | 专有名词、地址等另有保护 |
 
 原生词库实查，`nigao` 的前三项为「你搞、你高、拟稿」，`nihao` 为「你好、你号、拟好」。两个首选都是完整词，解码分分别约为 −13.71、−10.73。仅靠拼写是否合法无法区分。上表假定使用基础词库、无用户置顶和其他重排。英文示例用于说明交互。
 
@@ -76,6 +76,8 @@ python3 scripts/research/adjacent_keys.py build/adjacent/libfeelime.so build/adj
 | 双拼 | 按当前 DoublePinyinScheme 重新解释完整码串，不能先转全拼再猜。自然码和搜狗为 nigk → nihk，小鹤为 nigc → nihc，紫光为 nigq → nihq | 复用中文提交。保留半个音节供下一键继续，第一版等码对完整后给建议，特殊键的语义按方案声明 |
 
 Feelime 的 PinyinDecoder.query 会改变 moreChoices 的分页状态。建议额外创建一个按需启用的只读查询会话，复用同一份只读词库映射，串行试查，禁止覆盖主会话的翻页、候选 ID 或学习状态。Rime 同样需要覆盖。优先验证共享只读查询路径能否匹配当前方案和字表，若存在自定义方案或词库不一致，使用隔离的同方案 Rime 会话，禁用学习和提交。不能把两套引擎的原始分数直接相减。Rime 无可比分数时，用同一只读词表对原串与变体统一打分，仍需验证目标出现在当前方案中。
+
+**英文词表边界。** 实验只读取 english-words.txt。仓库把 hello、good 等常用词另存于 CustomPhraseStore.kt 的内置列表。正式实现要合并 DEFAULT_ENGLISH_WORDS、DAILY_ENGLISH_WORDS、COLLIDING_ENGLISH_WORDS 与高频文件，按小写词面去重，避免把针对中文拼音的冲突过滤照搬到英文 Direct。不需要另下词库。上线前用独立短句测试集报告词表覆盖、已知词误提示和未登录词表现，包含 gello → hello、good 与 hood、gave 与 have、缩写和人名。
 
 ### 4. 候选与性能
 
