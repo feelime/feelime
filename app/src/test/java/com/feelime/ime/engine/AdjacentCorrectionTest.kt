@@ -41,6 +41,15 @@ class AdjacentCorrectionTest {
         val keys = listOf(Neighbor(2, 'h', 485), Neighbor(3, 'a', 485))
         assertEquals("你好", AdjacentRanking.best("nigso", keys) { words[it] }!!.text)
         assertNull(AdjacentRanking.best("nigso", keys.take(1)) { words[it] })
+        val fragmented = PinyinChoice(5, "你敢送", -26.0, false)
+        val recovered = AdjacentRanking.best("nigso", keys) {
+            if (it == "nigso") AdjacentRanking.liveHead(it, "你敢说哦", fragmented) else words[it]
+        }
+        assertEquals("你好", recovered!!.text)
+        val protected = AdjacentRanking.liveHead("nigao", "倪高", words["nigao"])
+        assertNull(AdjacentRanking.best("nigao", listOf(gToH)) {
+            if (it == "nigao") protected else words[it]
+        })
     }
 
     @Test fun limitAppliesToEachVariantAndBoundsQueries() {

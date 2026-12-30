@@ -23,6 +23,15 @@ internal object AdjacentRanking {
             maxOf(prior, -13.0) + bonus, true)
     }
 
+    fun liveHead(raw: String, head: String, choice: PinyinChoice?): PinyinChoice? {
+        if (head == choice?.text || head.none { it in '㐀'..'鿿' }) return choice
+        // Different engines often segment mistyped keys differently. A disagreement
+        // alone is weak evidence when the dictionary only found fragments.
+        val whole = choice?.single == true && choice.consumed == raw.length
+        val floor = if (whole) -12.0 else -15.0
+        return PinyinChoice(raw.length, head, maxOf(floor, choice?.score ?: floor) + 1.8, true)
+    }
+
     private fun variants(raw: String, taps: List<Neighbor>, limit: Int): Map<String, Double> {
         val valid = taps.filter { it.index in raw.indices && it.offset in 350..500 &&
             it.key in 'a'..'z' && it.key != raw[it.index] }.distinctBy { it.index }.take(3)
@@ -144,10 +153,7 @@ internal class AdjacentDictionary(private val context: Context) {
             val base = decoder?.query(keys)?.firstOrNull()
             val phrase = phrases?.match(keys)?.firstOrNull { w -> w.all { it in '㐀'..'鿿' } }
             val choice = AdjacentRanking.personal(base, "$scheme|$keys", history, phrase)
-            // A different live head may come from Rime's user dictionary or a custom base.
-            if (keys == raw && head.isNotEmpty() && head != choice?.text && head.any { it in '㐀'..'鿿' }) {
-                PinyinChoice(raw.length, head, maxOf(-12.0, choice?.score ?: -15.0) + 1.8, true)
-            } else choice
+            if (keys == raw) AdjacentRanking.liveHead(raw, head, choice) else choice
         } ?: return null
         return result.copy(historyKey = "$scheme|${result.code}")
     }
