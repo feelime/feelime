@@ -1016,6 +1016,13 @@ class TextInputCoordinator(
         return ack
     }
 
+    fun commitCorrection(text: String, learn: (() -> Unit)?) {
+        clearComposing()
+        expectReplacement(text.length)
+        editor.commitText(text)
+        if (editor.takeLearningReceipt() && !inPasswordField && learn != null) deferLearning(text, learn)
+    }
+
     /**
      * 分组键盘点选下一音节时，组合里已经出现「已选汉字」前缀（显示域
      * 的 `你gao`）：引擎不会接受把汉字塞回 setComposition 重放，先按

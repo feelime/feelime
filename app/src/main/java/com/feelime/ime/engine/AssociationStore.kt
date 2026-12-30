@@ -25,6 +25,8 @@ object AssociationStore {
     /** 联想表文件（随引擎数据版本部署）；未部署返回 null。 */
     fun tableFile(context: Context): File? = EngineDataStore.readyFile(context, TABLE_PATH)
 
+    internal fun forCorrection(previous: String) = cache.ready(previous)
+
     fun prewarm(context: Context) {
         val appContext = context.applicationContext
         cache.load(loader) { tableFile(appContext)?.let { parse(it) } }
@@ -60,6 +62,9 @@ internal class AssociationCache {
     private var table: Map<String, List<String>> = emptyMap()
     // 只保留最后一次冷查询，旧提交的联想已无补送价值。
     private var pending: Pair<String, (List<String>) -> Unit>? = null
+
+    @Synchronized
+    fun ready(previous: String): List<String> = lookup(table, previous)
 
     fun query(committed: String, deliver: (List<String>) -> Unit): () -> Unit {
         val result = synchronized(this) {

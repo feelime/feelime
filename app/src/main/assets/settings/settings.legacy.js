@@ -2760,6 +2760,10 @@ Object.assign(I18N.en, {
 Object.assign(I18N.zh, {
   "experience.disabledSplit": "\u5DF2\u81EA\u52A8\u5173\u95ED\u300C\u5E95\u884C\u7B26\u53F7/\u6570\u5B57\u5206\u952E\u300D\u3002",
   "experience.disabledFirst": "\u5DF2\u81EA\u52A8\u5173\u95ED\u300C123 \u5355\u51FB\u8FDB\u6570\u5B57\u952E\u76D8\u300D\u3002",
+  "experience.correctionLimit": "\u6700\u591A\u7EA0\u6B63\u6309\u952E\u6570",
+  "experience.correctionLimitHint": "\u6BCF\u6B21\u8F93\u5165\u6700\u591A\u6539\u51E0\u4E2A\u952E\u3002\u8C03\u4F4E\u53EF\u51CF\u5C11\u8BEF\u7EA0\u548C\u8BA1\u7B97\u91CF\u3002",
+  "experience.adjacent": "\u90BB\u952E\u7EA0\u9519",
+  "experience.adjacentHint": "\u82F1\u6587\u3001\u5168\u62FC\u548C\u53CC\u62FC\u8F93\u5165\u65F6\uFF0C\u7528\u865A\u7EBF\u6807\u51FA\u53EF\u80FD\u60F3\u9009\u7684\u8BCD\u3002\u628A\u63E1\u8F83\u9AD8\u65F6\u6392\u5728\u9996\u4F4D\uFF0C\u957F\u6309\u53EF\u67E5\u770B\u539F\u56E0\u3002",
   "experience.autoNumpad": "\u81EA\u52A8\u5207\u6362\u6570\u5B57\u952E\u76D8",
   "experience.autoNumpadHint": "\u586B\u5199\u6570\u5B57\u6216\u7535\u8BDD\u65F6\u663E\u793A\u4E5D\u5BAB\u683C\uFF0C\u79BB\u5F00\u540E\u6062\u590D\u539F\u952E\u76D8",
   "release.testing": "\u6B63\u5728\u6D4B\u901F\uFF0C\u6700\u591A\u4F7F\u7528 1 MiB \u6D41\u91CF",
@@ -2802,6 +2806,10 @@ Object.assign(I18N.zh, {
 Object.assign(I18N.en, {
   "experience.disabledSplit": "Split symbols/digits keys turned off automatically.",
   "experience.disabledFirst": "Tap 123 for numbers turned off automatically.",
+  "experience.correctionLimit": "Maximum corrected keys",
+  "experience.correctionLimitHint": "Per input sequence. Lower the limit to reduce unwanted suggestions and processing.",
+  "experience.adjacent": "Neighbor key correction",
+  "experience.adjacentHint": "Underline likely corrections in English, Pinyin and Double Pinyin. Strong matches rank first. Hold a suggestion for details.",
   "experience.autoNumpad": "Switch to number pad automatically",
   "experience.autoNumpadHint": "Use the number pad for numbers and phone numbers, then return to your keyboard.",
   "release.testing": "Testing sources (up to 1 MiB)",
@@ -4736,6 +4744,7 @@ function renderAsr(state) {
 }
 __name(renderAsr, "renderAsr");
 const EXPERIENCE_BOOLS = [
+  "adjacentCorrection",
   "autoNumpad",
   "numberFirst",
   "inkPinyin",
@@ -4747,10 +4756,15 @@ const EXPERIENCE_BOOLS = [
   "clipboardBackground"
 ];
 const EXPERIENCE_NUMBERS = ["clipboardMaxItems", "clipboardBudgetMiB", "hapticAmplitude", "hapticDuration"];
+$("correctionLimit").addEventListener("change", () => {
+  call("setInputOption", "correctionLimit", $("correctionLimit").value);
+});
 function renderExperience(state) {
+  $("correctionLimit").value = String(state.correctionLimit || 2);
+  $("correctionLimit").disabled = state.adjacentCorrection === false;
   const defaults = { clipboardMaxItems: 200, clipboardBudgetMiB: 4, hapticAmplitude: 31, hapticDuration: 18 };
   EXPERIENCE_BOOLS.forEach((key) => {
-    $(key).checked = state[key] === void 0 ? ["autoNumpad", "inkPinyin", "clipboardSuggestion", "clipboardBackground", "clipboardClearHaptic", "panelSeparators"].includes(key) : state[key] === true;
+    $(key).checked = state[key] === void 0 ? ["adjacentCorrection", "autoNumpad", "inkPinyin", "clipboardSuggestion", "clipboardBackground", "clipboardClearHaptic", "panelSeparators"].includes(key) : state[key] === true;
   });
   EXPERIENCE_NUMBERS.forEach((key) => {
     var _a;
@@ -4762,6 +4776,7 @@ function renderExperience(state) {
 }
 __name(renderExperience, "renderExperience");
 EXPERIENCE_BOOLS.forEach((key) => $(key).addEventListener("change", () => {
+  if (key === "adjacentCorrection") $("correctionLimit").disabled = !$(key).checked;
   if (key === "numberFirst" && $(key).checked) {
     if ($("bottomSymSplit").checked) setNote("bottomNumberModeNote", t("experience.disabledSplit"));
     $("bottomSymSplit").checked = false;

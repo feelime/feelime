@@ -3741,3 +3741,17 @@ body.voice-first #voiceDock.voice-dock[data-edge] { padding:3px 0 14px; }
 #phrasePrivate[aria-checked="true"] .pc-switch::after { transform: translateX(13px); }
 #phraseCard:not([data-editor="favorites"]) #phrasePrivate,
 #phraseCard:not([data-private]) .pc-hint { display: none; }
+
+.candidate.corrected, .expand-candidate.corrected {
+    text-decoration: underline dashed currentColor;
+    text-underline-offset: 0.16em;
+    text-decoration-thickness: 1.5px;
+}
+#itemMenu .correction-note {
+    max-width: min(260px, 78vw);
+    padding: 8px 14px;
+    font-size: 13px;
+    line-height: 1.45;
+    color: var(--text);
+    overflow-wrap: anywhere;
+}

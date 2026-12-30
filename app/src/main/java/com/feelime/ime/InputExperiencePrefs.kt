@@ -7,12 +7,13 @@ import org.json.JSONObject
 object InputExperiencePrefs {
     const val PASTE_CODE_POINTS = 100_000
     private val booleans = mapOf(
-        "autoNumpad" to true, "numberFirst" to false, "inkPinyin" to true,
+        "adjacentCorrection" to true, "autoNumpad" to true, "numberFirst" to false, "inkPinyin" to true,
         "clipboardSuggestion" to true, "cursorFeedback" to false,
         "clipboardClearHaptic" to true, "clipboardBackground" to true,
         "panelSmallIcons" to false, "panelSeparators" to true,
     )
     private val integers = mapOf(
+        "correctionLimit" to (2 to 1..3),
         "clipboardMaxItems" to (200 to 50..2000),
         "clipboardBudgetMiB" to (4 to 1..16),
         "hapticAmplitude" to (31 to 1..100),

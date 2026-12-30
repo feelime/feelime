@@ -1199,6 +1199,7 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
                 }
             },
             listener = { event ->
+                correctionInput = event.state.inputKeys
                 associationGeneration += 1
                 // 会话切换是异步的（关旧引擎→建新引擎）：重建刚发起时
                 // 推的 hello 仍看到旧 sessionSchemaId。会话真正换到（或
@@ -1365,6 +1366,9 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
                 // 中文联想（docs/design/association.md §3）：只在 commit 事件
                 // 上计算并推送，键盘保留现有联想直到组合开始。
                 val committed = event.state.commit
+                if (!committed.isNullOrEmpty() && correctionsAllowed()) {
+                    correctionContext.commit(committed, event.stamp.mode == InputMode.DIRECT)
+                }
                 if (committed != null && readAssociation(this@FeelimeService) &&
                     (
                         event.stamp.mode == com.feelime.ime.engine.InputMode.PINYIN ||
@@ -1935,6 +1939,11 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
     }
 
     override fun onFinishInput() {
+        correctionSerial++
+        correctionOffer = null
+        correctionUndo = null
+        correctionInput = ""
+        correctionContext.reset()
         allowPersonalization = false
         clearInline()
         super.onFinishInput()
@@ -1961,6 +1970,10 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
         info?.let { "${it.packageName}/${it.inputType}/${it.fieldId}" }
 
     override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
+        correctionContext.reset()
+        correctionSerial++
+        correctionOffer = null
+        correctionUndo = null
         clearInline()
         super.onStartInput(attribute, restarting)
         allowPersonalization = allowsPersonalization(attribute)
@@ -2188,6 +2201,10 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
     }
 
     override fun onDestroy() {
+        correctionSerial++
+        main.removeCallbacks(releaseCorrection)
+        releaseCorrection.run()
+        correctionWorker.shutdown()
         main.removeCallbacks(resumePermission)
         modelDialog?.dismiss()
         clearInline()
@@ -3623,6 +3640,7 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
             .put("autoNumpad", numeric)
             .put("dockHeight", dockHeightCss())
             .put("voiceViewId", voiceViewId)
+            .put("correctionGeneration", hwInputGeneration)
             .put("sensitive", isSensitiveEditor(info))
             .put("terminalLike", isTerminalLikeEditor(info))
         Diagnostics.log(
@@ -4074,7 +4092,143 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
         }
     }
 
+    private val correctionWorker = java.util.concurrent.Executors.newSingleThreadExecutor()
+    private val correctionDictionary by lazy { com.feelime.ime.engine.AdjacentDictionary(applicationContext) }
+    @Volatile private var correctionSerial = 0L
+    private var correctionInput = ""
+    private val correctionContext = com.feelime.ime.engine.CorrectionContext()
+    private data class Offer(
+        val id: Int, val serial: Long, val epoch: Long, val editor: Long, val generation: Long,
+        val raw: String, val mode: InputMode, val result: com.feelime.ime.engine.Correction,
+        val history: com.feelime.ime.engine.SelectionHistory?, val end: Int = -1,
+    )
+    private var correctionOffer: Offer? = null
+    private var correctionUndo: Offer? = null
+    private val releaseCorrection = Runnable { correctionWorker.execute { correctionDictionary.close() } }
+
+    private fun correctionsAllowed(): Boolean {
+        val info = currentInputEditorInfo ?: return false
+        return !panelInputActive && state == VoiceState.IDLE && isInputViewShown &&
+            InputExperiencePrefs.enabled(this, "adjacentCorrection") &&
+            com.feelime.ime.engine.InputSensitivity.allowsPersonalization(info.inputType, info.imeOptions) &&
+            info.inputType and InputType.TYPE_MASK_CLASS == InputType.TYPE_CLASS_TEXT &&
+            info.inputType and InputType.TYPE_MASK_VARIATION !in setOf(InputType.TYPE_TEXT_VARIATION_URI,
+                InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS, InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS) &&
+            !isKeyEventCursorEditor(info)
+    }
+
+    private fun currentOffer(item: Offer): Boolean =
+        item.serial == correctionSerial && item.epoch == coordinator.inputEpoch() &&
+            item.editor == inputConnectionGeneration && item.generation == hwInputGeneration &&
+            item.mode == coordinator.currentMode && correctionsAllowed() &&
+            (if (item.mode == InputMode.DIRECT) !coordinator.composingLive
+             else coordinator.composingLive && correctionInput == item.raw)
+
+    private fun showCorrection(item: Offer) {
+        if (!currentOffer(item)) return
+        correctionOffer = item
+        val result = item.result
+        val json = JSONObject().put("id", item.id).put("text", result.text).put("code", result.code)
+            .put("first", result.first).put("learned", result.historyKey?.let {
+                item.history?.strength(it, result.text)?.let { count -> count > 0 }
+            } == true)
+        evaluate("window.Feelime && window.Feelime.onCorrection && window.Feelime.onCorrection($json)")
+    }
+
+    private fun checkEnglishWord(item: Offer) {
+        if (!currentOffer(item)) return
+        val connection = currentInputConnection ?: return
+        val end = hostSelectionEnd
+        if (end < item.raw.length || hostSelectionStart != end) return
+        cursorQueryExecutor.execute {
+            val ok = runCatching {
+                val before = connection.getTextBeforeCursor(item.raw.length + 1, 0)?.toString() ?: return@runCatching false
+                val after = connection.getTextAfterCursor(1, 0)?.toString() ?: return@runCatching false
+                before.endsWith(item.raw) && (before == item.raw || before.first().isWhitespace() ||
+                    before.first() in "([“\"") && after.firstOrNull()?.isLetterOrDigit() != true
+            }.getOrDefault(false)
+            if (ok) main.post {
+                if (hostSelectionStart == end && hostSelectionEnd == end && connection === currentInputConnection)
+                    showCorrection(item.copy(end = end))
+            }
+        }
+    }
+
+    private fun replaceEnglish(item: Offer, undo: Boolean): Boolean {
+        if (!currentOffer(item) || item.end != hostSelectionStart || item.end != hostSelectionEnd) return false
+        val connection = currentInputConnection ?: return false
+        val start = item.end - item.raw.length
+        if (start < 0 || !connection.beginBatchEdit()) return false
+        try {
+            if (!connection.setSelection(start, item.end)) return false
+            if (!connection.commitText(if (undo) item.raw else item.result.text, 1)) {
+                connection.setSelection(item.end, item.end)
+                return false
+            }
+            coordinator.onUntrackedEditorMutation()
+            correctionContext.englishReplacement(if (undo) item.raw else item.result.text)
+            correctionUndo = if (undo) null else item
+            return true
+        } finally {
+            connection.endBatchEdit()
+        }
+    }
+
     inner class ImeBridge {
+        @JavascriptInterface
+        fun requestCorrection(id: Int, raw: String, neighbors: String, head: String, token: String) =
+            guarded(token, limited = true) {
+                val mode = coordinator.currentMode
+                if (mode !in setOf(InputMode.DIRECT, InputMode.PINYIN, InputMode.DOUBLE_PINYIN) ||
+                    !correctionsAllowed() || neighbors.length > 96 || head.length > 64 ||
+                    !raw.matches(Regex("[a-zA-Z]{3,32}")) ||
+                    (mode != InputMode.DIRECT && (raw != correctionInput || !coordinator.composingLive))) return@guarded
+                val taps = runCatching {
+                    val list = JSONArray(neighbors)
+                    require(list.length() in 1..3)
+                    List(list.length()) { i ->
+                        val tuple = list.getJSONArray(i)
+                        com.feelime.ime.engine.Neighbor(tuple.getInt(0), tuple.getString(1).single(), tuple.getInt(2))
+                    }
+                }.getOrNull() ?: return@guarded
+                val prior = correctionContext.weights()
+                val serial = ++correctionSerial
+                val epoch = coordinator.inputEpoch()
+                val editor = inputConnectionGeneration
+                val generation = hwInputGeneration
+                correctionOffer = null
+                main.removeCallbacks(releaseCorrection)
+                main.postDelayed(releaseCorrection, 60_000L)
+                correctionWorker.execute {
+                    if (serial != correctionSerial) return@execute
+                    val result = runCatching { correctionDictionary.suggest(mode, raw, taps, head, prior) }
+                        .getOrNull() ?: return@execute
+                    val history = result.historyKey?.let { com.feelime.ime.engine.SelectionStore.open(applicationContext) }
+                    val item = Offer(id, serial, epoch, editor, generation, raw, mode, result, history)
+                    main.post {
+                        if (mode == InputMode.DIRECT) checkEnglishWord(item) else showCorrection(item)
+                    }
+                }
+            }
+
+        @JavascriptInterface
+        fun selectCorrection(id: Int, remove: Boolean, token: String) = guarded(token, limited = false) {
+            val item = correctionOffer ?: return@guarded
+            if (item.id != id || !currentOffer(item)) return@guarded
+            correctionOffer = null
+            val result = item.result
+            val key = result.historyKey
+            if (remove) {
+                if (key != null) item.history?.remove(key, result.text)
+            } else if (item.mode == InputMode.DIRECT) {
+                replaceEnglish(item, false)
+            } else {
+                correctionContext.commit(result.text, false)
+                coordinator.commitCorrection(result.text, key?.let { item.history?.prepare(it, result.text) })
+            }
+        }
+
+
         /** JS 侧诊断上报（issue #13 v3）：键盘页的 rAF/timer 双通道心跳
          *  与触摸到达计数。诊断未开启时 Diagnostics.log 自行丢弃，JS 侧
          *  无条件低频上报（2.5s 一条）。token 校验挡掉旧页面/预览 iframe。 */
@@ -4951,7 +5105,15 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
         fun space(token: String) = guarded(token, limited = false) { InputStats.recordKeystroke(applicationContext); coordinator.space() }
 
         @JavascriptInterface
-        fun backspace(token: String) = guarded(token, limited = true) { InputStats.recordKeystroke(applicationContext); coordinator.backspace() }
+        fun backspace(token: String) = guarded(token, limited = true) {
+            InputStats.recordKeystroke(applicationContext)
+            val undo = correctionUndo
+            correctionUndo = null
+            if (undo == null || !replaceEnglish(undo, true)) {
+                correctionContext.reset()
+                coordinator.backspace()
+            }
+        }
 
         // ===== #34 删除键手势四件套（issue #34 v1）=====
         // 门闸取 limited=false：四个桥都由手指位移节律约束（一个手势

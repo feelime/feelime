@@ -776,6 +776,9 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
     "\u6DFB\u52A0\u5E38\u7528\u8BED": "Add phrase",
     "\u7F6E\u9876": "Pin to top",
     "\u7F16\u8F91": "Edit",
+    "\u90BB\u952E\u7EA0\u9519\uFF0C{0}\uFF0C\u957F\u6309\u67E5\u770B\u8BF4\u660E": "Neighbor correction, {0}. Hold for details",
+    "\u90BB\u952E\u7EA0\u9519 \xB7 {0} \u2192 {1}\u3002\u6839\u636E\u843D\u70B9\u3001\u8BCD\u9891\u548C\u4E0A\u4E0B\u6587\u63A8\u8350\uFF0C\u53EF\u5728\u8BBE\u7F6E\u4E2D\u5173\u95ED\u3002": "Neighbor correction \xB7 {0} \u2192 {1}. Based on touch position, frequency and context. Turn it off in settings.",
+    "\u524D\u5F80\u90BB\u952E\u7EA0\u9519\u8BBE\u7F6E": "Correction settings",
     "\u5220\u9664\u81EA\u9020\u8BCD": "Delete learned word",
     "\u8BE5\u5019\u9009\u9700\u5347\u7EA7 APK \u540E\u5220\u9664": "Update the app to delete this word.",
     "\u4ECE\u81EA\u9009\u8BCD\u8BCD\u5E93\u5220\u9664\u300C{0}\u300D\uFF1F\uFF08\u56FA\u5B9A\u8BCD\u5E93\u7684\u8BCD\u5220\u4E0D\u6389\uFF09": "Delete \u201C{0}\u201D from learned words? Built-in words cannot be deleted.",
@@ -873,7 +876,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
     });
   }
   __name(translateStaticUi, "translateStaticUi");
-  const KEYBOARD_VERSION = "3.76.31";
+  const KEYBOARD_VERSION = "3.76.33";
   const isShortCode = /* @__PURE__ */ __name((text) => /^[0-9]{1,6}$/.test(text), "isShortCode");
   const PAIR_OPEN_SYMBOLS = /* @__PURE__ */ new Set(["(", "\uFF08", "[", "\u3010", "{", "\u300A", "\u300C", "\u300E"]);
   const EXCLUSIVE_VIEWS = {
@@ -2780,7 +2783,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
           this.onFloatingResize();
           this.applyHeight();
           if ((this.oneHand || 0) !== 0) this.applyOneHand();
-          document.querySelectorAll(".sym-custom-row").forEach((strip) => this.fitCustomRow(strip));
+          document.querySelectorAll(".sym-custom-row").forEach((strip2) => this.fitCustomRow(strip2));
         });
       }
       if (typeof ResizeObserver === "function") {
@@ -2790,7 +2793,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       document.addEventListener("visibilitychange", () => {
         if (!document.hidden) {
           this.applyHeight();
-          document.querySelectorAll(".sym-custom-row").forEach((strip) => this.fitCustomRow(strip));
+          document.querySelectorAll(".sym-custom-row").forEach((strip2) => this.fitCustomRow(strip2));
         }
       });
       document.getElementById("composeClear").addEventListener("click", () => {
@@ -2824,6 +2827,13 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
           this.maybeLoadMoreCandidates();
         });
       });
+      const strip = document.getElementById("candidates");
+      strip.addEventListener("touchstart", () => {
+        this.correctionTouch = true;
+      }, { passive: true });
+      for (const type of ["touchend", "touchcancel"]) strip.addEventListener(type, () => {
+        this.correctionTouch = false;
+      }, { passive: true });
       this.bindTouch(document.getElementById("composeClear"));
       this.bindTouch(document.getElementById("composeExpand"));
       this.bindTouch(document.getElementById("expandCollapse"));
@@ -2870,6 +2880,14 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
      *  （无组合）时，退格等效 × ——清联想恢复工具栏、不动编辑框；
      *  其余情况照旧走原生删除（回执透传给 #34 回滑恢复）。 */
     backspaceAction(hwSeq, hwGen) {
+      if (this.correctionKeys) {
+        this.correctionId++;
+        this.correction = null;
+        this.correctionKeys = this.correctionKeys.slice(0, -1);
+        this.correctionTaps = this.correctionTaps.filter((t2) => t2[0] < this.correctionKeys.length);
+        this.correctionAsked = false;
+        if (this.mode === "direct") this.askCorrection();
+      }
       if (this.addonPickEnabled() && this.composing) {
         const { prefix, segs, seps } = this.addonDisplaySegments();
         const picked = this.addonPicked();
@@ -2907,7 +2925,93 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
     chineseSymMode() {
       return this.isChineseMode() || this.mode === "flypy";
     }
-    sendKey(key) {
+    resetCorrection() {
+      this.correctionId = (this.correctionId || 0) + 1;
+      clearTimeout(this.correctionTimer);
+      this.correction = null;
+      this.correctionKeys = "";
+      this.correctionTaps = [];
+      this.correctionAsked = false;
+    }
+    // Use physical neighbors in this row, including shifted and resized layouts.
+    trackLetter(button, text, press) {
+      var _a;
+      if (!press || !this.adjacentCorrection || this.editorSensitive || this.correctionPrivate || !["direct", "pinyin", "double-pinyin"].includes(this.mode) || !/^[a-zA-Z]$/.test(text) || typeof Native.requestCorrection !== "function") {
+        this.resetCorrection();
+        return;
+      }
+      if (!this.correctionTaps || this.correctionMode !== this.mode) this.resetCorrection();
+      this.correctionMode = this.mode;
+      this.correction = null;
+      this.correctionAsked = false;
+      this.correctionId++;
+      const index = this.correctionKeys.length;
+      this.correctionKeys += text;
+      if (index >= 32) {
+        this.resetCorrection();
+        return;
+      }
+      const rect = button.getBoundingClientRect();
+      const center = rect.left + rect.width / 2;
+      const dx = press.x - center;
+      const row = Array.from(((_a = button.parentElement) == null ? void 0 : _a.children) || []);
+      const next = row[row.indexOf(button) + Math.sign(dx)];
+      if (rect.width > 0 && Math.abs(dx) >= rect.width * 0.3 && (next == null ? void 0 : next.classList.contains("kb-letter")) && /^[a-z]$/.test(next.dataset.key)) {
+        const other = next.getBoundingClientRect();
+        const pitch = Math.abs(other.left + other.width / 2 - center);
+        const offset = Math.min(500, Math.round(1e3 * Math.abs(dx) / Math.min(rect.width, pitch)));
+        if (pitch > 0 && offset >= 350) this.correctionTaps.push([index, next.dataset.key, offset]);
+      }
+      if (this.mode === "direct") {
+        this.renderCandidates(this.lastEngineState || {});
+        this.askCorrection();
+      }
+    }
+    askCorrection() {
+      var _a, _b;
+      const raw = this.correctionKeys;
+      if (!raw || this.correctionAsked || !this.correctionTaps.length || raw.length < 3 || this.mode !== this.correctionMode || this.editorSensitive || this.correctionPrivate || this.mode === "double-pinyin" && raw.length % 2) return;
+      const state = this.lastEngineState || {};
+      if (this.mode !== "direct" && (!state.composing || state.inputKeys !== raw || state.inputCaret >= 0 && state.inputCaret !== raw.length)) return;
+      this.correctionAsked = true;
+      const id = this.correctionId;
+      const taps = this.correctionTaps.slice().sort((a, b) => b[2] - a[2]).slice(0, 3);
+      const head = ((_b = (_a = this.expandCandidates) == null ? void 0 : _a[0]) == null ? void 0 : _b.text) || "";
+      clearTimeout(this.correctionTimer);
+      this.correctionTimer = setTimeout(() => {
+        if (id !== this.correctionId) return;
+        this.call(() => Native.requestCorrection(id, raw, JSON.stringify(taps), head, this.token));
+      }, this.mode === "direct" ? 65 : 15);
+    }
+    onCorrection(item) {
+      var _a;
+      if (!item || this.correctionId !== item.id || !this.adjacentCorrection || !this.correctionKeys || this.mode !== this.correctionMode || this.editorSensitive || this.expanded || this.itemMenuOpen || this.deleteTarget || this.correctionPrivate || this.mode !== "direct" && ((_a = this.lastEngineState) == null ? void 0 : _a.inputKeys) !== this.correctionKeys) return;
+      const bar = document.getElementById("candidates");
+      if (bar.scrollLeft > 0 || this.correctionTouch) return;
+      this.correction = { ...item, id: "corr:" + item.id, serial: item.id, original: this.correctionKeys };
+      this.renderCandidates(this.lastEngineState || {});
+    }
+    orderedWithCorrection(pool) {
+      var _a;
+      const list = this.baseOrderedPool(pool);
+      const item = this.correction;
+      if (!item || item.serial !== this.correctionId || this.correctionMode !== this.mode || this.mode !== "direct" && ((_a = this.lastEngineState) == null ? void 0 : _a.inputKeys) !== item.original) return list;
+      const existing = list.findIndex((c) => c.text === item.text);
+      if (existing === 0 || existing === 1 && !item.first) return list;
+      const result = list.slice();
+      const pinned = /* @__PURE__ */ __name((c) => {
+        var _a2;
+        return c && (/^(fav|dyn|alt):/.test(c.id) || ((_a2 = this.symbolRanks) == null ? void 0 : _a2[c.text]) || this.englishPos > 0 && /^[a-zA-Z]+$/.test(c.text));
+      }, "pinned");
+      if (existing >= 0 && pinned(result[existing])) return list;
+      let at = item.first && !pinned(result[0]) ? 0 : 1;
+      while (pinned(result[at])) at++;
+      if (at > 2 || existing >= 0 && existing <= at) return list;
+      const original = existing >= 0 ? result.splice(existing, 1)[0] : null;
+      result.splice(at, 0, original ? { ...item, engineItem: original } : item);
+      return result;
+    }
+    sendKey(key, button, press) {
       this.dismissClipboardSuggestion();
       const stickyArmed = this.ctrlView && this.sticky && Object.keys(this.sticky).some((name) => this.sticky[name]);
       if (stickyArmed) {
@@ -2927,6 +3031,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
         this.enginePunct(",");
       } else {
         const text = this.applyCase(key);
+        this.trackLetter(button, text, press);
         this.call(() => Native.key(text, this.token));
       }
       if (this.shift) {
@@ -2935,6 +3040,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       }
     }
     sendText(text) {
+      this.resetCorrection();
       if (!text) return;
       if (this.mode === "t9") text = this.applyCase(text).toLowerCase();
       else text = this.applyCase(text);
@@ -2959,6 +3065,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
      * commitText bypasses composition, like panel paste.
      */
     sendSymbol(text, allowPair = true) {
+      this.resetCorrection();
       this.dismissClipboardSuggestion();
       if (!text) return;
       if (text === "/" && this.wxSlashOn && (this.mode === "pinyin" || this.mode === "double-pinyin")) {
@@ -3268,18 +3375,18 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       }
       if (layoutName === "handwriting") {
         this.t9SymBar = false;
-        if (!this.composing) this.setToolbarYield(this.assocWords.length > 0);
+        if (!this.composing) this.setToolbarYield(this.assocWords.length > 0 || !!this.correction);
         return this.renderHandwriting();
       }
       if (layoutName === "t9" || layoutName === "addon-t9") {
         this.t9SymBar = false;
-        if (!this.composing) this.setToolbarYield(this.assocWords.length > 0);
+        if (!this.composing) this.setToolbarYield(this.assocWords.length > 0 || !!this.correction);
         if (this.mode === "stroke") return this.renderStroke();
         const groups = layoutName === "addon-t9" && this.keyboard ? (this.keyboard.rows || []).flatMap((row) => Array.isArray(row.keys) ? row.keys : String(row.keys || "").split("|")).filter(Boolean) : null;
         return this.renderT9(groups);
       }
       this.t9SymBar = false;
-      if (!this.composing) this.setToolbarYield(this.assocWords.length > 0);
+      if (!this.composing) this.setToolbarYield(this.assocWords.length > 0 || !!this.correction);
       const layout = (layoutName === "addon" || layoutName === "addon-v2") && this.keyboard ? { rows: this.keyboard.rows } : LAYOUTS[layoutName] || LAYOUTS.qwerty;
       const groupRowMetrics = /* @__PURE__ */ __name((definition) => {
         const config = typeof definition === "string" ? { keys: definition } : definition;
@@ -4485,6 +4592,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
      * T9/笔画组合中=选池头候选，其余走 Native.enter。提取自原
      * click 回调，行为零变化。 */
     enterAction(hwSeq, hwGen) {
+      this.resetCorrection();
       if ((this.mode === "t9" || this.mode === "stroke") && this.composing) {
         const candidate = (this.expandCandidates || []).find((item) => !String(item.id).startsWith("alt:"));
         if (candidate) {
@@ -4579,7 +4687,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       button.dataset.lp = "popup";
       button.innerHTML = '<span class="kb-alt"></span><span class="kb-main"></span>';
       button.querySelector(".kb-alt").textContent = this.keyAltHint(key);
-      button.addEventListener("click", () => this.sendKey(key));
+      button.addEventListener("click", () => this.sendKey(key, button, button._letterPress));
       this.bindTouch(button);
       return button;
     }
@@ -4758,6 +4866,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       }
     }
     hwEnqueue(kind, value, gen) {
+      if (kind === "char" && !/^[0-9]$/.test(value)) this.resetCorrection();
       if (gen !== void 0 && gen !== null) this.hwGen = gen;
       const needsState = kind !== "char";
       this.hwQueue.push({
@@ -4833,6 +4942,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
      * 无组合直发 space。提取自原 click 回调，行为零变化
      * （软键盘既有 mock 全量回归即证明）。 */
     spaceAction(hwSeq, hwGen) {
+      if (this.mode === "direct") this.resetCorrection();
       if (this.mode === "handwriting" && (this.inkCandidates || []).length) {
         this.commitInkCandidate(this.inkCandidates[0]);
         return;
@@ -5222,15 +5332,23 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
         if ([...event.changedTouches || []].some(
           (item) => this.popupRetiredIds.has(item.identifier)
         )) return;
+        const tap = /* @__PURE__ */ __name(() => {
+          button._letterPress = press;
+          try {
+            button.click();
+          } finally {
+            button._letterPress = null;
+          }
+        }, "tap");
         if (this.popup) {
           if (!longFired && !this.swiping && !options.skipClick) {
-            button.click();
+            tap();
           }
         } else if (options.skipClick) {
         } else if (longFired) this._diagNoClick.long += 1;
         else if (this.swiping) this._diagNoClick.swipe += 1;
         else if (this.popup) this._diagNoClick.pop += 1;
-        else button.click();
+        else tap();
       }, { passive: false });
     }
     /** 页面级取消出口：事件即使没经过原键，也按手指账本收尾。 */
@@ -10710,6 +10828,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
     }
     /* ===== candidates ===== */
     clearComposing() {
+      this.resetCorrection();
       this.pendingPunct = null;
       this.call(() => Native.clearComposing(this.token));
       if (this.variantReplaying) {
@@ -10881,6 +11000,14 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
      * composition alive - pick é on "ete" and it becomes "éte",
      * still composing (iOS-style, via the atomic setComposition). */
     choosePoolCandidate(candidate, hwSeq, hwGen) {
+      if ((candidate == null ? void 0 : candidate.serial) != null && String(candidate.id).startsWith("corr:")) {
+        if (candidate.serial !== this.correctionId) return;
+        this.call(() => Native.selectCorrection(candidate.serial, false, this.token));
+        this.resetCorrection();
+        if (this.mode === "direct") this.renderCandidates(this.lastEngineState || {});
+        return;
+      }
+      this.resetCorrection();
       if ((candidate == null ? void 0 : candidate.private) && String(candidate.id).startsWith("fav:")) {
         const id = candidate.id.slice(4);
         if (!this.favoriteItems.some((item) => item.id === id && item.private)) return;
@@ -11588,6 +11715,9 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
      *  英文占了第一位；各双拼方案映射不同，音节表预判永远追不平，
      *  引擎真值天然适配全拼/双拼/模糊音/自造词）。 */
     englishOrderedPool(pool) {
+      return this.orderedWithCorrection(pool);
+    }
+    baseOrderedPool(pool) {
       const ranks = this.symbolRanks || {};
       const pinOf = /* @__PURE__ */ __name((item) => {
         const rank = Number(ranks[item && item.text]);
@@ -11706,7 +11836,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
         }
       }
       if (!state.composing && this.voiceState === "idle") {
-        this.setToolbarYield(this.assocWords.length > 0);
+        this.setToolbarYield(this.assocWords.length > 0 || !!this.correction);
       }
       const bar = document.getElementById("candidates");
       const held = bar.scrollLeft || 0;
@@ -11715,7 +11845,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       const existing = Array.from(bar.children);
       const appendOnly = existing.length <= ordered.length && existing.every((button, i) => button._poolCandidate === ordered[i] && button.textContent === labels[i]);
       if (!appendOnly) bar.replaceChildren();
-      if (!(this.expandCandidates || []).length && this.assocWords.length && !state.composing) {
+      if (!(this.expandCandidates || []).length && this.assocWords.length && !state.composing && !this.correction) {
         this.assocWords.forEach((word) => {
           const button = document.createElement("button");
           button.className = "candidate assoc";
@@ -11844,14 +11974,14 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       document.getElementById("composeClear").hidden = !this.composing && !(this.mode === "handwriting" && !!this.inkBarActive) || voiceBusy;
       if ((this.mode === "t9" || this.mode === "stroke") && this.t9BarChrome && !this.composing && !voiceBusy) {
         this.setToolbarYield(true);
-      } else if ((this.assocWords || []).length && !voiceBusy) {
+      } else if ((this.correction || (this.assocWords || []).length) && !voiceBusy) {
         this.setToolbarYield(true);
       }
       document.getElementById("composeExpand").hidden = !this.composing || voiceBusy;
       if (!this.composing && this.expanded && !this.variantReplaying) this.setExpanded(false);
       const mic = document.getElementById("mic");
       if (mic) mic.hidden = this.composing && !recording;
-      if ((this.assocWords || []).length && !this.composing && !recording) {
+      if ((this.correction || (this.assocWords || []).length) && !this.composing && !recording) {
         this.setToolbarYield(true);
       }
       if (this.mode === "handwriting") this.applyInkBarChrome();
@@ -12636,7 +12766,10 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
      * passive bindItemLongPress plus the click-suppress flag callback.
      * Only Chinese modes have a librime user lexicon to delete from. */
     bindCandidateLongPress(button, candidate, onLongPress) {
-      if (!this.isChineseMode()) return;
+      if (String(candidate.id).startsWith("corr:")) {
+        button.classList.add("corrected");
+        button.setAttribute("aria-label", t("\u90BB\u952E\u7EA0\u9519\uFF0C{0}\uFF0C\u957F\u6309\u67E5\u770B\u8BF4\u660E", candidate.text));
+      } else if (!this.isChineseMode()) return;
       if (/^(fav|dyn|alt):/.test(String(candidate.id))) return;
       this.bindItemLongPress(button, () => {
         onLongPress();
@@ -12649,10 +12782,11 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
      * neither bridge method get no menu at all; head-only natives can
      * only delete the head, so off-head falls back to the upgrade hint. */
     openCandidateMenu(candidate, anchor) {
-      if (this.composing === false) return;
+      const corrected = String(candidate.id).startsWith("corr:");
+      if (!corrected && this.composing === false) return;
       const hasAny = typeof Native.deleteCandidate === "function";
       const hasHeadOnly = typeof Native.deleteHighlightedCandidate === "function";
-      if (!hasAny && !hasHeadOnly) return;
+      if (!corrected && !hasAny && !hasHeadOnly) return;
       const head = (this.expandCandidates || [])[0];
       const deletable = hasAny || hasHeadOnly && !!head && head.id === candidate.id;
       const menu = document.getElementById("itemMenu");
@@ -12668,9 +12802,18 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
         });
         menu.append(button);
       }, "build");
-      if (deletable) {
+      if (corrected) {
+        const note = document.createElement("div");
+        note.className = "correction-note";
+        note.textContent = t("\u90BB\u952E\u7EA0\u9519 \xB7 {0} \u2192 {1}\u3002\u6839\u636E\u843D\u70B9\u3001\u8BCD\u9891\u548C\u4E0A\u4E0B\u6587\u63A8\u8350\uFF0C\u53EF\u5728\u8BBE\u7F6E\u4E2D\u5173\u95ED\u3002", candidate.original, candidate.code);
+        menu.append(note);
+        build(t("\u524D\u5F80\u90BB\u952E\u7EA0\u9519\u8BBE\u7F6E"), "", () => this.call(() => Native.openSetupPage("adjacentCorrection", this.token)));
+      }
+      if (corrected && candidate.learned) {
         build(t("\u5220\u9664\u81EA\u9020\u8BCD"), "danger", () => this.confirmDeleteCandidate(candidate));
-      } else {
+      } else if (deletable && (!corrected || candidate.engineItem)) {
+        build(t("\u5220\u9664\u81EA\u9020\u8BCD"), "danger", () => this.confirmDeleteCandidate(candidate.engineItem || candidate));
+      } else if (!corrected) {
         const hint = document.createElement("button");
         hint.disabled = true;
         hint.textContent = t("\u8BE5\u5019\u9009\u9700\u5347\u7EA7 APK \u540E\u5220\u9664");
@@ -12700,6 +12843,13 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       const candidate = this.deleteTarget;
       this.closeConfirmCard();
       if (!candidate) return;
+      if (String(candidate.id).startsWith("corr:")) {
+        if (candidate.serial !== this.correctionId) return;
+        this.call(() => Native.selectCorrection(candidate.serial, true, this.token));
+        this.resetCorrection();
+        this.renderCandidates(this.lastEngineState || {});
+        return;
+      }
       const head = (this.expandCandidates || [])[0];
       const isHead = head && head.id === candidate.id;
       if (typeof Native.deleteCandidate === "function") {
@@ -12962,6 +13112,8 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
         this.rerenderLangKeys();
       }
       this.renderCalculator();
+      this.adjacentCorrection = payload.adjacentCorrection === true;
+      if (!this.adjacentCorrection) this.resetCorrection();
       if (typeof payload.inkPinyin === "boolean") this.inkPinyin = payload.inkPinyin;
       if (Array.isArray(payload.symbolCategories) && JSON.stringify(payload.symbolCategories) !== JSON.stringify(this.symbolCategoryPreferences)) {
         this.symbolCategoryPreferences = payload.symbolCategories;
@@ -13415,6 +13567,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
     }
     /** 联想词点击：原生写入编辑器并推下一轮联想（连续联想）。 */
     commitAssocWord(word) {
+      this.resetCorrection();
       this.assocWords = [];
       this.renderCandidates(this.lastEngineState || {});
       if (typeof Native !== "undefined" && typeof Native.commitAssoc === "function") {
@@ -13490,7 +13643,11 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
         this.pendingDelete = null;
         if (this.deleteTarget) this.closeConfirmCard();
       }
+      if (this.mode !== this.correctionMode || !payload.composing && this.mode !== "direct" && payload.commit) {
+        this.resetCorrection();
+      }
       this.renderCandidates(payload);
+      if (this.mode !== "direct") this.askCorrection();
       if (this.expanded && !this.variantReplaying) {
         if (payload.composing) {
           this.appendExpandedCandidates();
@@ -13571,6 +13728,12 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       if (payload.message) this.showToast(payload.message);
     }
     onEditorInfo(payload) {
+      this.correctionPrivate = !!payload.terminalLike || !!(payload.imeOptions & 16777216) || [16, 32, 208].includes(payload.inputType & 4080);
+      if (this.correctionPrivate || payload.sensitive || this.correctionEditor !== payload.voiceViewId || this.correctionGen !== payload.correctionGeneration) {
+        this.correctionGen = payload.correctionGeneration;
+        this.resetCorrection();
+        this.correctionEditor = payload.voiceViewId;
+      }
       this.setDockHeight(payload.dockHeight);
       const sensitivityChanged = this.editorSensitive !== !!payload.sensitive;
       this.editorSensitive = !!payload.sensitive;
@@ -13768,6 +13931,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
     // #12 复发取证：native 推送到达 JS 的对账计数（心跳捎带
     // states=N preedit=L，与 native 日志的 stateApplied 行数对照：
     // 相等=JS 收到了（查渲染层）；少=推送丢（查 evaluate 层））。
+    onCorrection: /* @__PURE__ */ __name((item) => keyboard.onCorrection(item), "onCorrection"),
     onEngineState: /* @__PURE__ */ __name((payload) => {
       window.__diagStates = (window.__diagStates || 0) + 1;
       window.__diagRev = payload && payload.revision;

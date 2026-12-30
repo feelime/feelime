@@ -58,6 +58,28 @@ internal object PinyinBackend {
         context.assets.open("engine-data/rime/opencc/$it").bufferedReader()
     }.also { simplified = it }
 
+    private fun mapDictionary(context: Context): java.nio.ByteBuffer {
+        val dir = File(context.noBackupFilesDir, "pinyin")
+        val index = File(dir, BuildConfig.PINYIN_SHA256 + ".fpy")
+        if (!index.isFile || index.length() != BuildConfig.PINYIN_BYTES) {
+            DictionaryFile.install(index, BuildConfig.PINYIN_BYTES, BuildConfig.PINYIN_SHA256) {
+                context.assets.open("pinyin.fpy")
+            }
+            dir.listFiles()?.filter { it != index && it.extension == "fpy" }?.forEach { it.delete() }
+        }
+        return index.inputStream().use { stream ->
+            stream.channel.map(FileChannel.MapMode.READ_ONLY, 0, BuildConfig.PINYIN_BYTES)
+        }
+    }
+
+    // Independent cursor over the shared mapping. Never disturb the live candidate pages.
+    fun correctionDecoder(context: Context, schema: String?): CodeDecoder {
+        val table = schema?.let { id ->
+            { context.assets.open("engine-data/rime/$id.prism.txt").use { it.readBytes() } }
+        }
+        return SimplifiedDecoder(PinyinDecoder(table) { mapDictionary(context) }) { simplified(context) }
+    }
+
     private fun pinyin(
         context: Context, allowPersonalization: Boolean, schema: String? = null, nineKey: Boolean = false,
         projection: String? = null, marker: String? = null, sessionSchema: String? = null,
@@ -70,17 +92,7 @@ internal object PinyinBackend {
         }
         val semicolon = schema == "double_pinyin_sogou" || schema == "double_pinyin_ziguang"
         val decoder = PinyinDecoder(mappings, semicolon, nineKey, marker) {
-            val dir = File(context.noBackupFilesDir, "pinyin")
-            val index = File(dir, BuildConfig.PINYIN_SHA256 + ".fpy")
-            if (!index.isFile || index.length() != BuildConfig.PINYIN_BYTES) {
-                DictionaryFile.install(index, BuildConfig.PINYIN_BYTES, BuildConfig.PINYIN_SHA256) {
-                    context.assets.open("pinyin.fpy")
-                }
-                dir.listFiles()?.filter { it != index && it.extension == "fpy" }?.forEach { it.delete() }
-            }
-            index.inputStream().use { stream ->
-                stream.channel.map(FileChannel.MapMode.READ_ONLY, 0, BuildConfig.PINYIN_BYTES)
-            }
+            mapDictionary(context)
         }.withBase(schema == null && !nineKey && projection == null) {
             BaseDictInstaller.activeSourceDir(context)?.let { slot ->
                 // A legacy Rime slot can have no usable pinyin records.

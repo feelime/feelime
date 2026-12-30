@@ -548,6 +548,14 @@
         <span class="row-label"><span data-i18n="input.phrases.wxSlash">万象 / 键功能引导</span><small data-i18n="input.phrases.wxSlashHint">换装万象拼音方案后，开启可在拼音/双拼下用 / 进入功能引导（如 /sj 出时间、/ri 出日期）；关闭则 / 直接上屏。其它键盘不受影响。</small></span>
         <input type="checkbox" id="wxSlashOn" data-keywords="万象 万象拼音 引导 斜杠 slash 时间 日期" class="toggle">
       </label>
+      <label class="row switch-row" for="adjacentCorrection">
+        <span class="row-label"><span data-i18n="experience.adjacent">邻键纠错</span><small data-i18n="experience.adjacentHint">英文、全拼和双拼输入时，用虚线标出可能想选的词。把握较高时排在首位，长按可查看原因。</small></span>
+        <input type="checkbox" id="adjacentCorrection" class="toggle" data-keywords="邻键 纠错 误触 拼写 correction typo">
+      </label>
+      <label class="row" for="correctionLimit">
+        <span class="row-label"><span data-i18n="experience.correctionLimit">最多纠正按键数</span><small data-i18n="experience.correctionLimitHint">每次输入最多改几个键。调低可减少误纠和计算量。</small></span>
+        <select id="correctionLimit" class="select"><option value="1">1</option><option value="2" selected>2</option><option value="3">3</option></select>
+      </label>
       <div class="row" data-keywords="英文 候选 位置 排名 english position">
         <span class="row-label"><span data-i18n="input.english.posLabel">英文词候选位置</span><small data-i18n="input.english.posHint">自动：不打扰拼音的词排第 1 位、与拼音键序重叠的排第 3 位；也可固定。</small></span>
         <select id="englishPos" class="select" aria-label="英文词候选位置">

@@ -61,6 +61,10 @@ internal class SelectionHistory(
     }
 
     @Synchronized
+    fun strength(code: String, text: String): Double =
+        entries["$code|$text"]?.let { weight(it, today()) / UNIT } ?: 0.0
+
+    @Synchronized
     fun preferred(code: String, text: String): Boolean {
         val entry = entries["$code|$text"] ?: return false
         return weight(entry, today()) >= 1.5 * UNIT

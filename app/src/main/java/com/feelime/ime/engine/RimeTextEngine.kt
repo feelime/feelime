@@ -22,6 +22,27 @@ class RimeTextEngine(
     private val appContext = context.applicationContext
     private var session = 0L
     private var activeSchema = schemaId
+    // Only confirmed user selections contribute to neighbor ranking. Keep the same
+    // scheme keys, decay and cancellation rules as the built-in decoder.
+    private var correctionHistory: SelectionHistory? = null
+    private var correctionScheme: String? = null
+    private var learningRevision = -1L
+    private var learningCode = ""
+
+    override fun prepareLearning(event: EngineEvent): (() -> Unit)? {
+        if (event.revision != learningRevision) return null
+        val text = event.state.commit ?: return null
+        return correctionHistory?.prepare(learningCode, text)
+    }
+
+    private fun emitSelection(before: EngineState, result: EngineEvent, emit: (EngineEvent) -> Unit) {
+        if (result.state.commit != null && correctionScheme != null &&
+            com.feelime.ime.InputExperiencePrefs.enabled(appContext, "adjacentCorrection")) {
+            learningRevision = result.revision
+            learningCode = "$correctionScheme|${before.inputKeys}"
+        }
+        emit(result)
+    }
     /** 本 session 所属引擎代数：reloadGlobal 换代后旧 handle 悬垂，
      *  closeNative 不得再拿它调 librime（地址可能被新 session 复用）。 */
     private var sessionEpoch = 0L
@@ -44,6 +65,14 @@ class RimeTextEngine(
         // rimeInitialize() in the same process deadlocks. Sessions per schema
         // are cheap; the user root is shared and rime namespaces per schema.
         android.util.Log.i("FeelimeEngine", "rime startNative schema=$schemaId")
+        if (!readOnly && pickPrefix == null) {
+            correctionScheme = when (schemaId) {
+                FuzzyPinyin.STRICT_SCHEMA_ID, FuzzyPinyin.SCHEMA_ID -> "pinyin"
+                DoublePinyinScheme.schemaId(appContext) -> schemaId
+                else -> null
+            }
+            if (correctionScheme != null) correctionHistory = SelectionStore.open(appContext)
+        }
         ensureGlobalInit(appContext)
         synchronized(gate) {
             android.util.Log.i("FeelimeEngine", "rime createSession $schemaId")
@@ -112,6 +141,7 @@ class RimeTextEngine(
                     "engine", "rimeSlow op=Key ms=$ms raw=${lastState.composing.replace(" ", "").length}")
             }
             is EngineCommand.Space -> synchronized(gate) {
+                val originalInput = lastState
                 NativeSmoke.rimeProcessKey(session, SPACE, 0)
                 val committed = commitHarvest()
                 viewPage = 0
@@ -125,7 +155,7 @@ class RimeTextEngine(
                     // regular "space confirms the top candidate" path.
                     emit(event(Phase.READY, state.copy(commit = " ")))
                 } else {
-                    emit(event(Phase.READY, if (committed != null) state.copy(commit = committed) else state))
+                    emitSelection(originalInput, event(Phase.READY, if (committed != null) state.copy(commit = committed) else state), emit)
                 }
             }
             is EngineCommand.MovePreeditCursor -> synchronized(gate) {
@@ -207,6 +237,7 @@ class RimeTextEngine(
                     "engine", "rimeSlow op=Backspace ms=$ms raw=${lastState.composing.replace(" ", "").length}")
             }
             is EngineCommand.Choose -> synchronized(gate) {
+                val originalInput = lastState
                 // No hard expectedRevision gate here. The strip keeps
                 // ids from every page of the CURRENT composition and may be
                 // auto-fetching the next page when the user taps; a page flip
@@ -248,7 +279,7 @@ class RimeTextEngine(
                 // authoritative source); overriding it here desyncs the next
                 // paging boundary check.
                 lastState = state
-                emit(event(Phase.READY, if (committed != null) state.copy(commit = committed) else state))
+                emitSelection(originalInput, event(Phase.READY, if (committed != null) state.copy(commit = committed) else state), emit)
             }
             is EngineCommand.PageNext -> {
                 // a stale paging request must never move the page.
@@ -288,6 +319,9 @@ class RimeTextEngine(
                     lastState = parseState()
                     emit(event(Phase.READY, lastState))
                     return staleRevision()
+                }
+                shownTexts[command.candidateId]?.let { word ->
+                    correctionHistory?.remove("$correctionScheme|${lastState.inputKeys}", word)
                 }
                 NativeSmoke.rimeDeleteCandidateAbsolute(session, target)
                 val committed = commitHarvest()

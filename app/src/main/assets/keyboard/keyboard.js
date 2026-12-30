@@ -434,6 +434,9 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
         "添加常用语": "Add phrase",
         "置顶": "Pin to top",
         "编辑": "Edit",
+        "邻键纠错，{0}，长按查看说明": "Neighbor correction, {0}. Hold for details",
+        "邻键纠错 · {0} → {1}。根据落点、词频和上下文推荐，可在设置中关闭。": "Neighbor correction · {0} → {1}. Based on touch position, frequency and context. Turn it off in settings.",
+        "前往邻键纠错设置": "Correction settings",
         "删除自造词": "Delete learned word",
         "该候选需升级 APK 后删除": "Update the app to delete this word.",
         "从自选词词库删除「{0}」？（固定词库的词删不掉）": "Delete “{0}” from learned words? Built-in words cannot be deleted.",
@@ -531,7 +534,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
         });
     }
 
-    const KEYBOARD_VERSION = '3.76.31';
+    const KEYBOARD_VERSION = '3.76.33';
     const isShortCode = text => /^[0-9]{1,6}$/.test(text);
     const PAIR_OPEN_SYMBOLS = new Set(['(', '（', '[', '【', '{', '《', '「', '『']);
     // #39-12 收口：整屏级互斥视图注册表（单一事实源）。统计浮层、
@@ -2623,6 +2626,11 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                     this.maybeLoadMoreCandidates();
                 });
             });
+            const strip = document.getElementById('candidates');
+            strip.addEventListener('touchstart', () => { this.correctionTouch = true; }, {passive:true});
+            for (const type of ['touchend', 'touchcancel']) strip.addEventListener(type, () => {
+                this.correctionTouch = false;
+            }, {passive:true});
             this.bindTouch(document.getElementById('composeClear'));
             this.bindTouch(document.getElementById('composeExpand'));
             this.bindTouch(document.getElementById('expandCollapse'));
@@ -2690,6 +2698,14 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
          *  （无组合）时，退格等效 × ——清联想恢复工具栏、不动编辑框；
          *  其余情况照旧走原生删除（回执透传给 #34 回滑恢复）。 */
         backspaceAction(hwSeq, hwGen) {
+            if (this.correctionKeys) {
+                this.correctionId++;
+                this.correction = null;
+                this.correctionKeys = this.correctionKeys.slice(0, -1);
+                this.correctionTaps = this.correctionTaps.filter(t => t[0] < this.correctionKeys.length);
+                this.correctionAsked = false;
+                if (this.mode === 'direct') this.askCorrection();
+            }
             // 外挂点选段是 vv+音节的原子拼写，删掉中间一个字符会让引擎
             // 丢掉整个别名（实测 vvyi → vvy 组合直接清空）。退格先把
             // 这一段还原成点选前的物理码（没有则清掉这一段），再继续按
@@ -2740,7 +2756,99 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             return this.isChineseMode() || this.mode === 'flypy';
         }
 
-        sendKey(key) {
+        resetCorrection() {
+            this.correctionId = (this.correctionId || 0) + 1;
+            clearTimeout(this.correctionTimer);
+            this.correction = null;
+            this.correctionKeys = '';
+            this.correctionTaps = [];
+            this.correctionAsked = false;
+        }
+
+        // Use physical neighbors in this row, including shifted and resized layouts.
+        trackLetter(button, text, press) {
+            if (!press || !this.adjacentCorrection || this.editorSensitive || this.correctionPrivate ||
+                !['direct', 'pinyin', 'double-pinyin'].includes(this.mode) ||
+                !/^[a-zA-Z]$/.test(text) || typeof Native.requestCorrection !== 'function') {
+                this.resetCorrection();
+                return;
+            }
+            if (!this.correctionTaps || this.correctionMode !== this.mode) this.resetCorrection();
+            this.correctionMode = this.mode;
+            this.correction = null;
+            this.correctionAsked = false;
+            this.correctionId++;
+            const index = this.correctionKeys.length;
+            this.correctionKeys += text;
+            if (index >= 32) { this.resetCorrection(); return; }
+            const rect = button.getBoundingClientRect();
+            const center = rect.left + rect.width / 2;
+            const dx = press.x - center;
+            const row = Array.from(button.parentElement?.children || []);
+            const next = row[row.indexOf(button) + Math.sign(dx)];
+            if (rect.width > 0 && Math.abs(dx) >= rect.width * .30 && next?.classList.contains('kb-letter') &&
+                /^[a-z]$/.test(next.dataset.key)) {
+                const other = next.getBoundingClientRect();
+                const pitch = Math.abs(other.left + other.width / 2 - center);
+                const offset = Math.min(500, Math.round(1000 * Math.abs(dx) / Math.min(rect.width, pitch)));
+                if (pitch > 0 && offset >= 350) this.correctionTaps.push([index, next.dataset.key, offset]);
+            }
+            if (this.mode === 'direct') {
+                this.renderCandidates(this.lastEngineState || {});
+                this.askCorrection();
+            }
+        }
+
+        askCorrection() {
+            const raw = this.correctionKeys;
+            if (!raw || this.correctionAsked || !this.correctionTaps.length || raw.length < 3 ||
+                this.mode !== this.correctionMode || this.editorSensitive || this.correctionPrivate ||
+                (this.mode === 'double-pinyin' && raw.length % 2)) return;
+            const state = this.lastEngineState || {};
+            if (this.mode !== 'direct' && (!state.composing || state.inputKeys !== raw ||
+                (state.inputCaret >= 0 && state.inputCaret !== raw.length))) return;
+            this.correctionAsked = true;
+            const id = this.correctionId;
+            const taps = this.correctionTaps.slice().sort((a, b) => b[2] - a[2]).slice(0, 3);
+            const head = this.expandCandidates?.[0]?.text || '';
+            clearTimeout(this.correctionTimer);
+            this.correctionTimer = setTimeout(() => {
+                if (id !== this.correctionId) return;
+                this.call(() => Native.requestCorrection(id, raw, JSON.stringify(taps), head, this.token));
+            }, this.mode === 'direct' ? 65 : 15);
+        }
+
+        onCorrection(item) {
+            if (!item || this.correctionId !== item.id || !this.adjacentCorrection ||
+                !this.correctionKeys || this.mode !== this.correctionMode || this.editorSensitive ||
+                this.expanded || this.itemMenuOpen || this.deleteTarget || this.correctionPrivate ||
+                (this.mode !== 'direct' && this.lastEngineState?.inputKeys !== this.correctionKeys)) return;
+            const bar = document.getElementById('candidates');
+            if (bar.scrollLeft > 0 || this.correctionTouch) return;
+            this.correction = { ...item, id: 'corr:' + item.id, serial: item.id, original: this.correctionKeys };
+            this.renderCandidates(this.lastEngineState || {});
+        }
+
+        orderedWithCorrection(pool) {
+            const list = this.baseOrderedPool(pool);
+            const item = this.correction;
+            if (!item || item.serial !== this.correctionId || this.correctionMode !== this.mode ||
+                (this.mode !== 'direct' && this.lastEngineState?.inputKeys !== item.original)) return list;
+            const existing = list.findIndex(c => c.text === item.text);
+            if (existing === 0 || (existing === 1 && !item.first)) return list;
+            const result = list.slice();
+            const pinned = c => c && (/^(fav|dyn|alt):/.test(c.id) || this.symbolRanks?.[c.text] ||
+                (this.englishPos > 0 && /^[a-zA-Z]+$/.test(c.text)));
+            if (existing >= 0 && pinned(result[existing])) return list;
+            let at = item.first && !pinned(result[0]) ? 0 : 1;
+            while (pinned(result[at])) at++;
+            if (at > 2 || (existing >= 0 && existing <= at)) return list;
+            const original = existing >= 0 ? result.splice(existing, 1)[0] : null;
+            result.splice(at, 0, original ? { ...item, engineItem: original } : item);
+            return result;
+        }
+
+        sendKey(key, button, press) {
             this.dismissClipboardSuggestion();
             // Inside the ctrl view an ARMED sticky modifier turns
             // the main keyboard's letter taps into host combos (Ctrl then w
@@ -2781,12 +2889,14 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                 this.enginePunct(',');
             } else {
                 const text = this.applyCase(key);
+                this.trackLetter(button, text, press);
                 this.call(() => Native.key(text, this.token));
             }
             if (this.shift) { this.shift = false; this.updateLabels(); }
         }
 
         sendText(text) {
+            this.resetCorrection();
             if (!text) return;
             // T9 引擎拼写不区分大小写：schema 的 alphabet 只收小写字母+数字，
             // 大写键会被 rime recognizer 的大写规则截成英文原文段直接上屏。
@@ -2815,6 +2925,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
          * commitText bypasses composition, like panel paste.
          */
         sendSymbol(text, allowPair = true) {
+            this.resetCorrection();
             this.dismissClipboardSuggestion();
             if (!text) return;
             // #45 万象功能引导（/sj 时间 /ri 日期）：默认 '/' 直发上屏，
@@ -3196,14 +3307,14 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             }
             if (layoutName === 'handwriting') {
                 this.t9SymBar = false;
-                if (!this.composing) this.setToolbarYield(this.assocWords.length > 0);
+                if (!this.composing) this.setToolbarYield(this.assocWords.length > 0 || !!this.correction);
                 return this.renderHandwriting();
             }
             if (layoutName === 't9' || layoutName === 'addon-t9') {
                 this.t9SymBar = false;
                 // 换键面=离开符号行：工具栏让位必须解除，否则隐藏的快捷
                 // 按钮没有恢复入口（引擎事件只是兜底）。
-                if (!this.composing) this.setToolbarYield(this.assocWords.length > 0);
+                if (!this.composing) this.setToolbarYield(this.assocWords.length > 0 || !!this.correction);
                 if (this.mode === 'stroke') return this.renderStroke();
                 const groups = layoutName === 'addon-t9' && this.keyboard
                     ? (this.keyboard.rows || []).flatMap(row =>
@@ -3213,7 +3324,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                 return this.renderT9(groups);
             }
             this.t9SymBar = false;
-            if (!this.composing) this.setToolbarYield(this.assocWords.length > 0);
+            if (!this.composing) this.setToolbarYield(this.assocWords.length > 0 || !!this.correction);
             const layout = (layoutName === 'addon' || layoutName === 'addon-v2') &&
                 this.keyboard
                 ? { rows: this.keyboard.rows }
@@ -4621,6 +4732,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
          * T9/笔画组合中=选池头候选，其余走 Native.enter。提取自原
          * click 回调，行为零变化。 */
         enterAction(hwSeq, hwGen) {
+            this.resetCorrection();
             // T9/笔画组合中的确认键=提交高亮候选（用户定稿）。EnterRaw
             // 会 ESCAPE+把原始输入串原样上屏（RimeTextEngine）——笔画
             // 的组合串是 schema xlit 后的部件字形（一丨丿…），落进
@@ -4757,7 +4869,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             button.dataset.lp = 'popup';
             button.innerHTML = '<span class="kb-alt"></span><span class="kb-main"></span>';
             button.querySelector('.kb-alt').textContent = this.keyAltHint(key);
-            button.addEventListener('click', () => this.sendKey(key));
+            button.addEventListener('click', () => this.sendKey(key, button, button._letterPress));
             this.bindTouch(button);
             return button;
         }
@@ -4945,6 +5057,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
         }
 
         hwEnqueue(kind, value, gen) {
+            if (kind === 'char' && !/^[0-9]$/.test(value)) this.resetCorrection();
             // #H 会话代数（codex 评审 P1-1）：native 注入携带 gen——
             // 新 gen 即新会话，旧队列里的动作在 drain 时按 gen 丢弃。
             if (gen !== undefined && gen !== null) this.hwGen = gen;
@@ -5042,6 +5155,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
          * 无组合直发 space。提取自原 click 回调，行为零变化
          * （软键盘既有 mock 全量回归即证明）。 */
         spaceAction(hwSeq, hwGen) {
+            if (this.mode === 'direct') this.resetCorrection();
             // 手写候选在条上时，空格=确认 top1 上屏（issue #28
             // round-3）：走点选同一通道 commitInkCandidate，联想联动
             // 与清笔迹行为完全一致；无候选时空格照旧。
@@ -5492,17 +5606,21 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                 // 也不多输字符）。
                 if ([...(event.changedTouches || [])].some(
                         item => this.popupRetiredIds.has(item.identifier))) return;
+                const tap = () => {
+                    button._letterPress = press;
+                    try { button.click(); } finally { button._letterPress = null; }
+                };
                 if (this.popup) {
                     if (!longFired && !this.swiping && !options.skipClick) {
                         // 别指的弹层开着：本指按自己的点按语义正常落键。
-                        button.click();
+                        tap();
                     }
                 }
                 else if (options.skipClick) { /* 空格键专用，非吞键 */ }
                 else if (longFired) this._diagNoClick.long += 1;
                 else if (this.swiping) this._diagNoClick.swipe += 1;
                 else if (this.popup) this._diagNoClick.pop += 1;
-                else button.click();
+                else tap();
             }, { passive: false });
         }
 
@@ -11906,6 +12024,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
         /* ===== candidates ===== */
 
         clearComposing() {
+            this.resetCorrection();
             // 重输=用户明确放弃当前组合：挂起的两步逗号一并作废（codex
             // 评审 P1——clearComposing 本地合成 composing:false 事件，会
             // 把 pendingPunct 提前补出去）。
@@ -12191,6 +12310,14 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
          * composition alive - pick é on "ete" and it becomes "éte",
          * still composing (iOS-style, via the atomic setComposition). */
         choosePoolCandidate(candidate, hwSeq, hwGen) {
+            if (candidate?.serial != null && String(candidate.id).startsWith('corr:')) {
+                if (candidate.serial !== this.correctionId) return;
+                this.call(() => Native.selectCorrection(candidate.serial, false, this.token));
+                this.resetCorrection();
+                if (this.mode === 'direct') this.renderCandidates(this.lastEngineState || {});
+                return;
+            }
+            this.resetCorrection();
             // Resolve a masked favorite by ID before any case conversion or literal commit.
             if (candidate?.private && String(candidate.id).startsWith('fav:')) {
                 const id = candidate.id.slice(4);
@@ -13044,7 +13171,9 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
          *  能否切成全拼音节（双拼 ui=shi 在全拼音节表下误判无冲突，
          *  英文占了第一位；各双拼方案映射不同，音节表预判永远追不平，
          *  引擎真值天然适配全拼/双拼/模糊音/自造词）。 */
-        englishOrderedPool(pool) {
+        englishOrderedPool(pool) { return this.orderedWithCorrection(pool); }
+
+        baseOrderedPool(pool) {
             // #81 显式 rank 的钉位符号是显示序的最高优先级：先抽出（不参
             // 与英文插队），其余按既有规则重排（英文插 target 位），最后
             // 钉位符号按 rank 升序回插到第 N 可见位——「指定第 3 位」就
@@ -13219,7 +13348,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             // 联想的出现与消失都在这条统一兜住。组合/语音态不动（各由
             // updateComposing 管）。
             if (!state.composing && this.voiceState === 'idle') {
-                this.setToolbarYield(this.assocWords.length > 0);
+                this.setToolbarYield(this.assocWords.length > 0 || !!this.correction);
             }
             const bar = document.getElementById('candidates');
             // Full repaints would clamp scrollLeft back to 0 mid-drag - the
@@ -13237,7 +13366,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             // 中文联想（docs/design/association.md）：组合为空且无引擎候选时，
             // 候选条展示上屏词的后继联想；组合开始即让位（assocWords 已清）。
             if (!(this.expandCandidates || []).length &&
-                this.assocWords.length && !state.composing) {
+                this.assocWords.length && !state.composing && !this.correction) {
                 this.assocWords.forEach(word => {
                     const button = document.createElement('button');
                     button.className = 'candidate assoc';
@@ -13449,7 +13578,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             if ((this.mode === 't9' || this.mode === 'stroke') &&
                 this.t9BarChrome && !this.composing && !voiceBusy) {
                 this.setToolbarYield(true);
-            } else if ((this.assocWords || []).length && !voiceBusy) {
+            } else if ((this.correction || (this.assocWords || []).length) && !voiceBusy) {
                 // 中文联想（用户定稿）：有联想词时工具栏全部让位（含
                 // mic）仅留 ×。renderCandidates 会兜住引擎事件路径，这
                 // 条覆盖 onNativeState 等不渲染候选条的刷新。
@@ -13468,7 +13597,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             // mic 行盖掉。让位语义必须在 mic 行之后最后复核——同下
             // 手写 applyInkBarChrome 的压回先例，recording 时 mic 仍为
             // stop 入口不藏）。
-            if ((this.assocWords || []).length && !this.composing && !recording) {
+            if ((this.correction || (this.assocWords || []).length) && !this.composing && !recording) {
                 this.setToolbarYield(true);
             }
             // 手写候选态的整行互斥要压过上面 mic/工具的通用可见性规则：
@@ -14404,7 +14533,10 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
          * passive bindItemLongPress plus the click-suppress flag callback.
          * Only Chinese modes have a librime user lexicon to delete from. */
         bindCandidateLongPress(button, candidate, onLongPress) {
-            if (!this.isChineseMode()) return;
+            if (String(candidate.id).startsWith('corr:')) {
+                button.classList.add('corrected');
+                button.setAttribute('aria-label', t("邻键纠错，{0}，长按查看说明", candidate.text));
+            } else if (!this.isChineseMode()) return;
             // overlay 条目（fav:/dyn:/alt:）不在引擎词库里——删自造词的
             // seek 拿这些 id 只会假动作（菜单/确认框都误导），不挂长按。
             if (/^(fav|dyn|alt):/.test(String(candidate.id))) return;
@@ -14420,10 +14552,11 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
          * neither bridge method get no menu at all; head-only natives can
          * only delete the head, so off-head falls back to the upgrade hint. */
         openCandidateMenu(candidate, anchor) {
-            if (this.composing === false) return;
+            const corrected = String(candidate.id).startsWith('corr:');
+            if (!corrected && this.composing === false) return;
             const hasAny = typeof Native.deleteCandidate === 'function';
             const hasHeadOnly = typeof Native.deleteHighlightedCandidate === 'function';
-            if (!hasAny && !hasHeadOnly) return;
+            if (!corrected && !hasAny && !hasHeadOnly) return;
             const head = (this.expandCandidates || [])[0];
             // With only the head-only method the non-head menu still opens -
             // it carries the disabled upgrade hint instead of a silent no-op.
@@ -14442,9 +14575,18 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                 });
                 menu.append(button);
             };
-            if (deletable) {
+            if (corrected) {
+                const note = document.createElement('div');
+                note.className = 'correction-note';
+                note.textContent = t("邻键纠错 · {0} → {1}。根据落点、词频和上下文推荐，可在设置中关闭。", candidate.original, candidate.code);
+                menu.append(note);
+                build(t("前往邻键纠错设置"), '', () => this.call(() => Native.openSetupPage('adjacentCorrection', this.token)));
+            }
+            if (corrected && candidate.learned) {
                 build(t("删除自造词"), 'danger', () => this.confirmDeleteCandidate(candidate));
-            } else {
+            } else if (deletable && (!corrected || candidate.engineItem)) {
+                build(t("删除自造词"), 'danger', () => this.confirmDeleteCandidate(candidate.engineItem || candidate));
+            } else if (!corrected) {
                 // Head-only native: just the head is deletable there.
                 const hint = document.createElement('button');
                 hint.disabled = true;
@@ -14481,6 +14623,13 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             const candidate = this.deleteTarget;
             this.closeConfirmCard();
             if (!candidate) return;
+            if (String(candidate.id).startsWith('corr:')) {
+                if (candidate.serial !== this.correctionId) return;
+                this.call(() => Native.selectCorrection(candidate.serial, true, this.token));
+                this.resetCorrection();
+                this.renderCandidates(this.lastEngineState || {});
+                return;
+            }
             // Prefer the any-candidate channel; head-only natives
             // only know the head-only variant (the head is the only thing
             // that was deletable there).
@@ -14799,6 +14948,8 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                 this.numberFirst = payload.numberFirst; this.rerenderLangKeys();
             }
             this.renderCalculator();
+            this.adjacentCorrection = payload.adjacentCorrection === true;
+            if (!this.adjacentCorrection) this.resetCorrection();
             if (typeof payload.inkPinyin === 'boolean') this.inkPinyin = payload.inkPinyin;
             if (Array.isArray(payload.symbolCategories)
                 && JSON.stringify(payload.symbolCategories) !== JSON.stringify(this.symbolCategoryPreferences)) {
@@ -15459,6 +15610,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
 
         /** 联想词点击：原生写入编辑器并推下一轮联想（连续联想）。 */
         commitAssocWord(word) {
+            this.resetCorrection();
             this.assocWords = [];
             this.renderCandidates(this.lastEngineState || {});
             // 桥全局叫 FeelimeNative（本作用域里别名 Native）；window.Native
@@ -15589,7 +15741,11 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                 this.pendingDelete = null;
                 if (this.deleteTarget) this.closeConfirmCard();
             }
+            if (this.mode !== this.correctionMode || (!payload.composing && this.mode !== 'direct' && payload.commit)) {
+                this.resetCorrection();
+            }
             this.renderCandidates(payload);
+            if (this.mode !== 'direct') this.askCorrection();
             // Intermediate replay events must not clear/rebuild the grid;
             // the target echo lifts the guard above and flows through.
             if (this.expanded && !this.variantReplaying) {
@@ -15726,6 +15882,14 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
         }
 
         onEditorInfo(payload) {
+            this.correctionPrivate = !!payload.terminalLike || !!(payload.imeOptions & 0x1000000) ||
+                [16, 32, 208].includes(payload.inputType & 0xff0);
+            if (this.correctionPrivate || payload.sensitive || this.correctionEditor !== payload.voiceViewId ||
+                this.correctionGen !== payload.correctionGeneration) {
+                this.correctionGen = payload.correctionGeneration;
+                this.resetCorrection();
+                this.correctionEditor = payload.voiceViewId;
+            }
             this.setDockHeight(payload.dockHeight);
             const sensitivityChanged = this.editorSensitive !== !!payload.sensitive;
             this.editorSensitive = !!payload.sensitive;
@@ -15939,6 +16103,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
         // #12 复发取证：native 推送到达 JS 的对账计数（心跳捎带
         // states=N preedit=L，与 native 日志的 stateApplied 行数对照：
         // 相等=JS 收到了（查渲染层）；少=推送丢（查 evaluate 层））。
+        onCorrection: item => keyboard.onCorrection(item),
         onEngineState: payload => {
             window.__diagStates = (window.__diagStates || 0) + 1;
             window.__diagRev = payload && payload.revision;

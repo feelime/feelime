@@ -9326,6 +9326,42 @@ test('backspace left-swipe clears the live composition', () => {
     equal(world.native.of('clearComposing').length, 1, 'vertical swipe does not clear');
 });
 
+test('near-boundary correction is marked, offers settings and preserves learned-word deletion', () => {
+    const world = fresh({ mode: 'pinyin', adjacentCorrection: true });
+    let req, pick;
+    world.native.requestCorrection = (...a) => { req = a; };
+    world.native.selectCorrection = (...a) => { pick = a; };
+    for (const c of 'nigao') {
+        const key = world.key(c);
+        key.getBoundingClientRect = () => ({left:0, top:0, width:100, height:60, right:100,bottom:60});
+        if (c === 'g') world.key('h').getBoundingClientRect = () => ({left:100, top:0, width:100,height:60});
+        world.touchDown(key, c === 'g' ? 97 : 50, 30);
+        world.touchUp(key);
+    }
+    world.engineState({mode:'pinyin', revision:1, composing:'ni gao', rawInput:'ni gao',
+        inputKeys:'nigao', candidates:[{id:'c1',text:'你搞'}], hasNextPage:false});
+    world.clock.advance(100);
+    assert(req, 'request generated on real taps');
+    equal(req[1], 'nigao', 'raw spelling retained');
+    equal(req[2], '[[2,"h",470]]', 'only the near edge produces an alternative');
+    const answer = {id:req[0], code:'nihao', text:'你好', first:true, learned:true};
+    world.context.window.Feelime.onCorrection(answer);
+    const head = world.document.querySelector('.candidate');
+    equal(head.textContent, '你好', 'promotion');
+    assert(head.classList.contains('corrected'), 'visible marker');
+    world.touchDown(head);
+    world.clock.advance(420);
+    world.touchUp(head);
+    const menu = world.$('itemMenu');
+    assert([...menu.children].some(el => el.textContent.includes('nigao')), 'explains original');
+    assert([...menu.children].some(el => el.textContent.includes('设置')), 'settings entry');
+    world.tap([...menu.children].find(el => el.textContent === '删除自造词'));
+    world.tap(world.$('confirmOk'));
+    equal(pick[1], true, 'deletes by correction handle');
+    world.context.window.Feelime.onCorrection(answer);
+    equal(world.document.querySelector('.candidate').textContent, '你搞', 'late answer cannot reinsert');
+});
+
 test('long-press the pool head deletes it from the user lexicon', () => {
     const world = fresh({ mode: 'pinyin' });
     world.engineState({ mode: 'pinyin', revision: 1, composing: 'ni', rawInput: 'ni',

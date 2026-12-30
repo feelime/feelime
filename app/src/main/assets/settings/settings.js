@@ -2614,6 +2614,10 @@ Object.assign(I18N.en, {
 Object.assign(I18N.zh, {
     "experience.disabledSplit": "已自动关闭「底行符号/数字分键」。",
     "experience.disabledFirst": "已自动关闭「123 单击进数字键盘」。",
+    "experience.correctionLimit": "最多纠正按键数",
+    "experience.correctionLimitHint": "每次输入最多改几个键。调低可减少误纠和计算量。",
+    "experience.adjacent": "邻键纠错",
+    "experience.adjacentHint": "英文、全拼和双拼输入时，用虚线标出可能想选的词。把握较高时排在首位，长按可查看原因。",
     "experience.autoNumpad": "自动切换数字键盘",
     "experience.autoNumpadHint": "填写数字或电话时显示九宫格，离开后恢复原键盘",
     "release.testing": "正在测速，最多使用 1 MiB 流量",
@@ -2656,6 +2660,10 @@ Object.assign(I18N.zh, {
 Object.assign(I18N.en, {
     "experience.disabledSplit": "Split symbols/digits keys turned off automatically.",
     "experience.disabledFirst": "Tap 123 for numbers turned off automatically.",
+    "experience.correctionLimit": "Maximum corrected keys",
+    "experience.correctionLimitHint": "Per input sequence. Lower the limit to reduce unwanted suggestions and processing.",
+    "experience.adjacent": "Neighbor key correction",
+    "experience.adjacentHint": "Underline likely corrections in English, Pinyin and Double Pinyin. Strong matches rank first. Hold a suggestion for details.",
     "experience.autoNumpad": "Switch to number pad automatically",
     "experience.autoNumpadHint": "Use the number pad for numbers and phone numbers, then return to your keyboard.",
     "release.testing": "Testing sources (up to 1 MiB)",
@@ -4814,13 +4822,18 @@ function renderAsr(state) {
     }
 }
 
-const EXPERIENCE_BOOLS = ['autoNumpad', 'numberFirst', 'inkPinyin', 'clipboardSuggestion', 'cursorFeedback', 'clipboardClearHaptic',
+const EXPERIENCE_BOOLS = ['adjacentCorrection', 'autoNumpad', 'numberFirst', 'inkPinyin', 'clipboardSuggestion', 'cursorFeedback', 'clipboardClearHaptic',
     'panelSmallIcons', 'panelSeparators', 'clipboardBackground'];
 const EXPERIENCE_NUMBERS = ['clipboardMaxItems', 'clipboardBudgetMiB', 'hapticAmplitude', 'hapticDuration'];
+$("correctionLimit").addEventListener("change", () => {
+    call("setInputOption", "correctionLimit", $("correctionLimit").value);
+});
 function renderExperience(state) {
+    $("correctionLimit").value = String(state.correctionLimit || 2);
+    $("correctionLimit").disabled = state.adjacentCorrection === false;
     const defaults = { clipboardMaxItems: 200, clipboardBudgetMiB: 4, hapticAmplitude: 31, hapticDuration: 18 };
     EXPERIENCE_BOOLS.forEach(key => { $(key).checked = state[key] === undefined
-        ? ['autoNumpad', 'inkPinyin', 'clipboardSuggestion', 'clipboardBackground', 'clipboardClearHaptic', 'panelSeparators'].includes(key) : state[key] === true; });
+        ? ['adjacentCorrection', 'autoNumpad', 'inkPinyin', 'clipboardSuggestion', 'clipboardBackground', 'clipboardClearHaptic', 'panelSeparators'].includes(key) : state[key] === true; });
     EXPERIENCE_NUMBERS.forEach(key => {
         if (document.activeElement !== $(key)) $(key).value = String(state[key] ?? defaults[key]);
         const output = $(key + 'Out');
@@ -4829,6 +4842,7 @@ function renderExperience(state) {
     $('hapticAmplitude').disabled = state.keyHapticAmplitude === false;
 }
 EXPERIENCE_BOOLS.forEach(key => $(key).addEventListener('change', () => {
+    if (key === 'adjacentCorrection') $('correctionLimit').disabled = !$(key).checked;
     if (key === 'numberFirst' && $(key).checked) {
         if ($('bottomSymSplit').checked) setNote('bottomNumberModeNote', t('experience.disabledSplit'));
         $('bottomSymSplit').checked = false;
