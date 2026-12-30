@@ -67,7 +67,7 @@ internal object SelectionStore {
                     android.util.Log.w("FeelimeEngine", "Could not persist a selection")
                 }
             }
-        }).also { history = it }
+        }, spellings = CustomPhraseStore.selectionSpellings(context)).also { history = it }
     }
 
     // Called by the backup worker, never by the editor. A database error

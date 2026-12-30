@@ -32,7 +32,7 @@ class MigrationTest(unittest.TestCase):
             self.assertEqual({"pinyin|tianqi|天启": 32768, "double_pinyin_ziguang|tfqi|天启": 32768,
                               "pinyin|tianqi|天气": 1024, "double_pinyin_ziguang|tfqi|天气": 1024}, scores)
             original = [["pinyin|tianqi|天启", "1024"]]
-            original.extend([f"kb_{i}|ni|你", "1024"] for i in range(2046))
+            original.extend([f"kb_{i}|ni|你", "1024"] for i in range(migration.LIMIT - 2))
             self.backup["userdb"]["feelime"] = original
             result = migration.convert(self.backup, None, self.root)
             self.assertEqual(["double_pinyin_ziguang|tfqi|天启"], [row[0] for row in result["entries"]])

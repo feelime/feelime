@@ -682,6 +682,11 @@ object CustomPhraseStore {
     /** APK 单字音节表（char-pinyin.json，generate-char-pinyin.py 产出）。 */
     @Volatile private var charPinyinCache: JSONObject? = null
     // Populate on the deployment worker. No file access or JSON parsing on a keystroke.
+    internal fun selectionSpellings(context: Context): SelectionSpellings? {
+        val readings = charPinyin(context) ?: return null
+        return SelectionSpellings(readings, codeTable(context) ?: return null)
+    }
+
     internal fun prepareReadings(context: Context) { charPinyin(context) }
 
     internal fun candidateReadings(word: String): JSONArray? {

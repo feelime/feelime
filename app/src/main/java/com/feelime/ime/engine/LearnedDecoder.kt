@@ -6,6 +6,7 @@ internal class SelectionHistory(
     initial: Map<String, *>,
     private val persist: (String, Long?, String?) -> Unit,
     private val today: () -> Long = { System.currentTimeMillis() / 86_400_000L },
+    private val spellings: SelectionSpellings? = null,
 ) {
     private val entries = LinkedHashMap<String, Long>()
     private val byCode = hashMapOf<String, MutableSet<String>>()
@@ -48,6 +49,7 @@ internal class SelectionHistory(
         revision++
         entries.clear()
         byCode.clear()
+        spellings?.clear()
         initial.entries.filter { it.value is Long }
             .takeLast(LIMIT).forEach {
                 val key = it.key
@@ -55,20 +57,26 @@ internal class SelectionHistory(
                 val text = key.substringAfterLast('|')
                 if (validKey(code, text)) {
                     entries[key] = it.value as Long
-                    byCode.getOrPut(code) { linkedSetOf() }.add(text)
+                    byCode.getOrPut(code) { linkedSetOf() }.add(key)
+                    spellings?.add(key)
                 }
             }
     }
 
-    @Synchronized
-    fun strength(code: String, text: String): Double =
-        entries["$code|$text"]?.let { weight(it, today()) / UNIT } ?: 0.0
+    private fun matching(code: String): Set<String> {
+        val exact = byCode[code].orEmpty()
+        val aliases = spellings?.matches(code).orEmpty()
+        return if (aliases.isEmpty()) exact else exact + aliases
+    }
 
     @Synchronized
-    fun preferred(code: String, text: String): Boolean {
-        val entry = entries["$code|$text"] ?: return false
-        return weight(entry, today()) >= 1.5 * UNIT
+    fun strength(code: String, text: String): Double {
+        val now = today()
+        return matching(code).filter { it.substringAfterLast('|') == text }
+            .sumOf { weight(entries.getValue(it), now) } / UNIT
     }
+
+    fun preferred(code: String, text: String) = strength(code, text) >= 1.5
 
     private fun weight(value: Long, now: Long): Double {
         val days = (now - (value ushr 32)).coerceAtLeast(0L)
@@ -77,16 +85,20 @@ internal class SelectionHistory(
 
     private fun drop(key: String) {
         entries.remove(key)
+        spellings?.remove(key)
         val code = key.substringBeforeLast('|')
         byCode[code]?.let { words ->
-            words.remove(key.substringAfterLast('|'))
+            words.remove(key)
             if (words.isEmpty()) byCode.remove(code)
         }
     }
 
     @Synchronized
     fun record(code: String, word: String) {
-        if (validKey(code, word)) add(code, word, today(), UNIT.toDouble())
+        if (!validKey(code, word)) return
+        // Keep the original spelling (and its reading) when choosing an alias.
+        val source = matching(code).firstOrNull { it.substringAfterLast('|') == word }
+        add(source?.substringBeforeLast('|') ?: code, word, today(), UNIT.toDouble())
     }
 
     // A failed first open leaves a bounded in-memory history. When storage
@@ -109,41 +121,41 @@ internal class SelectionHistory(
         val packed = (now shl 32) or score.toLong().coerceAtMost(0xffffffffL)
         entries[key] = packed
         val words = byCode.getOrPut(code) { linkedSetOf() }
-        words.remove(word)
-        words.add(word)
+        if (words.add(key)) spellings?.add(key)
+        else { words.remove(key); words.add(key) }
         val evicted = if (entries.size > LIMIT) entries.keys.first().also(::drop) else null
         persist(key, packed, evicted)
     }
 
-    @Synchronized
-    fun remove(code: String, word: String): Boolean {
-        val key = "$code|$word"
-        if (!entries.containsKey(key)) return false
-        revision++
-        drop(key)
-        persist(key, null, null)
-        return true
-    }
+    fun remove(code: String, word: String) = removeMatching(code) { it == word }
 
-    // A displayed candidate may represent several spellings from older backups.
-    // Query the history directly, including entries hidden by a phrase or the head.
     @Synchronized
     fun removeMatching(code: String, matches: (String) -> Boolean): Boolean {
-        val words = byCode[code]?.filter(matches) ?: return false
-        words.forEach { remove(code, it) }
-        return words.isNotEmpty()
+        val keys = matching(code).filter { matches(it.substringAfterLast('|')) }
+        if (keys.isEmpty()) return false
+        revision++
+        for (key in keys) {
+            drop(key)
+            persist(key, null, null)
+        }
+        return true
     }
 
     @Synchronized
     fun suggestions(code: String): List<String> {
-        val words = byCode[code] ?: return emptyList()
+        val keys = matching(code)
+        if (keys.isEmpty()) return emptyList()
         val now = today()
-        return words.map { it to weight(entries.getValue("$code|$it"), now) }
-            .filter { it.second >= UNIT / 8 }.sortedByDescending { it.second }.map { it.first }
+        val scores = linkedMapOf<String, Double>()
+        for (key in keys) {
+            val word = key.substringAfterLast('|')
+            scores[word] = (scores[word] ?: 0.0) + weight(entries.getValue(key), now)
+        }
+        return scores.filterValues { it >= UNIT / 8 }.keys.sortedByDescending { scores[it] }
     }
 
     companion object {
-        const val LIMIT = 2048
+        const val LIMIT = 20_000
         private const val UNIT = 1024
         private val codePattern = Regex("[a-zA-Z0-9_-]{1,96}\\|[a-zX2-9;']{1,48}")
 

@@ -183,7 +183,7 @@ class UserdataBackupTest {
         val valid = (19000L shl 32) + 1024
         fun row(k: String = key, score: Any = valid.toString()) = JSONArray().put(k).put(score)
         val tooMany = JSONArray()
-        repeat(2049) { tooMany.put(row("kb_v$it|shi|是")) }
+        repeat(SelectionHistory.LIMIT + 1) { tooMany.put(row("kb_v$it|shi|是")) }
         val invalid = listOf(JSONObject.NULL, JSONObject(), "[]", tooMany,
             JSONArray().put(row()).put(row()), JSONArray().put(row().put(0)),
             JSONArray().put(row(score = valid)), JSONArray().put(row(score = "0")),

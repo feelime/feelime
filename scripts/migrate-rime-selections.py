@@ -13,7 +13,7 @@ import tempfile
 import time
 import unicodedata
 
-LIMIT = 2048
+LIMIT = 20_000
 MAX_BYTES = 64 << 20
 SCHEMES = {
     "pinyin": "pinyin", "t9": "t9", "ziranma": "ziranma_double_pinyin",

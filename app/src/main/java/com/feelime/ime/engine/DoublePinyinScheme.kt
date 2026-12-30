@@ -13,7 +13,7 @@ object DoublePinyinScheme {
     const val PREF_KEY = "dp_scheme"
 
     // 方案 id → 编译出的 prism/schema 资产名（engine-data/rime/）。
-    private val schemaIds = linkedMapOf(
+    internal val schemaIds = mapOf(
         "ziranma" to "ziranma_double_pinyin",
         "flypy" to "double_pinyin_flypy",
         "sogou" to "double_pinyin_sogou",
