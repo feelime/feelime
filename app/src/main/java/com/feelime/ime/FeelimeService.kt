@@ -4118,7 +4118,7 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
     }
 
     private fun currentOffer(item: Offer): Boolean =
-        item.serial == correctionSerial && item.epoch == coordinator.inputEpoch() &&
+        item.serial == correctionSerial && item.epoch == coordinator.correctionEpoch() &&
             item.editor == inputConnectionGeneration && item.generation == hwInputGeneration &&
             item.mode == coordinator.currentMode && correctionsAllowed() &&
             (if (item.mode == InputMode.DIRECT) !coordinator.composingLive
@@ -4193,7 +4193,7 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
                 }.getOrNull() ?: return@guarded
                 val prior = correctionContext.weights()
                 val serial = ++correctionSerial
-                val epoch = coordinator.inputEpoch()
+                val epoch = coordinator.correctionEpoch()
                 val editor = inputConnectionGeneration
                 val generation = hwInputGeneration
                 correctionOffer = null

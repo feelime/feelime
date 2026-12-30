@@ -404,9 +404,12 @@ class TextInputCoordinatorTest {
         }
         fun score() = history.snapshot()["py|a|天𠀀"]?.and(0xffffffffL) ?: 0L
         commit()
+        val correctionEpoch = c.correctionEpoch()
         c.pageNext(0)
         c.pagePrevious(0)
+        assertEquals(correctionEpoch, c.correctionEpoch())
         c.backspace()
+        assertTrue(c.correctionEpoch() > correctionEpoch)
         c.onEditorSelectionChanged(3, 3, 1, 1)
         commit()
         timers.first()()

@@ -455,6 +455,10 @@ class TextInputCoordinator(
     /** 输入代际：宿主快照求证期间若有新的用户输入改变预测，快照作废。 */
     fun inputEpoch(): Long = userInputGeneration
 
+    // Auto-loading candidate pages changes the visible pool but preserves the typed keys.
+    private var pageRequests = 0L
+    fun correctionEpoch(): Long = userInputGeneration - pageRequests
+
     /** 宿主快照确认光标（补全未知态的求证）：与本地预测完全一致才恢复
      *  可信；不一致继续按字面回退——commitPaired 会按位置 setSelection，
      *  用错位置比不补全更糟。 */
@@ -1263,6 +1267,7 @@ class TextInputCoordinator(
 
     fun pageNext(expectedRevision: Long): DispatchAck {
         userInputGeneration++
+        pageRequests++
         return dispatch(EngineCommand.PageNext(expectedRevision))
     }
 
@@ -1275,6 +1280,7 @@ class TextInputCoordinator(
 
     fun pagePrevious(expectedRevision: Long): DispatchAck {
         userInputGeneration++
+        pageRequests++
         return dispatch(EngineCommand.PagePrevious(expectedRevision))
     }
 
