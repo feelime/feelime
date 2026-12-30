@@ -196,7 +196,14 @@ class TextInputCoordinator(
         var cancel: (() -> Unit)? = null
     }
 
+    private var confirmedTail = ""
+    private var contextAllowed = false
     private var learning: PendingLearning? = null
+
+    private fun clearWordContext() {
+        confirmedTail = ""
+        engine.beginWord({ "" }, "")
+    }
 
     private fun finishLearning(discard: Boolean = false) {
         val pending = learning ?: return
@@ -348,6 +355,7 @@ class TextInputCoordinator(
             }
             return
         }
+        clearWordContext()
         val wasPredicted = predictedSelectionStart
         predictedSelectionStart = newSelStart
         predictedSelectionEnd = newSelEnd
@@ -437,6 +445,7 @@ class TextInputCoordinator(
      *  onFinishInput/onFinishInputView，已暂存的不被第二次（此时 pending
      *  已清空）覆盖成 null。 */
     fun onEditorViewHidden(editorIdentity: String? = null) {
+        clearWordContext()
         if (suspendedPair == null && pendingPairedSymbol != null) {
             suspendedPair = pendingPairedSymbol
             suspendedIdentity = editorIdentity
@@ -471,6 +480,7 @@ class TextInputCoordinator(
     }
 
     fun onUntrackedEditorMutation() {
+        clearWordContext()
         finishLearning()
         invalidateCaretTrust()
     }
@@ -559,6 +569,7 @@ class TextInputCoordinator(
     private fun mirrorsComposing(): Boolean = !isPinyinFamily(mode) || ownAppEditor()
 
     private fun expectReplacement(length: Int) {
+        confirmedTail = ""
         // 对内的写入保留成对记录：插入看光标位置，删空组合串看被删
         // 区间（见 editKeepsPairedSymbol）；其余写入照旧作废。
         if (!editKeepsPairedSymbol(length)) clearPairedSymbol()
@@ -589,6 +600,8 @@ class TextInputCoordinator(
     ) {
         asrGuard()
         invalidateWordUndo()
+        clearWordContext()
+        contextAllowed = hasEditor && !sensitive && !terminalLike
         // 新编辑会话（含同编辑器 restart）：旧会话的删除快照禁止带进
         // 新输入框（A 框删的写回 B 框，codex 复审 P1）。同编辑器收起
         // 再唤起不触发本回调（服务侧 onStartInput 才进来），主流程
@@ -1047,6 +1060,7 @@ class TextInputCoordinator(
     }
 
     fun backspace(): DispatchAck {
+        confirmedTail = ""
         userInputGeneration++
         // 自身输入=删后现场已变，删除快照作废（codex 复审 P1：上滑
         // 后输入再退格，净效果为零也不得恢复旧快照）。
@@ -1515,6 +1529,17 @@ class TextInputCoordinator(
         when (command) {
             EngineCommand.Backspace, is EngineCommand.PageNext, is EngineCommand.PagePrevious -> Unit
             else -> finishLearning()
+        }
+        if (!composingActive && command is EngineCommand.Key) {
+            val eligible = contextAllowed && !inPasswordField && predictedSelectionStart > 0 &&
+                predictedSelectionStart == predictedSelectionEnd
+            val previous = confirmedTail
+            confirmedTail = ""
+            engine.beginWord({
+                val left = if (eligible) editor.wordLeft() else ""
+                if (left.endsWith(previous)) confirmedTail = previous
+                left
+            }, previous)
         }
         // 排队期间还没写入，必须在实际执行处作废上一对。例外：光标仍在
         // 补出的一对里面时，键入/提交只是往对里添内容，成对记录保留——
@@ -2050,6 +2075,7 @@ class TextInputCoordinator(
                     // mutation generation before arming a possible word undo.
                     editorMutationGeneration += 1
                     lastWordCommit = null
+                    val previous = confirmedTail
                     expectReplacement(committed.length)
                     // 同一事件还可能补交未消费的硬键；旧组合已被本次 commit 替换，不能再扣一次。
                     composingActive = false
@@ -2058,8 +2084,12 @@ class TextInputCoordinator(
                     editor.commitText(committed)
                     val accepted = editor.takeLearningReceipt()
                     if (accepted && !inPasswordField && target === engine && stamp == event.stamp) {
-                        target.prepareLearning(event)?.let { deferLearning(committed, it) }
+                        target.prepareLearning(event)?.let {
+                            confirmedTail = hanTail(previous + committed)
+                            deferLearning(committed, it)
+                        }
                     }
+                    target.beginWord({ "" }, "")
                     editor.finishComposing()
                     armWordUndo(committed, automaticSpace = command is EngineCommand.Choose)
                 }

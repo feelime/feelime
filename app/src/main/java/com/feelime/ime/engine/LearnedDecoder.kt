@@ -11,18 +11,22 @@ internal class SelectionHistory(
     private val entries = LinkedHashMap<String, Long>()
     private val byCode = hashMapOf<String, MutableSet<String>>()
 
+    private val contexts = ContextCounts()
     private var revision = 0L
 
     init { replace(initial) }
 
     // A restore, deletion or newer choice must supersede an outstanding receipt.
     @Synchronized
-    fun prepare(code: String, word: String): (() -> Unit)? {
+    fun prepare(code: String, word: String, confirmed: String = "", manual: Boolean = false): (() -> Unit)? {
         if (!validKey(code, word)) return null
         val expected = revision
         return {
             synchronized(this) {
-                if (revision == expected) record(code, word)
+                if (revision == expected) {
+                    record(code, word)
+                    contexts.record(code, word, confirmed, manual, today())
+                }
             }
         }
     }
@@ -47,6 +51,7 @@ internal class SelectionHistory(
     @Synchronized
     fun replace(initial: Map<String, *>) {
         revision++
+        contexts.clear()
         entries.clear()
         byCode.clear()
         spellings?.clear()
@@ -87,6 +92,7 @@ internal class SelectionHistory(
         entries.remove(key)
         spellings?.remove(key)
         val code = key.substringBeforeLast('|')
+        contexts.remove(code, key.substringAfterLast('|'))
         byCode[code]?.let { words ->
             words.remove(key)
             if (words.isEmpty()) byCode.remove(code)
@@ -142,6 +148,10 @@ internal class SelectionHistory(
     }
 
     @Synchronized
+    fun contextualHead(code: String, words: List<String>, left: String) =
+        contexts.preferred(code, words, left, today())
+
+    @Synchronized
     fun suggestions(code: String): List<String> {
         val keys = matching(code)
         if (keys.isEmpty()) return emptyList()
@@ -182,6 +192,7 @@ internal class LearnedDecoder(
     private val scheme: String,
     private val load: () -> SelectionHistory,
 ) : CodeDecoder by base {
+    override val wordContext = WordContext()
     private lateinit var history: SelectionHistory
     override fun open() {
         history = load()
@@ -193,11 +204,14 @@ internal class LearnedDecoder(
     override fun query(keys: String): List<PinyinChoice> {
         val baseChoices = base.query(keys)
         if (keys.isEmpty()) return baseChoices
-        val learned = history.suggestions(code(keys))
-        if (learned.isEmpty()) return baseChoices
+        val usual = history.suggestions(code(keys))
+        if (usual.isEmpty()) return baseChoices
+        val left = if (wordContext.prefix.isEmpty()) wordContext.left else hanTail(wordContext.left + wordContext.prefix)
+        val head = history.contextualHead(code(keys), usual, left)
+        val learned = if (head == null || head == usual.first()) usual else listOf(head) + (usual - head)
         // One accidental tap should not replace the ordinary top choice.
         // A repeated choice can lead until its decayed count falls back.
-        val keepHead = !history.preferred(code(keys), learned.first()) &&
+        val keepHead = head == null && !history.preferred(code(keys), learned.first()) &&
             baseChoices.firstOrNull()?.consumed == keys.length
         val first = if (keepHead) baseChoices.take(1) else emptyList()
         val extra = learned.filterNot { it == first.firstOrNull()?.text }.map {
@@ -207,7 +221,7 @@ internal class LearnedDecoder(
     }
 
     override fun prepareLearning(keys: String, text: String): (() -> Unit)? =
-        if (keys.length in 1..48) history.prepare(code(keys), text) else null
+        if (keys.length in 1..48) history.prepare(code(keys), text, wordContext.confirmed, wordContext.manual) else null
 
     override fun forget(keys: String, matches: (String) -> Boolean) = history.removeMatching(code(keys), matches)
 }

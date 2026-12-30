@@ -66,6 +66,8 @@ FeelimeService → TextInputCoordinator → EngineFactory（按键盘、偏好�
 - **Rime** 管理自己的用户词库。内置双拼方案使用 `feelime_dp`。已有词频和历史排序不会随切换自动复制。
 - **Feelime** 只在允许个性化的拼音类会话中读写选择记录。先记录待确认选择，编辑器确认提交成功后才学习。部分选词、回车提交原串不计入，立即退格可撤销。以方案、键串、上屏汉字为键，最多 20,000 条，每条最多 48 键、12 个汉字，权重按 30 天半衰期衰减。见[学习逻辑](../../app/src/main/java/com/feelime/ime/engine/LearnedDecoder.kt)和[本机存储](../../app/src/main/java/com/feelime/ime/engine/SelectionStore.kt)。
 - **跨拼法召回**（#163）在内存中按前两个音节的首字母建立索引。用全拼学会「紫荆花园小区」后，可输入 `zjhyxq` 或 `zijinghyxq`，也可以换用自然码、小鹤、搜狗或紫光双拼。首次学习通常保留原首选，重复选择可提升到第一位。新旧记录都按原键串和单字读音核对，读音不唯一或缺失时只匹配原码。单字只扩展完整音节，九宫格和自定义方案仍按原码查找。不同拼法共用词频和删除操作，索引不写入备份。见[拼法索引](../../app/src/main/java/com/feelime/ime/engine/SelectionSpellings.kt)。
+- **Feelime 语境排序**（[#161](https://github.com/feelime/feelime/issues/161)）在组词开始时取光标左侧最多两个连续汉字，遇到标点就截断。已有文本仅用于查询。只有本键盘确认上屏、且下次组词时仍与光标前文字相符的内容，才能作为前文参与学习。分段选词时，已选部分也参与后续排序。密码框、禁止个性化的输入框、终端和键盘内部面板不读取这段前文。
+- [语境计数](../../app/src/main/java/com/feelime/ime/engine/WordContext.kt)按方案和键串区分，主动点选记 1，空格接受记 0.2。两个字都可用时，双字权重占 75%，单字占 25%，单字计数最多取 6。得分须超过 1.5 才能调整首选，避免仅末字相同就把「提出」的习惯带到「发出」。最多保留 4,096 条关联，进程退出或替换历史后清空，备份只保留原有选词记录。新用户尚未学习时按原有词序展示。
 - **迁移**需要先导出备份，在电脑上转换，再导入手机。已有 Rime 用户库不随迁移删除。旧备份缺少自研学习字段时保留本机记录，显式空数组会清空。转换范围、覆盖语义和限制见[用户数据备份](userdata.md#从-rime-迁移到-feelime-的选词记录)。
 - **回退**仅覆盖创建或启动失败。普通双引擎包在当前方案可用时尝试一次 Rime，并提示用户，原偏好不变。禁止个性化的中文会话使用[只读方案](../../app/src/main/java/com/feelime/ime/engine/ReadOnlyRimeSchema.kt)，禁用用户词典、个人短语和删词。密码框仍强制直出，纯 Feelime 调试包不走回退。两边均不可用时降级为直接输入。原生崩溃或进程被杀无法靠此机制恢复。见[启动处理](../../app/src/main/java/com/feelime/ime/engine/StartupFallback.kt)。
 

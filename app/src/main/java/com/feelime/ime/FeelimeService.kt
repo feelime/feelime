@@ -1153,6 +1153,14 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
                         allowPersonalization && info === currentInputEditorInfo && allowsPersonalization(info)
                 }
 
+                override fun wordLeft(): String {
+                    val info = currentInputEditorInfo
+                    if (panelInputActive || !allowPersonalization || !allowsPersonalization(info)) return ""
+                    val generation = inputConnectionGeneration
+                    val left = editorPort.wordLeft()
+                    return if (generation == inputConnectionGeneration && info === currentInputEditorInfo) left else ""
+                }
+
                 override fun takeLearningReceipt() = learningReceipt.also { learningReceipt = false }
 
                 override fun verifyPairedSymbol(

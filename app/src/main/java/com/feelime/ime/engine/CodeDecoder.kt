@@ -2,6 +2,7 @@ package com.feelime.ime.engine
 
 /** All offsets refer to typed ASCII keys, including explicit separators. */
 internal interface CodeDecoder {
+    val wordContext: WordContext? get() = null
     fun open()
     fun close()
     fun query(keys: String): List<PinyinChoice>

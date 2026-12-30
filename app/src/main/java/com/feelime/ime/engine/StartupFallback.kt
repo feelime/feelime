@@ -13,6 +13,10 @@ internal class StartupFallback(
 
     override fun schemaId() = active?.schemaId() ?: schema
 
+    override fun beginWord(readLeft: () -> String, confirmed: String) {
+        active?.beginWord(readLeft, confirmed)
+    }
+
     override fun prepareLearning(event: EngineEvent) = active?.prepareLearning(event)
 
     @Synchronized

@@ -296,6 +296,35 @@ public class HostReplay {
         System.out.println("PASS confirmed choices, partial commit, persistence, decay, forget and raw exclusion");
     }
 
+    static void contextualLearning(java.nio.ByteBuffer buffer) {
+        var history = new SelectionHistory(new java.util.HashMap<>(), (k,v,o) -> Unit.INSTANCE, () -> 10L);
+        var decoder = new LearnedDecoder(new PinyinDecoder(() -> buffer), "py", () -> history);
+        var replay = new HostReplay(decoder, InputMode.PINYIN);
+        replay.send(EngineCommand.Start.INSTANCE);
+        for (String left : List.of("提出", "提出", "人生", "人生", "人生")) {
+            String word = left.equals("提出") ? "异议" : "意义";
+            replay.engine.beginWord(() -> left, left);
+            var state = replay.type("yiyi");
+            Candidate match = null;
+            while (true) {
+                match = state.getCandidates().stream().filter(c -> c.getText().equals(word)).findFirst().orElse(null);
+                if (match != null || !state.getHasNextPage()) break;
+                state = replay.send(new EngineCommand.PageNext(replay.last.getRevision()));
+            }
+            if (match == null) throw new AssertionError("Missing " + word);
+            replay.send(new EngineCommand.Choose(replay.last.getRevision(), match.getId()));
+            replay.confirm(replay.last);
+        }
+        for (String left : List.of("", "提出", "人生", "发出", "提出。")) {
+            replay.engine.beginWord(() -> left, "");
+            var head = replay.type("yiyi").getCandidates().get(0).getText();
+            assert head.equals(left.equals("提出") ? "异议" : "意义") : left + " -> " + head;
+            replay.send(EngineCommand.Reset.INSTANCE);
+        }
+        replay.send(EngineCommand.Close.INSTANCE);
+        System.out.println("PASS contextual yiyi, unrelated and punctuation controls");
+    }
+
     static void doublePinyin(java.nio.ByteBuffer buffer) throws Exception {
         String[][] schemes = {
             {"ziranma_double_pinyin", "nihk", "mytm", "vsgo", "al"},
@@ -660,6 +689,7 @@ public class HostReplay {
             simplified(buffer);
             stockHomophones(buffer,Path.of(args[2]).toAbsolutePath().getParent());
             learning(buffer);
+            contextualLearning(buffer);
             phrases(buffer);
             mixed(buffer);
             grouped(buffer);

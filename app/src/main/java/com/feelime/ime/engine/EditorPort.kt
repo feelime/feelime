@@ -10,6 +10,8 @@ interface EditorPort {
     /** True only for a confirmed host write eligible for personalization. */
     fun takeLearningReceipt(): Boolean = false
 
+    fun wordLeft(): String = textBeforeCursorWindow(4)?.text.orEmpty().takeLast(4)
+
     // 已提交但定位失败时保留文字，调用方不能再补交一次。
     enum class PairedCommit { NOT_COMMITTED, AT_END, CENTERED }
 

@@ -13,6 +13,13 @@ internal class FeelimeTextEngine @JvmOverloads constructor(
 ) : TextEngine {
     override fun schemaId(): String? = schema
 
+    private val context = decoder.wordContext
+    override fun beginWord(readLeft: () -> String, confirmed: String) {
+        val state = context ?: return
+        state.left = hanTail(readLeft())
+        state.confirmed = confirmed.takeIf { state.left.endsWith(it) }.orEmpty()
+    }
+
     private val session = CodeSession(decoder, ranking)
 
     override fun prepareLearning(event: EngineEvent) = synchronized(session) { session.confirm(event) }
@@ -89,6 +96,7 @@ private class CodeSession(
         generation++
         page = 0
         shown.clear()
+        decoder.wordContext?.prefix = hanTail(prefix)
         choices = decoder.query(keys.substring(offset))
         extended = null
         seen = null
@@ -287,6 +295,7 @@ private class CodeSession(
         val result = event(Phase.READY, state(commit), consumed, code)
         if (commit != null && original.isNotEmpty() &&
             (request.command is EngineCommand.Choose || request.command == EngineCommand.Space)) {
+            decoder.wordContext?.manual = request.command is EngineCommand.Choose
             pending = result.revision to original
         }
         emit(result)
