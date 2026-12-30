@@ -1158,7 +1158,8 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
                     if (panelInputActive || !allowPersonalization || !allowsPersonalization(info)) return ""
                     val generation = inputConnectionGeneration
                     val left = editorPort.wordLeft()
-                    return if (generation == inputConnectionGeneration && info === currentInputEditorInfo) left else ""
+                    return if (generation == inputConnectionGeneration && info === currentInputEditorInfo &&
+                        allowPersonalization && allowsPersonalization(info) && !panelInputActive) left else ""
                 }
 
                 override fun takeLearningReceipt() = learningReceipt.also { learningReceipt = false }
@@ -1268,6 +1269,7 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
                     )
                     .put("hasPreviousPage", event.state.hasPreviousPage)
                     .put("hasNextPage", event.state.hasNextPage)
+                    .put("learnedDeleted", event.state.learnedDeleted)
                     // #103 光标双域（-1=不支持，JS 不渲染插入符）：
                     // inputCaret=原始输入码位置（候选池身份参与键），
                     // preeditCaret=显示串 UTF-16 偏移（插入符落点）。

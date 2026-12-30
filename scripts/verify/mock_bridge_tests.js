@@ -9398,7 +9398,7 @@ test('long-press the pool head deletes it from the user lexicon', () => {
         candidates: [{ id: 'c9', text: '妮' }], hasNextPage: false });
     const texts = [...world.$('candidates').children].map(b => b.textContent).join(',');
     equal(texts, '妮', 'pool rebuilt without the deleted word');
-    assert(world.$('toast').textContent.includes('已从自选词词库删除'), 'success toast');
+    assert(world.$('toast').textContent.includes('已请求删除'), 'no receipt, no claim of success');
 });
 
 test('any candidate is deletable; the engine carries its id', () => {
@@ -9455,20 +9455,25 @@ test('native without the any-candidate channel keeps the head-only fallback', ()
     equal(world.native.of('deleteCandidate').length, 0, 'no call to the missing method');
 });
 
-test('a fixed-dictionary word stays and says so', () => {
+
+for (const [receipt, expected] of [
+    [{ learnedDeleted: true }, '已删除'],
+    [{ code: 'NOT_DELETABLE' }, '没有可删除'],
+    [{}, '已请求删除']
+]) test('recomposed candidate after deletion ' + expected, () => {
     const world = fresh({ mode: 'pinyin' });
-    world.engineState({ mode: 'pinyin', revision: 1, composing: 'ni', rawInput: 'ni',
-        candidates: [{ id: 'c1', text: '你' }], hasNextPage: false });
+    const payload = { mode: 'pinyin', composing: 'huibaojinzhan', rawInput: 'huibaojinzhan',
+        candidates: [{ id: 'c1', text: '回报进展' }], hasNextPage: false };
+    world.engineState({ ...payload, revision: 1 });
     const head = world.document.querySelector('.candidate');
     world.touchDown(head);
     world.clock.advance(400);
     world.touchUp(head);
     world.tap([...world.$('itemMenu').children].find(b => b.textContent === '删除自造词'));
     world.tap(world.document.getElementById('confirmOk'));
-    // The echo still lists 你: librime silently skipped a fixed-dict word.
-    world.engineState({ mode: 'pinyin', revision: 2, composing: 'ni', rawInput: 'ni',
-        candidates: [{ id: 'c8', text: '你' }], hasNextPage: false });
-    assert(world.$('toast').textContent.includes('固定词库'), 'honest toast for fixed words');
+    world.engineState({ ...payload, ...receipt, revision: 2 });
+    const toast = world.$('toast').textContent;
+    assert(toast.includes(expected) && toast.includes('回报进展') && !toast.includes('固定词库'), toast);
 });
 
 test('deleting with the expanded layer open rebuilds the grid', () => {

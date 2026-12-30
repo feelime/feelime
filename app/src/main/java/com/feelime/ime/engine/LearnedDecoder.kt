@@ -24,8 +24,8 @@ internal class SelectionHistory(
         return {
             synchronized(this) {
                 if (revision == expected) {
-                    record(code, word)
-                    contexts.record(code, word, confirmed, manual, today())
+                    val source = recordSelection(code, word)
+                    contexts.record(code, word, confirmed, manual, today(), source)
                 }
             }
         }
@@ -102,9 +102,15 @@ internal class SelectionHistory(
     @Synchronized
     fun record(code: String, word: String) {
         if (!validKey(code, word)) return
+        recordSelection(code, word)
+    }
+
+    private fun recordSelection(code: String, word: String): String {
         // Keep the original spelling (and its reading) when choosing an alias.
         val source = matching(code).firstOrNull { it.substringAfterLast('|') == word }
-        add(source?.substringBeforeLast('|') ?: code, word, today(), UNIT.toDouble())
+        val original = source?.substringBeforeLast('|') ?: code
+        add(original, word, today(), UNIT.toDouble())
+        return original
     }
 
     // A failed first open leaves a bounded in-memory history. When storage

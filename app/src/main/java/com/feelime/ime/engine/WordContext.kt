@@ -23,7 +23,7 @@ internal class WordContext {
  * in the database or backups. Access only under SelectionHistory's monitor. */
 internal class ContextCounts {
     private data class Key(val code: String, val word: String, val tail: String)
-    private data class Count(val day: Long, val value: Double) {
+    private data class Count(val day: Long, val value: Double, val source: String) {
         fun at(now: Long) = value * Math.pow(0.5, (now - day).coerceAtLeast(0L) / 30.0)
     }
     private val counts = linkedMapOf<Key, Count>()
@@ -31,7 +31,10 @@ internal class ContextCounts {
     fun clear() = counts.clear()
 
     fun remove(code: String, word: String) {
-        counts.keys.removeAll { (it.code == code && it.word == word) || word.endsWith(it.tail) }
+        // Aliases share a stored entry even when their context scores are separate.
+        counts.entries.removeAll { (key, count) ->
+            (count.source == code && key.word == word) || word.endsWith(key.tail)
+        }
     }
 
     private inline fun tails(left: String, visit: (String) -> Unit) {
@@ -41,11 +44,11 @@ internal class ContextCounts {
         if (last > 0) visit(left)
     }
 
-    fun record(code: String, word: String, confirmed: String, manual: Boolean, now: Long) {
+    fun record(code: String, word: String, confirmed: String, manual: Boolean, now: Long, source: String) {
         tails(confirmed) {
             val key = Key(code, word, it)
             val old = counts.remove(key)?.at(now) ?: 0.0
-            counts[key] = Count(now, old + if (manual) 1.0 else 0.2)
+            counts[key] = Count(now, old + if (manual) 1.0 else 0.2, source)
             if (counts.size > 4096) counts.remove(counts.keys.first())
         }
     }

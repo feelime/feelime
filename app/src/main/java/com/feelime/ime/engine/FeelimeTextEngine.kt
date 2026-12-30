@@ -266,6 +266,9 @@ private class CodeSession(
                 } else choices.firstOrNull()
                 if (target != null && decoder.forget(keys.substring(offset, offset + target.consumed)) { it == target.text }) {
                     refresh()
+                    // A fresh dictionary search can produce the same text by composition.
+                    emit(event(Phase.READY, state(null).copy(learnedDeleted = true)))
+                    return DispatchAck.Accepted
                 } else {
                     code = EngineCode.NOT_DELETABLE
                     consumed = false

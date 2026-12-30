@@ -781,9 +781,10 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
     "\u524D\u5F80\u90BB\u952E\u7EA0\u9519\u8BBE\u7F6E": "Correction settings",
     "\u5220\u9664\u81EA\u9020\u8BCD": "Delete learned word",
     "\u8BE5\u5019\u9009\u9700\u5347\u7EA7 APK \u540E\u5220\u9664": "Update the app to delete this word.",
-    "\u4ECE\u81EA\u9009\u8BCD\u8BCD\u5E93\u5220\u9664\u300C{0}\u300D\uFF1F\uFF08\u56FA\u5B9A\u8BCD\u5E93\u7684\u8BCD\u5220\u4E0D\u6389\uFF09": "Delete \u201C{0}\u201D from learned words? Built-in words cannot be deleted.",
-    "\u300C{0}\u300D\u6765\u81EA\u56FA\u5B9A\u8BCD\u5E93\uFF0C\u65E0\u6CD5\u5220\u9664": "\u201C{0}\u201D is a built-in word and cannot be deleted.",
-    "\u5DF2\u4ECE\u81EA\u9009\u8BCD\u8BCD\u5E93\u5220\u9664\u300C{0}\u300D": "Deleted \u201C{0}\u201D from learned words.",
+    "\u5220\u9664\u300C{0}\u300D\u7684\u5B66\u4E60\u8BB0\u5F55\uFF1F\u5220\u9664\u540E\u4ECD\u53EF\u80FD\u901A\u8FC7\u8BCD\u5E93\u6216\u7EC4\u53E5\u751F\u6210\u3002": "Forget \u201C{0}\u201D? The dictionary or sentence composer may still suggest it.",
+    "\u6CA1\u6709\u53EF\u5220\u9664\u7684\u300C{0}\u300D\u5B66\u4E60\u8BB0\u5F55": "No learned entry to remove for \u201C{0}\u201D.",
+    "\u5DF2\u5220\u9664\u300C{0}\u300D\u7684\u5B66\u4E60\u8BB0\u5F55": "Forgot \u201C{0}\u201D.",
+    "\u5DF2\u8BF7\u6C42\u5220\u9664\u300C{0}\u300D\u7684\u5B66\u4E60\u8BB0\u5F55": "Requested removal of \u201C{0}\u201D from learned words.",
     "\u6B63\u5728\u8046\u542C\u2026": "Listening\u2026",
     "\u7ED3\u675F\u8BC6\u522B\u2026": "Finishing\u2026",
     "\u53D6\u6D88": "Cancel",
@@ -876,7 +877,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
     });
   }
   __name(translateStaticUi, "translateStaticUi");
-  const KEYBOARD_VERSION = "3.76.33";
+  const KEYBOARD_VERSION = "3.76.34";
   const isShortCode = /* @__PURE__ */ __name((text) => /^[0-9]{1,6}$/.test(text), "isShortCode");
   const PAIR_OPEN_SYMBOLS = /* @__PURE__ */ new Set(["(", "\uFF08", "[", "\u3010", "{", "\u300A", "\u300C", "\u300E"]);
   const EXCLUSIVE_VIEWS = {
@@ -12830,7 +12831,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
     }
     confirmDeleteCandidate(candidate) {
       this.deleteTarget = candidate;
-      document.getElementById("confirmText").textContent = t("\u4ECE\u81EA\u9009\u8BCD\u8BCD\u5E93\u5220\u9664\u300C{0}\u300D\uFF1F\uFF08\u56FA\u5B9A\u8BCD\u5E93\u7684\u8BCD\u5220\u4E0D\u6389\uFF09", candidate.text);
+      document.getElementById("confirmText").textContent = t("\u5220\u9664\u300C{0}\u300D\u7684\u5B66\u4E60\u8BB0\u5F55\uFF1F\u5220\u9664\u540E\u4ECD\u53EF\u80FD\u901A\u8FC7\u8BCD\u5E93\u6216\u7EC4\u53E5\u751F\u6210\u3002", candidate.text);
       document.getElementById("confirmCard").hidden = false;
     }
     closeConfirmCard() {
@@ -13632,8 +13633,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
           this.expandCandidates = [];
           this.accumulateCandidates(payload);
           if (this.expanded) this.renderExpanded();
-          const stillThere = (this.expandCandidates || []).some((c) => c.text === gone.text);
-          this.showToast(stillThere ? t("\u300C{0}\u300D\u6765\u81EA\u56FA\u5B9A\u8BCD\u5E93\uFF0C\u65E0\u6CD5\u5220\u9664", gone.text) : t("\u5DF2\u4ECE\u81EA\u9009\u8BCD\u8BCD\u5E93\u5220\u9664\u300C{0}\u300D", gone.text));
+          this.showToast(payload.learnedDeleted ? t("\u5DF2\u5220\u9664\u300C{0}\u300D\u7684\u5B66\u4E60\u8BB0\u5F55", gone.text) : payload.code === "NOT_DELETABLE" ? t("\u6CA1\u6709\u53EF\u5220\u9664\u7684\u300C{0}\u300D\u5B66\u4E60\u8BB0\u5F55", gone.text) : t("\u5DF2\u8BF7\u6C42\u5220\u9664\u300C{0}\u300D\u7684\u5B66\u4E60\u8BB0\u5F55", gone.text));
         } else {
           this.accumulateCandidates(payload);
         }

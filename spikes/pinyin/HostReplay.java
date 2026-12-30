@@ -255,7 +255,7 @@ public class HostReplay {
             if (evicted != null) stored.remove(evicted);
             if (value == null) stored.remove(key); else stored.put(key, value);
             return Unit.INSTANCE;
-        }, () -> day[0]);
+        }, () -> day[0], null);
         var decoder = new LearnedDecoder(new PinyinDecoder(() -> buffer), "py", () -> history);
         var replay = new HostReplay(decoder, InputMode.PINYIN);
         replay.send(EngineCommand.Start.INSTANCE);
@@ -267,7 +267,7 @@ public class HostReplay {
         replay.confirm(accepted);
         replay.confirm(accepted);
         assert stored.size() == 1 && (stored.values().iterator().next() & 0xffffffffL) == 1024;
-        var restored = new SelectionHistory(stored, (k, v, old) -> Unit.INSTANCE, () -> day[0]);
+        var restored = new SelectionHistory(stored, (k, v, old) -> Unit.INSTANCE, () -> day[0], null);
         assert restored.suggestions("py|nihao").equals(List.of(alternate.getText()));
         assert restored.suggestions("t9|nihao").isEmpty();
         var again = replay.type("nihao").getCandidates();
@@ -297,7 +297,7 @@ public class HostReplay {
     }
 
     static void contextualLearning(java.nio.ByteBuffer buffer) {
-        var history = new SelectionHistory(new java.util.HashMap<>(), (k,v,o) -> Unit.INSTANCE, () -> 10L);
+        var history = new SelectionHistory(new java.util.HashMap<>(), (k,v,o) -> Unit.INSTANCE, () -> 10L, null);
         var decoder = new LearnedDecoder(new PinyinDecoder(() -> buffer), "py", () -> history);
         var replay = new HostReplay(decoder, InputMode.PINYIN);
         replay.send(EngineCommand.Start.INSTANCE);
@@ -513,7 +513,7 @@ public class HostReplay {
                 byte[] table = keys.equals("fzly") ? dp : SpellingTable.INSTANCE.build(py,0,t9);
                 var base = new PinyinDecoder(() -> table,false,t9,() -> null).withBase(false, () -> buffer);
                 var index = new PhraseIndex(new java.io.StringReader(words.get(82) + "\tfeiling\t1\n"),t9,null);
-                var history = new SelectionHistory(new java.util.HashMap<>(),(k,v,o) -> Unit.INSTANCE, () -> 12L);
+                var history = new SelectionHistory(new java.util.HashMap<>(),(k,v,o) -> Unit.INSTANCE, () -> 12L, null);
                 history.record("test|" + keys, words.get(95));
                 var replay = new HostReplay(new PhraseDecoder(new LearnedDecoder(base, "test", () -> history),
                     () -> index),InputMode.PINYIN);

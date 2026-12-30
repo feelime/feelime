@@ -48,6 +48,7 @@ data class EngineState(
     /** 显示用 preedit：已去掉 X/vv 点选前缀。键盘 UI 与宿主编辑器
      *  镜像组合时只能用这条；composing 本身保留原始串供解析。 */
     val displayComposing: String = composing,
+    val learnedDeleted: Boolean = false,
 )
 
 data class EngineRequest(

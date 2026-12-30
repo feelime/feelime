@@ -439,9 +439,10 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
         "前往邻键纠错设置": "Correction settings",
         "删除自造词": "Delete learned word",
         "该候选需升级 APK 后删除": "Update the app to delete this word.",
-        "从自选词词库删除「{0}」？（固定词库的词删不掉）": "Delete “{0}” from learned words? Built-in words cannot be deleted.",
-        "「{0}」来自固定词库，无法删除": "“{0}” is a built-in word and cannot be deleted.",
-        "已从自选词词库删除「{0}」": "Deleted “{0}” from learned words.",
+        "删除「{0}」的学习记录？删除后仍可能通过词库或组句生成。": "Forget “{0}”? The dictionary or sentence composer may still suggest it.",
+        "没有可删除的「{0}」学习记录": "No learned entry to remove for “{0}”.",
+        "已删除「{0}」的学习记录": "Forgot “{0}”.",
+        "已请求删除「{0}」的学习记录": "Requested removal of “{0}” from learned words.",
         "正在聆听…": "Listening…",
         "结束识别…": "Finishing…",
         "取消": "Cancel",
@@ -534,7 +535,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
         });
     }
 
-    const KEYBOARD_VERSION = '3.76.33';
+    const KEYBOARD_VERSION = '3.76.34';
     const isShortCode = text => /^[0-9]{1,6}$/.test(text);
     const PAIR_OPEN_SYMBOLS = new Set(['(', '（', '[', '【', '{', '《', '「', '『']);
     // #39-12 收口：整屏级互斥视图注册表（单一事实源）。统计浮层、
@@ -14608,7 +14609,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
         confirmDeleteCandidate(candidate) {
             this.deleteTarget = candidate;
             document.getElementById('confirmText').textContent =
-                t("从自选词词库删除「{0}」？（固定词库的词删不掉）", candidate.text);
+                t("删除「{0}」的学习记录？删除后仍可能通过词库或组句生成。", candidate.text);
             document.getElementById('confirmCard').hidden = false;
         }
 
@@ -15715,9 +15716,8 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                 }
                 // The echo after a delete keeps the preedit, so
                 // the pool must be rebuilt by hand - accumulateCandidates only
-                // appends. The deleted word vanishing from the fresh pool is
-                // also the only honest success signal (librime deletes
-                // silently; fixed-dictionary words are no-ops).
+                // appends. A refreshed page cannot establish candidate origin
+                // or whether a learning record was removed.
                 if (this.pendingDelete) {
                     const gone = this.pendingDelete;
                     this.pendingDelete = null;
@@ -15728,10 +15728,12 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                     // full re-render the deleted word's button would survive
                     // right under a "deleted" toast.
                     if (this.expanded) this.renderExpanded();
-                    const stillThere = (this.expandCandidates || []).some(c => c.text === gone.text);
-                    this.showToast(stillThere
-                        ? t("「{0}」来自固定词库，无法删除", gone.text)
-                        : t("已从自选词词库删除「{0}」", gone.text));
+                    // Rime and older hosts have no positive deletion receipt.
+                    this.showToast(payload.learnedDeleted
+                        ? t("已删除「{0}」的学习记录", gone.text)
+                        : payload.code === 'NOT_DELETABLE'
+                            ? t("没有可删除的「{0}」学习记录", gone.text)
+                            : t("已请求删除「{0}」的学习记录", gone.text));
                 } else {
                     this.accumulateCandidates(payload);
                 }

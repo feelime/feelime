@@ -33,6 +33,16 @@ class SelectionSpellingsTest {
         }
     }
 
+    @Test fun deletingTheOriginalSpellingAlsoForgetsContextLearnedThroughAnAlias() {
+        val h = history()
+        h.record(full, word)
+        repeat(2) { h.prepare(short, word, "前往", true)!!.invoke() }
+        assertEquals(word, h.contextualHead(short, listOf(word), "前往"))
+        assertTrue(h.remove(full, word))
+        h.record(full, word)
+        assertNull(h.contextualHead(short, listOf(word), "前往"))
+    }
+
     @Test fun receiptsScoresAndDeletionShareTheSourceEntry() {
         val h = history()
         val pending = h.prepare(full, word)!!

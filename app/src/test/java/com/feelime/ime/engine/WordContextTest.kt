@@ -2,10 +2,12 @@ package com.feelime.ime.engine
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
 import org.junit.Test
 
 class WordContextTest {
-    private val history = SelectionHistory(emptyMap<String, Long>(), { _, _, _ -> }) { 100L }
+    private val history = SelectionHistory(emptyMap<String, Long>(), { _, _, _ -> }, { 100L })
 
     private class Base : CodeDecoder {
         override fun open() {}
@@ -174,5 +176,28 @@ class WordContextTest {
         assertNull(head())
         assertEquals("天𠀀", hanTail("前天𠀀"))
         assertEquals("天", hanTail("昨，天"))
+    }
+
+    @Test fun deletionReceiptSurvivesRecompositionOfTheSameLabel() {
+        val base = object : CodeDecoder by Base() {
+            override fun query(keys: String) = if (keys.isEmpty()) emptyList()
+                else listOf(PinyinChoice(keys.length, "回报进展", 1.0, false))
+        }
+        val engine = FeelimeTextEngine(LearnedDecoder(base, "zrm") { history })
+        val stamp = EngineStamp(1, 1, InputMode.DOUBLE_PINYIN)
+        lateinit var last: EngineEvent
+        fun send(c: EngineCommand) {
+            engine.dispatch(EngineRequest(stamp, c)) { last = it }
+        }
+        send(EngineCommand.Start)
+        history.record("zrm|hvbkjnvj", "回报进展")
+        "hvbkjnvj".forEach { send(EngineCommand.Key(it.code, 0)) }
+        send(EngineCommand.DeleteHighlighted)
+        assertTrue(last.state.learnedDeleted)
+        assertTrue(history.snapshot().isEmpty())
+        assertEquals("回报进展", last.state.candidates.first().text)
+        send(EngineCommand.DeleteHighlighted)
+        assertFalse(last.state.learnedDeleted)
+        assertEquals(EngineCode.NOT_DELETABLE, last.code)
     }
 }

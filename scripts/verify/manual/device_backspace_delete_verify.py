@@ -4,7 +4,7 @@
 #5  backspace LEFT swipe aborts the live pinyin composition (and kills the
     pending repeat timers - no stray deletes on committed text).
 #8  long-press delete of user-lexicon words through the real librime:
-    a) a fixed-dictionary word stays -> honest "固定词库" toast;
+    a) a fixed-dictionary word stays, with no claim about its origin;
     b) a self-made word (userdb-boosted) is deleted for real and leaves the
        pool. This is the ONLY layer that can prove the Shift+Delete channel
         - mock/preview engines always fake success.
@@ -26,8 +26,8 @@ import device_verify as d
 
 RESULTS = []
 DELETE_WORD_LABELS = ("删除自造词", "Delete learned word")
-BUILTIN_DELETE_TOAST_MARKERS = ("固定词库", "built-in word")
-LEARNED_DELETE_TOAST_MARKERS = ("已从自选词词库删除", "learned words")
+BUILTIN_DELETE_TOAST_MARKERS = ("已请求删除", "Requested removal")
+LEARNED_DELETE_TOAST_MARKERS = ("已请求删除", "Requested removal")
 
 STATE_JS = ("(() => ({ composing: document.body.classList.contains('composing'),"
             " preedit: document.getElementById('preeditLine').textContent,"
