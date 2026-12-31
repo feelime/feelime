@@ -95,6 +95,7 @@ class MockSettingsNative {
     openAppStore(...a) { this._rec('openAppStore', a); }
     downloadJapanese(...a) { this._rec('downloadJapanese', a); }
     setDoublePinyinScheme(...a) { this._rec('setDoublePinyinScheme', a); }
+    setPinyinEngine(...a) { this._rec('setPinyinEngine', a); }
     setInferenceAccelMode(...a) { this._rec('setInferenceAccelMode', a); }
     runInferenceAccelBenchmark(...a) { this._rec('runInferenceAccelBenchmark', a); }
     resetInferenceAccelBlacklist(...a) { this._rec('resetInferenceAccelBlacklist', a); }
@@ -1491,14 +1492,14 @@ test('navigation: home starts as the only visible page; showPage swaps and repor
     const hiddenMap = () => Object.fromEntries(
         [...world.doc.querySelectorAll('[data-page]')].map(p => [p.dataset.page, p.hidden]));
     equal(hiddenMap(), {
-        home: false, appearance: true, skin: true, input: true, pairs: true, fuzzy: true, landscape: true, keyboards: true, kbagent: true, dict: true, userwords: true, phrases: true, voice: true, modelsources: true, accel: true, update: true,
+        home: false, appearance: true, skin: true, input: true, pairs: true, fuzzy: true, landscape: true, keyboards: true, kbagent: true, dict: true, domaindicts: true, userwords: true, phrases: true, voice: true, modelsources: true, engine: true, update: true,
         backup: true, about: true, customkeys: true, ckcommon: true, cksymbol: true, ckcategories: true, cklang: true,
         ckt9strip: true, ckstrokestrip: true, ckinkstrip: true, cknumpadstrip: true, licenses: true, test: true,
     }, 'initial: home visible, sub-pages hidden');
 
     world.FeelimeSettings().showPage('voice');
     equal(hiddenMap(), {
-        home: true, appearance: true, skin: true, input: true, pairs: true, fuzzy: true, landscape: true, keyboards: true, kbagent: true, dict: true, userwords: true, phrases: true, voice: false, modelsources: true, accel: true, update: true,
+        home: true, appearance: true, skin: true, input: true, pairs: true, fuzzy: true, landscape: true, keyboards: true, kbagent: true, dict: true, domaindicts: true, userwords: true, phrases: true, voice: false, modelsources: true, engine: true, update: true,
         backup: true, about: true, customkeys: true, ckcommon: true, cksymbol: true, ckcategories: true, cklang: true,
         ckt9strip: true, ckstrokestrip: true, ckinkstrip: true, cknumpadstrip: true, licenses: true, test: true,
     }, 'voice page visible, everything else hidden');
@@ -1537,6 +1538,7 @@ test('navigation: home starts as the only visible page; showPage swaps and repor
             declared + ' is a real page (parent target exists)');
     });
     equal(parents.userwords, 'dict', 'userwords backs to the dict page');
+    equal(parents.domaindicts, 'dict', 'domaindicts backs to the dict page');
     equal(parents.customkeys, 'input', 'customkeys backs to the input page');
     equal(parents.fuzzy, 'input', 'fuzzy backs to the input page');
     equal(parents.keyboards, 'input', 'keyboards backs to the input page');
@@ -5263,7 +5265,7 @@ test('accel: renders verification results, toggles running button state, overrid
             blacklist: {},
         },
     });
-    world.FeelimeSettings().showPage('accel');
+    world.FeelimeSettings().showPage('engine');
     equal(world.$('btnRunAccelBench').disabled, false, 'verify button enabled initially');
 
     world.$('btnRunAccelBench').click();
@@ -5427,7 +5429,10 @@ test('context reranker & domain dicts: render controls and invoke bridge actions
     world.$('btnContextRerankUninstall').click();
     equal(world.lastCall('uninstallContextRerankModel').args, [world.token], 'uninstalls context reranker');
 
-    equal(world.$('domainDictsRimeNote').hidden, true, 'Rime note hidden when using Feelime engine');
+    equal(world.$('domainDictsRimeLock').hidden, true, 'Rime lock hidden when using Feelime engine');
+    equal(world.$('domainEntryRimeLock').hidden, true, 'Rime entry lock hidden when using Feelime engine');
+    world.$('btnOpenDomainDicts').click();
+    equal(world.doc.querySelector('[data-page="domaindicts"]').hidden, false, 'opens 3rd-level domaindicts page on Feelime');
     const domainBoxes = [...world.$('domainDictList').querySelectorAll('input')];
     equal(domainBoxes.length, 2, 'two domain checkboxes rendered');
     const techBox = domainBoxes[0];
@@ -5439,6 +5444,25 @@ test('context reranker & domain dicts: render controls and invoke bridge actions
     assert(medDel, 'cached medical pack shows remove button');
     medDel.click();
     equal(world.lastCall('deleteDomainDict').args, ['medical', world.token], 'deletes cached medical domain dict');
+
+    // Switching to Rime greys out Feelime-only cards and guides user to switch back on click.
+    world.push({
+        ...BASE_STATE,
+        pinyinEngine: 'rime',
+        contextRerank: {
+            version: 'v0.4.1', installed: true, gpuModelReady: true, enabled: true,
+            downloading: false, progress: 100, activeBackend: 'gpu', lastLatencyMs: 28.9, error: '', downloadBytes: 33648293,
+        },
+        domainDicts: { supported: false, items: [] },
+    });
+    equal(world.$('contextRerankRimeLock').hidden, false, 'context rerank lock banner visible on Rime');
+    equal(world.$('domainEntryRimeLock').hidden, false, 'domain entry lock banner visible on Rime');
+    equal(world.$('contextRerankOn').disabled, true, 'context rerank toggle disabled on Rime');
+    world.FeelimeSettings().showPage('dict');
+    world.$('btnOpenDomainDicts').click();
+    equal(world.doc.querySelector('[data-page="domaindicts"]').hidden, true, 'locked domain entry does not open on Rime');
+    world.$('btnDomainEntrySwitchFeelime').click();
+    equal(world.lastCall('setPinyinEngine').args, ['feelime', world.token], 'guidance button switches engine to feelime');
 });
 
 // 统计必须在全部测试注册之后求值（曾因提前求值吞掉尾部用例的失败，

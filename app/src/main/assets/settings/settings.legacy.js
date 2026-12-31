@@ -297,8 +297,10 @@ const I18N = {
     "entry.dict.subtitle": "\u5BFC\u5165 rime \u8BCD\u5E93 \xB7 \u53E0\u52A0\u5019\u9009",
     "entry.voice.title": "\u8BED\u97F3\u8BC6\u522B",
     "entry.voice.subtitle": "\u8BED\u97F3\u6A21\u578B \xB7 \u8BC6\u522B\u8BBE\u7F6E",
-    "entry.accel.title": "\u8BED\u5883\u6A21\u578B\u4E0E\u63A8\u7406\u52A0\u901F",
-    "entry.accel.subtitle": "\u6A21\u578B\u4E0B\u8F7D\u6E90\u6D4B\u901F \xB7 GPU / CPU \u6027\u80FD\u4E0E\u517C\u5BB9\u6027\u5B9E\u6D4B",
+    "entry.engine.title": "\u5F15\u64CE\u8BBE\u7F6E",
+    "entry.engine.subtitle": "Feelime \u9ED8\u8BA4\u5F15\u64CE \xB7 \u8BED\u5883\u6A21\u578B \xB7 \u63A8\u7406\u52A0\u901F",
+    "entry.accel.title": "\u5F15\u64CE\u8BBE\u7F6E",
+    "entry.accel.subtitle": "Feelime \u9ED8\u8BA4\u5F15\u64CE \xB7 \u8BED\u5883\u6A21\u578B \xB7 \u63A8\u7406\u52A0\u901F",
     "entry.update.title": "\u952E\u76D8\u70ED\u66F4\u65B0",
     "entry.update.subtitle": "\u952E\u76D8\u524D\u7AEF\u6587\u4EF6\u66F4\u65B0",
     "entry.backup.title": "\u5907\u4EFD\u4E0E\u6062\u590D",
@@ -382,7 +384,12 @@ const I18N = {
     "themeMode.light": "\u6D45\u8272",
     "themeMode.dark": "\u6DF1\u8272",
     "page.voice": "\u8BED\u97F3\u8BC6\u522B",
-    "page.accel": "\u8BED\u5883\u6A21\u578B\u4E0E\u63A8\u7406\u52A0\u901F",
+    "page.engine": "\u5F15\u64CE\u8BBE\u7F6E",
+    "page.domaindicts": "\u9886\u57DF\u9644\u52A0\u8BCD\u5E93",
+    "page.accel": "\u5F15\u64CE\u8BBE\u7F6E",
+    "engine.switchToFeelime": "\u5207\u6362\u5230 Feelime \u5F15\u64CE",
+    "engine.entry.feelime": "Feelime \xB7 \u52A0\u901F {backend}{ms}",
+    "engine.entry.rime": "Rime\uFF08\u56DE\u9000\u6A21\u5F0F\uFF09",
     "accel.summary.title": "\u5F53\u524D\u52A0\u901F\u65B9\u6848",
     "accel.summary.device": "\u672C\u673A\u786C\u4EF6",
     "accel.summary.active": "\u751F\u6548\u540E\u7AEF",
@@ -433,9 +440,11 @@ const I18N = {
     "accel.reason.non_finite_output": "\u8F93\u51FA\u542B NaN/Inf \u5F02\u5E38\u503C",
     "accel.blacklist.title": "\u517C\u5BB9\u6027\u7194\u65AD\u8BB0\u5F55",
     "accel.blacklist.reset": "\u6E05\u9664\u5E76\u91CD\u8BD5",
-    "contextRerank.title": "\u62FC\u97F3\u8BED\u5883\u91CD\u6392\uFF08M1\uFF09",
+    "contextRerank.title": "\u62FC\u97F3\u8BED\u5883\u6A21\u578B\uFF08M1\uFF09",
     "contextRerank.toggle": "\u542F\u7528\u8BED\u5883\u667A\u80FD\u6392\u5E8F",
-    "contextRerank.hint": "\u7ED3\u5408\u5149\u6807\u524D\u4E0A\u6587\u91CD\u6392\u540C\u97F3\u6574\u53E5\uFF08\u5982\u533A\u5206\u300C\u518D\u89E3\u91CA\u4E00\u4E0B / \u5728\u89E3\u91CA\u4E00\u4E0B\u300D\uFF09\uFF0C\u4EC5 Feelime \u81EA\u7814\u5F15\u64CE\u751F\u6548\uFF0C\u81EA\u52A8\u8C03\u7528\u4E0A\u65B9\u6700\u4F18 GPU/CPU \u540E\u7AEF\u3002",
+    "contextRerank.hint": "Feelime \u81EA\u7814\u5F15\u64CE\u4E13\u5C5E\u7279\u6027\uFF1A\u7ED3\u5408\u5149\u6807\u524D\u4E0A\u6587\u91CD\u6392\u540C\u97F3\u6574\u53E5\uFF08\u5982\u533A\u5206\u300C\u518D\u89E3\u91CA\u4E00\u4E0B / \u5728\u89E3\u91CA\u4E00\u4E0B\u300D\uFF09\uFF0C\u81EA\u52A8\u8C03\u7528\u4E0B\u65B9\u6700\u4F18 GPU/CPU \u540E\u7AEF\u3002",
+    "contextRerank.feelimeOnlyBadge": "Feelime \u4E13\u5C5E",
+    "contextRerank.rimeLock": "\u62FC\u97F3\u8BED\u5883\u6A21\u578B\u4EC5 Feelime \u81EA\u7814\u5F15\u64CE\u652F\u6301\uFF08\u5F53\u524D\u4E3A Rime \u5F15\u64CE\uFF09\u3002\u5207\u6362\u56DE Feelime \u5F15\u64CE\u540E\u5373\u53EF\u542F\u7528\u3002",
     "contextRerank.download": "\u4E0B\u8F7D\u6A21\u578B\uFF08\u7EA6 32 MB\uFF09",
     "contextRerank.downloading": "\u6B63\u5728\u4E0B\u8F7D {pct}%\u2026",
     "contextRerank.downloadingFrom": "\u6B63\u4ECE {src} \u4E0B\u8F7D {pct}%\u2026",
@@ -455,8 +464,13 @@ const I18N = {
     "contextRerank.runtime": "\u5F53\u524D\u540E\u7AEF\uFF1A{backend} \xB7 \u4E0A\u6B21\u63A8\u7406 {ms} ms",
     "domainDict.title": "\u9886\u57DF\u9644\u52A0\u8BCD\u5E93",
     "domainDict.badge": "\u6309\u9700\u53E0\u52A0",
-    "domainDict.hint": "\u6309\u4F60\u7684\u4E13\u4E1A\u6216\u5174\u8DA3\u52FE\u9009\u9886\u57DF\u8BCD\u5E93\uFF1A\u9996\u6B21\u52FE\u9009\u81EA\u52A8\u4E0B\u8F7D\u5E76\u5728\u672C\u673A\u5FEB\u901F\u7F16\u8BD1\uFF0C\u4E4B\u540E\u5F00\u5173\u5373\u65F6\u751F\u6548\u3001\u4E0D\u91CD\u7F16\u4E3B\u8BCD\u5E93\uFF0C\u5E76\u81EA\u52A8\u964D\u6743\u907F\u514D\u5E72\u6270\u65E5\u5E38\u5E38\u7528\u8BCD\u3002",
-    "domainDict.rimeOnly": "\u5F53\u524D\u4F7F\u7528 Rime \u5F15\u64CE\uFF1B\u9886\u57DF\u9644\u52A0\u8BCD\u5E93\u4EC5\u5728 Feelime \u81EA\u7814\u5F15\u64CE\u4E0B\u5373\u65F6\u751F\u6548\uFF0C\u53EF\u5728\u300C\u952E\u76D8\u4E0E\u8F93\u5165\u300D\u5207\u5230 Feelime \u5F15\u64CE\u4F7F\u7528\u3002",
+    "domainDict.feelimeOnlyBadge": "Feelime \u4E13\u5C5E",
+    "domainDict.manage": "\u7BA1\u7406\u9886\u57DF\u9644\u52A0\u8BCD\u5E93",
+    "domainDict.entryHint": "Feelime \u81EA\u7814\u5F15\u64CE\u7279\u6027\uFF1A\u6309\u4E13\u4E1A\u9886\u57DF\u52FE\u9009\u53E0\u52A0\uFF0C\u514D\u91CD\u7F16\u4E3B\u8BCD\u5E93\u3001\u5373\u65F6\u751F\u6548\u3002",
+    "domainDict.entryActive": "Feelime \u4E13\u5C5E \xB7 \u5DF2\u542F\u7528 {count} \u4E2A\u9886\u57DF\u8BCD\u5E93",
+    "domainDict.hint": "Feelime \u81EA\u7814\u5F15\u64CE\u7279\u6027\uFF1A\u6309\u4F60\u7684\u4E13\u4E1A\u6216\u5174\u8DA3\u52FE\u9009\u9886\u57DF\u8BCD\u5E93\uFF0C\u9996\u6B21\u52FE\u9009\u81EA\u52A8\u4E0B\u8F7D\u5E76\u5728\u672C\u673A\u5FEB\u901F\u7F16\u8BD1\uFF0C\u4E4B\u540E\u5F00\u5173\u5373\u65F6\u751F\u6548\u3001\u4E0D\u91CD\u7F16\u4E3B\u8BCD\u5E93\uFF0C\u5E76\u81EA\u52A8\u964D\u6743\u907F\u514D\u5E72\u6270\u65E5\u5E38\u5E38\u7528\u8BCD\u3002",
+    "domainDict.rimeLock": "\u9886\u57DF\u9644\u52A0\u8BCD\u5E93\u4EC5 Feelime \u81EA\u7814\u5F15\u64CE\u652F\u6301\uFF08\u5F53\u524D\u4E3A Rime \u5F15\u64CE\uFF09\u3002\u5207\u6362\u56DE Feelime \u5F15\u64CE\u540E\u5373\u53EF\u6309\u4E13\u4E1A\u52FE\u9009\u3002",
+    "domainDict.rimeOnly": "\u9886\u57DF\u9644\u52A0\u8BCD\u5E93\u4EC5 Feelime \u81EA\u7814\u5F15\u64CE\u652F\u6301\uFF08\u5F53\u524D\u4E3A Rime \u5F15\u64CE\uFF09\u3002\u5207\u6362\u56DE Feelime \u5F15\u64CE\u540E\u5373\u53EF\u6309\u4E13\u4E1A\u52FE\u9009\u3002",
     "domainDict.notDownloaded": "\u7EA6 {size} \xB7 \u52FE\u9009\u540E\u81EA\u52A8\u4E0B\u8F7D",
     "domainDict.installed": "\u5DF2\u7F13\u5B58\uFF08{size}\uFF09",
     "domainDict.enabled": "\u5DF2\u542F\u7528\uFF08{size}\uFF09",
@@ -1614,8 +1628,10 @@ const I18N = {
     "entry.backup.subtitle": "Settings \xB7 Phrases \xB7 Lexicons",
     "entry.voice.title": "Voice recognition",
     "entry.voice.subtitle": "Voice models \xB7 Recognition options",
-    "entry.accel.title": "Context model & acceleration",
-    "entry.accel.subtitle": "Source speed test \xB7 GPU / CPU performance & compatibility",
+    "entry.engine.title": "Engine settings",
+    "entry.engine.subtitle": "Feelime default \xB7 Context model \xB7 Acceleration",
+    "entry.accel.title": "Engine settings",
+    "entry.accel.subtitle": "Feelime default \xB7 Context model \xB7 Acceleration",
     "entry.update.title": "Keyboard updates",
     "entry.update.subtitle": "Update keyboard HTML/CSS/JS",
     "entry.about.title": "About",
@@ -1697,7 +1713,12 @@ const I18N = {
     "themeMode.light": "Light",
     "themeMode.dark": "Dark",
     "page.voice": "Voice recognition",
-    "page.accel": "Context model & acceleration",
+    "page.engine": "Engine settings",
+    "page.domaindicts": "Domain dictionaries",
+    "page.accel": "Engine settings",
+    "engine.switchToFeelime": "Switch to Feelime engine",
+    "engine.entry.feelime": "Feelime \xB7 {backend}{ms}",
+    "engine.entry.rime": "Rime (fallback)",
     "accel.summary.title": "Active acceleration",
     "accel.summary.device": "Device hardware",
     "accel.summary.active": "Effective backend",
@@ -1748,9 +1769,11 @@ const I18N = {
     "accel.reason.non_finite_output": "Output contained NaN/Inf values",
     "accel.blacklist.title": "Compatibility circuit-breaker",
     "accel.blacklist.reset": "Clear & retry",
-    "contextRerank.title": "Context Reranker (M1)",
+    "contextRerank.title": "Context Model (M1)",
     "contextRerank.toggle": "Enable contextual ranking",
-    "contextRerank.hint": "Reranks homophone sentences using left-of-cursor context (Feelime engine only), automatically using the fastest GPU/CPU backend above.",
+    "contextRerank.hint": "Feelime engine exclusive: reranks homophone sentences using left-of-cursor context, automatically using the fastest GPU/CPU backend below.",
+    "contextRerank.feelimeOnlyBadge": "Feelime only",
+    "contextRerank.rimeLock": "Context model is exclusive to the Feelime engine (currently using Rime). Switch to Feelime engine to enable it.",
     "contextRerank.download": "Download model (~32 MB)",
     "contextRerank.downloading": "Downloading {pct}%\u2026",
     "contextRerank.downloadingFrom": "Downloading from {src} {pct}%\u2026",
@@ -1770,8 +1793,13 @@ const I18N = {
     "contextRerank.runtime": "Backend: {backend} \xB7 Last run {ms} ms",
     "domainDict.title": "Domain Dictionaries",
     "domainDict.badge": "Optional",
-    "domainDict.hint": "Check domain packs for your specialty: downloaded and compiled locally on first check, then toggled instantly without rebuilding the base dictionary.",
-    "domainDict.rimeOnly": "Currently using Rime engine. Instant domain overlays apply to the Feelime engine only.",
+    "domainDict.feelimeOnlyBadge": "Feelime only",
+    "domainDict.manage": "Manage domain dictionaries",
+    "domainDict.entryHint": "Feelime engine exclusive: check specialty packs on demand without rebuilding the base dictionary.",
+    "domainDict.entryActive": "Feelime only \xB7 {count} enabled",
+    "domainDict.hint": "Feelime engine exclusive: check domain packs for your specialty \u2014 downloaded and compiled locally on first check, then toggled instantly without rebuilding the base dictionary.",
+    "domainDict.rimeLock": "Domain dictionaries are exclusive to the Feelime engine (currently using Rime). Switch to Feelime engine to use them.",
+    "domainDict.rimeOnly": "Domain dictionaries are exclusive to the Feelime engine (currently using Rime). Switch to Feelime engine to use them.",
     "domainDict.notDownloaded": "~{size} \xB7 downloads on check",
     "domainDict.installed": "Cached ({size})",
     "domainDict.enabled": "Enabled ({size})",
@@ -3154,7 +3182,7 @@ Object.assign(I18N.en, {
   "entry.voice.subtitle": "Recognition mode \xB7 Hotwords",
   "hero.tag": "Input method settings"
 });
-const PAGES = ["home", "appearance", "skin", "input", "pairs", "fuzzy", "landscape", "keyboards", "kbagent", "dict", "phrases", "userwords", "voice", "modelsources", "accel", "update", "backup", "about", "customkeys", "ckcommon", "cksymbol", "ckcategories", "cklang", "ckt9strip", "ckstrokestrip", "ckinkstrip", "cknumpadstrip", "licenses", "test"];
+const PAGES = ["home", "appearance", "skin", "input", "pairs", "fuzzy", "landscape", "keyboards", "kbagent", "dict", "domaindicts", "phrases", "userwords", "voice", "modelsources", "engine", "update", "backup", "about", "customkeys", "ckcommon", "cksymbol", "ckcategories", "cklang", "ckt9strip", "ckstrokestrip", "ckinkstrip", "cknumpadstrip", "licenses", "test"];
 const ERROR_KEYS = new Set(Object.keys(I18N.zh).filter((key) => key.startsWith("error.")));
 const progressPercent = {};
 const progressMember = {};
@@ -3738,6 +3766,7 @@ function showPage(name) {
     if (kbModal && !kbModal.hidden) closeKbConfirm(false);
   }
   if (typeof cancelSettingsRowDrag === "function") cancelSettingsRowDrag();
+  if (name === "accel") name = "engine";
   if (!PAGES.includes(name)) return;
   const CK_FAMILY = ["customkeys", "ckcommon", "cksymbol", "cklang", "ckt9strip", "ckstrokestrip", "ckinkstrip", "cknumpadstrip"];
   if (typeof ckDirty !== "undefined" && CK_FAMILY.includes(currentPage) && !CK_FAMILY.includes(name) && ckDirty) {
@@ -12493,12 +12522,17 @@ function renderAccel(state) {
     accelLastTestedAt = accel.testedAt;
   }
   const running = Boolean(state.inferenceAccelRunning) || accelBenchRunning;
-  const entrySub = $("accelEntrySubtitle");
-  if (accel && entrySub) {
-    const effShort = t("accel.backendShort." + (accel.effectiveBackend || "cpu"));
-    const effBench = (accel.benchmarks || []).find((b) => b.backend === accel.effectiveBackend && b.status === "ok");
-    const msText = effBench && effBench.p50Ms > 0 ? ` (${effBench.p50Ms.toFixed(1)} ms)` : "";
-    entrySub.textContent = accel.mode === "auto" ? t("accel.entry.auto", { backend: effShort, ms: msText }) : t("accel.entry.forced", { backend: effShort });
+  const entrySub = $("engineEntrySubtitle");
+  if (entrySub) {
+    const isFeelime = !state.pinyinEngine || state.pinyinEngine === "feelime";
+    if (!isFeelime) {
+      entrySub.textContent = t("engine.entry.rime");
+    } else if (accel) {
+      const effShort = t("accel.backendShort." + (accel.effectiveBackend || "cpu"));
+      const effBench = (accel.benchmarks || []).find((b) => b.backend === accel.effectiveBackend && b.status === "ok");
+      const msText = effBench && effBench.p50Ms > 0 ? ` (${effBench.p50Ms.toFixed(1)} ms)` : "";
+      entrySub.textContent = t("engine.entry.feelime", { backend: effShort, ms: msText });
+    }
   }
   const sel = $("accelModeSelect");
   if (sel && accel && document.activeElement !== sel) {
@@ -12656,34 +12690,59 @@ function formatApproxSize(kb, bytes) {
   return k >= 1024 ? (k / 1024).toFixed(1) + " MB" : Math.max(1, Math.round(k)) + " KB";
 }
 __name(formatApproxSize, "formatApproxSize");
+function isFeelimeEngineActive(state) {
+  state = state || lastState || {};
+  return !state.pinyinEngine || state.pinyinEngine === "feelime";
+}
+__name(isFeelimeEngineActive, "isFeelimeEngineActive");
+function guideSwitchToFeelime(bannerId, buttonId) {
+  const banner = $(bannerId);
+  if (banner) {
+    banner.hidden = false;
+    banner.classList.add("is-highlight");
+    if (typeof banner.scrollIntoView === "function") {
+      banner.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+    setTimeout(() => banner.classList.remove("is-highlight"), 1200);
+  }
+  const btn = $(buttonId);
+  if (btn && typeof btn.focus === "function") btn.focus();
+}
+__name(guideSwitchToFeelime, "guideSwitchToFeelime");
 function renderContextRerank(state) {
   state = state || {};
   const cr = state.contextRerank;
   if (!cr) return;
+  const feelimeActive = isFeelimeEngineActive(state);
   const downloading = Boolean(cr.downloading) || contextRerankLivePct >= 0;
   const pct = contextRerankLivePct >= 0 ? contextRerankLivePct : Number(cr.progress || 0);
   const installed = Boolean(cr.installed);
   const enabled = Boolean(cr.enabled);
+  const card = $("sec-context-rerank");
+  if (card) card.classList.toggle("is-engine-locked", !feelimeActive);
+  const lockBanner = $("contextRerankRimeLock");
+  if (lockBanner) lockBanner.hidden = feelimeActive;
   const badge = $("contextRerankBadge");
   if (badge) {
-    if (downloading) badge.textContent = t("contextRerank.badgeDownloading");
+    if (!feelimeActive) badge.textContent = t("contextRerank.feelimeOnlyBadge");
+    else if (downloading) badge.textContent = t("contextRerank.badgeDownloading");
     else if (!installed) badge.textContent = t("contextRerank.badgeNotInstalled");
     else badge.textContent = enabled ? t("contextRerank.badgeEnabled") : t("contextRerank.badgeDisabled");
   }
   const toggle = $("contextRerankOn");
   if (toggle) {
     toggle.checked = enabled;
-    toggle.disabled = !installed || downloading;
+    toggle.disabled = !feelimeActive || !installed || downloading;
   }
   const srcSel = $("contextRerankSource");
   if (srcSel && document.activeElement !== srcSel) {
     srcSel.value = cr.downloadSource || "auto";
-    srcSel.disabled = downloading;
+    srcSel.disabled = !feelimeActive || downloading;
   }
   const speedBusy = Boolean(cr.speedTesting) || contextRerankSpeedBusy;
   const btnSpeed = $("btnTestContextSources");
   if (btnSpeed) {
-    btnSpeed.disabled = speedBusy || downloading;
+    btnSpeed.disabled = !feelimeActive || speedBusy || downloading;
     btnSpeed.textContent = speedBusy ? t("contextRerank.testingSpeed") : t("contextRerank.testSpeed");
   }
   const speedsEl = $("contextRerankSourceSpeeds");
@@ -12710,13 +12769,13 @@ function renderContextRerank(state) {
   const activeSrc = contextRerankLiveSrc || cr.activeDownloadSource || "";
   if (btnDl) {
     btnDl.hidden = installed && !downloading;
-    btnDl.disabled = downloading;
+    btnDl.disabled = !feelimeActive || downloading;
     btnDl.textContent = downloading ? activeSrc ? t("contextRerank.downloadingFrom", { src: contextSourceLabel(activeSrc), pct }) : t("contextRerank.downloading", { pct }) : t("contextRerank.download");
   }
   const btnRm = $("btnContextRerankUninstall");
   if (btnRm) {
     btnRm.hidden = !installed || downloading || Boolean(cr.bundled) && !Boolean(cr.downloaded);
-    btnRm.disabled = downloading;
+    btnRm.disabled = !feelimeActive || downloading;
   }
   const bar = $("contextRerankBar");
   if (bar) {
@@ -12732,7 +12791,7 @@ function renderContextRerank(state) {
   }
   const status = $("contextRerankStatus");
   if (status) {
-    if (installed && cr.activeBackend && Number(cr.lastLatencyMs || 0) > 0) {
+    if (installed && feelimeActive && cr.activeBackend && Number(cr.lastLatencyMs || 0) > 0) {
       status.hidden = false;
       status.textContent = t("contextRerank.runtime", {
         backend: t("accel.backendShort." + cr.activeBackend),
@@ -12748,18 +12807,31 @@ __name(renderContextRerank, "renderContextRerank");
 function renderDomainDicts(state) {
   state = state || {};
   const dd = state.domainDicts;
+  const feelimeActive = isFeelimeEngineActive(state) && (!dd || Boolean(dd.supported));
+  const entryCard = $("sec-dict-domains-entry");
+  if (entryCard) entryCard.classList.toggle("is-engine-locked", !feelimeActive);
+  const entryLock = $("domainEntryRimeLock");
+  if (entryLock) entryLock.hidden = feelimeActive;
+  const entryBtn = $("btnOpenDomainDicts");
+  if (entryBtn) entryBtn.setAttribute("aria-disabled", feelimeActive ? "false" : "true");
+  const entrySub = $("domainDictsEntrySubtitle");
+  if (entrySub && dd) {
+    const enabledCount = (dd.items || []).filter((i) => i.enabled).length;
+    entrySub.textContent = feelimeActive && enabledCount > 0 ? t("domainDict.entryActive", { count: enabledCount }) : t("domainDict.entryHint");
+  }
+  const pageCard = $("sec-dict-domains");
+  if (pageCard) pageCard.classList.toggle("is-engine-locked", !feelimeActive);
+  const pageLock = $("domainDictsRimeLock");
+  if (pageLock) pageLock.hidden = feelimeActive;
   const list = $("domainDictList");
   if (!dd || !list) return;
-  const supported = Boolean(dd.supported);
-  const rimeNote = $("domainDictsRimeNote");
-  if (rimeNote) rimeNote.hidden = supported;
   const isEn = String(state.uiLocale || "").toLowerCase().startsWith("en");
   list.textContent = "";
   (dd.items || []).forEach((item) => {
     const busy = Boolean(item.busy) || item.id in domainDictLivePct;
     const pct = item.id in domainDictLivePct ? domainDictLivePct[item.id] : Number(item.progress || 0);
     const card = document.createElement("div");
-    card.className = "domain-dict-item" + (item.enabled ? " is-enabled" : "");
+    card.className = "domain-dict-item" + (item.enabled && feelimeActive ? " is-enabled" : "");
     const head = document.createElement("div");
     head.className = "domain-dict-head";
     const label = document.createElement("label");
@@ -12767,9 +12839,14 @@ function renderDomainDicts(state) {
     const box = document.createElement("input");
     box.type = "checkbox";
     box.checked = Boolean(item.enabled);
-    box.disabled = !supported || busy;
+    box.disabled = !feelimeActive || busy;
     box.setAttribute("data-domain-id", item.id);
     box.addEventListener("change", (ev) => {
+      if (!isFeelimeEngineActive(lastState)) {
+        ev.target.checked = Boolean(item.enabled);
+        guideSwitchToFeelime("domainDictsRimeLock", "btnDomainPageSwitchFeelime");
+        return;
+      }
       if (ev.target.checked && !item.installed) {
         domainDictLivePct[item.id] = 0;
         renderDomainDicts(lastState);
@@ -12782,7 +12859,7 @@ function renderDomainDicts(state) {
     label.appendChild(box);
     label.appendChild(title);
     head.appendChild(label);
-    if (item.installed && !busy) {
+    if (item.installed && !busy && feelimeActive) {
       const del = document.createElement("button");
       del.type = "button";
       del.className = "btn small ghost-btn domain-dict-del";
@@ -12817,18 +12894,62 @@ function renderDomainDicts(state) {
   });
 }
 __name(renderDomainDicts, "renderDomainDicts");
+if ($("contextRerankBody")) {
+  $("contextRerankBody").addEventListener("click", (ev) => {
+    if (!isFeelimeEngineActive(lastState)) {
+      ev.preventDefault();
+      guideSwitchToFeelime("contextRerankRimeLock", "btnContextSwitchFeelime");
+    }
+  });
+}
+if ($("domainDictList")) {
+  $("domainDictList").addEventListener("click", (ev) => {
+    if (!isFeelimeEngineActive(lastState)) {
+      ev.preventDefault();
+      guideSwitchToFeelime("domainDictsRimeLock", "btnDomainPageSwitchFeelime");
+    }
+  });
+}
+if ($("btnOpenDomainDicts")) {
+  $("btnOpenDomainDicts").addEventListener("click", () => {
+    if (!isFeelimeEngineActive(lastState)) {
+      guideSwitchToFeelime("domainEntryRimeLock", "btnDomainEntrySwitchFeelime");
+      return;
+    }
+    showPage("domaindicts");
+  });
+}
+["btnContextSwitchFeelime", "btnDomainEntrySwitchFeelime", "btnDomainPageSwitchFeelime"].forEach((id) => {
+  if ($(id)) {
+    $(id).addEventListener("click", () => {
+      call("setPinyinEngine", "feelime");
+    });
+  }
+});
 if ($("contextRerankOn")) {
   $("contextRerankOn").addEventListener("change", (ev) => {
+    if (!isFeelimeEngineActive(lastState)) {
+      guideSwitchToFeelime("contextRerankRimeLock", "btnContextSwitchFeelime");
+      return;
+    }
     call("setContextRerankEnabled", Boolean(ev.target.checked));
   });
 }
 if ($("contextRerankSource")) {
   $("contextRerankSource").addEventListener("change", (ev) => {
+    if (!isFeelimeEngineActive(lastState)) {
+      guideSwitchToFeelime("contextRerankRimeLock", "btnContextSwitchFeelime");
+      return;
+    }
     call("setContextRerankSource", ev.target.value);
   });
 }
 if ($("btnTestContextSources")) {
   $("btnTestContextSources").addEventListener("click", () => {
+    if (!isFeelimeEngineActive(lastState)) {
+      guideSwitchToFeelime("contextRerankRimeLock", "btnContextSwitchFeelime");
+      return;
+    }
     contextRerankSpeedBusy = true;
     renderContextRerank(lastState);
     call("testContextRerankSources");
@@ -12836,6 +12957,10 @@ if ($("btnTestContextSources")) {
 }
 if ($("btnContextRerankDownload")) {
   $("btnContextRerankDownload").addEventListener("click", () => {
+    if (!isFeelimeEngineActive(lastState)) {
+      guideSwitchToFeelime("contextRerankRimeLock", "btnContextSwitchFeelime");
+      return;
+    }
     contextRerankLivePct = 0;
     contextRerankLiveSrc = "";
     renderContextRerank(lastState);
@@ -12844,6 +12969,10 @@ if ($("btnContextRerankDownload")) {
 }
 if ($("btnContextRerankUninstall")) {
   $("btnContextRerankUninstall").addEventListener("click", () => {
+    if (!isFeelimeEngineActive(lastState)) {
+      guideSwitchToFeelime("contextRerankRimeLock", "btnContextSwitchFeelime");
+      return;
+    }
     call("uninstallContextRerankModel");
   });
 }

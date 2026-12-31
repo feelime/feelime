@@ -667,11 +667,11 @@ android {
         buildConfigField("String", "PINYIN_SHA256", "\"" + index["sha256"] + "\"")
         buildConfigField("boolean", "FEELIME_ONLY", "false")
         buildConfigField("boolean", "PINYIN_NEURAL", "false")
-        versionCode = 91
+        versionCode = 92
         // versionName 在 debug 构建追加北京时间和 commit 后缀（androidComponents
         // 段）：测试包连续重装时 OS/安装器不再识别成同一版本（用户
         // 2026-10-04 裁定）。release 恒纯净版本号。
-        versionName = "1.7.0"
+        versionName = "1.8.0-dev"
 
         ndk {
             abiFilters += "arm64-v8a"

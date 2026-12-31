@@ -114,8 +114,8 @@
         <span class="entry-label"><span data-i18n="entry.voice.title">语音识别</span><small data-i18n="entry.voice.subtitle">语音模型 · 识别设置</small></span>
         <svg class="entry-chevron settings-chevron settings-chevron-next" viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg>
       </button>
-      <button class="entry" type="button" data-target="accel" data-keywords="模型 语境模型 下载源 ModelScope HuggingFace 推理加速 NPU GPU CPU WebGPU QNN 硬件加速 测速 基准 兼容性">
-        <span class="entry-label"><span data-i18n="entry.accel.title">语境模型与推理加速</span><small id="accelEntrySubtitle" data-i18n="entry.accel.subtitle">模型下载源测速 · GPU / CPU 性能与兼容性实测</small></span>
+      <button class="entry" type="button" data-target="engine" data-keywords="引擎设置 Feelime Rime 模型 语境模型 下载源 ModelScope HuggingFace 推理加速 NPU GPU CPU WebGPU QNN 硬件加速 测速 基准 兼容性">
+        <span class="entry-label"><span data-i18n="entry.engine.title">引擎设置</span><small id="engineEntrySubtitle" data-i18n="entry.engine.subtitle">Feelime 默认引擎 · 语境模型 · 推理加速</small></span>
         <svg class="entry-chevron settings-chevron settings-chevron-next" viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg>
       </button>
       <button class="entry" type="button" data-target="update">
@@ -460,18 +460,6 @@
           <svg class="chev settings-chevron settings-chevron-next" viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg>
         </button>
       </div>
-    </section>
-    <section class="card" id="sec-pinyin-engine" hidden aria-labelledby="pinyinEngineTitle">
-      <div class="section-heading"><h2 id="pinyinEngineTitle" data-i18n="input.engine.title">中文引擎</h2><span class="eyebrow" data-i18n="input.engine.badge">实验</span></div>
-      <label class="row" for="pinyinEngine">
-        <span class="row-label"><span data-i18n="input.engine.label">输入引擎</span>
-          <small data-i18n="input.engine.hint">下次进入输入框时生效。两个引擎共用导入的拼音词库，学习记录相互独立。</small>
-        </span>
-        <select id="pinyinEngine" class="select" aria-label="中文引擎" data-i18n-aria="input.engine.title">
-          <option value="feelime">Feelime</option>
-          <option value="rime">Rime</option>
-        </select>
-      </label>
     </section>
     <!-- 全拼模糊音（2026-09-30 验收拆分）：input 页过长，开关整体
          移入「模糊音」三级页，本页只留入口。 -->
@@ -1309,15 +1297,25 @@
       <p class="hint" id="dictBaseT9Skip" hidden data-i18n="dict.base.t9Skip">此词库词条较多：编译九宫格（T9）词库的内存开销超出本机承受（会被系统中止），本次导入跳过了九宫格，拼音/双拼不受影响；换更小的词库或恢复内置后九宫格即恢复。</p>
     </section>
 
-    <!-- 领域附加词库：libfeelime 多 FPY 只读叠加层，按专业领域按需下载勾选，即时生效。 -->
-    <section class="card" id="sec-dict-domains" aria-labelledby="domainDictsTitle">
+    <!-- 领域附加词库三级入口：仅 Feelime 自研引擎支持，Rime 下置灰并点击引导切换。 -->
+    <section class="card" id="sec-dict-domains-entry" aria-labelledby="domainDictsEntryTitle">
       <div class="section-heading">
-        <h2 id="domainDictsTitle" data-keywords="领域 专业 词库 医学 计算机 理工 历史 文学 美食 地铁 二次元 勾选" data-i18n="domainDict.title">领域附加词库</h2>
-        <span class="eyebrow" data-i18n="domainDict.badge">按需叠加</span>
+        <h2 id="domainDictsEntryTitle" data-keywords="领域 专业 词库 医学 计算机 理工 历史 文学 美食 地铁 二次元 勾选 Feelime 专属" data-i18n="domainDict.title">领域附加词库</h2>
+        <span class="eyebrow" data-i18n="domainDict.feelimeOnlyBadge">Feelime 专属</span>
       </div>
-      <p class="hint" data-i18n="domainDict.hint">按你的专业或兴趣勾选领域词库：首次勾选自动下载并在本机快速编译，之后开关即时生效、不重编主词库，并自动降权避免干扰日常常用词。</p>
-      <p class="hint" id="domainDictsRimeNote" hidden data-i18n="domainDict.rimeOnly">当前使用 Rime 引擎；领域附加词库仅在 Feelime 自研引擎下即时生效，可在「键盘与输入」切到 Feelime 引擎使用。</p>
-      <div id="domainDictList" class="domain-dict-list"></div>
+      <div class="rows">
+        <button class="row nav-row" id="btnOpenDomainDicts" type="button" data-keywords="领域 专业 词库 医学 计算机 理工 历史 文学 美食 地铁 二次元">
+          <span class="row-label">
+            <span data-i18n="domainDict.manage">管理领域附加词库</span>
+            <small id="domainDictsEntrySubtitle" data-i18n="domainDict.entryHint">Feelime 自研引擎特性：按专业领域勾选叠加，免重编主词库、即时生效。</small>
+          </span>
+          <svg class="chev settings-chevron settings-chevron-next" viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg>
+        </button>
+      </div>
+      <div class="engine-lock-banner" id="domainEntryRimeLock" hidden>
+        <p class="hint" id="domainEntryRimeReason" data-i18n="domainDict.rimeLock">领域附加词库仅 Feelime 自研引擎支持（当前为 Rime 引擎）。切换回 Feelime 引擎后即可按专业勾选。</p>
+        <button class="btn primary small" id="btnDomainEntrySwitchFeelime" type="button" data-i18n="engine.switchToFeelime">切换到 Feelime 引擎</button>
+      </div>
     </section>
 
     <!-- 音形码表（issue #20，首版小鹤音形）：用户导入形码方案码表，
@@ -1384,6 +1382,28 @@
         <button class="btn" id="btnManageUserWords" type="button" data-i18n="dict.userwords.manage">管理词条</button>
         <span class="save-note" id="userWordsCount" role="status" aria-live="polite"></span>
       </div>
+    </section>
+  </main>
+</div>
+
+<!-- 领域附加词库三级页（从词库进入）：仅 Feelime 自研引擎可用。 -->
+<div class="page" data-page="domaindicts" hidden>
+  <header class="page-head">
+    <button class="page-back" type="button" data-back="dict" data-i18n-aria="nav.backDict" aria-label="返回词库">‹</button>
+    <h2 class="page-title" data-i18n="page.domaindicts">领域附加词库</h2>
+  </header>
+  <main>
+    <section class="card" id="sec-dict-domains" aria-labelledby="domainDictsTitle">
+      <div class="section-heading">
+        <h2 id="domainDictsTitle" data-keywords="领域 专业 词库 医学 计算机 理工 历史 文学 美食 地铁 二次元 勾选 Feelime 专属" data-i18n="domainDict.title">领域附加词库</h2>
+        <span class="eyebrow" data-i18n="domainDict.feelimeOnlyBadge">Feelime 专属</span>
+      </div>
+      <p class="hint" data-i18n="domainDict.hint">Feelime 自研引擎特性：按你的专业或兴趣勾选领域词库，首次勾选自动下载并在本机快速编译，之后开关即时生效、不重编主词库，并自动降权避免干扰日常常用词。</p>
+      <div class="engine-lock-banner" id="domainDictsRimeLock" hidden>
+        <p class="hint" id="domainDictsRimeNote" data-i18n="domainDict.rimeLock">领域附加词库仅 Feelime 自研引擎支持（当前为 Rime 引擎）。切换回 Feelime 引擎后即可按专业勾选。</p>
+        <button class="btn primary small" id="btnDomainPageSwitchFeelime" type="button" data-i18n="engine.switchToFeelime">切换到 Feelime 引擎</button>
+      </div>
+      <div id="domainDictList" class="domain-dict-list"></div>
     </section>
   </main>
 </div>
@@ -1511,13 +1531,70 @@
   </main>
 </div>
 
-<!-- Inference acceleration (NPU / GPU / CPU adaptive verification & override). -->
-<div class="page" data-page="accel" hidden>
+<!-- Engine settings: Chinese engine selector, M1 context model (Feelime only), and adaptive inference acceleration. -->
+<div class="page" data-page="engine" hidden>
   <header class="page-head">
     <button class="page-back" type="button" data-back data-i18n-aria="nav.back" aria-label="返回首页">‹</button>
-    <h2 class="page-title" data-i18n="page.accel">推理加速</h2>
+    <h2 class="page-title" data-i18n="page.engine">引擎设置</h2>
   </header>
   <main>
+    <section class="card" id="sec-pinyin-engine" aria-labelledby="pinyinEngineTitle">
+      <div class="section-heading">
+        <h2 id="pinyinEngineTitle" data-keywords="中文引擎 Feelime Rime 自研 默认 回退" data-i18n="input.engine.title">中文引擎</h2>
+        <span class="eyebrow" data-i18n="input.engine.badge">核心</span>
+      </div>
+      <label class="row" for="pinyinEngine">
+        <span class="row-label">
+          <span data-i18n="input.engine.label">输入引擎</span>
+          <small data-i18n="input.engine.hint">默认使用 Feelime 自研引擎（支持语境模型、领域附加词库与毫秒级九宫格）；Rime 保留为回退选项。下次进入输入框生效，学习记录相互独立。</small>
+        </span>
+        <select id="pinyinEngine" class="select" aria-label="中文引擎" data-i18n-aria="input.engine.title">
+          <option value="feelime">Feelime</option>
+          <option value="rime">Rime</option>
+        </select>
+      </label>
+    </section>
+
+    <section class="card" id="sec-context-rerank" aria-labelledby="contextRerankTitle">
+      <div class="section-heading">
+        <h2 id="contextRerankTitle" data-keywords="语境 重排 上下文 神经网络 M1 再解释 智能排序 下载源 ModelScope HuggingFace Feelime 专属" data-i18n="contextRerank.title">拼音语境模型（M1）</h2>
+        <span class="eyebrow" id="contextRerankBadge">Feelime 专属</span>
+      </div>
+      <div class="engine-lock-banner" id="contextRerankRimeLock" hidden>
+        <p class="hint" id="contextRerankRimeReason" data-i18n="contextRerank.rimeLock">拼音语境模型仅 Feelime 自研引擎支持（当前为 Rime 引擎）。切换回 Feelime 引擎后即可启用。</p>
+        <button class="btn primary small" id="btnContextSwitchFeelime" type="button" data-i18n="engine.switchToFeelime">切换到 Feelime 引擎</button>
+      </div>
+      <div class="engine-feature-body" id="contextRerankBody">
+        <label class="row switch-row" for="contextRerankOn">
+          <span class="row-label">
+            <span data-i18n="contextRerank.toggle">启用语境智能排序</span>
+            <small data-i18n="contextRerank.hint">Feelime 自研引擎专属特性：结合光标前上文重排同音整句（如区分「再解释一下 / 在解释一下」），自动调用下方最优 GPU/CPU 后端。</small>
+          </span>
+          <input type="checkbox" id="contextRerankOn" class="toggle">
+        </label>
+        <div class="row language-row">
+          <span class="row-label">
+            <span data-i18n="contextRerank.sourceLabel">模型下载源</span>
+            <small data-i18n="contextRerank.sourceHint">默认自动并发测速 ModelScope 与 Hugging Face，选用最快的源下载；也可手动指定偏好源。</small>
+          </span>
+          <select id="contextRerankSource" class="select" aria-label="模型下载源" data-i18n-aria="contextRerank.sourceLabel">
+            <option value="auto" data-i18n="contextRerank.sourceAuto">自动测速（推荐）</option>
+            <option value="modelscope">ModelScope</option>
+            <option value="huggingface">Hugging Face</option>
+          </select>
+        </div>
+        <div class="actions" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <button class="btn small" id="btnTestContextSources" type="button" data-i18n="contextRerank.testSpeed">源测速</button>
+          <button class="btn primary small" id="btnContextRerankDownload" type="button" data-i18n="contextRerank.download">下载模型（约 32 MB）</button>
+          <button class="btn small ghost-btn" id="btnContextRerankUninstall" type="button" hidden data-i18n="contextRerank.uninstall">删除模型</button>
+          <span class="save-note" id="contextRerankNote" role="status" aria-live="polite"></span>
+        </div>
+        <p class="hint" id="contextRerankSourceSpeeds" hidden></p>
+        <div class="progress" id="contextRerankBar" hidden><i></i></div>
+        <p class="hint" id="contextRerankStatus" hidden></p>
+      </div>
+    </section>
+
     <section class="card" id="sec-accel-summary" aria-labelledby="accelSummaryTitle">
       <div class="section-heading">
         <h2 id="accelSummaryTitle" data-i18n="accel.summary.title">当前加速方案</h2>
@@ -1529,41 +1606,7 @@
         <div class="accel-meta-row"><span data-i18n="accel.summary.testedAt">上次验证</span><span id="accelTestedAt">—</span></div>
       </div>
       <p class="hint" id="accelFallbackNote" hidden></p>
-      <p class="hint" data-i18n="accel.summary.scope">用于端侧神经网络推理（如拼音语境模型）；流式语音识别默认保留 CPU 以避免调度损耗。</p>
-    </section>
-
-    <section class="card" id="sec-context-rerank" aria-labelledby="contextRerankTitle">
-      <div class="section-heading">
-        <h2 id="contextRerankTitle" data-keywords="语境 重排 上下文 神经网络 M1 再解释 智能排序 下载源 ModelScope HuggingFace" data-i18n="contextRerank.title">拼音语境重排（M1）</h2>
-        <span class="eyebrow" id="contextRerankBadge">未安装</span>
-      </div>
-      <label class="row switch-row" for="contextRerankOn">
-        <span class="row-label">
-          <span data-i18n="contextRerank.toggle">启用语境智能排序</span>
-          <small data-i18n="contextRerank.hint">结合光标前上文重排同音整句（如区分「再解释一下 / 在解释一下」），仅 Feelime 自研引擎生效，自动调用上方最优 GPU/CPU 后端。</small>
-        </span>
-        <input type="checkbox" id="contextRerankOn" class="toggle">
-      </label>
-      <div class="row language-row">
-        <span class="row-label">
-          <span data-i18n="contextRerank.sourceLabel">模型下载源</span>
-          <small data-i18n="contextRerank.sourceHint">默认自动并发测速 ModelScope 与 Hugging Face，选用最快的源下载；也可手动指定偏好源。</small>
-        </span>
-        <select id="contextRerankSource" class="select" aria-label="模型下载源" data-i18n-aria="contextRerank.sourceLabel">
-          <option value="auto" data-i18n="contextRerank.sourceAuto">自动测速（推荐）</option>
-          <option value="modelscope">ModelScope</option>
-          <option value="huggingface">Hugging Face</option>
-        </select>
-      </div>
-      <div class="actions" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-        <button class="btn small" id="btnTestContextSources" type="button" data-i18n="contextRerank.testSpeed">源测速</button>
-        <button class="btn primary small" id="btnContextRerankDownload" type="button" data-i18n="contextRerank.download">下载模型（约 32 MB）</button>
-        <button class="btn small ghost-btn" id="btnContextRerankUninstall" type="button" hidden data-i18n="contextRerank.uninstall">删除模型</button>
-        <span class="save-note" id="contextRerankNote" role="status" aria-live="polite"></span>
-      </div>
-      <p class="hint" id="contextRerankSourceSpeeds" hidden></p>
-      <div class="progress" id="contextRerankBar" hidden><i></i></div>
-      <p class="hint" id="contextRerankStatus" hidden></p>
+      <p class="hint" data-i18n="accel.summary.scope">用于端侧神经网络推理（如 Feelime 拼音语境模型）；流式语音识别默认保留 CPU 以避免调度损耗。</p>
     </section>
 
     <section class="card" id="sec-accel-mode" aria-labelledby="accelModeTitle">
