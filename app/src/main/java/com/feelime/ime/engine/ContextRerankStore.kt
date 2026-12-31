@@ -39,6 +39,7 @@ internal object ContextRerankStore {
 
     val RELEASE_URLS: List<String> = listOf(
         "https://modelscope.cn/models/feelime/pinyin-context/resolve/master/v0.4.1/feelime-m1-v0.4.1-release.zip",
+        "https://huggingface.co/Feelime/pinyin-context/resolve/main/v0.4.1/feelime-m1-v0.4.1-release.zip",
         "https://gh-proxy.com/https://github.com/feelime/feelime-ml/releases/download/v0.4.1/feelime-m1-v0.4.1-release.zip",
         "https://github.com/feelime/feelime-ml/releases/download/v0.4.1/feelime-m1-v0.4.1-release.zip",
     )
