@@ -8,6 +8,7 @@
 struct Decoder {
     fe_session *session = nullptr;
     jobject mapping = nullptr;
+    std::vector<jobject> overlays;
     ~Decoder() { fe_close(session); }
 };
 
@@ -53,10 +54,27 @@ Java_com_feelime_ime_engine_PinyinDecoder_decodeBatch(JNIEnv* env, jobject, jlon
     } catch (...) { return nullptr; }
 }
 
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_feelime_ime_engine_PinyinDecoder_attachOverlay(JNIEnv* env, jobject, jlong handle, jobject buffer, jfloat penalty) {
+    if (!handle || !buffer) return JNI_FALSE;
+    const auto* bytes = static_cast<const char*>(env->GetDirectBufferAddress(buffer));
+    auto size = env->GetDirectBufferCapacity(buffer);
+    if (!bytes || size < 8) return JNI_FALSE;
+    try {
+        auto decoder = reinterpret_cast<Decoder*>(handle);
+        if (!attach_verified(decoder->session, bytes, size, penalty)) return JNI_FALSE;
+        jobject ref = env->NewGlobalRef(buffer);
+        if (!ref) return JNI_FALSE;
+        decoder->overlays.push_back(ref);
+        return JNI_TRUE;
+    } catch (...) { return JNI_FALSE; }
+}
+
 extern "C" JNIEXPORT void JNICALL
 Java_com_feelime_ime_engine_PinyinDecoder_destroy(JNIEnv* env, jobject, jlong handle) {
     if (!handle) return;
     auto decoder = reinterpret_cast<Decoder*>(handle);
+    for (jobject ref : decoder->overlays) env->DeleteGlobalRef(ref);
     env->DeleteGlobalRef(decoder->mapping);
     delete decoder;
 }

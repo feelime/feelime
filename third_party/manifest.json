@@ -10,16 +10,16 @@
       "command": "ANDROID_HOME=<sdk-with-ndk-28.0.13004108> bash libfeelime/tools/prepare-android.sh <directory-with-pinned-frost.tgz>",
       "inputSha256": {
         "scripts/data/luna_pinyin.table.txt": "4ed14c3cc779a4e7922601a87771dd9100fefc82c79bae13d6962a74480839f7",
-        "scripts/research/rime-dicts/feelime-extra.dict.yaml": "be0620c2df101bf53ad036ecee1963fc165ea9bbfb7e22238ab99cd25f1330ed",
-        "libfeelime/android/android.cpp": "38524d300c41c69894d7d5fecb429c0081a603dee586393a29bc290c8b96cae7",
+        "scripts/research/rime-dicts/feelime-extra.dict.yaml": "0edbd53e8e1334b6c57f0f30b7af660fb26961be98bed254d8be26f100a83245",
+        "libfeelime/android/android.cpp": "4027f4cf70e5b2ba25e6ff56aeec19e9d35407faccae582be221f6deb0c26469",
         "libfeelime/tools/build.py": "e1c77be0617b03b74bb586f0093ab550f118921c30ca734b50c8f18508c1c4c9",
         "libfeelime/tools/pack.py": "d4f539bfcbbed4efd6d2fcfa5df6da1263bd0ccebb33d0008ad6b85e07ff84ef",
-        "libfeelime/src/search.h": "41526ca712beab3db8b2cc986b66d868365d615e4b4aba5d07c517a4db2b489a",
+        "libfeelime/src/search.h": "0c999e26f1dc47c1b6a03fb1a1bfddd15e882444c002b5bda139c2365b73b545",
         "libfeelime/src/spelling.h": "3d319a772be537a6e20cbb0206148bd6c3016aa133832e475facc8a7a7835867",
         "libfeelime/src/user_dictionary.h": "9690252a8aa6b8bf503ef023d14f5e0202824ec049af4076c8aaa5e1427219a3",
-        "libfeelime/src/feelime.cpp": "a7b5771bceccf18d2e3b1e32d74c23ad3ec2829df80e701fa906f5284c124546",
-        "libfeelime/src/internal.h": "ef1710603d05a3a2275757e6d1e213b800feba3b35bb7cb414a535c971290c25",
-        "libfeelime/include/feelime.h": "cbd16873d809e1e4274eb30a2d0927262df4ec8744cd224f3c52aab1ed9dc16e"
+        "libfeelime/src/feelime.cpp": "79069f4b49057d9e7cf18bf0a50d00a7b27f10904b24bd50374e781150cfea17",
+        "libfeelime/src/internal.h": "08b283d85de5c63e19b4e0e8dc892fbf00cd3afe2045083cc1a21209fe3f39d5",
+        "libfeelime/include/feelime.h": "eeeaea9a35e0f58a12455688309e06a6c440debdb1e89279925129cdaf5ca51e"
       },
       "script": "libfeelime/tools/prepare-android.sh",
       "scriptSha256": "e16b67f0eb3c45196eef097f34058cc3757d7c7dc203e277d700ead8534ebd79"
@@ -513,9 +513,9 @@
     {
       "apkPath": "assets/pinyin.fpy",
       "buildRecipe": "feelime-pinyin",
-      "bytes": 25022463,
+      "bytes": 25026048,
       "path": "app/build/generated/feelimePinyin/assets/pinyin.fpy",
-      "sha256": "e771be5b71d37894ea84675bb043da62f8f388c07c44ccca66a61e024e0a5819",
+      "sha256": "2e3cb8d2e50e953fdc8d543481ab7223118ae27f72ccd65680e7a718ea8e86a4",
       "sources": [
         "feelime-pinyin",
         "rime-frost"
@@ -524,9 +524,9 @@
     {
       "apkPath": "lib/arm64-v8a/libfeelime.so",
       "buildRecipe": "feelime-pinyin",
-      "bytes": 130144,
+      "bytes": 134992,
       "path": "app/src/feelime/jniLibs/arm64-v8a/libfeelime.so",
-      "sha256": "471aa68c20c11f51fa10dadbbb5079c92f6cd1c36ce6775fc2c73f863ae581b2",
+      "sha256": "5593057ce90879f0db4c54d2e89e78e53aeb0f5d1ef67597bc8caa98553abd63",
       "sources": [
         "feelime-pinyin",
         "android-ndk"

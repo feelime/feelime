@@ -117,11 +117,18 @@ public:
     }
     // Return complete suggestions and selectable shorter prefixes.
     template<class Visit>
-    void menu(Visit visit, bool mapped = false, size_t leading = 4) const {
+    void menu(Visit visit, bool mapped = false, size_t leading = 4, size_t minPrefix = 0) const {
         size_t n = covered();
         if (!n) return;
         const auto& full = columns[n];
-        for (size_t i = 0; i < std::min(leading, full.size()); ++i)
+        // Keep exact full-length dictionary words ahead of partial prefixes
+        // so common homophones ranked #5..#10 are not buried past single chars.
+        size_t lead = std::min(leading, full.size());
+        const size_t exactCap = std::min<size_t>(10, full.size());
+        if (lead > 0 && full[0].single) {
+            while (lead < exactCap && full[lead].single) ++lead;
+        }
+        for (size_t i = 0; i < lead; ++i)
             visit(n, full[i]);
         // With abbreviations, the longest prefix may end on a partial
         // syllable. Give an exact prefix a chance on the first page.
@@ -134,7 +141,10 @@ public:
             }
             if (!mapped && prefixes.size() == 6) break;
         }
-        if (mapped) std::stable_sort(prefixes.begin(), prefixes.end(), [](auto x, auto y) {
+        if (mapped) std::stable_sort(prefixes.begin(), prefixes.end(), [&](auto x, auto y) {
+            const bool xv = !minPrefix || x.first >= minPrefix;
+            const bool yv = !minPrefix || y.first >= minPrefix;
+            if (xv != yv) return xv;
             return x.second->score > y.second->score;
         });
         std::vector<std::string_view> shown;
@@ -148,12 +158,17 @@ public:
             shown.push_back(path->text);
             if (shown.size() == 6) break;
         }
-        for (size_t i = leading; i < full.size(); ++i) visit(n, full[i]);
+        for (size_t i = lead; i < full.size(); ++i) visit(n, full[i]);
     }
     size_t covered() const {
         size_t n = keys.size();
         while (n && columns[n].empty()) --n;
         return n;
+    }
+    size_t coveredInitialSpan() const {
+        size_t n = covered();
+        if (!n) return 0;
+        return dict.spelling.initialSpan(std::string_view(keys).substr(0, n), boundary);
     }
     template<class Visit>
     size_t coveredGroups(Visit visit, bool initial = false) const {

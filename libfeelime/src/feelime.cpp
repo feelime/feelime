@@ -12,34 +12,60 @@
 // before publishing them to any session.
 struct Packed {
     using Word = userdict::Word;
+    struct Layer {
+        std::span<const Word> words;
+        const char* pool;
+        float penalty;
+    };
     bool literal;
-    std::span<const Word> words;
-    const char* pool;
+    std::vector<Layer> layers;
     Spelling spelling;
-    Packed(const char* bytes, size_t size, std::string_view table, bool nineKey, bool rawCodes)
-        : literal(rawCodes), spelling(table, nineKey) {
+    static Layer parseLayer(const char* bytes, size_t size, float penalty) {
         uint32_t count;
         std::memcpy(&count, bytes+4, 4);
         if (std::memcmp(bytes, "FPY1", 4) || !count || count > (size-8)/sizeof(Word))
             throw std::runtime_error("dictionary version");
-        words = {reinterpret_cast<const Word*>(bytes+8), count};
-        pool = bytes+8+words.size_bytes();
+        std::span<const Word> words{reinterpret_cast<const Word*>(bytes+8), count};
+        return {words, bytes+8+words.size_bytes(), penalty};
+    }
+    Packed(const char* bytes, size_t size, std::string_view table, bool nineKey, bool rawCodes)
+        : literal(rawCodes), spelling(table, nineKey) {
+        layers.push_back(parseLayer(bytes, size, 0.f));
+    }
+    void addLayer(const char* bytes, size_t size, float penalty) {
+        layers.push_back(parseLayer(bytes, size, penalty));
     }
     static constexpr int bos = -1;
     int id(const Word&) const { return -1; }
     float score(int, int, const Word& w) const { return w.prior; }
     const char* text(const Word& w) const {
+        const char* pool = layers[0].pool;
+        if (layers.size() > 1) {
+            const Word* ptr = &w;
+            for (const auto& layer : layers) {
+                const Word* base = layer.words.data();
+                if (ptr >= base && ptr < base + layer.words.size()) {
+                    pool = layer.pool;
+                    break;
+                }
+            }
+        }
         auto key = pool+w.key;
         return key + std::strlen(key) + 1;
     }
     template<class Visit>
     void groups(std::string_view keys, const std::vector<bool>& bounds, Visit visit, bool paging = false) const {
-        if (spelling.empty()) matchGroups(words, pool, keys, bounds, visit);
-        else {
-            spelling.matchGroups(words, pool, keys, bounds, visit, paging);
-            if (literal) matchGroups(words, pool, keys, bounds, [&](size_t pos, auto first, auto last, float cost) {
-                if (!first->starts) visit(pos, first, last, cost);
-            });
+        for (const auto& layer : layers) {
+            auto shifted = [&](size_t pos, auto first, auto last, float cost) {
+                visit(pos, first, last, cost + layer.penalty);
+            };
+            if (spelling.empty()) matchGroups(layer.words, layer.pool, keys, bounds, shifted);
+            else {
+                spelling.matchGroups(layer.words, layer.pool, keys, bounds, shifted, paging);
+                if (literal) matchGroups(layer.words, layer.pool, keys, bounds, [&](size_t pos, auto first, auto last, float cost) {
+                    if (!first->starts) shifted(pos, first, last, cost);
+                });
+            }
         }
     }
     template<class Visit>
@@ -156,10 +182,23 @@ struct fe_session {
         }
         std::string result;
         if (!next.empty()) result.reserve(1024);
+        const size_t minPrefix = !dict.spelling.empty() ? session.coveredInitialSpan() : 0;
         session.menu([&](size_t n, const Path& path) {
             appendChoice(result, consumed(n), path.score, path.single, path.text);
-        }, !dict.spelling.empty(), grouped ? 5 : 4);
+        }, !dict.spelling.empty(), grouped ? 5 : 4, minPrefix);
         return result;
+    }
+
+    void reset() {
+        while (!raw.empty()) {
+            session.pop();
+            raw.pop_back();
+        }
+        sent.clear();
+        ranges = {};
+        initialized = false;
+        offsets.clear();
+        batch.clear();
     }
 };
 
@@ -180,6 +219,20 @@ fe_session *open_verified(const void *data, size_t size, std::string_view table,
 fe_session *fe_open(const void *data, size_t size, const char *table, size_t length, unsigned flags) {
     if ((!table && length) || !fe_validate(data,size)) return nullptr;
     return open_verified(data, size, {table ? table : "", length}, flags);
+}
+
+int attach_verified(fe_session *session, const void *data, size_t size, float penalty) {
+    if (!session || !data || size < 8 || !(penalty >= 0.f) || !std::isfinite(penalty)) return 0;
+    try {
+        session->reset();
+        session->dict.addLayer(static_cast<const char*>(data), size, penalty);
+        return 1;
+    } catch (...) { return 0; }
+}
+
+int fe_attach_overlay(fe_session *session, const void *data, size_t size, float penalty) {
+    if (!session || !fe_validate(data, size)) return 0;
+    return attach_verified(session, data, size, penalty);
 }
 
 void fe_close(fe_session *session) { delete session; }

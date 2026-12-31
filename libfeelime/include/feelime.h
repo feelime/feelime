@@ -34,6 +34,10 @@ enum { FE_T9 = 1, FE_LITERAL = 2, FE_GROUPED = 4 };
  * A session is single-threaded. Separate sessions may share the same index. */
 FE_API int fe_validate(const void *data, size_t size);
 FE_API fe_session *fe_open(const void *data, size_t size, const char *table, size_t length, unsigned flags);
+/* Attach an immutable FPY1 overlay (e.g. domain dictionary) to an open session.
+ * The caller owns the bytes until fe_close. penalty >= 0 lowers overlay priority.
+ * Resets uncommitted input. Returns 1 on success, 0 on error. */
+FE_API int fe_attach_overlay(fe_session *session, const void *data, size_t size, float penalty);
 FE_API void fe_close(fe_session *session);
 /* Replace uncommitted input, reusing the common prefix. Empty input resets.
  * Query and next return batch size, zero for empty, -1 on error. */

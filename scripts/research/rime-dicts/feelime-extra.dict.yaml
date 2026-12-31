@@ -1,18 +1,145 @@
 # Rime dictionary
 # encoding: utf-8
 #
-# feelime 自有补充词条（issue #91）：白霜词库（上游含最新 master）缺的
-# 高频轻声组合词。上游 frost 的 cn_dicts 只有「是的是的/是的呀」这类
-# 派生形，没有「是的」本体；librime 对存在精确匹配词的码位不再组句
-# （script_translator.cc has_reliable_phrase 短路），「是+的」组合候选
-# 也出不来。词条由 feelime 贡献，随基底词库（GPL-3.0 组合）一同分发。
+# feelime 自有补充词条：补齐白霜词库（rime-frost@96278d8 瘦身组合）的
+# 明确高频缺口与词频倒挂，由 feelime 维护并随基底词库（GPL-3.0 组合）分发。
 #
-# 权重口径：参照同码位现有词（使得 28413 / 时的 18395 / 似的 9412）
-# 与高频口语基准（什么 90425），「是的」给 150000 稳居码位首选。
+# 分组：
+# 1. #91 高频轻声组合词（「是的」等）；
+# 2. 中国地级市裸名补齐（白霜/雾凇仅有「XX市」而缺裸名「XX」的 24 个地级市）；
+# 3. 常见百强县/市辖区/常用地名裸名补齐；
+# 4. 词频倒挂校准（「本机」「异步」「时延」「音形」等）；
+# 5. 精选计算机/AI/现代常用词与常见品牌/人名。
 ---
 name: feelime-extra
-version: "0.1"
+version: "0.2"
 sort: by_weight
 ...
 
+# 1. 高频常用词
 是的	shi de	150000
+再解释	zai jie shi	600
+
+# 2. 全国缺失的 24 个地级市裸名（白霜仅收录了带「市」后缀的形式）
+长治	chang zhi	600
+晋中	jin zhong	600
+本溪	ben xi	600
+锦州	jin zhou	800
+阜新	fu xin	600
+辽源	liao yuan	500
+松原	song yuan	500
+鸡西	ji xi	500
+金华	jin hua	2500
+丽水	li shui	800
+阜阳	fu yang	2500
+南平	nan ping	600
+萍乡	ping xiang	600
+新余	xin yu	600
+抚州	fu zhou	600
+鹤壁	he bi	500
+贺州	he zhou	500
+铜仁	tong ren	500
+保山	bao shan	600
+金昌	jin chang	500
+张掖	zhang ye	600
+定西	ding xi	500
+固原	gu yuan	500
+基隆	ji long	600
+
+# 3. 常见百强县/市辖区/地名裸名
+慈溪	ci xi	600
+宜兴	yi xing	700
+萧山	xiao shan	800
+仓山	cang shan	400
+青羊	qing yang	400
+奉贤	feng xian	500
+洪山	hong shan	400
+黄岛	huang dao	500
+郫都	pi du	400
+历下	li xia	300
+槐荫	huai yin	300
+卢湾	lu wan	300
+连江	lian jiang	400
+苍南	cang nan	400
+象山	xiang shan	400
+理塘	li tang	500
+波密	bo mi	300
+德钦	de qin	300
+荔波	li bo	300
+福安	fu an	400
+永城	yong cheng	300
+江都	jiang du	300
+南投	nan tou	400
+静冈	jing gang	400
+爱知	ai zhi	300
+兵库	bing ku	300
+
+# 4. 词频倒挂校准
+本机	ben ji	1500
+异步	yi bu	1500
+时延	shi yan	1500
+音形	yin xing	500
+
+# 5. 精选计算机/AI/现代常用词
+智能体	zhi neng ti	1500
+词元	ci yuan	600
+张量	zhang liang	800
+自回归	zi hui gui	500
+词嵌入	ci qian ru	500
+候选栏	hou xuan lan	600
+发版	fa ban	800
+竞态	jing tai	500
+容器化	rong qi hua	600
+无线充	wu xian chong	600
+幻读	huan du	400
+限流器	xian liu qi	500
+服务发现	fu wu fa xian	500
+注册中心	zhu ce zhong xin	500
+配置中心	pei zhi zhong xin	500
+可观测	ke guan ce	600
+可观测性	ke guan ce xing	500
+制品库	zhi pin ku	500
+蓝绿部署	lan lv bu shu	500
+混拼	hun pin	500
+热重载	re chong zai	500
+端侧	duan ce	600
+出参	chu can	500
+入参	ru can	500
+特判	te pan	400
+弱依赖	ruo yi lai	400
+强依赖	qiang yi lai	400
+词库包	ci ku bao	400
+领域词库	ling yu ci ku	400
+自定义词库	zi ding yi ci ku	400
+双拼方案	shuang pin fang an	400
+邻键纠错	lin jian jiu cuo	400
+首字延迟	shou zi yan chi	400
+推理加速	tui li jia su	400
+显存占用	xian cun zhan yong	400
+金丝雀发布	jin si que fa bu	400
+真机测试	zhen ji ce shi	400
+离线识别	li xian shi bie	400
+流式识别	liu shi shi bie	400
+整句识别	zheng ju shi bie	400
+客单价	ke dan jia	600
+智驾	zhi jia	800
+智舱	zhi cang	500
+插混	cha hun	600
+超充	chao chong	600
+磷酸铁锂	lin suan tie li	600
+三元锂	san yuan li	600
+松弛感	song chi gan	800
+情绪价值	qing xu jia zhi	800
+质价比	zhi jia bi	600
+
+# 6. 常见科技品牌与公众人物
+极氪	ji ke	800
+问界	wen jie	800
+深度求索	shen du qiu suo	600
+面壁智能	mian bi zhi neng	400
+宇树	yu shu	600
+王兴	wang xing	500
+黄峥	huang zheng	500
+梁文锋	liang wen feng	600
+刘洋	liu yang	600
+陈静	chen jing	500
