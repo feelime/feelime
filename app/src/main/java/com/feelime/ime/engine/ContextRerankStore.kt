@@ -22,6 +22,7 @@ internal object ContextRerankStore {
     private const val PREF_FILE = "feelime_context_rerank"
     private const val KEY_ENABLED = "enabled"
     private const val MODEL_DIR = "models/pinyin-context"
+    private const val ASSET_DIR = "pinyin-context"
 
     const val VERSION = "v0.4.1"
     const val CPU_MODEL_FILE = "electra-rtd-m1-cpu.int8.onnx"
@@ -53,16 +54,69 @@ internal object ContextRerankStore {
     fun gpuModelFile(context: Context): File = File(modelDir(context), GPU_MODEL_FILE)
     fun vocabFile(context: Context): File = File(modelDir(context), VOCAB_FILE)
 
-    fun isInstalled(context: Context): Boolean {
+    private fun hasBundledAsset(context: Context, name: String): Boolean =
+        runCatching {
+            val list = context.applicationContext.assets.list(ASSET_DIR)
+            list != null && name in list
+        }.getOrDefault(false)
+
+    fun isDownloaded(context: Context): Boolean {
         val cpu = cpuModelFile(context)
         val vocab = vocabFile(context)
         return cpu.isFile && cpu.length() == CPU_MODEL_BYTES &&
             vocab.isFile && vocab.length() == VOCAB_BYTES
     }
 
+    fun isBundled(context: Context): Boolean =
+        hasBundledAsset(context, CPU_MODEL_FILE) && hasBundledAsset(context, VOCAB_FILE)
+
+    fun isInstalled(context: Context): Boolean =
+        isDownloaded(context) || isBundled(context)
+
     fun isGpuModelInstalled(context: Context): Boolean {
         val gpu = gpuModelFile(context)
-        return gpu.isFile && gpu.length() == GPU_MODEL_BYTES
+        return (gpu.isFile && gpu.length() == GPU_MODEL_BYTES) ||
+            hasBundledAsset(context, GPU_MODEL_FILE)
+    }
+
+    fun readCpuModel(context: Context): ByteArray {
+        val file = cpuModelFile(context)
+        if (file.isFile && file.length() == CPU_MODEL_BYTES) {
+            return readVerified(file, CPU_MODEL_BYTES, CPU_MODEL_SHA256)
+        }
+        return readVerifiedAsset(context, CPU_MODEL_FILE, CPU_MODEL_BYTES, CPU_MODEL_SHA256)
+    }
+
+    fun readGpuModel(context: Context): ByteArray? {
+        val file = gpuModelFile(context)
+        if (file.isFile && file.length() == GPU_MODEL_BYTES) {
+            return readVerified(file, GPU_MODEL_BYTES, GPU_MODEL_SHA256)
+        }
+        if (hasBundledAsset(context, GPU_MODEL_FILE)) {
+            return readVerifiedAsset(context, GPU_MODEL_FILE, GPU_MODEL_BYTES, GPU_MODEL_SHA256)
+        }
+        return null
+    }
+
+    fun readVocab(context: Context): ByteArray {
+        val file = vocabFile(context)
+        if (file.isFile && file.length() == VOCAB_BYTES) {
+            return readVerified(file, VOCAB_BYTES, VOCAB_SHA256)
+        }
+        return readVerifiedAsset(context, VOCAB_FILE, VOCAB_BYTES, VOCAB_SHA256)
+    }
+
+    private fun readVerifiedAsset(
+        context: Context,
+        name: String,
+        expectedBytes: Long,
+        expectedSha256: String,
+    ): ByteArray {
+        val bytes = context.applicationContext.assets.open("$ASSET_DIR/$name").use { it.readBytes() }
+        require(bytes.size.toLong() == expectedBytes && sha256Hex(bytes) == expectedSha256) {
+            "Bundled context reranker verification failed for $name"
+        }
+        return bytes
     }
 
     fun isEnabled(context: Context): Boolean =
@@ -77,10 +131,14 @@ internal object ContextRerankStore {
     fun isDownloading(): Boolean = downloading.get()
 
     fun statusJson(context: Context): JSONObject = JSONObject().apply {
-        val installed = isInstalled(context)
+        val downloaded = isDownloaded(context)
+        val bundled = isBundled(context)
+        val installed = downloaded || bundled
         val gpuReady = isGpuModelInstalled(context)
         put("version", VERSION)
         put("installed", installed)
+        put("bundled", bundled)
+        put("downloaded", downloaded)
         put("gpuModelReady", gpuReady)
         put("enabled", isEnabled(context))
         put("downloading", downloading.get())

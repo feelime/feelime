@@ -4389,7 +4389,7 @@ renderPairPickers();
 /** 双拼方案 + 键位图（dp-data.js 的 window.FeelimeDp 提供各方案键位）。 */
 function renderDoublePinyin(state) {
     $("sec-pinyin-engine").hidden = !state.pinyinEngine || state.feelimeOnly;
-    $("pinyinEngine").value = state.pinyinEngine || "rime";
+    $("pinyinEngine").value = state.pinyinEngine || "feelime";
     const select = $("dpScheme");
     if (!select) return;
     // 白名单直接取生成数据（dp-data.js 随方案列表再生成，不重复维护）。
@@ -12909,7 +12909,7 @@ function renderContextRerank(state) {
     }
     const btnRm = $("btnContextRerankUninstall");
     if (btnRm) {
-        btnRm.hidden = !installed || downloading;
+        btnRm.hidden = !installed || downloading || (Boolean(cr.bundled) && !Boolean(cr.downloaded));
         btnRm.disabled = downloading;
     }
 

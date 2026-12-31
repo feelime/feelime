@@ -44,12 +44,21 @@ class InferenceProbeProvider : ContentProvider() {
         }
     }
 
+    private fun useRealM1(context: Context): Boolean =
+        com.feelime.ime.engine.ContextRerankStore.isInstalled(context) &&
+            com.feelime.ime.engine.ContextRerankStore.isGpuModelInstalled(context)
+
     private fun runCpu(context: Context): Bundle {
-        val modelBytes = loadAsset(context, PROBE_INT8_ASSET)
-            ?: return resultBundle(AccelBackend.CPU, ProbeStatus.ERROR, reason = "missing_probe_int8")
+        val realM1 = useRealM1(context)
+        val modelBytes = if (realM1) {
+            runCatching { com.feelime.ime.engine.ContextRerankStore.readCpuModel(context) }.getOrNull()
+        } else {
+            loadAsset(context, PROBE_INT8_ASSET)
+        } ?: return resultBundle(AccelBackend.CPU, ProbeStatus.ERROR, reason = "missing_probe_int8")
         return executeAndMeasure(
             backend = AccelBackend.CPU,
             modelBytes = modelBytes,
+            realM1 = realM1,
             reference = null,
             configure = { opts ->
                 opts.setIntraOpNumThreads(DEFAULT_CPU_THREADS)
@@ -67,11 +76,16 @@ class InferenceProbeProvider : ContentProvider() {
         if (OrtProvider.WEBGPU !in available) {
             return resultBundle(AccelBackend.GPU, ProbeStatus.UNSUPPORTED, reason = "webgpu_ep_unavailable")
         }
-        val modelBytes = loadAsset(context, PROBE_FP16_ASSET)
-            ?: return resultBundle(AccelBackend.GPU, ProbeStatus.ERROR, reason = "missing_probe_fp16")
+        val realM1 = useRealM1(context)
+        val modelBytes = if (realM1) {
+            runCatching { com.feelime.ime.engine.ContextRerankStore.readGpuModel(context) }.getOrNull()
+        } else {
+            loadAsset(context, PROBE_FP16_ASSET)
+        } ?: return resultBundle(AccelBackend.GPU, ProbeStatus.ERROR, reason = "missing_probe_fp16")
         return executeAndMeasure(
             backend = AccelBackend.GPU,
             modelBytes = modelBytes,
+            realM1 = realM1,
             reference = reference,
             configure = { opts ->
                 opts.setIntraOpNumThreads(DEFAULT_CPU_THREADS)
@@ -94,11 +108,16 @@ class InferenceProbeProvider : ContentProvider() {
         }
         val qnnLib = findQnnHtpLibrary(context)
             ?: return resultBundle(AccelBackend.NPU, ProbeStatus.MISSING_RUNTIME, reason = "qnn_runtime_not_installed")
-        val modelBytes = loadAsset(context, PROBE_FP16_ASSET)
-            ?: return resultBundle(AccelBackend.NPU, ProbeStatus.ERROR, reason = "missing_probe_fp16")
+        val realM1 = useRealM1(context)
+        val modelBytes = if (realM1) {
+            runCatching { com.feelime.ime.engine.ContextRerankStore.readGpuModel(context) }.getOrNull()
+        } else {
+            loadAsset(context, PROBE_FP16_ASSET)
+        } ?: return resultBundle(AccelBackend.NPU, ProbeStatus.ERROR, reason = "missing_probe_fp16")
         return executeAndMeasure(
             backend = AccelBackend.NPU,
             modelBytes = modelBytes,
+            realM1 = realM1,
             reference = reference,
             configure = { opts ->
                 opts.setIntraOpNumThreads(DEFAULT_CPU_THREADS)
@@ -117,6 +136,7 @@ class InferenceProbeProvider : ContentProvider() {
     private fun executeAndMeasure(
         backend: AccelBackend,
         modelBytes: ByteArray,
+        realM1: Boolean,
         reference: FloatArray?,
         configure: (OrtSession.SessionOptions) -> Unit,
     ): Bundle {
@@ -136,85 +156,108 @@ class InferenceProbeProvider : ContentProvider() {
         }
         val loadMs = (SystemClock.elapsedRealtimeNanos() - tLoad0) / 1e6
 
-        val ids = LongArray(PROBE_BATCH * PROBE_SEQ) { i -> ((i * 7 + 3) % PROBE_VOCAB).toLong() }
-        val mask = FloatArray(PROBE_BATCH * PROBE_SEQ) { 1.0f }
+        val batch = if (realM1) M1_PROBE_BATCH else PROBE_BATCH
+        val seq = PROBE_SEQ
+        val ids = LongArray(batch * seq) { i ->
+            if (realM1) {
+                val col = i % seq
+                when (col) {
+                    0 -> 101L
+                    seq - 1 -> 102L
+                    else -> (1000 + ((i * 37 + 13) % 4000)).toLong()
+                }
+            } else {
+                ((i * 7 + 3) % PROBE_VOCAB).toLong()
+            }
+        }
+        val mask = FloatArray(batch * seq) { 1.0f }
+        val candMask = if (realM1) FloatArray(batch * seq) { i -> if (i % seq in 4..10) 1.0f else 0.0f } else null
+        val prior = if (realM1) FloatArray(batch * 2) { i -> if (i % 2 == 0) -(i / 2) * 0.1f else 0.0f } else null
+        val measureIters = if (realM1) M1_MEASURE_ITERS else MEASURE_ITERS
 
+        val tensors = mutableListOf<OnnxTensor>()
         try {
             session.use { s ->
-                OnnxTensor.createTensor(env, LongBuffer.wrap(ids), longArrayOf(PROBE_BATCH.toLong(), PROBE_SEQ.toLong())).use { idsT ->
-                    OnnxTensor.createTensor(env, FloatBuffer.wrap(mask), longArrayOf(PROBE_BATCH.toLong(), PROBE_SEQ.toLong())).use { maskT ->
-                        val inputs = mapOf("input_ids" to idsT, "attention_mask" to maskT)
-                        var firstRunMs = 0.0
-                        for (w in 0 until WARMUP_ITERS) {
-                            val t0 = SystemClock.elapsedRealtimeNanos()
-                            s.run(inputs).use { }
-                            val dt = (SystemClock.elapsedRealtimeNanos() - t0) / 1e6
-                            if (w == 0) firstRunMs = dt
+                val shape2d = longArrayOf(batch.toLong(), seq.toLong())
+                val idsT = OnnxTensor.createTensor(env, LongBuffer.wrap(ids), shape2d).also { tensors += it }
+                val maskT = OnnxTensor.createTensor(env, FloatBuffer.wrap(mask), shape2d).also { tensors += it }
+                val inputs = LinkedHashMap<String, OnnxTensor>(4)
+                inputs["input_ids"] = idsT
+                inputs["attention_mask"] = maskT
+                if (realM1 && candMask != null && prior != null) {
+                    inputs["cand_mask"] = OnnxTensor.createTensor(env, FloatBuffer.wrap(candMask), shape2d).also { tensors += it }
+                    inputs["prior_feats"] = OnnxTensor.createTensor(env, FloatBuffer.wrap(prior), longArrayOf(batch.toLong(), 2L)).also { tensors += it }
+                }
+
+                var firstRunMs = 0.0
+                for (w in 0 until WARMUP_ITERS) {
+                    val t0 = SystemClock.elapsedRealtimeNanos()
+                    s.run(inputs).use { }
+                    val dt = (SystemClock.elapsedRealtimeNanos() - t0) / 1e6
+                    if (w == 0) firstRunMs = dt
+                }
+
+                val times = DoubleArray(measureIters)
+                var captured: FloatArray? = null
+                for (it in 0 until measureIters) {
+                    val t0 = SystemClock.elapsedRealtimeNanos()
+                    s.run(inputs).use { res ->
+                        if (it == 0) {
+                            val buf = (res[0] as OnnxTensor).floatBuffer
+                            captured = FloatArray(buf.remaining()).also { arr -> buf.get(arr) }
                         }
+                    }
+                    times[it] = (SystemClock.elapsedRealtimeNanos() - t0) / 1e6
+                }
 
-                        val times = DoubleArray(MEASURE_ITERS)
-                        var captured: FloatArray? = null
-                        for (it in 0 until MEASURE_ITERS) {
-                            val t0 = SystemClock.elapsedRealtimeNanos()
-                            s.run(inputs).use { res ->
-                                if (it == 0) {
-                                    val buf = (res[0] as OnnxTensor).floatBuffer
-                                    captured = FloatArray(buf.remaining()).also { arr -> buf.get(arr) }
-                                }
-                            }
-                            times[it] = (SystemClock.elapsedRealtimeNanos() - t0) / 1e6
-                        }
+                val output = captured
+                    ?: return resultBundle(backend, ProbeStatus.ERROR, reason = "empty_output")
+                if (!output.all(Float::isFinite)) {
+                    return resultBundle(
+                        backend = backend,
+                        status = ProbeStatus.ACCURACY_FAIL,
+                        loadMs = loadMs,
+                        firstRunMs = firstRunMs,
+                        reason = "non_finite_output",
+                    )
+                }
 
-                        val output = captured
-                            ?: return resultBundle(backend, ProbeStatus.ERROR, reason = "empty_output")
-                        if (!output.all(Float::isFinite)) {
-                            return resultBundle(
-                                backend = backend,
-                                status = ProbeStatus.ACCURACY_FAIL,
-                                loadMs = loadMs,
-                                firstRunMs = firstRunMs,
-                                reason = "non_finite_output",
-                            )
-                        }
+                times.sort()
+                val p50 = times[times.size / 2]
+                val p95 = times[((times.size - 1) * 95) / 100]
 
-                        times.sort()
-                        val p50 = times[times.size / 2]
-                        val p95 = times[((times.size - 1) * 95) / 100]
-
-                        var cosSim = 1.0
-                        var maxErr = 0.0
-                        if (reference != null) {
-                            val (c, e) = AccelDecision.accuracyMetrics(reference, output)
-                            cosSim = c
-                            maxErr = e
-                            if (cosSim < AccelDecision.MIN_COSINE_SIMILARITY) {
-                                return resultBundle(
-                                    backend = backend,
-                                    status = ProbeStatus.ACCURACY_FAIL,
-                                    p50Ms = p50,
-                                    p95Ms = p95,
-                                    loadMs = loadMs,
-                                    firstRunMs = firstRunMs,
-                                    cosSim = cosSim,
-                                    maxErr = maxErr,
-                                    reason = "low_cosine_similarity",
-                                )
-                            }
-                        }
-
+                var cosSim = 1.0
+                var maxErr = 0.0
+                if (reference != null) {
+                    val (c, e) = AccelDecision.accuracyMetrics(reference, output)
+                    cosSim = c
+                    maxErr = e
+                    if (cosSim < AccelDecision.MIN_COSINE_SIMILARITY) {
                         return resultBundle(
                             backend = backend,
-                            status = ProbeStatus.OK,
+                            status = ProbeStatus.ACCURACY_FAIL,
                             p50Ms = p50,
                             p95Ms = p95,
                             loadMs = loadMs,
                             firstRunMs = firstRunMs,
                             cosSim = cosSim,
                             maxErr = maxErr,
-                            output = if (backend == AccelBackend.CPU) output else null,
+                            reason = "low_cosine_similarity",
                         )
                     }
                 }
+
+                return resultBundle(
+                    backend = backend,
+                    status = ProbeStatus.OK,
+                    p50Ms = p50,
+                    p95Ms = p95,
+                    loadMs = loadMs,
+                    firstRunMs = firstRunMs,
+                    cosSim = cosSim,
+                    maxErr = maxErr,
+                    output = if (backend == AccelBackend.CPU) output else null,
+                )
             }
         } catch (t: Throwable) {
             return resultBundle(
@@ -223,6 +266,8 @@ class InferenceProbeProvider : ContentProvider() {
                 loadMs = loadMs,
                 reason = (t.message ?: t.javaClass.simpleName).take(120),
             )
+        } finally {
+            tensors.forEach { runCatching { it.close() } }
         }
     }
 
@@ -284,12 +329,15 @@ class InferenceProbeProvider : ContentProvider() {
         const val PROBE_INT8_ASSET = "accel/probe_int8.onnx"
         const val PROBE_FP16_ASSET = "accel/probe_fp16.onnx"
         const val PROBE_SOURCE_BUILTIN = "builtin_transformer_24x32"
+        const val PROBE_SOURCE_M1 = "m1_v0.4.1_12x32"
         const val PROBE_BATCH = 24
+        const val M1_PROBE_BATCH = 12
         const val PROBE_SEQ = 32
         const val PROBE_VOCAB = 64
         const val DEFAULT_CPU_THREADS = 3
         const val WARMUP_ITERS = 3
         const val MEASURE_ITERS = 12
+        const val M1_MEASURE_ITERS = 8
     }
 
     override fun query(uri: Uri, projection: Array<out String>?, selection: String?,

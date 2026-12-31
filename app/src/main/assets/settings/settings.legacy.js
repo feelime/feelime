@@ -4346,7 +4346,7 @@ __name(renderPairs, "renderPairs");
 renderPairPickers();
 function renderDoublePinyin(state) {
   $("sec-pinyin-engine").hidden = !state.pinyinEngine || state.feelimeOnly;
-  $("pinyinEngine").value = state.pinyinEngine || "rime";
+  $("pinyinEngine").value = state.pinyinEngine || "feelime";
   const select = $("dpScheme");
   if (!select) return;
   const known = window.FeelimeDp && window.FeelimeDp.schemes || ["ziranma", "flypy", "sogou"];
@@ -12647,7 +12647,7 @@ function renderContextRerank(state) {
   }
   const btnRm = $("btnContextRerankUninstall");
   if (btnRm) {
-    btnRm.hidden = !installed || downloading;
+    btnRm.hidden = !installed || downloading || Boolean(cr.bundled) && !Boolean(cr.downloaded);
     btnRm.disabled = downloading;
   }
   const bar = $("contextRerankBar");

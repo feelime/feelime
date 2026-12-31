@@ -108,7 +108,7 @@ class EngineBenchmark : Instrumentation() {
         val app = targetContext
         check(BuildConfig.DEBUG && app.packageName.matches(Regex("com[.]feelime[.]ime[.]dev[0-9]+")))
         val prefs = app.getSharedPreferences(BaseDictInstaller.PREF_FILE, 0)
-        check(prefs.all.isEmpty() && PinyinBackend.current(app) == "rime")
+        check(prefs.all.isEmpty() && PinyinBackend.current(app) == "feelime")
         EngineDataStore.ensureSync(app)
         if (missingLibrary) {
             check(!File(app.applicationInfo.nativeLibraryDir, "libfeelime.so").exists())

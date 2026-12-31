@@ -11,7 +11,7 @@ internal object PinyinBackend {
     fun current(context: Context): String {
         if (BuildConfig.FEELIME_ONLY) return "feelime"
         val prefs = context.getSharedPreferences(DoublePinyinScheme.PREF_FILE, Context.MODE_PRIVATE)
-        return if (runCatching { prefs.getString(KEY, null) }.getOrNull() == "feelime") "feelime" else "rime"
+        return if (runCatching { prefs.getString(KEY, null) }.getOrNull() == "rime") "rime" else "feelime"
     }
 
     fun useFeelime(context: Context) = current(context) == "feelime" || BaseDictInstaller.restoringRime(context)

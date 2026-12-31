@@ -56,7 +56,14 @@ internal object InferenceAccelerator {
                 }
             }
 
-            store.saveBenchmarks(results, InferenceProbeProvider.PROBE_SOURCE_BUILTIN, now)
+            val probeSource = if (com.feelime.ime.engine.ContextRerankStore.isInstalled(app) &&
+                com.feelime.ime.engine.ContextRerankStore.isGpuModelInstalled(app)
+            ) {
+                InferenceProbeProvider.PROBE_SOURCE_M1
+            } else {
+                InferenceProbeProvider.PROBE_SOURCE_BUILTIN
+            }
+            store.saveBenchmarks(results, probeSource, now)
             return store.readState()
         } finally {
             benchmarkRunning.set(false)

@@ -709,6 +709,9 @@ android {
             // both build flavours (see generateModelManifest).
             assets.srcDir(modelManifestOut)
             assets.srcDir(inkStrokeDir)
+            (project.findProperty("feelimeM1AssetsDir") as? String)?.takeIf { it.isNotBlank() }?.let { dir ->
+                assets.srcDir(File(dir))
+            }
         }
     }
 

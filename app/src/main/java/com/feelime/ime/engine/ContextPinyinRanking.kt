@@ -105,31 +105,14 @@ internal class ContextPinyinRanking(context: Context) : PinyinRanking {
         }
 
         private fun loadReranker(context: Context): ContextReranker {
-            val vocabBytes = ContextRerankStore.readVerified(
-                ContextRerankStore.vocabFile(context),
-                ContextRerankStore.VOCAB_BYTES,
-                ContextRerankStore.VOCAB_SHA256,
-            )
+            val vocabBytes = ContextRerankStore.readVocab(context)
             val vocab = ContextRerankerEncoding.parseVocab(vocabBytes)
-            val gpuFile = ContextRerankStore.gpuModelFile(context)
             val fp16Provider: (() -> ByteArray)? = if (ContextRerankStore.isGpuModelInstalled(context)) {
-                {
-                    ContextRerankStore.readVerified(
-                        gpuFile,
-                        ContextRerankStore.GPU_MODEL_BYTES,
-                        ContextRerankStore.GPU_MODEL_SHA256,
-                    )
-                }
+                { checkNotNull(ContextRerankStore.readGpuModel(context)) }
             } else null
             val (session, backend) = InferenceAccelerator.createSession(
                 context = context,
-                cpuModel = {
-                    ContextRerankStore.readVerified(
-                        ContextRerankStore.cpuModelFile(context),
-                        ContextRerankStore.CPU_MODEL_BYTES,
-                        ContextRerankStore.CPU_MODEL_SHA256,
-                    )
-                },
+                cpuModel = { ContextRerankStore.readCpuModel(context) },
                 fp16Model = fp16Provider,
             )
             ContextRerankStore.activeBackend = backend
