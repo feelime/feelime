@@ -279,9 +279,9 @@ const I18N = {
         "accel.bench.run": "开始验证",
         "accel.bench.rerun": "重新验证",
         "accel.bench.running": "验证中…",
-        "accel.bench.runningNote": "正在隔离进程中依次测试 CPU / GPU / NPU，通常需要 2–5 秒…",
+        "accel.bench.runningNote": "正在隔离进程中依次测试 CPU / GPU，通常需要 2–5 秒…",
         "accel.bench.doneNote": "验证完成，已更新推荐方案",
-        "accel.bench.hint": "在隔离进程中依次测试 CPU、GPU 与 NPU 的真实耗时和数值一致性；即便某驱动异常也不会影响输入法运行。",
+        "accel.bench.hint": "在隔离进程中依次测试 CPU 与 GPU 的真实耗时和数值一致性；即便驱动异常也不会影响输入法运行。",
         "accel.bench.recommended": "推荐",
         "accel.bench.metrics": "中位 {p50} ms · P95 {p95} ms · 首次 {first} ms · 相似度 {cos}",
         "accel.bench.metricsCpu": "中位 {p50} ms · P95 {p95} ms · 加载 {load} ms（基准）",
@@ -1607,9 +1607,9 @@ const I18N = {
         "accel.bench.run": "Verify now",
         "accel.bench.rerun": "Re-verify",
         "accel.bench.running": "Verifying…",
-        "accel.bench.runningNote": "Testing CPU / GPU / NPU in an isolated process (about 2–5 s)…",
+        "accel.bench.runningNote": "Testing CPU / GPU in an isolated process (about 2–5 s)…",
         "accel.bench.doneNote": "Verification complete; recommendation updated",
-        "accel.bench.hint": "Tests latency and numerical accuracy for CPU, GPU, and NPU in an isolated process so driver crashes never affect the keyboard.",
+        "accel.bench.hint": "Tests latency and numerical accuracy for CPU and GPU in an isolated process so driver crashes never affect the keyboard.",
         "accel.bench.recommended": "Fastest",
         "accel.bench.metrics": "p50 {p50} ms · p95 {p95} ms · 1st {first} ms · cos {cos}",
         "accel.bench.metricsCpu": "p50 {p50} ms · p95 {p95} ms · load {load} ms (baseline)",
@@ -12776,9 +12776,18 @@ function renderAccel(state) {
         }
     }
 
+    const byBackend = {};
+    (accel && accel.benchmarks || []).forEach(b => { byBackend[b.backend] = b; });
+    const npuSupported = Boolean(accel && (
+        accel.effectiveBackend === "npu" ||
+        (byBackend.npu && byBackend.npu.status === "ok")
+    ));
+    const visibleBackends = npuSupported ? ["npu", "gpu", "cpu"] : ["gpu", "cpu"];
+
     const sel = $("accelModeSelect");
     if (sel && accel && document.activeElement !== sel) {
-        sel.value = accel.mode || "auto";
+        const wanted = accel.mode || "auto";
+        sel.value = (wanted === "npu" && !npuSupported) ? "auto" : wanted;
     }
 
     const badge = $("accelEffectiveBadge");
@@ -12829,10 +12838,7 @@ function renderAccel(state) {
     const listEl = $("accelBenchList");
     if (listEl && accel) {
         listEl.textContent = "";
-        const order = ["npu", "gpu", "cpu"];
-        const byBackend = {};
-        (accel.benchmarks || []).forEach(b => { byBackend[b.backend] = b; });
-        order.forEach(code => {
+        visibleBackends.forEach(code => {
             const item = byBackend[code] || { backend: code, status: "not_tested" };
             const row = document.createElement("div");
             row.className = "accel-bench-item" + (accel.effectiveBackend === code ? " is-selected" : "");
@@ -12888,7 +12894,7 @@ function renderAccel(state) {
     const blSec = $("sec-accel-blacklist");
     const blItems = $("accelBlacklistItems");
     if (blSec && blItems && accel) {
-        const entries = Object.entries(accel.blacklist || {});
+        const entries = Object.entries(accel.blacklist || {}).filter(([b]) => visibleBackends.includes(b));
         blSec.hidden = entries.length === 0;
         blItems.textContent = "";
         entries.forEach(([b, reason]) => {

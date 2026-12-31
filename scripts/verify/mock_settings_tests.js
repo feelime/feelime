@@ -5290,11 +5290,13 @@ test('accel: renders verification results, toggles running button state, overrid
                 { backend: 'gpu', status: 'ok', p50Ms: 12.3, p95Ms: 13.5, firstRunMs: 280.0, cosSim: 0.9999 },
                 { backend: 'cpu', status: 'ok', p50Ms: 25.0, p95Ms: 27.0, loadMs: 40.0, cosSim: 1.0 },
             ],
-            blacklist: { npu: 'probe_crash' },
+            blacklist: { gpu: 'probe_crash' },
         },
     });
     equal(world.$('btnRunAccelBench').disabled, false, 'verify button re-enabled immediately after completion');
     equal(world.$('accelEffectiveBadge').textContent, 'GPU', 'effective badge updated to GPU');
+    equal(world.$('accelBenchList').querySelectorAll('.accel-bench-item').length, 2, 'unsupported NPU hidden from benchmark list');
+    assert(!world.$('accelBenchList').textContent.includes('NPU'), 'benchmark list text omits unsupported NPU');
     equal(world.$('sec-accel-blacklist').hidden, false, 'blacklist section shown when tripped');
 
     const accelSel = world.$('accelModeSelect');

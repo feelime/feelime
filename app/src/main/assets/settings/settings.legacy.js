@@ -412,9 +412,9 @@ const I18N = {
     "accel.bench.run": "\u5F00\u59CB\u9A8C\u8BC1",
     "accel.bench.rerun": "\u91CD\u65B0\u9A8C\u8BC1",
     "accel.bench.running": "\u9A8C\u8BC1\u4E2D\u2026",
-    "accel.bench.runningNote": "\u6B63\u5728\u9694\u79BB\u8FDB\u7A0B\u4E2D\u4F9D\u6B21\u6D4B\u8BD5 CPU / GPU / NPU\uFF0C\u901A\u5E38\u9700\u8981 2\u20135 \u79D2\u2026",
+    "accel.bench.runningNote": "\u6B63\u5728\u9694\u79BB\u8FDB\u7A0B\u4E2D\u4F9D\u6B21\u6D4B\u8BD5 CPU / GPU\uFF0C\u901A\u5E38\u9700\u8981 2\u20135 \u79D2\u2026",
     "accel.bench.doneNote": "\u9A8C\u8BC1\u5B8C\u6210\uFF0C\u5DF2\u66F4\u65B0\u63A8\u8350\u65B9\u6848",
-    "accel.bench.hint": "\u5728\u9694\u79BB\u8FDB\u7A0B\u4E2D\u4F9D\u6B21\u6D4B\u8BD5 CPU\u3001GPU \u4E0E NPU \u7684\u771F\u5B9E\u8017\u65F6\u548C\u6570\u503C\u4E00\u81F4\u6027\uFF1B\u5373\u4FBF\u67D0\u9A71\u52A8\u5F02\u5E38\u4E5F\u4E0D\u4F1A\u5F71\u54CD\u8F93\u5165\u6CD5\u8FD0\u884C\u3002",
+    "accel.bench.hint": "\u5728\u9694\u79BB\u8FDB\u7A0B\u4E2D\u4F9D\u6B21\u6D4B\u8BD5 CPU \u4E0E GPU \u7684\u771F\u5B9E\u8017\u65F6\u548C\u6570\u503C\u4E00\u81F4\u6027\uFF1B\u5373\u4FBF\u9A71\u52A8\u5F02\u5E38\u4E5F\u4E0D\u4F1A\u5F71\u54CD\u8F93\u5165\u6CD5\u8FD0\u884C\u3002",
     "accel.bench.recommended": "\u63A8\u8350",
     "accel.bench.metrics": "\u4E2D\u4F4D {p50} ms \xB7 P95 {p95} ms \xB7 \u9996\u6B21 {first} ms \xB7 \u76F8\u4F3C\u5EA6 {cos}",
     "accel.bench.metricsCpu": "\u4E2D\u4F4D {p50} ms \xB7 P95 {p95} ms \xB7 \u52A0\u8F7D {load} ms\uFF08\u57FA\u51C6\uFF09",
@@ -1741,9 +1741,9 @@ const I18N = {
     "accel.bench.run": "Verify now",
     "accel.bench.rerun": "Re-verify",
     "accel.bench.running": "Verifying\u2026",
-    "accel.bench.runningNote": "Testing CPU / GPU / NPU in an isolated process (about 2\u20135 s)\u2026",
+    "accel.bench.runningNote": "Testing CPU / GPU in an isolated process (about 2\u20135 s)\u2026",
     "accel.bench.doneNote": "Verification complete; recommendation updated",
-    "accel.bench.hint": "Tests latency and numerical accuracy for CPU, GPU, and NPU in an isolated process so driver crashes never affect the keyboard.",
+    "accel.bench.hint": "Tests latency and numerical accuracy for CPU and GPU in an isolated process so driver crashes never affect the keyboard.",
     "accel.bench.recommended": "Fastest",
     "accel.bench.metrics": "p50 {p50} ms \xB7 p95 {p95} ms \xB7 1st {first} ms \xB7 cos {cos}",
     "accel.bench.metricsCpu": "p50 {p50} ms \xB7 p95 {p95} ms \xB7 load {load} ms (baseline)",
@@ -12534,9 +12534,16 @@ function renderAccel(state) {
       entrySub.textContent = t("engine.entry.feelime", { backend: effShort, ms: msText });
     }
   }
+  const byBackend = {};
+  (accel && accel.benchmarks || []).forEach((b) => {
+    byBackend[b.backend] = b;
+  });
+  const npuSupported = Boolean(accel && (accel.effectiveBackend === "npu" || byBackend.npu && byBackend.npu.status === "ok"));
+  const visibleBackends = npuSupported ? ["npu", "gpu", "cpu"] : ["gpu", "cpu"];
   const sel = $("accelModeSelect");
   if (sel && accel && document.activeElement !== sel) {
-    sel.value = accel.mode || "auto";
+    const wanted = accel.mode || "auto";
+    sel.value = wanted === "npu" && !npuSupported ? "auto" : wanted;
   }
   const badge = $("accelEffectiveBadge");
   const devEl = $("accelDeviceSummary");
@@ -12582,12 +12589,7 @@ function renderAccel(state) {
   const listEl = $("accelBenchList");
   if (listEl && accel) {
     listEl.textContent = "";
-    const order = ["npu", "gpu", "cpu"];
-    const byBackend = {};
-    (accel.benchmarks || []).forEach((b) => {
-      byBackend[b.backend] = b;
-    });
-    order.forEach((code) => {
+    visibleBackends.forEach((code) => {
       const item = byBackend[code] || { backend: code, status: "not_tested" };
       const row = document.createElement("div");
       row.className = "accel-bench-item" + (accel.effectiveBackend === code ? " is-selected" : "");
@@ -12635,7 +12637,7 @@ function renderAccel(state) {
   const blSec = $("sec-accel-blacklist");
   const blItems = $("accelBlacklistItems");
   if (blSec && blItems && accel) {
-    const entries = Object.entries(accel.blacklist || {});
+    const entries = Object.entries(accel.blacklist || {}).filter(([b]) => visibleBackends.includes(b));
     blSec.hidden = entries.length === 0;
     blItems.textContent = "";
     entries.forEach(([b, reason]) => {

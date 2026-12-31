@@ -114,7 +114,7 @@
         <span class="entry-label"><span data-i18n="entry.voice.title">语音识别</span><small data-i18n="entry.voice.subtitle">语音模型 · 识别设置</small></span>
         <svg class="entry-chevron settings-chevron settings-chevron-next" viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg>
       </button>
-      <button class="entry" type="button" data-target="engine" data-keywords="引擎设置 Feelime Rime 模型 语境模型 下载源 ModelScope HuggingFace 推理加速 NPU GPU CPU WebGPU QNN 硬件加速 测速 基准 兼容性">
+      <button class="entry" type="button" data-target="engine" data-keywords="引擎设置 Feelime Rime 模型 语境模型 下载源 ModelScope HuggingFace 推理加速 GPU CPU WebGPU 硬件加速 测速 基准 兼容性">
         <span class="entry-label"><span data-i18n="entry.engine.title">引擎设置</span><small id="engineEntrySubtitle" data-i18n="entry.engine.subtitle">Feelime 默认引擎 · 语境模型 · 推理加速</small></span>
         <svg class="entry-chevron settings-chevron settings-chevron-next" viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg>
       </button>
@@ -1611,7 +1611,7 @@
 
     <section class="card" id="sec-accel-mode" aria-labelledby="accelModeTitle">
       <div class="section-heading">
-        <h2 id="accelModeTitle" data-keywords="自适应 强制 NPU GPU CPU 兼容 发热 闪退" data-i18n="accel.mode.title">运行模式</h2>
+        <h2 id="accelModeTitle" data-keywords="自适应 强制 GPU CPU 兼容 发热 闪退" data-i18n="accel.mode.title">运行模式</h2>
         <span class="eyebrow" data-i18n="accel.mode.badge">策略</span>
       </div>
       <label class="row" for="accelModeSelect">
@@ -1621,7 +1621,6 @@
         </span>
         <select id="accelModeSelect" class="select" aria-label="推理加速模式" data-i18n-aria="accel.mode.label">
           <option value="auto" data-i18n="accel.mode.auto">自适应（推荐）</option>
-          <option value="npu" data-i18n="accel.mode.npu">强制 NPU</option>
           <option value="gpu" data-i18n="accel.mode.gpu">强制 GPU</option>
           <option value="cpu" data-i18n="accel.mode.cpu">强制 CPU</option>
         </select>
@@ -1633,7 +1632,7 @@
         <h2 id="accelBenchTitle" data-keywords="基准测试 测速 精度 验证 延迟 p50 p95" data-i18n="accel.bench.title">本机实测验证</h2>
         <button class="btn primary small" id="btnRunAccelBench" type="button" data-i18n="accel.bench.run">开始验证</button>
       </div>
-      <p class="hint" id="accelBenchHint" data-i18n="accel.bench.hint">在隔离进程中依次测试 CPU、GPU 与 NPU 的真实耗时和数值一致性；即便某驱动异常也不会影响输入法运行。</p>
+      <p class="hint" id="accelBenchHint" data-i18n="accel.bench.hint">在隔离进程中依次测试 CPU 与 GPU 的真实耗时和数值一致性；即便驱动异常也不会影响输入法运行。</p>
       <p class="save-note" id="accelBenchNote" role="status" aria-live="polite"></p>
       <div class="accel-bench-list" id="accelBenchList"></div>
     </section>
