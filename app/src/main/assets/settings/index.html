@@ -114,9 +114,9 @@
         <span class="entry-label"><span data-i18n="entry.voice.title">语音识别</span><small data-i18n="entry.voice.subtitle">语音模型 · 识别设置</small></span>
         <svg class="entry-chevron settings-chevron settings-chevron-next" viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg>
       </button>
-      <button class="entry" type="button" data-target="accel" data-keywords="推理加速 NPU GPU CPU WebGPU QNN 硬件加速 测速 基准">
-        <span class="entry-label"><span data-i18n="entry.accel.title">推理加速</span><small id="accelEntrySubtitle" data-i18n="entry.accel.subtitle">自适应 NPU / GPU / CPU · 验证与切换</small></span>
-        <svg class="entry-chevron settings-chevron settings-chevron-next" viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg>
+      <button class="entry" type="button" data-target="accel" data-keywords="模型 语境模型 下载源 ModelScope HuggingFace 推理加速 NPU GPU CPU WebGPU QNN 硬件加速 测速 基准 兼容性">
+        <span class="entry-label"><span data-i18n="entry.accel.title">语境模型与推理加速</span><small id="accelEntrySubtitle" data-i18n="entry.accel.subtitle">模型下载源测速 · GPU / CPU 性能与兼容性实测</small></span>
+        <svg class="entry-chevron settings-chevron settings-chevron-next" viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg>
       </button>
       <button class="entry" type="button" data-target="update">
         <span class="entry-label"><span data-i18n="entry.update.title">键盘热更新</span><small data-i18n="entry.update.subtitle">键盘前端文件更新</small></span>
@@ -1534,7 +1534,7 @@
 
     <section class="card" id="sec-context-rerank" aria-labelledby="contextRerankTitle">
       <div class="section-heading">
-        <h2 id="contextRerankTitle" data-keywords="语境 重排 上下文 神经网络 M1 再解释 智能排序" data-i18n="contextRerank.title">拼音语境重排（M1）</h2>
+        <h2 id="contextRerankTitle" data-keywords="语境 重排 上下文 神经网络 M1 再解释 智能排序 下载源 ModelScope HuggingFace" data-i18n="contextRerank.title">拼音语境重排（M1）</h2>
         <span class="eyebrow" id="contextRerankBadge">未安装</span>
       </div>
       <label class="row switch-row" for="contextRerankOn">
@@ -1544,11 +1544,24 @@
         </span>
         <input type="checkbox" id="contextRerankOn" class="toggle">
       </label>
+      <div class="row language-row">
+        <span class="row-label">
+          <span data-i18n="contextRerank.sourceLabel">模型下载源</span>
+          <small data-i18n="contextRerank.sourceHint">默认自动并发测速 ModelScope 与 Hugging Face，选用最快的源下载；也可手动指定偏好源。</small>
+        </span>
+        <select id="contextRerankSource" class="select" aria-label="模型下载源" data-i18n-aria="contextRerank.sourceLabel">
+          <option value="auto" data-i18n="contextRerank.sourceAuto">自动测速（推荐）</option>
+          <option value="modelscope">ModelScope</option>
+          <option value="huggingface">Hugging Face</option>
+        </select>
+      </div>
       <div class="actions" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <button class="btn small" id="btnTestContextSources" type="button" data-i18n="contextRerank.testSpeed">源测速</button>
         <button class="btn primary small" id="btnContextRerankDownload" type="button" data-i18n="contextRerank.download">下载模型（约 32 MB）</button>
         <button class="btn small ghost-btn" id="btnContextRerankUninstall" type="button" hidden data-i18n="contextRerank.uninstall">删除模型</button>
         <span class="save-note" id="contextRerankNote" role="status" aria-live="polite"></span>
       </div>
+      <p class="hint" id="contextRerankSourceSpeeds" hidden></p>
       <div class="progress" id="contextRerankBar" hidden><i></i></div>
       <p class="hint" id="contextRerankStatus" hidden></p>
     </section>

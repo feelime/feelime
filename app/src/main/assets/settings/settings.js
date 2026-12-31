@@ -164,8 +164,8 @@ const I18N = {
         "entry.dict.subtitle": "导入 rime 词库 · 叠加候选",
         "entry.voice.title": "语音识别",
         "entry.voice.subtitle": "语音模型 · 识别设置",
-        "entry.accel.title": "推理加速",
-        "entry.accel.subtitle": "自适应 NPU / GPU / CPU · 验证与切换",
+        "entry.accel.title": "语境模型与推理加速",
+        "entry.accel.subtitle": "模型下载源测速 · GPU / CPU 性能与兼容性实测",
         "entry.update.title": "键盘热更新",
         "entry.update.subtitle": "键盘前端文件更新",
         "entry.backup.title": "备份与恢复",
@@ -249,7 +249,7 @@ const I18N = {
         "themeMode.light": "浅色",
         "themeMode.dark": "深色",
         "page.voice": "语音识别",
-        "page.accel": "推理加速",
+        "page.accel": "语境模型与推理加速",
         "accel.summary.title": "当前加速方案",
         "accel.summary.device": "本机硬件",
         "accel.summary.active": "生效后端",
@@ -305,6 +305,14 @@ const I18N = {
         "contextRerank.hint": "结合光标前上文重排同音整句（如区分「再解释一下 / 在解释一下」），仅 Feelime 自研引擎生效，自动调用上方最优 GPU/CPU 后端。",
         "contextRerank.download": "下载模型（约 32 MB）",
         "contextRerank.downloading": "正在下载 {pct}%…",
+        "contextRerank.downloadingFrom": "正从 {src} 下载 {pct}%…",
+        "contextRerank.sourceLabel": "模型下载源",
+        "contextRerank.sourceHint": "默认自动并发测速 ModelScope 与 Hugging Face，选用最快的源下载；也可手动指定偏好源。",
+        "contextRerank.sourceAuto": "自动测速（推荐）",
+        "contextRerank.testSpeed": "源测速",
+        "contextRerank.testingSpeed": "测速中…",
+        "contextRerank.sourceUnreachable": "不可达",
+        "contextRerank.sourceFastest": "最快",
         "contextRerank.uninstall": "删除模型",
         "contextRerank.badgeNotInstalled": "未安装",
         "contextRerank.badgeEnabled": "已启用",
@@ -1472,8 +1480,8 @@ const I18N = {
         "entry.backup.subtitle": "Settings · Phrases · Lexicons",
         "entry.voice.title": "Voice recognition",
         "entry.voice.subtitle": "Voice models · Recognition options",
-        "entry.accel.title": "Inference acceleration",
-        "entry.accel.subtitle": "Adaptive NPU / GPU / CPU · Verify & override",
+        "entry.accel.title": "Context model & acceleration",
+        "entry.accel.subtitle": "Source speed test · GPU / CPU performance & compatibility",
         "entry.update.title": "Keyboard updates",
         "entry.update.subtitle": "Update keyboard HTML/CSS/JS",
         "entry.about.title": "About",
@@ -1555,7 +1563,7 @@ const I18N = {
         "themeMode.light": "Light",
         "themeMode.dark": "Dark",
         "page.voice": "Voice recognition",
-        "page.accel": "Inference acceleration",
+        "page.accel": "Context model & acceleration",
         "accel.summary.title": "Active acceleration",
         "accel.summary.device": "Device hardware",
         "accel.summary.active": "Effective backend",
@@ -1611,6 +1619,14 @@ const I18N = {
         "contextRerank.hint": "Reranks homophone sentences using left-of-cursor context (Feelime engine only), automatically using the fastest GPU/CPU backend above.",
         "contextRerank.download": "Download model (~32 MB)",
         "contextRerank.downloading": "Downloading {pct}%…",
+        "contextRerank.downloadingFrom": "Downloading from {src} {pct}%…",
+        "contextRerank.sourceLabel": "Download source",
+        "contextRerank.sourceHint": "Auto tests ModelScope and Hugging Face in parallel and downloads from the fastest source, or pick a preferred source manually.",
+        "contextRerank.sourceAuto": "Auto fastest (Recommended)",
+        "contextRerank.testSpeed": "Test speed",
+        "contextRerank.testingSpeed": "Testing…",
+        "contextRerank.sourceUnreachable": "unreachable",
+        "contextRerank.sourceFastest": "fastest",
         "contextRerank.uninstall": "Remove model",
         "contextRerank.badgeNotInstalled": "Not installed",
         "contextRerank.badgeEnabled": "Active",
@@ -3526,10 +3542,20 @@ window.FeelimeSettings = {
                 break;
             case "contextRerankProgress":
                 contextRerankLivePct = Number(event.progress || 0);
+                contextRerankLiveSrc = String(event.source || "");
                 renderContextRerank(lastState);
                 break;
             case "contextRerankDone":
                 contextRerankLivePct = -1;
+                contextRerankLiveSrc = "";
+                renderContextRerank(lastState);
+                break;
+            case "contextRerankSpeedStart":
+                contextRerankSpeedBusy = true;
+                renderContextRerank(lastState);
+                break;
+            case "contextRerankSpeedDone":
+                contextRerankSpeedBusy = false;
                 renderContextRerank(lastState);
                 break;
             case "domainDictProgress":
@@ -12866,7 +12892,17 @@ if ($("btnResetAccelBlacklist")) {
 }
 
 let contextRerankLivePct = -1;
+let contextRerankLiveSrc = "";
+let contextRerankSpeedBusy = false;
 const domainDictLivePct = {};
+
+function contextSourceLabel(id) {
+    if (id === "modelscope") return "ModelScope";
+    if (id === "huggingface") return "Hugging Face";
+    if (id === "ghproxy") return "gh-proxy";
+    if (id === "github") return "GitHub";
+    return id || "";
+}
 
 function formatApproxSize(kb, bytes) {
     const b = Number(bytes || 0);
@@ -12899,12 +12935,47 @@ function renderContextRerank(state) {
         toggle.disabled = !installed || downloading;
     }
 
+    const srcSel = $("contextRerankSource");
+    if (srcSel && document.activeElement !== srcSel) {
+        srcSel.value = cr.downloadSource || "auto";
+        srcSel.disabled = downloading;
+    }
+    const speedBusy = Boolean(cr.speedTesting) || contextRerankSpeedBusy;
+    const btnSpeed = $("btnTestContextSources");
+    if (btnSpeed) {
+        btnSpeed.disabled = speedBusy || downloading;
+        btnSpeed.textContent = speedBusy ? t("contextRerank.testingSpeed") : t("contextRerank.testSpeed");
+    }
+    const speedsEl = $("contextRerankSourceSpeeds");
+    if (speedsEl) {
+        const speeds = cr.sourceSpeeds || {};
+        const entries = Object.entries(speeds);
+        if (entries.length > 0) {
+            const valid = entries.filter(([, ms]) => Number(ms) > 0);
+            const fastestId = valid.length ? valid.reduce((a, b) => Number(a[1]) <= Number(b[1]) ? a : b)[0] : "";
+            speedsEl.hidden = false;
+            speedsEl.textContent = entries.map(([id, ms]) => {
+                const name = contextSourceLabel(id);
+                const n = Number(ms);
+                if (!(n > 0)) return `${name}: ${t("contextRerank.sourceUnreachable")}`;
+                const tag = id === fastestId ? ` (${t("contextRerank.sourceFastest")})` : "";
+                return `${name}: ${n} ms${tag}`;
+            }).join(" · ");
+        } else {
+            speedsEl.hidden = true;
+            speedsEl.textContent = "";
+        }
+    }
+
     const btnDl = $("btnContextRerankDownload");
+    const activeSrc = contextRerankLiveSrc || cr.activeDownloadSource || "";
     if (btnDl) {
         btnDl.hidden = installed && !downloading;
         btnDl.disabled = downloading;
         btnDl.textContent = downloading
-            ? t("contextRerank.downloading", { pct })
+            ? (activeSrc
+                ? t("contextRerank.downloadingFrom", { src: contextSourceLabel(activeSrc), pct })
+                : t("contextRerank.downloading", { pct }))
             : t("contextRerank.download");
     }
     const btnRm = $("btnContextRerankUninstall");
@@ -13025,9 +13096,22 @@ if ($("contextRerankOn")) {
         call("setContextRerankEnabled", Boolean(ev.target.checked));
     });
 }
+if ($("contextRerankSource")) {
+    $("contextRerankSource").addEventListener("change", (ev) => {
+        call("setContextRerankSource", ev.target.value);
+    });
+}
+if ($("btnTestContextSources")) {
+    $("btnTestContextSources").addEventListener("click", () => {
+        contextRerankSpeedBusy = true;
+        renderContextRerank(lastState);
+        call("testContextRerankSources");
+    });
+}
 if ($("btnContextRerankDownload")) {
     $("btnContextRerankDownload").addEventListener("click", () => {
         contextRerankLivePct = 0;
+        contextRerankLiveSrc = "";
         renderContextRerank(lastState);
         call("downloadContextRerankModel");
     });

@@ -99,6 +99,8 @@ class MockSettingsNative {
     runInferenceAccelBenchmark(...a) { this._rec('runInferenceAccelBenchmark', a); }
     resetInferenceAccelBlacklist(...a) { this._rec('resetInferenceAccelBlacklist', a); }
     setContextRerankEnabled(...a) { this._rec('setContextRerankEnabled', a); }
+    setContextRerankSource(...a) { this._rec('setContextRerankSource', a); }
+    testContextRerankSources(...a) { this._rec('testContextRerankSources', a); }
     downloadContextRerankModel(...a) { this._rec('downloadContextRerankModel', a); }
     uninstallContextRerankModel(...a) { this._rec('uninstallContextRerankModel', a); }
     toggleDomainDict(...a) { this._rec('toggleDomainDict', a); }
@@ -5355,6 +5357,13 @@ test('context reranker & domain dicts: render controls and invoke bridge actions
     });
     equal(world.$('btnContextRerankDownload').hidden, false, 'download button visible before install');
     equal(world.$('contextRerankOn').disabled, true, 'toggle disabled before install');
+    const crSrc = world.$('contextRerankSource');
+    crSrc.value = 'huggingface';
+    crSrc.listeners.filter(l => l.type === 'change').forEach(l => l.handler({ target: crSrc }));
+    equal(world.lastCall('setContextRerankSource').args, ['huggingface', world.token], 'sets preferred M1 download source');
+    world.$('btnTestContextSources').click();
+    equal(world.lastCall('testContextRerankSources').args, [world.token], 'triggers M1 source speed test');
+    world.FeelimeSettings().onEvent({ type: 'contextRerankSpeedDone' });
     world.$('btnContextRerankDownload').click();
     equal(world.lastCall('downloadContextRerankModel').args, [world.token], 'triggers M1 download');
 

@@ -50,4 +50,28 @@ class ContextRerankerTest {
         assertEquals(0f, ContextRerankerEncoding.stableFreqDiff(-10.0, -10.0), 1e-6f)
         assertEquals(-2f, ContextRerankerEncoding.stableFreqDiff(-100.0, -10.0), 1e-6f)
     }
+
+    @Test
+    fun orderedCandidatesPicksFastestInAutoAndRespectsManualPreference() {
+        val autoHfFast = ContextRerankStore.orderedCandidates(
+            ContextRerankStore.SOURCE_AUTO,
+            mapOf(ContextRerankStore.SOURCE_MODELSCOPE to 320L, ContextRerankStore.SOURCE_HUGGINGFACE to 85L),
+        )
+        assertEquals(ContextRerankStore.SOURCE_HUGGINGFACE, autoHfFast[0].first)
+        assertEquals(ContextRerankStore.SOURCE_MODELSCOPE, autoHfFast[1].first)
+
+        val autoMsFast = ContextRerankStore.orderedCandidates(
+            ContextRerankStore.SOURCE_AUTO,
+            mapOf(ContextRerankStore.SOURCE_MODELSCOPE to 62L, ContextRerankStore.SOURCE_HUGGINGFACE to -1L),
+        )
+        assertEquals(ContextRerankStore.SOURCE_MODELSCOPE, autoMsFast[0].first)
+        assertEquals(ContextRerankStore.SOURCE_HUGGINGFACE, autoMsFast[1].first)
+
+        val manualHf = ContextRerankStore.orderedCandidates(
+            ContextRerankStore.SOURCE_HUGGINGFACE,
+            mapOf(ContextRerankStore.SOURCE_MODELSCOPE to 20L, ContextRerankStore.SOURCE_HUGGINGFACE to 300L),
+        )
+        assertEquals(ContextRerankStore.SOURCE_HUGGINGFACE, manualHf[0].first)
+        assertEquals(ContextRerankStore.SOURCE_MODELSCOPE, manualHf[1].first)
+    }
 }

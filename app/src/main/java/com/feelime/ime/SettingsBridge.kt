@@ -1848,7 +1848,35 @@ class SettingsBridge(
         pushState()
     }
 
-    /** 按需下载并校验安装 M1 v0.4.1 语境重排模型（CPU INT8 + WebGPU FP16）。 */
+    /** 选择拼音语境重排模型的下载源（auto / modelscope / huggingface）。 */
+    @JavascriptInterface
+    fun setContextRerankSource(source: String, token: String) = guarded(token) {
+        com.feelime.ime.engine.ContextRerankStore.setDownloadSource(context, source)
+        pushState()
+    }
+
+    /** 并发实测 ModelScope 与 HuggingFace 两个语境模型源的网络延迟。 */
+    @JavascriptInterface
+    fun testContextRerankSources(token: String) = guarded(token) {
+        if (com.feelime.ime.engine.ContextRerankStore.isSpeedTesting()) {
+            pushState()
+            return@guarded
+        }
+        accelWorker.execute {
+            if (closed) return@execute
+            try {
+                pushEvent(JSONObject().put("type", "contextRerankSpeedStart"))
+                com.feelime.ime.engine.ContextRerankStore.speedTestSources()
+            } finally {
+                if (!closed) {
+                    pushEvent(JSONObject().put("type", "contextRerankSpeedDone"))
+                    pushState()
+                }
+            }
+        }
+    }
+
+    /** 按需下载并校验安装 M1 v0.4.1 语境重排模型（自动测速选最快源；安装后自动跑真实模型性能/兼容校验）。 */
     @JavascriptInterface
     fun downloadContextRerankModel(token: String) = guarded(token) {
         if (com.feelime.ime.engine.ContextRerankStore.isDownloading()) {
@@ -1858,10 +1886,15 @@ class SettingsBridge(
         accelWorker.execute {
             if (closed) return@execute
             try {
-                pushEvent(JSONObject().put("type", "contextRerankProgress").put("progress", 0))
-                val ok = com.feelime.ime.engine.ContextRerankStore.downloadAndInstall(context) { pct ->
+                pushEvent(JSONObject().put("type", "contextRerankProgress").put("progress", 0).put("source", ""))
+                val ok = com.feelime.ime.engine.ContextRerankStore.downloadAndInstall(context) { pct, src ->
                     if (!closed) {
-                        pushEvent(JSONObject().put("type", "contextRerankProgress").put("progress", pct))
+                        pushEvent(
+                            JSONObject()
+                                .put("type", "contextRerankProgress")
+                                .put("progress", pct)
+                                .put("source", src),
+                        )
                     }
                 }
                 if (ok) {
@@ -1869,6 +1902,11 @@ class SettingsBridge(
                         Intent(com.feelime.ime.engine.ContextRerankStore.ACTION_CONTEXT_RERANK_CHANGED)
                             .setPackage(context.packageName),
                     )
+                    // Run isolated real-M1 benchmark immediately so adaptive mode selects fastest compatible backend.
+                    if (!closed) pushEvent(JSONObject().put("type", "accelBenchmarkStart"))
+                    com.feelime.ime.accel.InferenceAccelerator.runBenchmark(context)
+                    context.sendBroadcast(Intent(ACTION_INFERENCE_ACCEL_CHANGED).setPackage(context.packageName))
+                    if (!closed) pushEvent(JSONObject().put("type", "accelBenchmarkDone"))
                 }
             } finally {
                 if (!closed) {

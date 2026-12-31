@@ -10,24 +10,37 @@ import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
+import java.util.concurrent.Callable
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.zip.ZipInputStream
 
 /**
- * Manages feelime-ml M1 v0.4.1 contextual reranker files under `files/models/pinyin-context/`,
- * including SHA-256 verification, enable/disable preference, and on-demand release download.
+ * Manages feelime-ml M1 v0.4.1 contextual reranker files under `files/models/pinyin-context/`
+ * (or bundled `assets/pinyin-context/`), including SHA-256 verification, enable/disable preference,
+ * concurrent ModelScope / HuggingFace speed testing, and fastest-source on-demand download.
  */
 internal object ContextRerankStore {
     const val ACTION_CONTEXT_RERANK_CHANGED = "com.feelime.ime.CONTEXT_RERANK_CHANGED"
     private const val PREF_FILE = "feelime_context_rerank"
     private const val KEY_ENABLED = "enabled"
+    private const val KEY_DOWNLOAD_SOURCE = "download_source"
     private const val MODEL_DIR = "models/pinyin-context"
     private const val ASSET_DIR = "pinyin-context"
+
+    const val SOURCE_AUTO = "auto"
+    const val SOURCE_MODELSCOPE = "modelscope"
+    const val SOURCE_HUGGINGFACE = "huggingface"
+    val VALID_SOURCES: Set<String> = setOf(SOURCE_AUTO, SOURCE_MODELSCOPE, SOURCE_HUGGINGFACE)
 
     const val VERSION = "v0.4.1"
     const val CPU_MODEL_FILE = "electra-rtd-m1-cpu.int8.onnx"
     const val GPU_MODEL_FILE = "electra-rtd-m1-webgpu.fp16.onnx"
     const val VOCAB_FILE = "context.vocab"
+    const val RELEASE_ZIP_FILE = "feelime-m1-v0.4.1-release.zip"
+    const val PROBE_META_FILE = "metainfo.json"
 
     const val CPU_MODEL_BYTES = 13_104_085L
     const val CPU_MODEL_SHA256 = "98c9442df48432a54ea105a71c26fdb3f91e2731d282f506566a5c7949c87dbf"
@@ -37,16 +50,23 @@ internal object ContextRerankStore {
     const val VOCAB_SHA256 = "45bbac6b341c319adc98a532532882e91a9cefc0329aa57bac9ae761c27b291c"
     const val RELEASE_ZIP_BYTES = 33_648_293L
 
-    val RELEASE_URLS: List<String> = listOf(
-        "https://modelscope.cn/models/feelime/pinyin-context/resolve/master/v0.4.1/feelime-m1-v0.4.1-release.zip",
-        "https://huggingface.co/Feelime/pinyin-context/resolve/main/v0.4.1/feelime-m1-v0.4.1-release.zip",
-        "https://gh-proxy.com/https://github.com/feelime/feelime-ml/releases/download/v0.4.1/feelime-m1-v0.4.1-release.zip",
-        "https://github.com/feelime/feelime-ml/releases/download/v0.4.1/feelime-m1-v0.4.1-release.zip",
+    val SOURCE_BASES: Map<String, String> = linkedMapOf(
+        SOURCE_MODELSCOPE to "https://modelscope.cn/models/feelime/pinyin-context/resolve/master/$VERSION/",
+        SOURCE_HUGGINGFACE to "https://huggingface.co/Feelime/pinyin-context/resolve/main/$VERSION/",
+    )
+
+    val FALLBACK_RELEASE_URLS: List<Pair<String, String>> = listOf(
+        "ghproxy" to "https://gh-proxy.com/https://github.com/feelime/feelime-ml/releases/download/$VERSION/$RELEASE_ZIP_FILE",
+        "github" to "https://github.com/feelime/feelime-ml/releases/download/$VERSION/$RELEASE_ZIP_FILE",
     )
 
     private val downloading = AtomicBoolean(false)
+    private val speedTesting = AtomicBoolean(false)
     @Volatile private var downloadProgress = 0
+    @Volatile private var activeDownloadSource = ""
     @Volatile private var lastError = ""
+    @Volatile private var lastSpeedTestedAt = 0L
+    private val sourceSpeedsMs = ConcurrentHashMap<String, Long>()
     @Volatile var activeBackend: AccelBackend? = null
     @Volatile var lastLatencyMs: Double = 0.0
 
@@ -130,7 +150,70 @@ internal object ContextRerankStore {
             .edit().putBoolean(KEY_ENABLED, enabled).apply()
     }
 
+    fun downloadSource(context: Context): String {
+        val raw = context.applicationContext.getSharedPreferences(PREF_FILE, Context.MODE_PRIVATE)
+            .getString(KEY_DOWNLOAD_SOURCE, SOURCE_AUTO)
+        return if (raw in VALID_SOURCES) raw!! else SOURCE_AUTO
+    }
+
+    fun setDownloadSource(context: Context, source: String) {
+        val normalized = if (source in VALID_SOURCES) source else SOURCE_AUTO
+        context.applicationContext.getSharedPreferences(PREF_FILE, Context.MODE_PRIVATE)
+            .edit().putString(KEY_DOWNLOAD_SOURCE, normalized).apply()
+    }
+
     fun isDownloading(): Boolean = downloading.get()
+    fun isSpeedTesting(): Boolean = speedTesting.get()
+
+    /**
+     * Pure ordering helper: given preferred source and measured latencies (ms, <=0 = failed),
+     * returns ordered `(sourceId, zipUrl)` attempts.
+     */
+    internal fun orderedCandidates(
+        preferred: String,
+        measuredMs: Map<String, Long>,
+    ): List<Pair<String, String>> {
+        val primaryIds: List<String> = when (preferred) {
+            SOURCE_MODELSCOPE -> listOf(SOURCE_MODELSCOPE, SOURCE_HUGGINGFACE)
+            SOURCE_HUGGINGFACE -> listOf(SOURCE_HUGGINGFACE, SOURCE_MODELSCOPE)
+            else -> {
+                val reachable = SOURCE_BASES.keys
+                    .mapNotNull { id -> measuredMs[id]?.takeIf { it > 0L }?.let { id to it } }
+                    .sortedBy { it.second }
+                    .map { it.first }
+                val rest = SOURCE_BASES.keys.filter { it !in reachable }
+                reachable + rest
+            }
+        }
+        val primary = primaryIds.mapNotNull { id ->
+            SOURCE_BASES[id]?.let { base -> id to (base + RELEASE_ZIP_FILE) }
+        }
+        return primary + FALLBACK_RELEASE_URLS
+    }
+
+    /** Concurrently probes ModelScope and HuggingFace latency (ms; -1 if unreachable). */
+    fun speedTestSources(): Map<String, Long> {
+        if (!speedTesting.compareAndSet(false, true)) {
+            return HashMap(sourceSpeedsMs)
+        }
+        val pool = Executors.newFixedThreadPool(SOURCE_BASES.size)
+        try {
+            val tasks = SOURCE_BASES.entries.map { (id, base) ->
+                id to pool.submit(Callable { probeUrlLatencyMs(base + PROBE_META_FILE) })
+            }
+            val results = LinkedHashMap<String, Long>()
+            for ((id, future) in tasks) {
+                val ms = runCatching { future.get(10, TimeUnit.SECONDS) }.getOrDefault(-1L)
+                results[id] = ms
+                sourceSpeedsMs[id] = ms
+            }
+            lastSpeedTestedAt = System.currentTimeMillis()
+            return results
+        } finally {
+            pool.shutdownNow()
+            speedTesting.set(false)
+        }
+    }
 
     fun statusJson(context: Context): JSONObject = JSONObject().apply {
         val downloaded = isDownloaded(context)
@@ -145,6 +228,15 @@ internal object ContextRerankStore {
         put("enabled", isEnabled(context))
         put("downloading", downloading.get())
         put("progress", downloadProgress)
+        put("downloadSource", downloadSource(context))
+        put("activeDownloadSource", activeDownloadSource)
+        put("speedTesting", speedTesting.get())
+        put("sourceSpeeds", JSONObject().apply {
+            for (id in SOURCE_BASES.keys) {
+                val ms = sourceSpeedsMs[id]
+                if (ms != null) put(id, ms)
+            }
+        })
         put("activeBackend", activeBackend?.wire ?: "")
         put("lastLatencyMs", lastLatencyMs)
         put("error", lastError)
@@ -220,29 +312,42 @@ internal object ContextRerankStore {
         }
     }
 
-    /** Downloads and installs M1 v0.4.1 release zip with automatic mirror fallback. */
+    /**
+     * Downloads and installs M1 v0.4.1 release zip.
+     * In `auto` mode, concurrently speed-tests ModelScope and HuggingFace first and picks the fastest.
+     */
     fun downloadAndInstall(
         context: Context,
-        urls: List<String> = RELEASE_URLS,
-        onProgress: (Int) -> Unit = {},
+        onProgress: (Int, String) -> Unit = { _, _ -> },
     ): Boolean {
         if (!downloading.compareAndSet(false, true)) return false
         downloadProgress = 0
         lastError = ""
+        activeDownloadSource = ""
         val tmpZip = File(context.applicationContext.cacheDir, "feelime-m1-$VERSION.zip.part")
         try {
+            val preferred = downloadSource(context)
+            val measured = if (preferred == SOURCE_AUTO) {
+                val fresh = System.currentTimeMillis() - lastSpeedTestedAt < 60_000L && sourceSpeedsMs.isNotEmpty()
+                if (fresh) HashMap(sourceSpeedsMs) else speedTestSources()
+            } else {
+                HashMap(sourceSpeedsMs)
+            }
+            val candidates = orderedCandidates(preferred, measured)
             var lastFailure: Throwable? = null
-            for (rawUrl in urls) {
+            for ((sourceId, rawUrl) in candidates) {
+                activeDownloadSource = sourceId
+                onProgress(0, sourceId)
                 val ok = runCatching {
                     downloadToFile(rawUrl, tmpZip) { pct ->
                         downloadProgress = pct
-                        onProgress(pct)
+                        onProgress(pct, sourceId)
                     }
                     tmpZip.inputStream().use { installFromZip(context, it) }
                 }.onFailure { lastFailure = it }.isSuccess
                 if (ok) {
                     downloadProgress = 100
-                    onProgress(100)
+                    onProgress(100, sourceId)
                     return true
                 }
             }
@@ -259,6 +364,31 @@ internal object ContextRerankStore {
         activeBackend = null
         lastLatencyMs = 0.0
         lastError = ""
+    }
+
+    private fun probeUrlLatencyMs(rawUrl: String): Long {
+        val startNs = System.nanoTime()
+        val conn = (URL(rawUrl).openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            connectTimeout = 6_000
+            readTimeout = 8_000
+            instanceFollowRedirects = true
+        }
+        return try {
+            val code = conn.responseCode
+            if (code !in 200..299) return -1L
+            conn.inputStream.use { input ->
+                val buf = ByteArray(4096)
+                while (input.read(buf) >= 0) {
+                    if (System.nanoTime() - startNs > 8_000_000_000L) return -1L
+                }
+            }
+            ((System.nanoTime() - startNs) / 1_000_000L).coerceAtLeast(1L)
+        } catch (_: Exception) {
+            -1L
+        } finally {
+            runCatching { conn.disconnect() }
+        }
     }
 
     private fun downloadToFile(rawUrl: String, dest: File, onProgress: (Int) -> Unit) {

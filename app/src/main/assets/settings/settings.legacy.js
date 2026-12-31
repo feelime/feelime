@@ -297,8 +297,8 @@ const I18N = {
     "entry.dict.subtitle": "\u5BFC\u5165 rime \u8BCD\u5E93 \xB7 \u53E0\u52A0\u5019\u9009",
     "entry.voice.title": "\u8BED\u97F3\u8BC6\u522B",
     "entry.voice.subtitle": "\u8BED\u97F3\u6A21\u578B \xB7 \u8BC6\u522B\u8BBE\u7F6E",
-    "entry.accel.title": "\u63A8\u7406\u52A0\u901F",
-    "entry.accel.subtitle": "\u81EA\u9002\u5E94 NPU / GPU / CPU \xB7 \u9A8C\u8BC1\u4E0E\u5207\u6362",
+    "entry.accel.title": "\u8BED\u5883\u6A21\u578B\u4E0E\u63A8\u7406\u52A0\u901F",
+    "entry.accel.subtitle": "\u6A21\u578B\u4E0B\u8F7D\u6E90\u6D4B\u901F \xB7 GPU / CPU \u6027\u80FD\u4E0E\u517C\u5BB9\u6027\u5B9E\u6D4B",
     "entry.update.title": "\u952E\u76D8\u70ED\u66F4\u65B0",
     "entry.update.subtitle": "\u952E\u76D8\u524D\u7AEF\u6587\u4EF6\u66F4\u65B0",
     "entry.backup.title": "\u5907\u4EFD\u4E0E\u6062\u590D",
@@ -382,7 +382,7 @@ const I18N = {
     "themeMode.light": "\u6D45\u8272",
     "themeMode.dark": "\u6DF1\u8272",
     "page.voice": "\u8BED\u97F3\u8BC6\u522B",
-    "page.accel": "\u63A8\u7406\u52A0\u901F",
+    "page.accel": "\u8BED\u5883\u6A21\u578B\u4E0E\u63A8\u7406\u52A0\u901F",
     "accel.summary.title": "\u5F53\u524D\u52A0\u901F\u65B9\u6848",
     "accel.summary.device": "\u672C\u673A\u786C\u4EF6",
     "accel.summary.active": "\u751F\u6548\u540E\u7AEF",
@@ -438,6 +438,14 @@ const I18N = {
     "contextRerank.hint": "\u7ED3\u5408\u5149\u6807\u524D\u4E0A\u6587\u91CD\u6392\u540C\u97F3\u6574\u53E5\uFF08\u5982\u533A\u5206\u300C\u518D\u89E3\u91CA\u4E00\u4E0B / \u5728\u89E3\u91CA\u4E00\u4E0B\u300D\uFF09\uFF0C\u4EC5 Feelime \u81EA\u7814\u5F15\u64CE\u751F\u6548\uFF0C\u81EA\u52A8\u8C03\u7528\u4E0A\u65B9\u6700\u4F18 GPU/CPU \u540E\u7AEF\u3002",
     "contextRerank.download": "\u4E0B\u8F7D\u6A21\u578B\uFF08\u7EA6 32 MB\uFF09",
     "contextRerank.downloading": "\u6B63\u5728\u4E0B\u8F7D {pct}%\u2026",
+    "contextRerank.downloadingFrom": "\u6B63\u4ECE {src} \u4E0B\u8F7D {pct}%\u2026",
+    "contextRerank.sourceLabel": "\u6A21\u578B\u4E0B\u8F7D\u6E90",
+    "contextRerank.sourceHint": "\u9ED8\u8BA4\u81EA\u52A8\u5E76\u53D1\u6D4B\u901F ModelScope \u4E0E Hugging Face\uFF0C\u9009\u7528\u6700\u5FEB\u7684\u6E90\u4E0B\u8F7D\uFF1B\u4E5F\u53EF\u624B\u52A8\u6307\u5B9A\u504F\u597D\u6E90\u3002",
+    "contextRerank.sourceAuto": "\u81EA\u52A8\u6D4B\u901F\uFF08\u63A8\u8350\uFF09",
+    "contextRerank.testSpeed": "\u6E90\u6D4B\u901F",
+    "contextRerank.testingSpeed": "\u6D4B\u901F\u4E2D\u2026",
+    "contextRerank.sourceUnreachable": "\u4E0D\u53EF\u8FBE",
+    "contextRerank.sourceFastest": "\u6700\u5FEB",
     "contextRerank.uninstall": "\u5220\u9664\u6A21\u578B",
     "contextRerank.badgeNotInstalled": "\u672A\u5B89\u88C5",
     "contextRerank.badgeEnabled": "\u5DF2\u542F\u7528",
@@ -1606,8 +1614,8 @@ const I18N = {
     "entry.backup.subtitle": "Settings \xB7 Phrases \xB7 Lexicons",
     "entry.voice.title": "Voice recognition",
     "entry.voice.subtitle": "Voice models \xB7 Recognition options",
-    "entry.accel.title": "Inference acceleration",
-    "entry.accel.subtitle": "Adaptive NPU / GPU / CPU \xB7 Verify & override",
+    "entry.accel.title": "Context model & acceleration",
+    "entry.accel.subtitle": "Source speed test \xB7 GPU / CPU performance & compatibility",
     "entry.update.title": "Keyboard updates",
     "entry.update.subtitle": "Update keyboard HTML/CSS/JS",
     "entry.about.title": "About",
@@ -1689,7 +1697,7 @@ const I18N = {
     "themeMode.light": "Light",
     "themeMode.dark": "Dark",
     "page.voice": "Voice recognition",
-    "page.accel": "Inference acceleration",
+    "page.accel": "Context model & acceleration",
     "accel.summary.title": "Active acceleration",
     "accel.summary.device": "Device hardware",
     "accel.summary.active": "Effective backend",
@@ -1745,6 +1753,14 @@ const I18N = {
     "contextRerank.hint": "Reranks homophone sentences using left-of-cursor context (Feelime engine only), automatically using the fastest GPU/CPU backend above.",
     "contextRerank.download": "Download model (~32 MB)",
     "contextRerank.downloading": "Downloading {pct}%\u2026",
+    "contextRerank.downloadingFrom": "Downloading from {src} {pct}%\u2026",
+    "contextRerank.sourceLabel": "Download source",
+    "contextRerank.sourceHint": "Auto tests ModelScope and Hugging Face in parallel and downloads from the fastest source, or pick a preferred source manually.",
+    "contextRerank.sourceAuto": "Auto fastest (Recommended)",
+    "contextRerank.testSpeed": "Test speed",
+    "contextRerank.testingSpeed": "Testing\u2026",
+    "contextRerank.sourceUnreachable": "unreachable",
+    "contextRerank.sourceFastest": "fastest",
     "contextRerank.uninstall": "Remove model",
     "contextRerank.badgeNotInstalled": "Not installed",
     "contextRerank.badgeEnabled": "Active",
@@ -3628,10 +3644,20 @@ window.FeelimeSettings = {
         break;
       case "contextRerankProgress":
         contextRerankLivePct = Number(event.progress || 0);
+        contextRerankLiveSrc = String(event.source || "");
         renderContextRerank(lastState);
         break;
       case "contextRerankDone":
         contextRerankLivePct = -1;
+        contextRerankLiveSrc = "";
+        renderContextRerank(lastState);
+        break;
+      case "contextRerankSpeedStart":
+        contextRerankSpeedBusy = true;
+        renderContextRerank(lastState);
+        break;
+      case "contextRerankSpeedDone":
+        contextRerankSpeedBusy = false;
         renderContextRerank(lastState);
         break;
       case "domainDictProgress":
@@ -12610,7 +12636,17 @@ if ($("btnResetAccelBlacklist")) {
   });
 }
 let contextRerankLivePct = -1;
+let contextRerankLiveSrc = "";
+let contextRerankSpeedBusy = false;
 const domainDictLivePct = {};
+function contextSourceLabel(id) {
+  if (id === "modelscope") return "ModelScope";
+  if (id === "huggingface") return "Hugging Face";
+  if (id === "ghproxy") return "gh-proxy";
+  if (id === "github") return "GitHub";
+  return id || "";
+}
+__name(contextSourceLabel, "contextSourceLabel");
 function formatApproxSize(kb, bytes) {
   const b = Number(bytes || 0);
   if (b > 0) {
@@ -12639,11 +12675,43 @@ function renderContextRerank(state) {
     toggle.checked = enabled;
     toggle.disabled = !installed || downloading;
   }
+  const srcSel = $("contextRerankSource");
+  if (srcSel && document.activeElement !== srcSel) {
+    srcSel.value = cr.downloadSource || "auto";
+    srcSel.disabled = downloading;
+  }
+  const speedBusy = Boolean(cr.speedTesting) || contextRerankSpeedBusy;
+  const btnSpeed = $("btnTestContextSources");
+  if (btnSpeed) {
+    btnSpeed.disabled = speedBusy || downloading;
+    btnSpeed.textContent = speedBusy ? t("contextRerank.testingSpeed") : t("contextRerank.testSpeed");
+  }
+  const speedsEl = $("contextRerankSourceSpeeds");
+  if (speedsEl) {
+    const speeds = cr.sourceSpeeds || {};
+    const entries = Object.entries(speeds);
+    if (entries.length > 0) {
+      const valid = entries.filter(([, ms]) => Number(ms) > 0);
+      const fastestId = valid.length ? valid.reduce((a, b) => Number(a[1]) <= Number(b[1]) ? a : b)[0] : "";
+      speedsEl.hidden = false;
+      speedsEl.textContent = entries.map(([id, ms]) => {
+        const name = contextSourceLabel(id);
+        const n = Number(ms);
+        if (!(n > 0)) return `${name}: ${t("contextRerank.sourceUnreachable")}`;
+        const tag = id === fastestId ? ` (${t("contextRerank.sourceFastest")})` : "";
+        return `${name}: ${n} ms${tag}`;
+      }).join(" \xB7 ");
+    } else {
+      speedsEl.hidden = true;
+      speedsEl.textContent = "";
+    }
+  }
   const btnDl = $("btnContextRerankDownload");
+  const activeSrc = contextRerankLiveSrc || cr.activeDownloadSource || "";
   if (btnDl) {
     btnDl.hidden = installed && !downloading;
     btnDl.disabled = downloading;
-    btnDl.textContent = downloading ? t("contextRerank.downloading", { pct }) : t("contextRerank.download");
+    btnDl.textContent = downloading ? activeSrc ? t("contextRerank.downloadingFrom", { src: contextSourceLabel(activeSrc), pct }) : t("contextRerank.downloading", { pct }) : t("contextRerank.download");
   }
   const btnRm = $("btnContextRerankUninstall");
   if (btnRm) {
@@ -12754,9 +12822,22 @@ if ($("contextRerankOn")) {
     call("setContextRerankEnabled", Boolean(ev.target.checked));
   });
 }
+if ($("contextRerankSource")) {
+  $("contextRerankSource").addEventListener("change", (ev) => {
+    call("setContextRerankSource", ev.target.value);
+  });
+}
+if ($("btnTestContextSources")) {
+  $("btnTestContextSources").addEventListener("click", () => {
+    contextRerankSpeedBusy = true;
+    renderContextRerank(lastState);
+    call("testContextRerankSources");
+  });
+}
 if ($("btnContextRerankDownload")) {
   $("btnContextRerankDownload").addEventListener("click", () => {
     contextRerankLivePct = 0;
+    contextRerankLiveSrc = "";
     renderContextRerank(lastState);
     call("downloadContextRerankModel");
   });
