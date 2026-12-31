@@ -2432,3 +2432,27 @@ details[open] > .settings-disclosure > .settings-chevron { transform: rotate(180
 @media (prefers-reduced-motion: reduce) {
     .toggle, .toggle::after { transition:none; }
 }
+
+/* Inference acceleration verification page (data-page="accel"). */
+.accel-meta { display:grid; gap:8px; margin-top:4px; }
+.accel-meta-row { display:flex; justify-content:space-between; align-items:baseline; gap:12px; font-size:13px; }
+.accel-meta-row > span:first-child { color:var(--muted); flex:none; }
+.accel-meta-row > strong, .accel-meta-row > span:last-child { text-align:right; overflow-wrap:anywhere; }
+.accel-bench-list { display:grid; gap:8px; margin-top:10px; }
+.accel-bench-item {
+    display:grid; gap:4px; padding:10px 12px; border-radius:10px;
+    border:1px solid var(--line); background:var(--surface-2, transparent);
+}
+.accel-bench-item.is-selected { border-color:var(--accent); background:var(--accent-soft); }
+.accel-bench-head { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+.accel-bench-name { font-weight:600; font-size:14px; display:flex; align-items:center; gap:6px; }
+.accel-pill {
+    font-size:11px; padding:2px 7px; border-radius:999px; font-weight:600;
+    background:var(--line); color:var(--text);
+}
+.accel-pill.ok { background:var(--accent-soft); color:var(--accent-text); }
+.accel-pill.warn { background:rgba(217, 119, 6, 0.16); color:#b45309; }
+.accel-pill.err { background:rgba(220, 38, 38, 0.14); color:#b91c1c; }
+.accel-bench-metrics { font-size:12px; color:var(--muted); font-variant-numeric:tabular-nums; }
+.accel-blacklist-items { display:grid; gap:6px; margin-top:8px; font-size:13px; }
+.accel-blacklist-row { display:flex; justify-content:space-between; gap:8px; }

@@ -164,6 +164,8 @@ const I18N = {
         "entry.dict.subtitle": "导入 rime 词库 · 叠加候选",
         "entry.voice.title": "语音识别",
         "entry.voice.subtitle": "语音模型 · 识别设置",
+        "entry.accel.title": "推理加速",
+        "entry.accel.subtitle": "自适应 NPU / GPU / CPU · 验证与切换",
         "entry.update.title": "键盘热更新",
         "entry.update.subtitle": "键盘前端文件更新",
         "entry.backup.title": "备份与恢复",
@@ -247,6 +249,58 @@ const I18N = {
         "themeMode.light": "浅色",
         "themeMode.dark": "深色",
         "page.voice": "语音识别",
+        "page.accel": "推理加速",
+        "accel.summary.title": "当前加速方案",
+        "accel.summary.device": "本机硬件",
+        "accel.summary.active": "生效后端",
+        "accel.summary.testedAt": "上次验证",
+        "accel.summary.never": "尚未验证（默认按 CPU 兜底）",
+        "accel.summary.stale": "系统或版本已更新，建议重新验证",
+        "accel.summary.scope": "用于端侧神经网络推理（如拼音语境模型）；流式语音识别默认保留 CPU 以避免调度损耗。",
+        "accel.summary.fallback": "已自动回退到 CPU（原因：{reason}）",
+        "accel.entry.auto": "自适应 · 当前 {backend}{ms}",
+        "accel.entry.forced": "已强制指定 {backend}",
+        "accel.mode.title": "运行模式",
+        "accel.mode.badge": "策略",
+        "accel.mode.label": "硬件后端选择",
+        "accel.mode.hint": "默认自适应会自动对比并选用最快且通过精度校验的方案；遇到兼容性或发热问题时可强制指定 CPU。",
+        "accel.mode.auto": "自适应（推荐）",
+        "accel.mode.npu": "强制 NPU",
+        "accel.mode.gpu": "强制 GPU",
+        "accel.mode.cpu": "强制 CPU",
+        "accel.bench.title": "本机实测验证",
+        "accel.bench.run": "开始验证",
+        "accel.bench.rerun": "重新验证",
+        "accel.bench.running": "验证中…",
+        "accel.bench.runningNote": "正在隔离进程中依次测试 CPU / GPU / NPU，通常需要 2–5 秒…",
+        "accel.bench.doneNote": "验证完成，已更新推荐方案",
+        "accel.bench.hint": "在隔离进程中依次测试 CPU、GPU 与 NPU 的真实耗时和数值一致性；即便某驱动异常也不会影响输入法运行。",
+        "accel.bench.recommended": "推荐",
+        "accel.bench.metrics": "中位 {p50} ms · P95 {p95} ms · 首次 {first} ms · 相似度 {cos}",
+        "accel.bench.metricsCpu": "中位 {p50} ms · P95 {p95} ms · 加载 {load} ms（基准）",
+        "accel.backend.npu": "NPU（高通 QNN HTP）",
+        "accel.backend.gpu": "GPU（WebGPU）",
+        "accel.backend.cpu": "CPU（3 线程 INT8）",
+        "accel.backendShort.npu": "NPU",
+        "accel.backendShort.gpu": "GPU",
+        "accel.backendShort.cpu": "CPU",
+        "accel.status.ok": "通过",
+        "accel.status.unsupported": "不支持",
+        "accel.status.missing_runtime": "未装运行时",
+        "accel.status.accuracy_fail": "精度不达标",
+        "accel.status.crashed": "已熔断",
+        "accel.status.error": "异常",
+        "accel.status.not_tested": "未测试",
+        "accel.reason.non_qualcomm_soc": "当前非高通平台，暂不支持 QNN HTP",
+        "accel.reason.qnn_ep_not_bundled": "当前构建未包含 QNN NPU 模块（可按需下发）",
+        "accel.reason.qnn_runtime_not_installed": "尚未安装高通 QNN 运行时包",
+        "accel.reason.webgpu_ep_unavailable": "当前构建不支持 WebGPU",
+        "accel.reason.probe_crash": "探测时驱动异常崩溃，已自动隔离熔断",
+        "accel.reason.low_cosine_similarity": "输出与 CPU 基准偏差过大",
+        "accel.reason.non_finite_output": "输出含 NaN/Inf 异常值",
+        "accel.blacklist.title": "兼容性熔断记录",
+        "accel.blacklist.reset": "清除并重试",
+        "accel.blacklist.hint": "以下后端在探测或运行中曾出现异常，系统已自动切回 CPU 保护输入法稳定。",
         "page.update": "键盘热更新",
         "page.about": "关于",
         "page.test": "输入测试",
@@ -1397,6 +1451,8 @@ const I18N = {
         "entry.backup.subtitle": "Settings · Phrases · Lexicons",
         "entry.voice.title": "Voice recognition",
         "entry.voice.subtitle": "Voice models · Recognition options",
+        "entry.accel.title": "Inference acceleration",
+        "entry.accel.subtitle": "Adaptive NPU / GPU / CPU · Verify & override",
         "entry.update.title": "Keyboard updates",
         "entry.update.subtitle": "Update keyboard HTML/CSS/JS",
         "entry.about.title": "About",
@@ -1478,6 +1534,58 @@ const I18N = {
         "themeMode.light": "Light",
         "themeMode.dark": "Dark",
         "page.voice": "Voice recognition",
+        "page.accel": "Inference acceleration",
+        "accel.summary.title": "Active acceleration",
+        "accel.summary.device": "Device hardware",
+        "accel.summary.active": "Effective backend",
+        "accel.summary.testedAt": "Last verified",
+        "accel.summary.never": "Not verified yet (CPU fallback)",
+        "accel.summary.stale": "System or app updated; re-verification recommended",
+        "accel.summary.scope": "Applies to on-device neural inference (such as Pinyin context models). Streaming ASR stays on CPU to avoid dispatch overhead.",
+        "accel.summary.fallback": "Automatically fell back to CPU ({reason})",
+        "accel.entry.auto": "Adaptive · {backend}{ms}",
+        "accel.entry.forced": "Forced {backend}",
+        "accel.mode.title": "Mode",
+        "accel.mode.badge": "Policy",
+        "accel.mode.label": "Hardware backend",
+        "accel.mode.hint": "Adaptive picks the fastest verified backend automatically. Switch to Force CPU if you hit compatibility or thermal issues.",
+        "accel.mode.auto": "Adaptive (recommended)",
+        "accel.mode.npu": "Force NPU",
+        "accel.mode.gpu": "Force GPU",
+        "accel.mode.cpu": "Force CPU",
+        "accel.bench.title": "On-device verification",
+        "accel.bench.run": "Verify now",
+        "accel.bench.rerun": "Re-verify",
+        "accel.bench.running": "Verifying…",
+        "accel.bench.runningNote": "Testing CPU / GPU / NPU in an isolated process (about 2–5 s)…",
+        "accel.bench.doneNote": "Verification complete; recommendation updated",
+        "accel.bench.hint": "Tests latency and numerical accuracy for CPU, GPU, and NPU in an isolated process so driver crashes never affect the keyboard.",
+        "accel.bench.recommended": "Fastest",
+        "accel.bench.metrics": "p50 {p50} ms · p95 {p95} ms · 1st {first} ms · cos {cos}",
+        "accel.bench.metricsCpu": "p50 {p50} ms · p95 {p95} ms · load {load} ms (baseline)",
+        "accel.backend.npu": "NPU (Qualcomm QNN HTP)",
+        "accel.backend.gpu": "GPU (WebGPU)",
+        "accel.backend.cpu": "CPU (3-thread INT8)",
+        "accel.backendShort.npu": "NPU",
+        "accel.backendShort.gpu": "GPU",
+        "accel.backendShort.cpu": "CPU",
+        "accel.status.ok": "Passed",
+        "accel.status.unsupported": "Unsupported",
+        "accel.status.missing_runtime": "Runtime missing",
+        "accel.status.accuracy_fail": "Accuracy mismatch",
+        "accel.status.crashed": "Tripped",
+        "accel.status.error": "Error",
+        "accel.status.not_tested": "Not tested",
+        "accel.reason.non_qualcomm_soc": "Non-Qualcomm SoC; QNN HTP unavailable",
+        "accel.reason.qnn_ep_not_bundled": "QNN NPU module is not bundled in this build",
+        "accel.reason.qnn_runtime_not_installed": "Qualcomm QNN runtime package not installed",
+        "accel.reason.webgpu_ep_unavailable": "WebGPU is not available in this build",
+        "accel.reason.probe_crash": "Driver crashed during probe; isolated and blocked",
+        "accel.reason.low_cosine_similarity": "Output diverged from CPU baseline",
+        "accel.reason.non_finite_output": "Output contained NaN/Inf values",
+        "accel.blacklist.title": "Compatibility circuit-breaker",
+        "accel.blacklist.reset": "Clear & retry",
+        "accel.blacklist.hint": "These backends failed during probing or inference and were automatically blocked in favor of CPU.",
         "page.update": "Keyboard updates",
         "page.about": "About",
         "page.test": "Input test",
@@ -2845,7 +2953,7 @@ Object.assign(I18N.en, {
 });
 
 // #39-12：customkeys（二级）与 customkeys-editor（三级）。
-const PAGES = ["home", "appearance", "skin", "input", "pairs", "fuzzy", "landscape", "keyboards", "kbagent", "dict", "phrases", "userwords", "voice", "modelsources", "update", "backup", "about", "customkeys", "ckcommon", "cksymbol", "ckcategories", "cklang", "ckt9strip", "ckstrokestrip", "ckinkstrip", "cknumpadstrip", "licenses", "test"];
+const PAGES = ["home", "appearance", "skin", "input", "pairs", "fuzzy", "landscape", "keyboards", "kbagent", "dict", "phrases", "userwords", "voice", "modelsources", "accel", "update", "backup", "about", "customkeys", "ckcommon", "cksymbol", "ckcategories", "cklang", "ckt9strip", "ckstrokestrip", "ckinkstrip", "cknumpadstrip", "licenses", "test"];
 const ERROR_KEYS = new Set(Object.keys(I18N.zh).filter(key => key.startsWith("error.")));
 const progressPercent = {};
 /** 整套下载里最近一次进度事件点名的成员（事件自带，不拿状态去猜）。 */
@@ -3365,6 +3473,15 @@ window.FeelimeSettings = {
             case "dpSchemeError":
                 setNote("dpNote", eventText(event, "error.INVALID_DP_SCHEME"));
                 break;
+            case "accelBenchmarkStart":
+                accelBenchRunning = true;
+                renderAccel(lastState);
+                break;
+            case "accelBenchmarkDone":
+                accelBenchRunning = false;
+                setNote("accelBenchNote", t("accel.bench.doneNote"));
+                renderAccel(lastState);
+                break;
             case "bottomPadError":
             case "candidateFontError":
             case "keycapFontError":
@@ -3782,6 +3899,7 @@ function render(state) {
     renderFeel(state);
     renderLandscape(state);
     renderVoice(state);
+    renderAccel(state);
     renderAsr(state);
     renderCustom(state);
     renderExperience(state);
@@ -12507,6 +12625,186 @@ function clearImeGestureSnapshots() {
     });
 }
 window.Feelime = window.Feelime || {};
+let accelBenchRunning = false;
+let accelLastTestedAt = 0;
+
+function accelReasonText(reason) {
+    if (!reason) return "";
+    const key = "accel.reason." + reason;
+    const localized = t(key);
+    return localized === key ? reason : localized;
+}
+
+function renderAccel(state) {
+    state = state || {};
+    const accel = state.inferenceAccel;
+    if (!state.inferenceAccelRunning && accel && accel.testedAt && accel.testedAt !== accelLastTestedAt) {
+        if (accelBenchRunning) {
+            const note = $("accelBenchNote");
+            if (note) note.textContent = t("accel.bench.doneNote");
+        }
+        accelBenchRunning = false;
+        accelLastTestedAt = accel.testedAt;
+    }
+    const running = Boolean(state.inferenceAccelRunning) || accelBenchRunning;
+
+    const entrySub = $("accelEntrySubtitle");
+    if (accel && entrySub) {
+        const effShort = t("accel.backendShort." + (accel.effectiveBackend || "cpu"));
+        const effBench = (accel.benchmarks || []).find(b => b.backend === accel.effectiveBackend && b.status === "ok");
+        const msText = effBench && effBench.p50Ms > 0 ? ` (${effBench.p50Ms.toFixed(1)} ms)` : "";
+        entrySub.textContent = accel.mode === "auto"
+            ? t("accel.entry.auto", { backend: effShort, ms: msText })
+            : t("accel.entry.forced", { backend: effShort });
+    }
+
+    const sel = $("accelModeSelect");
+    if (sel && accel && document.activeElement !== sel) {
+        sel.value = accel.mode || "auto";
+    }
+
+    const badge = $("accelEffectiveBadge");
+    const devEl = $("accelDeviceSummary");
+    const effEl = $("accelEffectiveText");
+    const testedEl = $("accelTestedAt");
+    const fbEl = $("accelFallbackNote");
+    if (accel) {
+        if (badge) badge.textContent = t("accel.backendShort." + (accel.effectiveBackend || "cpu"));
+        if (devEl) devEl.textContent = accel.deviceSummary || "—";
+        if (effEl) effEl.textContent = t("accel.backend." + (accel.effectiveBackend || "cpu"));
+        if (testedEl) {
+            if (!accel.testedAt) {
+                testedEl.textContent = t("accel.summary.never");
+            } else if (accel.cacheStale) {
+                testedEl.textContent = t("accel.summary.stale");
+            } else {
+                try {
+                    testedEl.textContent = new Date(accel.testedAt).toLocaleString();
+                } catch (_e) {
+                    testedEl.textContent = String(accel.testedAt);
+                }
+            }
+        }
+        if (fbEl) {
+            if (accel.fallbackReason) {
+                fbEl.hidden = false;
+                fbEl.textContent = t("accel.summary.fallback", { reason: accelReasonText(accel.fallbackReason) });
+            } else {
+                fbEl.hidden = true;
+                fbEl.textContent = "";
+            }
+        }
+    }
+
+    const btnRun = $("btnRunAccelBench");
+    const noteEl = $("accelBenchNote");
+    if (btnRun) {
+        btnRun.disabled = running;
+        btnRun.textContent = running
+            ? t("accel.bench.running")
+            : (accel && accel.testedAt ? t("accel.bench.rerun") : t("accel.bench.run"));
+    }
+    if (noteEl && running) {
+        noteEl.textContent = t("accel.bench.runningNote");
+    }
+
+    const listEl = $("accelBenchList");
+    if (listEl && accel) {
+        listEl.textContent = "";
+        const order = ["npu", "gpu", "cpu"];
+        const byBackend = {};
+        (accel.benchmarks || []).forEach(b => { byBackend[b.backend] = b; });
+        order.forEach(code => {
+            const item = byBackend[code] || { backend: code, status: "not_tested" };
+            const row = document.createElement("div");
+            row.className = "accel-bench-item" + (accel.effectiveBackend === code ? " is-selected" : "");
+
+            const head = document.createElement("div");
+            head.className = "accel-bench-head";
+
+            const nameSpan = document.createElement("span");
+            nameSpan.className = "accel-bench-name";
+            nameSpan.textContent = t("accel.backend." + code);
+            if (accel.recommendedBackend === code && item.status === "ok") {
+                const rec = document.createElement("span");
+                rec.className = "accel-pill ok";
+                rec.textContent = t("accel.bench.recommended");
+                nameSpan.appendChild(rec);
+            }
+
+            const statusPill = document.createElement("span");
+            const st = item.status || "not_tested";
+            const pillClass = st === "ok" ? "ok" : (st === "crashed" || st === "accuracy_fail" || st === "error" ? "err" : "warn");
+            statusPill.className = "accel-pill " + pillClass;
+            statusPill.textContent = t("accel.status." + st);
+
+            head.appendChild(nameSpan);
+            head.appendChild(statusPill);
+            row.appendChild(head);
+
+            const metrics = document.createElement("div");
+            metrics.className = "accel-bench-metrics";
+            if (st === "ok") {
+                metrics.textContent = code === "cpu"
+                    ? t("accel.bench.metricsCpu", {
+                        p50: Number(item.p50Ms || 0).toFixed(1),
+                        p95: Number(item.p95Ms || 0).toFixed(1),
+                        load: Number(item.loadMs || 0).toFixed(0),
+                    })
+                    : t("accel.bench.metrics", {
+                        p50: Number(item.p50Ms || 0).toFixed(1),
+                        p95: Number(item.p95Ms || 0).toFixed(1),
+                        first: Number(item.firstRunMs || 0).toFixed(0),
+                        cos: Number(item.cosSim || 0).toFixed(4),
+                    });
+            } else if (item.reason) {
+                metrics.textContent = accelReasonText(item.reason);
+            } else {
+                metrics.textContent = t("accel.status." + st);
+            }
+            row.appendChild(metrics);
+            listEl.appendChild(row);
+        });
+    }
+
+    const blSec = $("sec-accel-blacklist");
+    const blItems = $("accelBlacklistItems");
+    if (blSec && blItems && accel) {
+        const entries = Object.entries(accel.blacklist || {});
+        blSec.hidden = entries.length === 0;
+        blItems.textContent = "";
+        entries.forEach(([b, reason]) => {
+            const r = document.createElement("div");
+            r.className = "accel-blacklist-row";
+            const k = document.createElement("strong");
+            k.textContent = t("accel.backend." + b);
+            const v = document.createElement("span");
+            v.textContent = accelReasonText(reason);
+            r.appendChild(k);
+            r.appendChild(v);
+            blItems.appendChild(r);
+        });
+    }
+}
+
+if ($("accelModeSelect")) {
+    $("accelModeSelect").addEventListener("change", (ev) => {
+        call("setInferenceAccelMode", ev.target.value);
+    });
+}
+if ($("btnRunAccelBench")) {
+    $("btnRunAccelBench").addEventListener("click", () => {
+        accelBenchRunning = true;
+        renderAccel(lastState);
+        call("runInferenceAccelBenchmark");
+    });
+}
+if ($("btnResetAccelBlacklist")) {
+    $("btnResetAccelBlacklist").addEventListener("click", () => {
+        call("resetInferenceAccelBlacklist");
+    });
+}
+
 window.Feelime.onImeGestureDeleteAll = function () {
     const el = document.activeElement;
     if (!imeGestureField(el)) return;

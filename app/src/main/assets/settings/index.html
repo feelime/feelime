@@ -114,6 +114,10 @@
         <span class="entry-label"><span data-i18n="entry.voice.title">语音识别</span><small data-i18n="entry.voice.subtitle">语音模型 · 识别设置</small></span>
         <svg class="entry-chevron settings-chevron settings-chevron-next" viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg>
       </button>
+      <button class="entry" type="button" data-target="accel" data-keywords="推理加速 NPU GPU CPU WebGPU QNN 硬件加速 测速 基准">
+        <span class="entry-label"><span data-i18n="entry.accel.title">推理加速</span><small id="accelEntrySubtitle" data-i18n="entry.accel.subtitle">自适应 NPU / GPU / CPU · 验证与切换</small></span>
+        <svg class="entry-chevron settings-chevron settings-chevron-next" viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg>
+      </button>
       <button class="entry" type="button" data-target="update">
         <span class="entry-label"><span data-i18n="entry.update.title">键盘热更新</span><small data-i18n="entry.update.subtitle">键盘前端文件更新</small></span>
         <svg class="entry-chevron settings-chevron settings-chevron-next" viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg>
@@ -1493,6 +1497,67 @@
     <section class="card"><div class="section-heading"><h2 data-i18n="voice.downloadSource.choose">下载来源</h2><button class="btn link small" id="btnSpeedTest" type="button" data-i18n="voice.downloadSource.speedTest">测速</button></div><div id="modelSourceRows" role="radiogroup" aria-label="模型下载源"></div><div id="modelSourceCustomBox" hidden><label class="field-label" for="modelDownloadCustom" data-i18n="voice.downloadSource.custom">自定义源</label><input type="url" id="modelDownloadCustom" placeholder="https://example.com/models/" autocomplete="off"><div class="actions"><button class="btn primary small" id="btnSaveCustomSource" type="button" data-i18n="voice.downloadSource.save">保存自定义源</button></div></div></section>
     <p class="hint" id="modelSourceNote" role="status"></p>
     <p class="hint" data-i18n="voice.downloadSource.probeHint">测速会读取少量模型数据。自动探测会在下载前选择最快的来源。</p>
+  </main>
+</div>
+
+<!-- Inference acceleration (NPU / GPU / CPU adaptive verification & override). -->
+<div class="page" data-page="accel" hidden>
+  <header class="page-head">
+    <button class="page-back" type="button" data-back data-i18n-aria="nav.back" aria-label="返回首页">‹</button>
+    <h2 class="page-title" data-i18n="page.accel">推理加速</h2>
+  </header>
+  <main>
+    <section class="card" id="sec-accel-summary" aria-labelledby="accelSummaryTitle">
+      <div class="section-heading">
+        <h2 id="accelSummaryTitle" data-i18n="accel.summary.title">当前加速方案</h2>
+        <span class="eyebrow" id="accelEffectiveBadge">CPU</span>
+      </div>
+      <div class="accel-meta">
+        <div class="accel-meta-row"><span data-i18n="accel.summary.device">本机硬件</span><strong id="accelDeviceSummary">—</strong></div>
+        <div class="accel-meta-row"><span data-i18n="accel.summary.active">生效后端</span><strong id="accelEffectiveText">—</strong></div>
+        <div class="accel-meta-row"><span data-i18n="accel.summary.testedAt">上次验证</span><span id="accelTestedAt">—</span></div>
+      </div>
+      <p class="hint" id="accelFallbackNote" hidden></p>
+      <p class="hint" data-i18n="accel.summary.scope">用于端侧神经网络推理（如拼音语境模型）；流式语音识别默认保留 CPU 以避免调度损耗。</p>
+    </section>
+
+    <section class="card" id="sec-accel-mode" aria-labelledby="accelModeTitle">
+      <div class="section-heading">
+        <h2 id="accelModeTitle" data-keywords="自适应 强制 NPU GPU CPU 兼容 发热 闪退" data-i18n="accel.mode.title">运行模式</h2>
+        <span class="eyebrow" data-i18n="accel.mode.badge">策略</span>
+      </div>
+      <label class="row" for="accelModeSelect">
+        <span class="row-label">
+          <span data-i18n="accel.mode.label">硬件后端选择</span>
+          <small data-i18n="accel.mode.hint">默认自适应会自动对比并选用最快且通过精度校验的方案；遇到兼容性或发热问题时可强制指定 CPU。</small>
+        </span>
+        <select id="accelModeSelect" class="select" aria-label="推理加速模式" data-i18n-aria="accel.mode.label">
+          <option value="auto" data-i18n="accel.mode.auto">自适应（推荐）</option>
+          <option value="npu" data-i18n="accel.mode.npu">强制 NPU</option>
+          <option value="gpu" data-i18n="accel.mode.gpu">强制 GPU</option>
+          <option value="cpu" data-i18n="accel.mode.cpu">强制 CPU</option>
+        </select>
+      </label>
+    </section>
+
+    <section class="card" id="sec-accel-bench" aria-labelledby="accelBenchTitle">
+      <div class="section-heading">
+        <h2 id="accelBenchTitle" data-keywords="基准测试 测速 精度 验证 延迟 p50 p95" data-i18n="accel.bench.title">本机实测验证</h2>
+        <button class="btn primary small" id="btnRunAccelBench" type="button" data-i18n="accel.bench.run">开始验证</button>
+      </div>
+      <p class="hint" id="accelBenchHint" data-i18n="accel.bench.hint">在隔离进程中依次测试 CPU、GPU 与 NPU 的真实耗时和数值一致性；即便某驱动异常也不会影响输入法运行。</p>
+      <p class="save-note" id="accelBenchNote" role="status" aria-live="polite"></p>
+      <div class="accel-bench-list" id="accelBenchList"></div>
+    </section>
+
+    <section class="card" id="sec-accel-blacklist" hidden aria-labelledby="accelBlacklistTitle">
+      <div class="section-heading">
+        <h2 id="accelBlacklistTitle" data-i18n="accel.blacklist.title">兼容性熔断记录</h2>
+        <button class="btn small" id="btnResetAccelBlacklist" type="button" data-i18n="accel.blacklist.reset">清除并重试</button>
+      </div>
+      <p class="hint" data-i18n="accel.blacklist.hint">以下后端在探测或运行中曾出现异常，系统已自动切回 CPU 保护输入法稳定。</p>
+      <div id="accelBlacklistItems" class="accel-blacklist-items"></div>
+    </section>
   </main>
 </div>
 

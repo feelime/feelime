@@ -95,6 +95,9 @@ class MockSettingsNative {
     openAppStore(...a) { this._rec('openAppStore', a); }
     downloadJapanese(...a) { this._rec('downloadJapanese', a); }
     setDoublePinyinScheme(...a) { this._rec('setDoublePinyinScheme', a); }
+    setInferenceAccelMode(...a) { this._rec('setInferenceAccelMode', a); }
+    runInferenceAccelBenchmark(...a) { this._rec('runInferenceAccelBenchmark', a); }
+    resetInferenceAccelBlacklist(...a) { this._rec('resetInferenceAccelBlacklist', a); }
     setModelBackend(...a) { this._rec('setModelBackend', a); }
     setModelDownloadSource(...a) { this._rec('setModelDownloadSource', a); }
     testModelDownloadSpeed(...a) { this._rec('testModelDownloadSpeed', a); return true; }
@@ -1481,14 +1484,14 @@ test('navigation: home starts as the only visible page; showPage swaps and repor
     const hiddenMap = () => Object.fromEntries(
         [...world.doc.querySelectorAll('[data-page]')].map(p => [p.dataset.page, p.hidden]));
     equal(hiddenMap(), {
-        home: false, appearance: true, skin: true, input: true, pairs: true, fuzzy: true, landscape: true, keyboards: true, kbagent: true, dict: true, userwords: true, phrases: true, voice: true, modelsources: true, update: true,
+        home: false, appearance: true, skin: true, input: true, pairs: true, fuzzy: true, landscape: true, keyboards: true, kbagent: true, dict: true, userwords: true, phrases: true, voice: true, modelsources: true, accel: true, update: true,
         backup: true, about: true, customkeys: true, ckcommon: true, cksymbol: true, ckcategories: true, cklang: true,
         ckt9strip: true, ckstrokestrip: true, ckinkstrip: true, cknumpadstrip: true, licenses: true, test: true,
     }, 'initial: home visible, sub-pages hidden');
 
     world.FeelimeSettings().showPage('voice');
     equal(hiddenMap(), {
-        home: true, appearance: true, skin: true, input: true, pairs: true, fuzzy: true, landscape: true, keyboards: true, kbagent: true, dict: true, userwords: true, phrases: true, voice: false, modelsources: true, update: true,
+        home: true, appearance: true, skin: true, input: true, pairs: true, fuzzy: true, landscape: true, keyboards: true, kbagent: true, dict: true, userwords: true, phrases: true, voice: false, modelsources: true, accel: true, update: true,
         backup: true, about: true, customkeys: true, ckcommon: true, cksymbol: true, ckcategories: true, cklang: true,
         ckt9strip: true, ckstrokestrip: true, ckinkstrip: true, cknumpadstrip: true, licenses: true, test: true,
     }, 'voice page visible, everything else hidden');
@@ -5229,6 +5232,69 @@ test('AI keyboard agent: a failed send keeps its text, shows the reason and retr
         'reopened retry keeps the exact failed request identity');
     equal(reopened.$('kbAgentLog').textContent.split(sent.text).length - 1, 1,
         'reopened retry does not duplicate the persisted bubble');
+});
+
+test('accel: renders verification results, toggles running button state, overrides mode, and resets blacklist', () => {
+    const world = new SettingsWorld();
+    world.push({
+        ...BASE_STATE,
+        inferenceAccelRunning: false,
+        inferenceAccel: {
+            mode: 'auto',
+            effectiveBackend: 'cpu',
+            recommendedBackend: 'cpu',
+            fallbackReason: '',
+            deviceSummary: 'TestPhone · SM8650',
+            probeSource: '',
+            testedAt: 0,
+            cacheStale: true,
+            benchmarks: [
+                { backend: 'npu', status: 'not_tested' },
+                { backend: 'gpu', status: 'not_tested' },
+                { backend: 'cpu', status: 'not_tested' },
+            ],
+            blacklist: {},
+        },
+    });
+    world.FeelimeSettings().showPage('accel');
+    equal(world.$('btnRunAccelBench').disabled, false, 'verify button enabled initially');
+
+    world.$('btnRunAccelBench').click();
+    equal(world.$('btnRunAccelBench').disabled, true, 'verify button disabled while probing');
+    equal(world.lastCall('runInferenceAccelBenchmark').args, [world.token], 'invokes runInferenceAccelBenchmark');
+
+    world.FeelimeSettings().onEvent({ type: 'accelBenchmarkDone' });
+    world.push({
+        ...BASE_STATE,
+        inferenceAccelRunning: false,
+        inferenceAccel: {
+            mode: 'auto',
+            effectiveBackend: 'gpu',
+            recommendedBackend: 'gpu',
+            fallbackReason: '',
+            deviceSummary: 'TestPhone · SM8650',
+            probeSource: 'builtin_transformer_24x32',
+            testedAt: 1700000000000,
+            cacheStale: false,
+            benchmarks: [
+                { backend: 'npu', status: 'missing_runtime', reason: 'qnn_ep_not_bundled' },
+                { backend: 'gpu', status: 'ok', p50Ms: 12.3, p95Ms: 13.5, firstRunMs: 280.0, cosSim: 0.9999 },
+                { backend: 'cpu', status: 'ok', p50Ms: 25.0, p95Ms: 27.0, loadMs: 40.0, cosSim: 1.0 },
+            ],
+            blacklist: { npu: 'probe_crash' },
+        },
+    });
+    equal(world.$('btnRunAccelBench').disabled, false, 'verify button re-enabled immediately after completion');
+    equal(world.$('accelEffectiveBadge').textContent, 'GPU', 'effective badge updated to GPU');
+    equal(world.$('sec-accel-blacklist').hidden, false, 'blacklist section shown when tripped');
+
+    const accelSel = world.$('accelModeSelect');
+    accelSel.value = 'cpu';
+    accelSel.listeners.filter(l => l.type === 'change').forEach(l => l.handler({ target: accelSel }));
+    equal(world.lastCall('setInferenceAccelMode').args, ['cpu', world.token], 'overrides mode to cpu');
+
+    world.$('btnResetAccelBlacklist').click();
+    equal(world.lastCall('resetInferenceAccelBlacklist').args, [world.token], 'resets blacklist');
 });
 
 // 统计必须在全部测试注册之后求值（曾因提前求值吞掉尾部用例的失败，

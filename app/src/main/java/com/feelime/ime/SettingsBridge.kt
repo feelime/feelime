@@ -66,6 +66,9 @@ const val ACTION_KEYBOARD_PREFS_CHANGED = "com.feelime.ime.KEYBOARD_PREFS_CHANGE
  *  2026-09-24 实录）。 */
 const val ACTION_MODELS_CHANGED = "com.feelime.ime.MODELS_CHANGED"
 
+/** 推理加速模式或测速结果变更广播：设置页发，IME 收到后下次重建会话生效。 */
+const val ACTION_INFERENCE_ACCEL_CHANGED = "com.feelime.ime.INFERENCE_ACCEL_CHANGED"
+
 /** 外观页预览：设置页让 IME 弹出/收起真实键盘（无编辑框场景，由 IME
  *  自己 requestShowSelf，不依赖输入焦点）。 */
 const val ACTION_PREVIEW_KEYBOARD = "com.feelime.ime.PREVIEW_KEYBOARD"
@@ -772,6 +775,7 @@ class SettingsBridge(
     private val modelStore = ModelStore(context)
     private val customKeysStore = CustomKeysStore(context)
     private val worker = Executors.newSingleThreadExecutor { task -> Thread(task, "feelime-settings") }
+    private val accelWorker = Executors.newSingleThreadExecutor { task -> Thread(task, "feelime-accel-probe") }
     private val backgroundImages = BackgroundImageStore.requests.session()
     private val uiPreferences = UiLanguage.preferences(context)
     private val modelDownloadGate = ModelDownloadConsentGate()
@@ -944,6 +948,7 @@ class SettingsBridge(
         modelStore.release()
         releaseProbes.values.forEach { it.cancel() }
         worker.shutdown()
+        accelWorker.shutdown()
     }
 
     // ---- push -----------------------------------------------------------
@@ -1031,6 +1036,8 @@ class SettingsBridge(
             .put("japaneseSources", JSONArray(EngineDataStore.japaneseModel(context)?.sources?.keys.orEmpty()))
             .put("feelimeOnly", BuildConfig.FEELIME_ONLY)
             .put("pinyinEngine", com.feelime.ime.engine.PinyinBackend.current(context))
+            .put("inferenceAccel", com.feelime.ime.accel.InferenceAccelerator.state(context).toJson())
+            .put("inferenceAccelRunning", com.feelime.ime.accel.InferenceAccelerator.isBenchmarkRunning())
             .put("dpScheme", com.feelime.ime.engine.DoublePinyinScheme.resolve(context))
             .put("spaceHoldTap", readSpaceHoldTap(context))
             .put("spaceHoldText", readSpaceHoldText(context))
@@ -1785,6 +1792,46 @@ class SettingsBridge(
         com.feelime.ime.engine.BaseDictInstaller.selectBackend(
             context, value, pushEvent = { pushEvent(it) }, onFinished = { pushState() },
         )
+        pushState()
+    }
+
+    /** 切换推理加速模式（auto / npu / gpu / cpu）。 */
+    @JavascriptInterface
+    fun setInferenceAccelMode(value: String, token: String) = guarded(token) {
+        val mode = com.feelime.ime.accel.AccelMode.fromWire(value)
+        com.feelime.ime.accel.InferenceAccelerator.setMode(context, mode)
+        context.sendBroadcast(Intent(ACTION_INFERENCE_ACCEL_CHANGED).setPackage(context.packageName))
+        pushState()
+    }
+
+    /** 在隔离 :inferenceProbe 进程依次验证 CPU / GPU / NPU 速度与数值精度。 */
+    @JavascriptInterface
+    fun runInferenceAccelBenchmark(token: String) = guarded(token) {
+        if (com.feelime.ime.accel.InferenceAccelerator.isBenchmarkRunning()) {
+            pushState()
+            return@guarded
+        }
+        accelWorker.execute {
+            if (closed) return@execute
+            try {
+                // Push running state immediately before the child probe starts.
+                pushEvent(JSONObject().put("type", "accelBenchmarkStart"))
+                com.feelime.ime.accel.InferenceAccelerator.runBenchmark(context)
+                context.sendBroadcast(Intent(ACTION_INFERENCE_ACCEL_CHANGED).setPackage(context.packageName))
+            } finally {
+                if (!closed) {
+                    pushEvent(JSONObject().put("type", "accelBenchmarkDone"))
+                    pushState()
+                }
+            }
+        }
+    }
+
+    /** 清除自动熔断记录，允许重新探测之前崩溃或异常的加速后端。 */
+    @JavascriptInterface
+    fun resetInferenceAccelBlacklist(token: String) = guarded(token) {
+        com.feelime.ime.accel.InferenceAccelerator.resetBlacklist(context)
+        context.sendBroadcast(Intent(ACTION_INFERENCE_ACCEL_CHANGED).setPackage(context.packageName))
         pushState()
     }
 
