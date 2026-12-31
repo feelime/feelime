@@ -57,7 +57,7 @@ internal class PhraseDecoder(
         if (words.isEmpty()) return choices
         // Keep literal English entries behind Chinese for ambiguous codes.
         // Symbol ranks are still applied by the keyboard to the combined pool.
-        val extras = words.map { PinyinChoice(keys.length, it, Double.NEGATIVE_INFINITY, true) }
+        val extras = words.map { PinyinChoice(keys.length, it, Double.NEGATIVE_INFINITY, true, pinned = true) }
         val (primary, secondary) = extras.partition { item ->
             item.text.codePoints().anyMatch { Character.UnicodeScript.of(it) == Character.UnicodeScript.HAN }
         }

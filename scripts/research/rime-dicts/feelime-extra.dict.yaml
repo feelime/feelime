@@ -81,6 +81,30 @@ sort: by_weight
 音形	yin xing	500
 
 # 5. 精选计算机/AI/现代常用词
+合入	he ru	800
+合批	he pi	400
+合单	he dan	400
+合服	he fu	400
+断连	duan lian	600
+热更	re geng	600
+落盘	luo pan	600
+切库	qie ku	400
+切流	qie liu	400
+缩容	suo rong	600
+打标	da biao	500
+浮层	fu ceng	600
+吸顶	xi ding	500
+强杀	qiang sha	500
+冷启	leng qi	500
+热启	re qi	500
+首帧	shou zhen	500
+出包	chu bao	500
+压包	ya bao	400
+向量库	xiang liang ku	600
+粗排	cu pai	500
+缓存击穿	huan cun ji chuan	500
+缓存穿透	huan cun chuan tou	500
+缓存雪崩	huan cun xue beng	500
 智能体	zhi neng ti	1500
 词元	ci yuan	600
 张量	zhang liang	800

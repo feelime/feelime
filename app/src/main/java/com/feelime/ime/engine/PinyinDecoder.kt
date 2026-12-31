@@ -3,7 +3,13 @@ package com.feelime.ime.engine
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
-internal data class PinyinChoice(val consumed: Int, val text: String, val score: Double, val single: Boolean)
+internal data class PinyinChoice(
+    val consumed: Int,
+    val text: String,
+    val score: Double,
+    val single: Boolean,
+    val pinned: Boolean = false,
+)
 
 /** The verified, read-only mapping must outlive every native access. */
 internal class PinyinDecoder @JvmOverloads constructor(

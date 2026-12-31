@@ -2,6 +2,7 @@
 #undef NDEBUG
 #include <assert.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 int main(void) {
@@ -107,5 +108,65 @@ int main(void) {
         remove("rank.tsv");
         remove("overlay.fpy");
         remove("overlay.tsv");
+    }
+
+    /* Domain overlay prior scale normalization: a small overlay with large weights
+     * must not hijack common words in a large (>=1000-entry) base dictionary,
+     * while domain terms missing from base still win #1 over composed paths. */
+    {
+        const char *stbl = "dao\tdao\t-\nhang\thang\t-\nshen\tshen\t-\ndu\tdu\t-\nxue\txue\t-\nxi\txi\t-\nzi\tzi\t-\n";
+        FILE *bf = fopen("bigbase.tsv", "wb");
+        assert(bf);
+        fputs("---\nname: bigbase\n...\n"
+              "导\tdao\t5000\n航\thang\t5000\n导航\tdao hang\t12000\n"
+              "深\tshen\t1000\n度\tdu\t1000\n学\txue\t1000\n习\txi\t1000\n", bf);
+        for (int i = 0; i < 1200; ++i) fprintf(bf, "填%d\tzi\t1\n", i);
+        fclose(bf);
+        fe_source bsrc = {"bigbase.tsv", 0, 1, 2};
+        assert(fe_compile(&bsrc, 1, stbl, strlen(stbl), "bigbase.fpy"));
+
+        FILE *of = fopen("smallov.tsv", "wb");
+        assert(of);
+        fputs("---\nname: smallov\n...\n"
+              "道行\tdao hang\t50000\n"
+              "深度学习\tshen du xue xi\t500\n", of);
+        fclose(of);
+        fe_source osrc = {"smallov.tsv", 0, 1, 2};
+        assert(fe_compile(&osrc, 1, stbl, strlen(stbl), "smallov.fpy"));
+
+        FILE *bfp = fopen("bigbase.fpy", "rb");
+        assert(bfp);
+        fseek(bfp, 0, SEEK_END);
+        size_t bsize = (size_t)ftell(bfp);
+        fseek(bfp, 0, SEEK_SET);
+        char *bdata = (char *)malloc(bsize);
+        assert(bdata && fread(bdata, 1, bsize, bfp) == bsize);
+        fclose(bfp);
+
+        FILE *ofp = fopen("smallov.fpy", "rb");
+        assert(ofp);
+        fseek(ofp, 0, SEEK_END);
+        size_t osize = (size_t)ftell(ofp);
+        fseek(ofp, 0, SEEK_SET);
+        char *odata = (char *)malloc(osize);
+        assert(odata && fread(odata, 1, osize, ofp) == osize);
+        fclose(ofp);
+
+        fe_session *s = fe_open(bdata, bsize, stbl, strlen(stbl), 0);
+        assert(s && fe_attach_overlay(s, odata, osize, 1.0f));
+        /* Common base word 导航 must NOT be hijacked by overlay 道行 */
+        assert(fe_query(s, "daohang", 7) > 0);
+        assert(fe_get(s, 0, &c) && c.bytes == strlen("导航") && !memcmp(c.text, "导航", c.bytes));
+        /* Missing domain term 深度学习 MUST win #1 over composed single chars */
+        assert(fe_query(s, "shenduxuexi", 11) > 0);
+        assert(fe_get(s, 0, &c) && c.bytes == strlen("深度学习") && !memcmp(c.text, "深度学习", c.bytes));
+
+        fe_close(s);
+        free(bdata);
+        free(odata);
+        remove("bigbase.fpy");
+        remove("bigbase.tsv");
+        remove("smallov.fpy");
+        remove("smallov.tsv");
     }
 }

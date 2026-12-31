@@ -220,8 +220,21 @@ internal class LearnedDecoder(
         val keepHead = head == null && !history.preferred(code(keys), learned.first()) &&
             baseChoices.firstOrNull()?.consumed == keys.length
         val first = if (keepHead) baseChoices.take(1) else emptyList()
-        val extra = learned.filterNot { it == first.firstOrNull()?.text }.map {
-            PinyinChoice(keys.length, it, Double.NEGATIVE_INFINITY, true)
+        // Preserve each learned word's real dictionary score/single flag when present in
+        // baseChoices so neural reranking compares it fairly at index 0 instead of dropping
+        // it as -Infinity. Explicitly trained contextual heads and out-of-vocab learned
+        // phrases are marked pinned so neural reranking never demotes them.
+        val baseByText = baseChoices
+            .filter { it.consumed == keys.length && it.score.isFinite() }
+            .associateBy { it.text }
+        val extra = learned.filterNot { it == first.firstOrNull()?.text }.map { word ->
+            val orig = baseByText[word]
+            val isPinned = (word == head) || orig == null
+            if (orig != null) {
+                orig.copy(pinned = isPinned)
+            } else {
+                PinyinChoice(keys.length, word, Double.NEGATIVE_INFINITY, true, pinned = true)
+            }
         }
         return first + extra + baseChoices.drop(first.size).filterNot { it.text in learned }
     }

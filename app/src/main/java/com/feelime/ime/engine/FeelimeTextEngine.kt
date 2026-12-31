@@ -280,15 +280,15 @@ private class CodeSession(
         }
         // The coordinator queues the next command until this event. Never
         // replace a displayed page, including on a late result after timeout.
-        val firstChoice = choices.firstOrNull()
         val leftContext = neuralLeftTail((decoder.wordContext?.neuralLeft.orEmpty()) + prefix)
-        val eligibleForRerank = firstChoice != null &&
-            firstChoice.consumed == keys.length - offset &&
-            (!firstChoice.single || (leftContext.isNotEmpty() && firstChoice.text.length >= 2))
-        if (ranking != null && before != generation && commit == null && eligibleForRerank) {
-            val full = choices.filter { it.consumed == keys.length - offset && it.score.isFinite() }
+        val full = if (ranking != null && before != generation && commit == null) {
+            selectRerankCandidates(choices, keys.length - offset, leftContext)
+        } else {
+            emptyList()
+        }
+        if (ranking != null && full.size > 1) {
             val expected = currentRevision()
-            if (full.size > 1 && ranking.submit(leftContext, full) { index ->
+            if (ranking.submit(leftContext, full) { index ->
                 synchronized(this) {
                     if (currentRevision() == expected) {
                         if (index in 1 until full.size) {
@@ -313,4 +313,46 @@ private class CodeSession(
     private companion object {
         const val PAGE_SIZE = 5
     }
+}
+
+internal const val RERANK_SINGLE_MAX_PRIOR_GAP = 6.0
+internal const val RERANK_COMPOSED_MAX_PRIOR_GAP = 8.0
+
+/**
+ * Selects the candidate subset passed to neural contextual reranking.
+ *
+ * Invariants:
+ * 1. The leading choice (`choices[0]`) is ALWAYS `result[0]`. If it is pinned
+ *    (custom phrase, user word, learned contextual head, or out-of-vocab learned phrase)
+ *    or has a non-finite score, reranking is skipped so it can never be excluded and
+ *    beaten by a lower-ranked candidate.
+ * 2. When `choices[0]` is an exact single dictionary word (`single == true`), only other
+ *    exact single words within [RERANK_SINGLE_MAX_PRIOR_GAP] log-prob compete (and only
+ *    when `leftContext` is non-empty and length >= 2), protecting exact words like `为什么`
+ *    and `作为` from unigram joins like `伪什么` or ultra-rare homophones like `作伪`.
+ * 3. When `choices[0]` is a composed multi-word path (`single == false`), candidates
+ *    beyond [RERANK_COMPOSED_MAX_PRIOR_GAP] log-prob below `choices[0]` are filtered out.
+ */
+internal fun selectRerankCandidates(
+    choices: List<PinyinChoice>,
+    remainingKeys: Int,
+    leftContext: String,
+): List<PinyinChoice> {
+    val first = choices.firstOrNull() ?: return emptyList()
+    if (remainingKeys <= 0 || first.consumed != remainingKeys) return emptyList()
+    if (first.pinned || !first.score.isFinite()) return emptyList()
+    if (first.single && (leftContext.isEmpty() || first.text.length < 2)) return emptyList()
+
+    val maxGap = if (first.single) RERANK_SINGLE_MAX_PRIOR_GAP else RERANK_COMPOSED_MAX_PRIOR_GAP
+    val out = ArrayList<PinyinChoice>(ContextRerankerEncoding.DEFAULT_MAX_CANDIDATES)
+    out.add(first)
+    for (i in 1 until choices.size) {
+        val c = choices[i]
+        if (c.consumed != remainingKeys || !c.score.isFinite()) continue
+        if (first.single && !c.single) continue
+        if (first.score - c.score > maxGap) continue
+        out.add(c)
+        if (out.size >= ContextRerankerEncoding.DEFAULT_MAX_CANDIDATES) break
+    }
+    return if (out.size > 1) out else emptyList()
 }

@@ -86,6 +86,7 @@ class FeelimeLexiconGateTest {
         val requiredExtras = listOf(
             "是的", "本机", "南平", "金华", "阜阳", "慈溪", "宜兴", "萧山", "仓山",
             "智能体", "词元", "张量", "候选栏", "发版", "竞态", "无线充", "端侧",
+            "合入", "断连", "热更", "落盘", "浮层", "出包", "向量库",
             "极氪", "问界", "深度求索", "王兴", "黄峥", "梁文锋",
         )
         val missingExtras = requiredExtras.filter { it !in words }
@@ -103,6 +104,7 @@ class FeelimeLexiconGateTest {
         }
         assertTrue("本机 should be #1 for ben ji", bestRank("ben ji", "本机") == 1)
         assertTrue("南平 should be #1 for nan ping", bestRank("nan ping", "南平") == 1)
+        assertTrue("合入 should be #1 for he ru", bestRank("he ru", "合入") == 1)
         assertTrue("金华 should be in top 2 for jin hua", bestRank("jin hua", "金华") in 1..2)
         assertTrue("阜阳 should be in top 2 for fu yang", bestRank("fu yang", "阜阳") in 1..2)
     }

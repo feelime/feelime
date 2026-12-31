@@ -33,7 +33,33 @@ struct Packed {
         layers.push_back(parseLayer(bytes, size, 0.f));
     }
     void addLayer(const char* bytes, size_t size, float penalty) {
-        layers.push_back(parseLayer(bytes, size, penalty));
+        auto layer = parseLayer(bytes, size, penalty);
+        // Each standalone FPY1 normalizes priors against its own corpus total:
+        //   min_prior = log(1 / total)
+        // A small domain overlay has a much smaller total than the base dictionary,
+        // artificially inflating every entry by log(base_total / overlay_total).
+        // Shift overlay priors down to the base corpus scale, and for large real
+        // base dictionaries cap the overlay ceiling below top-10% everyday base words
+        // so domain overlays supplement missing terms without hijacking common words.
+        if (!layers.empty() && !layers[0].words.empty() && !layer.words.empty()) {
+            float baseMin = layers[0].words[0].prior;
+            for (const auto& w : layers[0].words) {
+                if (w.prior < baseMin) baseMin = w.prior;
+            }
+            float overlayMin = layer.words[0].prior;
+            float overlayMax = layer.words[0].prior;
+            for (const auto& w : layer.words) {
+                if (w.prior < overlayMin) overlayMin = w.prior;
+                if (w.prior > overlayMax) overlayMax = w.prior;
+            }
+            float scaleShift = std::max(0.f, overlayMin - baseMin);
+            if (layers[0].words.size() >= 1000) {
+                const float ceiling = baseMin + 6.0f;
+                scaleShift = std::max(scaleShift, overlayMax - ceiling);
+            }
+            layer.penalty += scaleShift;
+        }
+        layers.push_back(layer);
     }
     static constexpr int bos = -1;
     int id(const Word&) const { return -1; }

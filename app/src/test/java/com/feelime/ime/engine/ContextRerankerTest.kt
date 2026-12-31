@@ -1,6 +1,7 @@
 package com.feelime.ime.engine
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -73,5 +74,106 @@ class ContextRerankerTest {
         )
         assertEquals(ContextRerankStore.SOURCE_HUGGINGFACE, manualHf[0].first)
         assertEquals(ContextRerankStore.SOURCE_MODELSCOPE, manualHf[1].first)
+    }
+
+    @Test
+    fun selectBestIndexRequiresMarginAboveTopCandidate() {
+        // Noise tie (-1.18 vs -1.19, delta +0.01) must NOT flip #1
+        assertEquals(0, ContextRerankerEncoding.selectBestIndex(floatArrayOf(-1.19f, -1.18f, -4.98f)))
+        // Clear contextual win (+8.32 vs +5.11, delta +3.21) promotes challenger
+        assertEquals(1, ContextRerankerEncoding.selectBestIndex(floatArrayOf(5.11f, 8.32f, 1.2f)))
+        // Exact boundary (+1.0f) does not flip; > +1.0f does
+        assertEquals(0, ContextRerankerEncoding.selectBestIndex(floatArrayOf(0.0f, 1.0f)))
+        assertEquals(1, ContextRerankerEncoding.selectBestIndex(floatArrayOf(0.0f, 1.01f)))
+    }
+
+    @Test
+    fun selectRerankCandidatesProtectsExactWordsAndPinnedChoices() {
+        // Exact word 为什么 (-7.70) has no other single=true within 6.0 log-prob -> skip rerank completely!
+        val wzufme = listOf(
+            PinyinChoice(6, "为什么", -7.70, single = true),
+            PinyinChoice(6, "喂什么", -16.54, single = true),
+            PinyinChoice(6, "伪什么", -19.07, single = false),
+            PinyinChoice(6, "维什么", -19.31, single = false),
+        )
+        assertTrue(selectRerankCandidates(wzufme, 6, "升级到 1.8后没有复现").isEmpty())
+
+        // Exact word 作为 (-7.28): 座位 (-11.17, gap 3.89) can compete, but rare 作伪 (-15.20, gap 7.92) & non-word 做为 are excluded
+        val zowz = listOf(
+            PinyinChoice(4, "作为", -7.28, single = true),
+            PinyinChoice(4, "座位", -11.17, single = true),
+            PinyinChoice(4, "做为", -13.68, single = false),
+            PinyinChoice(4, "作伪", -15.20, single = true),
+        )
+        val zowzSelected = selectRerankCandidates(zowz, 4, "easytier网络的其他节点")
+        assertEquals(listOf("作为", "座位"), zowzSelected.map { it.text })
+
+        // Pinned custom phrase or -Infinity choice at index 0 must skip rerank (never drop choices[0]!)
+        val pinnedHead = listOf(
+            PinyinChoice(4, "自造词", Double.NEGATIVE_INFINITY, single = true, pinned = true),
+            PinyinChoice(4, "座位", -11.17, single = true),
+            PinyinChoice(4, "作伪", -15.20, single = true),
+        )
+        assertTrue(selectRerankCandidates(pinnedHead, 4, "测试上下文").isEmpty())
+
+        // Composed phrase 在解释一下 vs 再解释一下 (gap 2.19 <= 8.0) stays eligible
+        val composed = listOf(
+            PinyinChoice(13, "在解释一下", -16.10, single = false),
+            PinyinChoice(13, "再解释一下", -18.29, single = false),
+            PinyinChoice(13, "灾解释一下", -28.00, single = false),
+        )
+        assertEquals(listOf("在解释一下", "再解释一下"), selectRerankCandidates(composed, 13, "需要").map { it.text })
+    }
+
+    @Test
+    fun learnedTopChoiceIsNeverDroppedFromRerankBatch() {
+        val history = SelectionHistory(emptyMap<String, Long>(), { _, _, _ -> }, { 100L })
+        repeat(3) { history.record("zrm|zowz", "作为") }
+        repeat(3) { history.record("zrm|xmbxds", "先别动") }
+        val base = object : CodeDecoder {
+            override fun open() {}
+            override fun close() {}
+            override fun query(keys: String): List<PinyinChoice> = when (keys) {
+                "zowz" -> listOf(
+                    PinyinChoice(4, "作为", -7.28, single = true),
+                    PinyinChoice(4, "座位", -11.17, single = true),
+                    PinyinChoice(4, "作伪", -15.20, single = true),
+                )
+                "xmbxds" -> listOf(
+                    PinyinChoice(6, "先别动", -21.67, single = false),
+                    PinyinChoice(6, "线别动", -22.81, single = false),
+                    PinyinChoice(6, "县别动", -24.86, single = false),
+                )
+                else -> emptyList()
+            }
+        }
+        val submittedBatches = mutableListOf<List<PinyinChoice>>()
+        val ranking = PinyinRanking { _, choices, publish ->
+            submittedBatches.add(choices)
+            // Keep index 0 (the real top candidate must be at index 0!)
+            publish(0)
+            true
+        }
+        val engine = FeelimeTextEngine(LearnedDecoder(base, "zrm") { history }, ranking)
+        val stamp = EngineStamp(1, 1, InputMode.DOUBLE_PINYIN)
+        lateinit var last: EngineEvent
+        fun send(cmd: EngineCommand) {
+            engine.dispatch(EngineRequest(stamp, cmd)) { last = it }
+        }
+        send(EngineCommand.Start)
+        engine.beginWord({ "easytier网络的其他节点" }, "")
+        "zowz".forEach { send(EngineCommand.Key(it.code, 0)) }
+        assertEquals("作为", last.state.candidates.first().text)
+        assertTrue(submittedBatches.isNotEmpty())
+        // Regression check: 作为 MUST be index 0 of the submitted batch (previously dropped as -Infinity!),
+        // and 作伪 (gap 7.92 > 6.0) MUST be excluded.
+        assertEquals(listOf("作为", "座位"), submittedBatches.last().map { it.text })
+        assertFalse(submittedBatches.last().any { it.text == "作伪" })
+
+        send(EngineCommand.Reset)
+        engine.beginWord({ "" }, "")
+        "xmbxds".forEach { send(EngineCommand.Key(it.code, 0)) }
+        assertEquals("先别动", last.state.candidates.first().text)
+        assertEquals("先别动", submittedBatches.last().first().text)
     }
 }

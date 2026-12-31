@@ -14,10 +14,32 @@ import java.nio.LongBuffer
 internal object ContextRerankerEncoding {
     const val DEFAULT_MAX_LEN = 48
     const val DEFAULT_MAX_CANDIDATES = 12
+    const val DEFAULT_MIN_PROMOTE_MARGIN = 1.0f
     const val DEFAULT_PAD_ID = 0
     const val DEFAULT_UNK_ID = 100
     const val DEFAULT_CLS_ID = 101
     const val DEFAULT_SEP_ID = 102
+
+    /**
+     * Picks the winning candidate index from M1 logits.
+     * Index 0 is the current top candidate; a challenger only wins if it exceeds
+     * `scores[0]` by at least [minPromoteMargin] to suppress low-confidence noise flips.
+     */
+    fun selectBestIndex(
+        scores: FloatArray,
+        minPromoteMargin: Float = DEFAULT_MIN_PROMOTE_MARGIN,
+    ): Int {
+        if (scores.size < 2) return 0
+        var best = 0
+        var bestScore = scores[0]
+        for (i in 1 until scores.size) {
+            if (scores[i] > bestScore) {
+                bestScore = scores[i]
+                best = i
+            }
+        }
+        return if (best > 0 && bestScore > scores[0] + minPromoteMargin) best else 0
+    }
 
     data class EncodedBatch(
         val batchSize: Int,
@@ -176,14 +198,7 @@ internal class ContextReranker(
                     else -> return null
                 }
                 if (scores.size != batch.batchSize || scores.any { !it.isFinite() }) return null
-                var best = 0
-                var bestScore = scores[0]
-                for (i in 1 until scores.size) {
-                    if (scores[i] > bestScore) {
-                        bestScore = scores[i]
-                        best = i
-                    }
-                }
+                val best = ContextRerankerEncoding.selectBestIndex(scores)
                 val elapsedMs = (System.nanoTime() - startedNs) / 1_000_000.0
                 return Result(best, scores, elapsedMs, backend)
             }
