@@ -98,6 +98,11 @@ class MockSettingsNative {
     setInferenceAccelMode(...a) { this._rec('setInferenceAccelMode', a); }
     runInferenceAccelBenchmark(...a) { this._rec('runInferenceAccelBenchmark', a); }
     resetInferenceAccelBlacklist(...a) { this._rec('resetInferenceAccelBlacklist', a); }
+    setContextRerankEnabled(...a) { this._rec('setContextRerankEnabled', a); }
+    downloadContextRerankModel(...a) { this._rec('downloadContextRerankModel', a); }
+    uninstallContextRerankModel(...a) { this._rec('uninstallContextRerankModel', a); }
+    toggleDomainDict(...a) { this._rec('toggleDomainDict', a); }
+    deleteDomainDict(...a) { this._rec('deleteDomainDict', a); }
     setModelBackend(...a) { this._rec('setModelBackend', a); }
     setModelDownloadSource(...a) { this._rec('setModelDownloadSource', a); }
     testModelDownloadSpeed(...a) { this._rec('testModelDownloadSpeed', a); return true; }
@@ -5295,6 +5300,136 @@ test('accel: renders verification results, toggles running button state, overrid
 
     world.$('btnResetAccelBlacklist').click();
     equal(world.lastCall('resetInferenceAccelBlacklist').args, [world.token], 'resets blacklist');
+});
+
+test('context reranker & domain dicts: render controls and invoke bridge actions', () => {
+    const world = new SettingsWorld();
+    world.push({
+        ...BASE_STATE,
+        pinyinEngine: 'feelime',
+        contextRerank: {
+            version: 'v0.4.1',
+            installed: false,
+            gpuModelReady: false,
+            enabled: true,
+            downloading: false,
+            progress: 0,
+            activeBackend: '',
+            lastLatencyMs: 0,
+            error: '',
+            downloadBytes: 33648293,
+        },
+        domainDicts: {
+            supported: true,
+            items: [
+                {
+                    id: 'tech',
+                    titleZh: '计算机与 AI 扩展',
+                    titleEn: 'CS & AI Extended',
+                    descZh: '开发与 AI 术语',
+                    descEn: 'CS & AI terms',
+                    approxKb: 155,
+                    installed: false,
+                    fpyBytes: 0,
+                    enabled: false,
+                    busy: false,
+                    progress: 0,
+                    error: '',
+                },
+                {
+                    id: 'medical',
+                    titleZh: '医学与药学',
+                    titleEn: 'Medical & Pharma',
+                    descZh: '医学术语',
+                    descEn: 'Medical terms',
+                    approxKb: 5400,
+                    installed: true,
+                    fpyBytes: 4200000,
+                    enabled: true,
+                    busy: false,
+                    progress: 0,
+                    error: '',
+                },
+            ],
+        },
+    });
+    equal(world.$('btnContextRerankDownload').hidden, false, 'download button visible before install');
+    equal(world.$('contextRerankOn').disabled, true, 'toggle disabled before install');
+    world.$('btnContextRerankDownload').click();
+    equal(world.lastCall('downloadContextRerankModel').args, [world.token], 'triggers M1 download');
+
+    world.FeelimeSettings().onEvent({ type: 'contextRerankDone' });
+    world.push({
+        ...BASE_STATE,
+        pinyinEngine: 'feelime',
+        contextRerank: {
+            version: 'v0.4.1',
+            installed: true,
+            gpuModelReady: true,
+            enabled: true,
+            downloading: false,
+            progress: 100,
+            activeBackend: 'gpu',
+            lastLatencyMs: 28.9,
+            error: '',
+            downloadBytes: 33648293,
+        },
+        domainDicts: {
+            supported: true,
+            items: [
+                {
+                    id: 'tech',
+                    titleZh: '计算机与 AI 扩展',
+                    titleEn: 'CS & AI Extended',
+                    descZh: '开发与 AI 术语',
+                    descEn: 'CS & AI terms',
+                    approxKb: 155,
+                    installed: false,
+                    fpyBytes: 0,
+                    enabled: false,
+                    busy: false,
+                    progress: 0,
+                    error: '',
+                },
+                {
+                    id: 'medical',
+                    titleZh: '医学与药学',
+                    titleEn: 'Medical & Pharma',
+                    descZh: '医学术语',
+                    descEn: 'Medical terms',
+                    approxKb: 5400,
+                    installed: true,
+                    fpyBytes: 4200000,
+                    enabled: true,
+                    busy: false,
+                    progress: 0,
+                    error: '',
+                },
+            ],
+        },
+    });
+    equal(world.$('btnContextRerankDownload').hidden, true, 'download button hides when installed');
+    equal(world.$('btnContextRerankUninstall').hidden, false, 'uninstall button shown when installed');
+    equal(world.$('contextRerankStatus').hidden, false, 'live latency status shown');
+    const crToggle = world.$('contextRerankOn');
+    crToggle.checked = false;
+    crToggle.listeners.filter(l => l.type === 'change').forEach(l => l.handler({ target: crToggle }));
+    equal(world.lastCall('setContextRerankEnabled').args, [false, world.token], 'toggles context reranker');
+    world.$('btnContextRerankUninstall').click();
+    equal(world.lastCall('uninstallContextRerankModel').args, [world.token], 'uninstalls context reranker');
+
+    equal(world.$('domainDictsRimeNote').hidden, true, 'Rime note hidden when using Feelime engine');
+    const domainBoxes = [...world.$('domainDictList').querySelectorAll('input')];
+    equal(domainBoxes.length, 2, 'two domain checkboxes rendered');
+    const techBox = domainBoxes[0];
+    techBox.checked = true;
+    techBox.listeners.filter(l => l.type === 'change').forEach(l => l.handler({ target: techBox }));
+    equal(world.lastCall('toggleDomainDict').args, ['tech', true, world.token], 'enables tech domain dict');
+
+    const medDel = world.$('domainDictList').querySelector('.domain-dict-del');
+    assert(medDel, 'cached medical pack shows remove button');
+    medDel.click();
+    equal(world.lastCall('deleteDomainDict').args, ['medical', world.token], 'deletes cached medical domain dict');
 });
 
 // 统计必须在全部测试注册之后求值（曾因提前求值吞掉尾部用例的失败，

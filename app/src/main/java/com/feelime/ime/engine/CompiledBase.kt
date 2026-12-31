@@ -109,6 +109,34 @@ internal object CompiledBase {
         build(source, File(source, INDEX), syllables)
     }
 
+    fun validateBuffer(buffer: ByteBuffer): Boolean {
+        System.loadLibrary("feelime")
+        return validate(buffer)
+    }
+
+    /** Compiles one or more `.dict.yaml` files into a standalone validated FPY1 overlay file. */
+    fun compileOverlay(files: List<File>, syllables: ByteArray, destination: File) {
+        check(files.isNotEmpty())
+        System.loadLibrary("feelime")
+        val fields = files.flatMap { file ->
+            val names = DictColumns.read(file)
+            listOf(names.indexOf("text"), names.indexOf("code"), names.indexOf("weight"))
+        }.toIntArray()
+        destination.parentFile?.mkdirs()
+        val tmp = File.createTempFile("feelime-overlay-", ".tmp", destination.parentFile)
+        try {
+            val result = compile(files.map { it.path.toByteArray() }.toTypedArray(), fields, syllables, tmp.path.toByteArray())
+            if (result == -1) throw EmptyDictionary()
+            check(result == 1)
+            val verified = map(tmp)
+            check(validate(verified))
+            if (destination.exists()) destination.delete()
+            check(tmp.renameTo(destination))
+        } finally {
+            tmp.delete()
+        }
+    }
+
     private fun build(slot: File, target: File, syllables: ByteArray): ByteBuffer {
         // open() serializes live builds. stage() owns a private directory.
         slot.listFiles()?.filter {

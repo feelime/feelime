@@ -10,7 +10,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 /** The first visible result wins. No inference queues, no live candidate replacement. */
 internal class AndroidPinyinRanking(private val assets: AssetManager) : PinyinRanking {
-    override fun submit(choices: List<PinyinChoice>, publish: (Int) -> Unit): Boolean {
+    override fun submit(leftContext: String, choices: List<PinyinChoice>, publish: (Int) -> Unit): Boolean {
         val now = SystemClock.uptimeMillis()
         if (now < retryAfter || !busy.compareAndSet(false, true)) return false
         // A cold load is longer than the first-page budget. Return immediately

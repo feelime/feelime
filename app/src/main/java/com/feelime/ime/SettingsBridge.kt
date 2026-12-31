@@ -1038,6 +1038,8 @@ class SettingsBridge(
             .put("pinyinEngine", com.feelime.ime.engine.PinyinBackend.current(context))
             .put("inferenceAccel", com.feelime.ime.accel.InferenceAccelerator.state(context).toJson())
             .put("inferenceAccelRunning", com.feelime.ime.accel.InferenceAccelerator.isBenchmarkRunning())
+            .put("contextRerank", com.feelime.ime.engine.ContextRerankStore.statusJson(context))
+            .put("domainDicts", com.feelime.ime.engine.DomainDictStore.statusJson(context))
             .put("dpScheme", com.feelime.ime.engine.DoublePinyinScheme.resolve(context))
             .put("spaceHoldTap", readSpaceHoldTap(context))
             .put("spaceHoldText", readSpaceHoldText(context))
@@ -1832,6 +1834,120 @@ class SettingsBridge(
     fun resetInferenceAccelBlacklist(token: String) = guarded(token) {
         com.feelime.ime.accel.InferenceAccelerator.resetBlacklist(context)
         context.sendBroadcast(Intent(ACTION_INFERENCE_ACCEL_CHANGED).setPackage(context.packageName))
+        pushState()
+    }
+
+    /** 开关拼音语境重排模型（feelime-ml M1 v0.4.1）。 */
+    @JavascriptInterface
+    fun setContextRerankEnabled(enabled: Boolean, token: String) = guarded(token) {
+        com.feelime.ime.engine.ContextRerankStore.setEnabled(context, enabled)
+        context.sendBroadcast(
+            Intent(com.feelime.ime.engine.ContextRerankStore.ACTION_CONTEXT_RERANK_CHANGED)
+                .setPackage(context.packageName),
+        )
+        pushState()
+    }
+
+    /** 按需下载并校验安装 M1 v0.4.1 语境重排模型（CPU INT8 + WebGPU FP16）。 */
+    @JavascriptInterface
+    fun downloadContextRerankModel(token: String) = guarded(token) {
+        if (com.feelime.ime.engine.ContextRerankStore.isDownloading()) {
+            pushState()
+            return@guarded
+        }
+        accelWorker.execute {
+            if (closed) return@execute
+            try {
+                pushEvent(JSONObject().put("type", "contextRerankProgress").put("progress", 0))
+                val ok = com.feelime.ime.engine.ContextRerankStore.downloadAndInstall(context) { pct ->
+                    if (!closed) {
+                        pushEvent(JSONObject().put("type", "contextRerankProgress").put("progress", pct))
+                    }
+                }
+                if (ok) {
+                    context.sendBroadcast(
+                        Intent(com.feelime.ime.engine.ContextRerankStore.ACTION_CONTEXT_RERANK_CHANGED)
+                            .setPackage(context.packageName),
+                    )
+                }
+            } finally {
+                if (!closed) {
+                    pushEvent(JSONObject().put("type", "contextRerankDone"))
+                    pushState()
+                }
+            }
+        }
+    }
+
+    /** 删除已下载的语境重排模型并释放缓存。 */
+    @JavascriptInterface
+    fun uninstallContextRerankModel(token: String) = guarded(token) {
+        com.feelime.ime.engine.ContextRerankStore.uninstall(context)
+        context.sendBroadcast(
+            Intent(com.feelime.ime.engine.ContextRerankStore.ACTION_CONTEXT_RERANK_CHANGED)
+                .setPackage(context.packageName),
+        )
+        pushState()
+    }
+
+    /** 勾选或取消勾选领域附加词库（仅 Feelime 自研引擎即时生效，未下载时自动拉取并本地秒编）。 */
+    @JavascriptInterface
+    fun toggleDomainDict(id: String, enabled: Boolean, token: String) = guarded(token) {
+        if (com.feelime.ime.engine.DomainDictStore.findPack(id) == null) return@guarded
+        if (!enabled) {
+            com.feelime.ime.engine.DomainDictStore.setEnabled(context, id, false)
+            context.sendBroadcast(
+                Intent(com.feelime.ime.engine.DomainDictStore.ACTION_DOMAIN_DICTS_CHANGED)
+                    .setPackage(context.packageName),
+            )
+            pushState()
+            return@guarded
+        }
+        if (com.feelime.ime.engine.DomainDictStore.isInstalled(context, id)) {
+            com.feelime.ime.engine.DomainDictStore.setEnabled(context, id, true)
+            context.sendBroadcast(
+                Intent(com.feelime.ime.engine.DomainDictStore.ACTION_DOMAIN_DICTS_CHANGED)
+                    .setPackage(context.packageName),
+            )
+            pushState()
+            return@guarded
+        }
+        if (com.feelime.ime.engine.DomainDictStore.isBusy(id)) {
+            pushState()
+            return@guarded
+        }
+        accelWorker.execute {
+            if (closed) return@execute
+            try {
+                pushEvent(JSONObject().put("type", "domainDictProgress").put("id", id).put("progress", 0))
+                val ok = com.feelime.ime.engine.DomainDictStore.downloadAndInstall(context, id) { pct ->
+                    if (!closed) {
+                        pushEvent(JSONObject().put("type", "domainDictProgress").put("id", id).put("progress", pct))
+                    }
+                }
+                if (ok) {
+                    context.sendBroadcast(
+                        Intent(com.feelime.ime.engine.DomainDictStore.ACTION_DOMAIN_DICTS_CHANGED)
+                            .setPackage(context.packageName),
+                    )
+                }
+            } finally {
+                if (!closed) {
+                    pushEvent(JSONObject().put("type", "domainDictDone").put("id", id))
+                    pushState()
+                }
+            }
+        }
+    }
+
+    /** 删除已缓存的领域附加词库文件。 */
+    @JavascriptInterface
+    fun deleteDomainDict(id: String, token: String) = guarded(token) {
+        com.feelime.ime.engine.DomainDictStore.deletePack(context, id)
+        context.sendBroadcast(
+            Intent(com.feelime.ime.engine.DomainDictStore.ACTION_DOMAIN_DICTS_CHANGED)
+                .setPackage(context.packageName),
+        )
         pushState()
     }
 

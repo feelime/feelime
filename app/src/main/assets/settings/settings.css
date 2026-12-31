@@ -2456,3 +2456,17 @@ details[open] > .settings-disclosure > .settings-chevron { transform: rotate(180
 .accel-bench-metrics { font-size:12px; color:var(--muted); font-variant-numeric:tabular-nums; }
 .accel-blacklist-items { display:grid; gap:6px; margin-top:8px; font-size:13px; }
 .accel-blacklist-row { display:flex; justify-content:space-between; gap:8px; }
+
+/* Optional specialty domain dictionaries (data-page="dict"). */
+.domain-dict-list { display:grid; gap:8px; margin-top:10px; }
+.domain-dict-item {
+    display:grid; gap:4px; padding:10px 12px; border-radius:10px;
+    border:1px solid var(--line); background:var(--surface-2, transparent);
+}
+.domain-dict-item.is-enabled { border-color:var(--accent); background:var(--accent-soft); }
+.domain-dict-head { display:flex; justify-content:space-between; align-items:center; gap:10px; }
+.domain-dict-check { display:flex; align-items:center; gap:8px; min-width:0; flex:1; cursor:pointer; }
+.domain-dict-title { font-weight:600; font-size:14px; }
+.domain-dict-desc { font-size:12px; color:var(--muted); line-height:1.45; }
+.domain-dict-meta { display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:12px; color:var(--muted); }
+.domain-dict-del { padding:2px 8px; font-size:11px; }

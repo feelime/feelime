@@ -29,12 +29,18 @@ internal class PinyinDecoder @JvmOverloads constructor(
     }
     private var handle = 0L
     private var custom: (() -> ByteBuffer?)? = null
+    private var overlays: (() -> List<Pair<ByteBuffer, Float>>)? = null
     private var literalCodes = false
 
     fun withBase(literal: Boolean, load: () -> ByteBuffer?): PinyinDecoder = apply {
         check(handle == 0L)
         literalCodes = literal
         custom = load
+    }
+
+    fun withOverlays(load: () -> List<Pair<ByteBuffer, Float>>): PinyinDecoder = apply {
+        check(handle == 0L)
+        overlays = load
     }
 
     @Synchronized
@@ -45,6 +51,9 @@ internal class PinyinDecoder @JvmOverloads constructor(
         val buffer = replacement ?: bundled(map)
         handle = createSpelling(buffer, nineKey, replacement != null && literalCodes, mappings?.invoke()?.also { check(it.isNotEmpty()) } ?: ByteArray(0))
         check(handle != 0L)
+        overlays?.invoke()?.forEach { (overlayBuf, penalty) ->
+            attachOverlay(handle, overlayBuf, penalty)
+        }
     }
 
     @Synchronized
@@ -68,6 +77,7 @@ internal class PinyinDecoder @JvmOverloads constructor(
     }
 
     private external fun createSpelling(buffer: ByteBuffer, nineKey: Boolean, literal: Boolean, mappings: ByteArray): Long
+    private external fun attachOverlay(handle: Long, buffer: ByteBuffer, penalty: Float): Boolean
     private external fun decodeBatch(handle: Long, keys: ByteArray?, grouped: Boolean): ByteArray?
     private external fun destroy(handle: Long)
 

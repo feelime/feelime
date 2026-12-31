@@ -12,8 +12,26 @@ internal fun hanTail(text: String): String {
     return text.substring(i)
 }
 
+/** Keep up to [maxChars] code points before the cursor after the last newline for neural reranking. */
+internal fun neuralLeftTail(text: String, maxChars: Int = 24): String {
+    if (text.isEmpty() || maxChars <= 0) return ""
+    val afterBreak = maxOf(text.lastIndexOf('\n'), text.lastIndexOf('\r')).let { idx ->
+        if (idx >= 0) text.substring(idx + 1) else text
+    }.trimStart()
+    if (afterBreak.isEmpty()) return ""
+    var i = afterBreak.length
+    var count = 0
+    while (i > 0 && count < maxChars) {
+        val cp = afterBreak.codePointBefore(i)
+        i -= Character.charCount(cp)
+        count++
+    }
+    return afterBreak.substring(i)
+}
+
 internal class WordContext {
     var left = ""
+    var neuralLeft = ""
     var confirmed = ""
     var prefix = ""
     var manual = false

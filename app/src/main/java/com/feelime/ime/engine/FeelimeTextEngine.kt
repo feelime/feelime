@@ -2,7 +2,7 @@ package com.feelime.ime.engine
 
 internal fun interface PinyinRanking {
     /** Return false for immediate statistical results, or publish exactly one index later. */
-    fun submit(choices: List<PinyinChoice>, publish: (Int) -> Unit): Boolean
+    fun submit(leftContext: String, choices: List<PinyinChoice>, publish: (Int) -> Unit): Boolean
 }
 
 /** A session owns its editing state. The native search caches only the unselected suffix. */
@@ -16,7 +16,9 @@ internal class FeelimeTextEngine @JvmOverloads constructor(
     private val context = decoder.wordContext
     override fun beginWord(readLeft: () -> String, confirmed: String) {
         val state = context ?: return
-        state.left = hanTail(readLeft())
+        val raw = readLeft()
+        state.left = hanTail(raw)
+        state.neuralLeft = neuralLeftTail(raw)
         state.confirmed = confirmed.takeIf { state.left.endsWith(it) }.orEmpty()
     }
 
@@ -278,12 +280,15 @@ private class CodeSession(
         }
         // The coordinator queues the next command until this event. Never
         // replace a displayed page, including on a late result after timeout.
-        if (ranking != null && before != generation && commit == null &&
-            choices.firstOrNull()?.single == false && choices.first().consumed == keys.length - offset
-        ) {
+        val firstChoice = choices.firstOrNull()
+        val leftContext = neuralLeftTail((decoder.wordContext?.neuralLeft.orEmpty()) + prefix)
+        val eligibleForRerank = firstChoice != null &&
+            firstChoice.consumed == keys.length - offset &&
+            (!firstChoice.single || (leftContext.isNotEmpty() && firstChoice.text.length >= 2))
+        if (ranking != null && before != generation && commit == null && eligibleForRerank) {
             val full = choices.filter { it.consumed == keys.length - offset && it.score.isFinite() }
             val expected = currentRevision()
-            if (full.size > 1 && ranking.submit(full) { index ->
+            if (full.size > 1 && ranking.submit(leftContext, full) { index ->
                 synchronized(this) {
                     if (currentRevision() == expected) {
                         if (index in 1 until full.size) {

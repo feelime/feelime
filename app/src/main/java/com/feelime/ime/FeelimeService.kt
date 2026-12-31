@@ -654,6 +654,21 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
      *  P1-4：编译进行中（isBuilding）时严禁 reloadGlobal——finalize 内部
      *  join 编译线程，主线程会冻到编译结束（ANR）。安装器保证换装广播
      *  在 building 清零后才发，这里再拦一道兜底。 */
+    private val inferenceAccelReceiver = object : android.content.BroadcastReceiver() {
+        override fun onReceive(context: android.content.Context?, intent: android.content.Intent?) {
+            val action = intent?.action ?: return
+            if (action == ACTION_INFERENCE_ACCEL_CHANGED ||
+                action == com.feelime.ime.engine.ContextRerankStore.ACTION_CONTEXT_RERANK_CHANGED
+            ) {
+                com.feelime.ime.engine.ContextPinyinRanking.invalidate()
+            } else if (action == com.feelime.ime.engine.DomainDictStore.ACTION_DOMAIN_DICTS_CHANGED) {
+                onMain {
+                    coordinator.recreateEngineSession { }
+                }
+            }
+        }
+    }
+
     private val baseDictReceiver = object : android.content.BroadcastReceiver() {
         override fun onReceive(context: android.content.Context?, intent: android.content.Intent?) {
             if (intent?.action != com.feelime.ime.engine.BaseDictInstaller.ACTION_BASE_DICT_CHANGED) return
@@ -1097,6 +1112,14 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
         registerReceiver(
             baseDictReceiver,
             android.content.IntentFilter(com.feelime.ime.engine.BaseDictInstaller.ACTION_BASE_DICT_CHANGED),
+            androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
+        registerReceiver(
+            inferenceAccelReceiver,
+            android.content.IntentFilter(ACTION_INFERENCE_ACCEL_CHANGED).apply {
+                addAction(com.feelime.ime.engine.ContextRerankStore.ACTION_CONTEXT_RERANK_CHANGED)
+                addAction(com.feelime.ime.engine.DomainDictStore.ACTION_DOMAIN_DICTS_CHANGED)
+            },
             androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED,
         )
         registerReceiver(
@@ -2248,6 +2271,7 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
         unregisterReceiver(fuzzyPinyinReceiver)
         unregisterReceiver(customPhrasesReceiver)
         unregisterReceiver(baseDictReceiver)
+        unregisterReceiver(inferenceAccelReceiver)
         unregisterReceiver(keyboardPrefsReceiver)
         unregisterReceiver(voicePermissionReceiver)
         UiLanguage.preferences(this)

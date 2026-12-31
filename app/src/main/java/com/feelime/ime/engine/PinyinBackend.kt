@@ -99,8 +99,14 @@ internal object PinyinBackend {
                 // Keep typing available without changing or removing the slot.
                 CompiledBase.forSession(slot) { prepareBase(context, slot) }
             }
+        }.withOverlays {
+            DomainDictStore.activeOverlays(context)
         }
-        val ranking = if (BuildConfig.PINYIN_NEURAL) AndroidPinyinRanking(context.assets) else null
+        val ranking: PinyinRanking = if (BuildConfig.PINYIN_NEURAL) {
+            AndroidPinyinRanking(context.assets)
+        } else {
+            ContextPinyinRanking(context)
+        }
         val scheme = sessionSchema ?: schema ?: if (nineKey) "t9" else "pinyin"
         val personalized = if (allowPersonalization) {
             LearnedDecoder(decoder, scheme) { SelectionStore.open(context) }

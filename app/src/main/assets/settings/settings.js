@@ -300,6 +300,27 @@ const I18N = {
         "accel.reason.non_finite_output": "输出含 NaN/Inf 异常值",
         "accel.blacklist.title": "兼容性熔断记录",
         "accel.blacklist.reset": "清除并重试",
+        "contextRerank.title": "拼音语境重排（M1）",
+        "contextRerank.toggle": "启用语境智能排序",
+        "contextRerank.hint": "结合光标前上文重排同音整句（如区分「再解释一下 / 在解释一下」），仅 Feelime 自研引擎生效，自动调用上方最优 GPU/CPU 后端。",
+        "contextRerank.download": "下载模型（约 32 MB）",
+        "contextRerank.downloading": "正在下载 {pct}%…",
+        "contextRerank.uninstall": "删除模型",
+        "contextRerank.badgeNotInstalled": "未安装",
+        "contextRerank.badgeEnabled": "已启用",
+        "contextRerank.badgeDisabled": "已停用",
+        "contextRerank.badgeDownloading": "下载中",
+        "contextRerank.readyNote": "已安装 {ver}（CPU INT8 + WebGPU FP16）",
+        "contextRerank.runtime": "当前后端：{backend} · 上次推理 {ms} ms",
+        "domainDict.title": "领域附加词库",
+        "domainDict.badge": "按需叠加",
+        "domainDict.hint": "按你的专业或兴趣勾选领域词库：首次勾选自动下载并在本机快速编译，之后开关即时生效、不重编主词库，并自动降权避免干扰日常常用词。",
+        "domainDict.rimeOnly": "当前使用 Rime 引擎；领域附加词库仅在 Feelime 自研引擎下即时生效，可在「键盘与输入」切到 Feelime 引擎使用。",
+        "domainDict.notDownloaded": "约 {size} · 勾选后自动下载",
+        "domainDict.installed": "已缓存（{size}）",
+        "domainDict.enabled": "已启用（{size}）",
+        "domainDict.working": "下载并编译中 {pct}%…",
+        "domainDict.delete": "清除缓存",
         "accel.blacklist.hint": "以下后端在探测或运行中曾出现异常，系统已自动切回 CPU 保护输入法稳定。",
         "page.update": "键盘热更新",
         "page.about": "关于",
@@ -1585,6 +1606,27 @@ const I18N = {
         "accel.reason.non_finite_output": "Output contained NaN/Inf values",
         "accel.blacklist.title": "Compatibility circuit-breaker",
         "accel.blacklist.reset": "Clear & retry",
+        "contextRerank.title": "Context Reranker (M1)",
+        "contextRerank.toggle": "Enable contextual ranking",
+        "contextRerank.hint": "Reranks homophone sentences using left-of-cursor context (Feelime engine only), automatically using the fastest GPU/CPU backend above.",
+        "contextRerank.download": "Download model (~32 MB)",
+        "contextRerank.downloading": "Downloading {pct}%…",
+        "contextRerank.uninstall": "Remove model",
+        "contextRerank.badgeNotInstalled": "Not installed",
+        "contextRerank.badgeEnabled": "Active",
+        "contextRerank.badgeDisabled": "Off",
+        "contextRerank.badgeDownloading": "Downloading",
+        "contextRerank.readyNote": "Installed {ver} (CPU INT8 + WebGPU FP16)",
+        "contextRerank.runtime": "Backend: {backend} · Last run {ms} ms",
+        "domainDict.title": "Domain Dictionaries",
+        "domainDict.badge": "Optional",
+        "domainDict.hint": "Check domain packs for your specialty: downloaded and compiled locally on first check, then toggled instantly without rebuilding the base dictionary.",
+        "domainDict.rimeOnly": "Currently using Rime engine. Instant domain overlays apply to the Feelime engine only.",
+        "domainDict.notDownloaded": "~{size} · downloads on check",
+        "domainDict.installed": "Cached ({size})",
+        "domainDict.enabled": "Enabled ({size})",
+        "domainDict.working": "Downloading & compiling {pct}%…",
+        "domainDict.delete": "Remove cache",
         "accel.blacklist.hint": "These backends failed during probing or inference and were automatically blocked in favor of CPU.",
         "page.update": "Keyboard updates",
         "page.about": "About",
@@ -3482,6 +3524,22 @@ window.FeelimeSettings = {
                 setNote("accelBenchNote", t("accel.bench.doneNote"));
                 renderAccel(lastState);
                 break;
+            case "contextRerankProgress":
+                contextRerankLivePct = Number(event.progress || 0);
+                renderContextRerank(lastState);
+                break;
+            case "contextRerankDone":
+                contextRerankLivePct = -1;
+                renderContextRerank(lastState);
+                break;
+            case "domainDictProgress":
+                if (event.id) domainDictLivePct[event.id] = Number(event.progress || 0);
+                renderDomainDicts(lastState);
+                break;
+            case "domainDictDone":
+                if (event.id) delete domainDictLivePct[event.id];
+                renderDomainDicts(lastState);
+                break;
             case "bottomPadError":
             case "candidateFontError":
             case "keycapFontError":
@@ -3900,6 +3958,8 @@ function render(state) {
     renderLandscape(state);
     renderVoice(state);
     renderAccel(state);
+    renderContextRerank(state);
+    renderDomainDicts(state);
     renderAsr(state);
     renderCustom(state);
     renderExperience(state);
@@ -12802,6 +12862,179 @@ if ($("btnRunAccelBench")) {
 if ($("btnResetAccelBlacklist")) {
     $("btnResetAccelBlacklist").addEventListener("click", () => {
         call("resetInferenceAccelBlacklist");
+    });
+}
+
+let contextRerankLivePct = -1;
+const domainDictLivePct = {};
+
+function formatApproxSize(kb, bytes) {
+    const b = Number(bytes || 0);
+    if (b > 0) {
+        return b >= 1048576 ? (b / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(b / 1024)) + " KB";
+    }
+    const k = Number(kb || 0);
+    return k >= 1024 ? (k / 1024).toFixed(1) + " MB" : Math.max(1, Math.round(k)) + " KB";
+}
+
+function renderContextRerank(state) {
+    state = state || {};
+    const cr = state.contextRerank;
+    if (!cr) return;
+    const downloading = Boolean(cr.downloading) || contextRerankLivePct >= 0;
+    const pct = contextRerankLivePct >= 0 ? contextRerankLivePct : Number(cr.progress || 0);
+    const installed = Boolean(cr.installed);
+    const enabled = Boolean(cr.enabled);
+
+    const badge = $("contextRerankBadge");
+    if (badge) {
+        if (downloading) badge.textContent = t("contextRerank.badgeDownloading");
+        else if (!installed) badge.textContent = t("contextRerank.badgeNotInstalled");
+        else badge.textContent = enabled ? t("contextRerank.badgeEnabled") : t("contextRerank.badgeDisabled");
+    }
+
+    const toggle = $("contextRerankOn");
+    if (toggle) {
+        toggle.checked = enabled;
+        toggle.disabled = !installed || downloading;
+    }
+
+    const btnDl = $("btnContextRerankDownload");
+    if (btnDl) {
+        btnDl.hidden = installed && !downloading;
+        btnDl.disabled = downloading;
+        btnDl.textContent = downloading
+            ? t("contextRerank.downloading", { pct })
+            : t("contextRerank.download");
+    }
+    const btnRm = $("btnContextRerankUninstall");
+    if (btnRm) {
+        btnRm.hidden = !installed || downloading;
+        btnRm.disabled = downloading;
+    }
+
+    const bar = $("contextRerankBar");
+    if (bar) {
+        bar.hidden = !downloading;
+        const inner = bar.querySelector("i");
+        if (inner) inner.style.width = Math.max(0, Math.min(100, pct)) + "%";
+    }
+
+    const note = $("contextRerankNote");
+    if (note) {
+        if (cr.error) note.textContent = cr.error;
+        else if (installed) note.textContent = t("contextRerank.readyNote", { ver: cr.version || "v0.4.1" });
+        else note.textContent = "";
+    }
+
+    const status = $("contextRerankStatus");
+    if (status) {
+        if (installed && cr.activeBackend && Number(cr.lastLatencyMs || 0) > 0) {
+            status.hidden = false;
+            status.textContent = t("contextRerank.runtime", {
+                backend: t("accel.backendShort." + cr.activeBackend),
+                ms: Number(cr.lastLatencyMs).toFixed(1),
+            });
+        } else {
+            status.hidden = true;
+            status.textContent = "";
+        }
+    }
+}
+
+function renderDomainDicts(state) {
+    state = state || {};
+    const dd = state.domainDicts;
+    const list = $("domainDictList");
+    if (!dd || !list) return;
+    const supported = Boolean(dd.supported);
+    const rimeNote = $("domainDictsRimeNote");
+    if (rimeNote) rimeNote.hidden = supported;
+
+    const isEn = String(state.uiLocale || "").toLowerCase().startsWith("en");
+    list.textContent = "";
+    (dd.items || []).forEach(item => {
+        const busy = Boolean(item.busy) || item.id in domainDictLivePct;
+        const pct = item.id in domainDictLivePct ? domainDictLivePct[item.id] : Number(item.progress || 0);
+        const card = document.createElement("div");
+        card.className = "domain-dict-item" + (item.enabled ? " is-enabled" : "");
+
+        const head = document.createElement("div");
+        head.className = "domain-dict-head";
+
+        const label = document.createElement("label");
+        label.className = "domain-dict-check";
+        const box = document.createElement("input");
+        box.type = "checkbox";
+        box.checked = Boolean(item.enabled);
+        box.disabled = !supported || busy;
+        box.setAttribute("data-domain-id", item.id);
+        box.addEventListener("change", (ev) => {
+            if (ev.target.checked && !item.installed) {
+                domainDictLivePct[item.id] = 0;
+                renderDomainDicts(lastState);
+            }
+            call("toggleDomainDict", item.id, Boolean(ev.target.checked));
+        });
+        const title = document.createElement("span");
+        title.className = "domain-dict-title";
+        title.textContent = isEn ? (item.titleEn || item.id) : (item.titleZh || item.id);
+        label.appendChild(box);
+        label.appendChild(title);
+        head.appendChild(label);
+
+        if (item.installed && !busy) {
+            const del = document.createElement("button");
+            del.type = "button";
+            del.className = "btn small ghost-btn domain-dict-del";
+            del.textContent = t("domainDict.delete");
+            del.setAttribute("data-domain-del", item.id);
+            del.addEventListener("click", () => {
+                call("deleteDomainDict", item.id);
+            });
+            head.appendChild(del);
+        }
+        card.appendChild(head);
+
+        const desc = document.createElement("div");
+        desc.className = "domain-dict-desc";
+        desc.textContent = isEn ? (item.descEn || "") : (item.descZh || "");
+        card.appendChild(desc);
+
+        const meta = document.createElement("div");
+        meta.className = "domain-dict-meta";
+        const sizeText = formatApproxSize(item.approxKb, item.fpyBytes);
+        if (busy) {
+            meta.textContent = t("domainDict.working", { pct });
+        } else if (item.error) {
+            meta.textContent = item.error;
+        } else if (item.enabled) {
+            meta.textContent = t("domainDict.enabled", { size: sizeText });
+        } else if (item.installed) {
+            meta.textContent = t("domainDict.installed", { size: sizeText });
+        } else {
+            meta.textContent = t("domainDict.notDownloaded", { size: sizeText });
+        }
+        card.appendChild(meta);
+        list.appendChild(card);
+    });
+}
+
+if ($("contextRerankOn")) {
+    $("contextRerankOn").addEventListener("change", (ev) => {
+        call("setContextRerankEnabled", Boolean(ev.target.checked));
+    });
+}
+if ($("btnContextRerankDownload")) {
+    $("btnContextRerankDownload").addEventListener("click", () => {
+        contextRerankLivePct = 0;
+        renderContextRerank(lastState);
+        call("downloadContextRerankModel");
+    });
+}
+if ($("btnContextRerankUninstall")) {
+    $("btnContextRerankUninstall").addEventListener("click", () => {
+        call("uninstallContextRerankModel");
     });
 }
 

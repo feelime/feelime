@@ -1309,6 +1309,17 @@
       <p class="hint" id="dictBaseT9Skip" hidden data-i18n="dict.base.t9Skip">此词库词条较多：编译九宫格（T9）词库的内存开销超出本机承受（会被系统中止），本次导入跳过了九宫格，拼音/双拼不受影响；换更小的词库或恢复内置后九宫格即恢复。</p>
     </section>
 
+    <!-- 领域附加词库：libfeelime 多 FPY 只读叠加层，按专业领域按需下载勾选，即时生效。 -->
+    <section class="card" id="sec-dict-domains" aria-labelledby="domainDictsTitle">
+      <div class="section-heading">
+        <h2 id="domainDictsTitle" data-keywords="领域 专业 词库 医学 计算机 理工 历史 文学 美食 地铁 二次元 勾选" data-i18n="domainDict.title">领域附加词库</h2>
+        <span class="eyebrow" data-i18n="domainDict.badge">按需叠加</span>
+      </div>
+      <p class="hint" data-i18n="domainDict.hint">按你的专业或兴趣勾选领域词库：首次勾选自动下载并在本机快速编译，之后开关即时生效、不重编主词库，并自动降权避免干扰日常常用词。</p>
+      <p class="hint" id="domainDictsRimeNote" hidden data-i18n="domainDict.rimeOnly">当前使用 Rime 引擎；领域附加词库仅在 Feelime 自研引擎下即时生效，可在「键盘与输入」切到 Feelime 引擎使用。</p>
+      <div id="domainDictList" class="domain-dict-list"></div>
+    </section>
+
     <!-- 音形码表（issue #20，首版小鹤音形）：用户导入形码方案码表，
          设备端编译独立 flypy table/prism（不动拼音基底）；导入后模式
          菜单出现「音形」模式。 -->
@@ -1519,6 +1530,27 @@
       </div>
       <p class="hint" id="accelFallbackNote" hidden></p>
       <p class="hint" data-i18n="accel.summary.scope">用于端侧神经网络推理（如拼音语境模型）；流式语音识别默认保留 CPU 以避免调度损耗。</p>
+    </section>
+
+    <section class="card" id="sec-context-rerank" aria-labelledby="contextRerankTitle">
+      <div class="section-heading">
+        <h2 id="contextRerankTitle" data-keywords="语境 重排 上下文 神经网络 M1 再解释 智能排序" data-i18n="contextRerank.title">拼音语境重排（M1）</h2>
+        <span class="eyebrow" id="contextRerankBadge">未安装</span>
+      </div>
+      <label class="row switch-row" for="contextRerankOn">
+        <span class="row-label">
+          <span data-i18n="contextRerank.toggle">启用语境智能排序</span>
+          <small data-i18n="contextRerank.hint">结合光标前上文重排同音整句（如区分「再解释一下 / 在解释一下」），仅 Feelime 自研引擎生效，自动调用上方最优 GPU/CPU 后端。</small>
+        </span>
+        <input type="checkbox" id="contextRerankOn" class="toggle">
+      </label>
+      <div class="actions" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <button class="btn primary small" id="btnContextRerankDownload" type="button" data-i18n="contextRerank.download">下载模型（约 32 MB）</button>
+        <button class="btn small ghost-btn" id="btnContextRerankUninstall" type="button" hidden data-i18n="contextRerank.uninstall">删除模型</button>
+        <span class="save-note" id="contextRerankNote" role="status" aria-live="polite"></span>
+      </div>
+      <div class="progress" id="contextRerankBar" hidden><i></i></div>
+      <p class="hint" id="contextRerankStatus" hidden></p>
     </section>
 
     <section class="card" id="sec-accel-mode" aria-labelledby="accelModeTitle">
