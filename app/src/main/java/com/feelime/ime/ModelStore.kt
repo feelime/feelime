@@ -457,13 +457,18 @@ class ModelStore(
      * re-reading ~200 MB on every state push. */
     private val verifiedInstallCache = ConcurrentHashMap<String, VerifiedInstall>()
 
+    // 发布脚本会直接从完整版裁出精简版，两者的 DEX 相同，以实际资产为准。
+    val hasBundledFinalModel by lazy {
+        manifest().byRole(AsrEngineKind.XASR.finalRole)?.let(::assetsComplete) == true
+    }
+
     /** A saved source choice wins. Without one, full/PAD installs use their
      * assets and thin direct installs expose the download path. */
     fun modelBackend(): ModelBackend = ModelBackend.fromValue(
         backendPreferences.getString(KEY_MODEL_BACKEND, null),
     ) ?: ModelBackend.defaultFor(
         BuildConfig.PLAY_DISTRIBUTION,
-        manifest().byRole(AsrEngineKind.XASR.finalRole)?.let(::assetsComplete) == true,
+        hasBundledFinalModel,
     )
 
     fun setModelBackend(backend: ModelBackend) {

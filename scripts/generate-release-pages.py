@@ -142,11 +142,13 @@ def sub_or_die(text, pattern, repl, count, what):
 
 def update_googleplay(html, meta, art):
     v, vc, kv = meta["version"], meta["versionCode"], meta["keyboardVersion"]
+    # 未核实正式轨道时不写在架版本，避免沿用过时的历史值。
+    production = meta.get("productionStatus", "请在 Play Console 查看正式轨道状态")
     # 1. 副标题：alpha 最新行整行替换
     html = sub_or_die(
         html,
         r'<p class="sub">alpha (?:最新|已提交审核) [^<]*</p>',
-        f'<p class="sub">alpha 已提交审核 {v}（versionCode {vc}，{meta["date"]}） · production 在架 1.4.5（75，2026-10-23 上架） · 全部文件位于 ~/share/feelime/googleplay/ · 截图与图文素材为 1.0.2 时期制作，仍然可用</p>',
+        f'<p class="sub">alpha 已提交审核 {v}（versionCode {vc}，{meta["date"]}） · {production} · 全部文件位于 ~/share/feelime/googleplay/ · 截图与图文素材为 1.0.2 时期制作，仍然可用</p>',
         1, "副标题 alpha 行")
     # 2. 产物表：在上一版行后插入本版行
     prev_row = re.compile(
@@ -158,7 +160,7 @@ def update_googleplay(html, meta, art):
     summary = meta.get("materialSummary", meta["headline"])
     card = (
         f'<tr><th>Play 当前版本</th><td><span class="file">feelime-play-release-{v}.aab</span><br>'
-        f'versionCode {vc} · alpha 已提交审核（{meta["date"]}） · production 在架 1.4.5（75，2026-10-23 上架；两轮 closed testing 12人×28天 后获准）<br>'
+        f'versionCode {vc} · alpha 已提交审核（{meta["date"]}） · {production}<br>'
         f'<span class="muted" style="color:#9aa0b4">{meta["date"]} · {summary}</span></td></tr>')
     html = sub_or_die(html, r'<tr><th>Play 当前版本</th>.*?</tr>', card, 1, "Play 当前版本卡")
     # 4. GitHub release 链接行首插入

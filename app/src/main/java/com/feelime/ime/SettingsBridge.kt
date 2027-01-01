@@ -1009,7 +1009,7 @@ class SettingsBridge(
             // actions.  The channel string remains for older pages, while
             // new pages can show the app-update entry without inferring it.
             .put("playDistribution", BuildConfig.PLAY_DISTRIBUTION)
-            .put("fullModels", BuildConfig.FULL_MODELS)
+            .put("fullModels", modelStore.hasBundledFinalModel)
             .put("inAppUpdate", !BuildConfig.PLAY_DISTRIBUTION && context.packageName == "com.feelime.ime")
             .put("modelBackend", modelStore.modelBackend().value)
             .put("modelDownloadSource", JSONObject().apply {
