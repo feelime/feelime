@@ -191,6 +191,16 @@ internal object ContextRerankStore {
         return primary + FALLBACK_RELEASE_URLS
     }
 
+    /** GPU-only download targets: same source ordering as [orderedCandidates],
+     * but single-file URLs (loose fp16 model) instead of the release zip. */
+    internal fun gpuCandidates(
+        preferred: String,
+        measuredMs: Map<String, Long>,
+    ): List<Pair<String, String>> =
+        orderedCandidates(preferred, measuredMs).map { (id, zipUrl) ->
+            id to zipUrl.removeSuffix(RELEASE_ZIP_FILE) + GPU_MODEL_FILE
+        }
+
     /** Concurrently probes ModelScope and HuggingFace latency (ms; -1 if unreachable). */
     fun speedTestSources(): Map<String, Long> {
         if (!speedTesting.compareAndSet(false, true)) {
@@ -240,7 +250,7 @@ internal object ContextRerankStore {
         put("activeBackend", activeBackend?.wire ?: "")
         put("lastLatencyMs", lastLatencyMs)
         put("error", lastError)
-        put("downloadBytes", RELEASE_ZIP_BYTES)
+        put("downloadBytes", if (installed) GPU_MODEL_BYTES else RELEASE_ZIP_BYTES)
     }
 
     /** Reads and SHA-256 verifies a pinned model file before handing bytes to ORT. */
@@ -313,7 +323,7 @@ internal object ContextRerankStore {
     }
 
     /**
-     * Downloads and installs M1 v0.4.1 release zip.
+     * Downloads the GPU file when CPU and vocab are present, otherwise the full M1 archive.
      * In `auto` mode, concurrently speed-tests ModelScope and HuggingFace first and picks the fastest.
      */
     fun downloadAndInstall(
@@ -324,7 +334,9 @@ internal object ContextRerankStore {
         downloadProgress = 0
         lastError = ""
         activeDownloadSource = ""
-        val tmpZip = File(context.applicationContext.cacheDir, "feelime-m1-$VERSION.zip.part")
+        val gpuOnly = isInstalled(context)
+        val expectedSize = if (gpuOnly) GPU_MODEL_BYTES else RELEASE_ZIP_BYTES
+        val temp = File(context.applicationContext.cacheDir, "feelime-m1-$VERSION.part")
         try {
             val preferred = downloadSource(context)
             val measured = if (preferred == SOURCE_AUTO) {
@@ -333,17 +345,24 @@ internal object ContextRerankStore {
             } else {
                 HashMap(sourceSpeedsMs)
             }
-            val candidates = orderedCandidates(preferred, measured)
+            val candidates = if (gpuOnly) gpuCandidates(preferred, measured)
+                else orderedCandidates(preferred, measured)
             var lastFailure: Throwable? = null
             for ((sourceId, rawUrl) in candidates) {
                 activeDownloadSource = sourceId
                 onProgress(0, sourceId)
                 val ok = runCatching {
-                    downloadToFile(rawUrl, tmpZip) { pct ->
+                    downloadToFile(rawUrl, temp, expectedSize) { pct ->
                         downloadProgress = pct
                         onProgress(pct, sourceId)
                     }
-                    tmpZip.inputStream().use { installFromZip(context, it) }
+                    if (gpuOnly) {
+                        readVerified(temp, GPU_MODEL_BYTES, GPU_MODEL_SHA256)
+                        modelDir(context).mkdirs()
+                        check(temp.renameTo(gpuModelFile(context))) { "Cannot install M1 GPU model" }
+                    } else {
+                        temp.inputStream().use { installFromZip(context, it) }
+                    }
                 }.onFailure { lastFailure = it }.isSuccess
                 if (ok) {
                     downloadProgress = 100
@@ -354,7 +373,7 @@ internal object ContextRerankStore {
             lastError = (lastFailure?.message ?: "download_failed").take(140)
             return false
         } finally {
-            tmpZip.delete()
+            temp.delete()
             downloading.set(false)
         }
     }
@@ -391,7 +410,7 @@ internal object ContextRerankStore {
         }
     }
 
-    private fun downloadToFile(rawUrl: String, dest: File, onProgress: (Int) -> Unit) {
+    private fun downloadToFile(rawUrl: String, dest: File, expectedSize: Long, onProgress: (Int) -> Unit) {
         dest.parentFile?.mkdirs()
         val conn = (URL(rawUrl).openConnection() as HttpURLConnection).apply {
             connectTimeout = 15_000
@@ -401,7 +420,7 @@ internal object ContextRerankStore {
         try {
             val code = conn.responseCode
             require(code in 200..299) { "HTTP $code from $rawUrl" }
-            val total = conn.contentLengthLong.takeIf { it > 0 } ?: RELEASE_ZIP_BYTES
+            val total = conn.contentLengthLong.takeIf { it > 0 } ?: expectedSize
             var readTotal = 0L
             var lastPct = -1
             conn.inputStream.use { input ->
@@ -410,6 +429,7 @@ internal object ContextRerankStore {
                     while (true) {
                         val n = input.read(buf)
                         if (n < 0) break
+                        require(readTotal + n <= expectedSize) { "Unexpected M1 download size" }
                         out.write(buf, 0, n)
                         readTotal += n
                         val pct = ((readTotal * 95) / total).toInt().coerceIn(0, 95)

@@ -457,6 +457,49 @@ val modelPack = (properties["feelimeModels"] as? String) ?: "full"
 val thinInkAssetsDir = layout.buildDirectory.dir("generated/thinInkAssets")
 val fullAssetsDir = layout.buildDirectory.dir("generated/fullModelAssets")
 
+// M1 contextual reranker (ContextRerankStore, design/chinese-engines.md):
+// every distribution (direct thin/full, Play) ships the CPU INT8 model and
+// vocab under assets/pinyin-context/; the GPU fp16 model stays a post-install
+// download. Source tree is machine-local (-PfeelimeM1AssetsDir or the shared
+// env.sh FEELIME_M1_ASSETS_DIR, never committed); release builds fail loudly
+// instead of silently shipping without M1.
+val m1CpuModelFile = "electra-rtd-m1-cpu.int8.onnx"
+val m1VocabFile = "context.vocab"
+val m1CpuModelBytes = 13_104_085L
+val m1VocabBytes = 109_540L
+val m1AssetsDir = layout.buildDirectory.dir("generated/m1Assets")
+val m1SourceDir = (project.findProperty("feelimeM1AssetsDir")?.toString()?.takeIf { it.isNotBlank() }
+    ?: feelimeEnv("FEELIME_M1_ASSETS_DIR"))?.let { raw ->
+    val dir = File(raw)
+    // Accept either layout: <root>/pinyin-context/<files> or the
+    // pinyin-context directory itself.
+    when {
+        dir.resolve("pinyin-context/$m1CpuModelFile").isFile -> dir
+        dir.name == "pinyin-context" && dir.resolve(m1CpuModelFile).isFile -> dir.parentFile
+        else -> dir
+    }
+}
+val prepareM1Assets = tasks.register<Sync>("prepareM1Assets") {
+    if (m1SourceDir != null) {
+        from(m1SourceDir) { include("pinyin-context/$m1CpuModelFile", "pinyin-context/$m1VocabFile") }
+    }
+    into(m1AssetsDir)
+}
+tasks.named("preBuild") { dependsOn(prepareM1Assets) }
+// Release/Play builds refuse to ship silently without the bundled M1 pair.
+if (gradle.startParameter.taskNames.any {
+        it.contains("Release", ignoreCase = true) || it.contains("Play", ignoreCase = true)
+    }) {
+    val cpu = m1SourceDir?.resolve("pinyin-context/$m1CpuModelFile")
+    val vocab = m1SourceDir?.resolve("pinyin-context/$m1VocabFile")
+    check(cpu != null && cpu.isFile && cpu.length() == m1CpuModelBytes &&
+        vocab != null && vocab.isFile && vocab.length() == m1VocabBytes
+    ) {
+        "release builds must bundle M1 (assets/pinyin-context/$m1CpuModelFile + $m1VocabFile): " +
+            "set -PfeelimeM1AssetsDir=<dir containing pinyin-context/> or FEELIME_M1_ASSETS_DIR in ~/.config/feelime/env.sh"
+    }
+}
+
 // Keep exact stroke codes for characters the handwriting model cannot emit.
 // Filter at build time so the first pen stroke never scans the full dictionary.
 val inkStrokeDir = layout.buildDirectory.dir("generated/inkStrokeAssets")
@@ -671,7 +714,7 @@ android {
         // versionName 在 debug 构建追加北京时间和 commit 后缀（androidComponents
         // 段）：测试包连续重装时 OS/安装器不再识别成同一版本（用户
         // 2026-10-04 裁定）。release 恒纯净版本号。
-        versionName = "1.8.0-dev"
+        versionName = "1.8.0"
 
         ndk {
             abiFilters += "arm64-v8a"
@@ -709,9 +752,7 @@ android {
             // both build flavours (see generateModelManifest).
             assets.srcDir(modelManifestOut)
             assets.srcDir(inkStrokeDir)
-            (project.findProperty("feelimeM1AssetsDir") as? String)?.takeIf { it.isNotBlank() }?.let { dir ->
-                assets.srcDir(File(dir))
-            }
+            assets.srcDir(m1AssetsDir)
         }
     }
 

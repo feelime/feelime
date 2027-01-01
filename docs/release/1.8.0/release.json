@@ -1,0 +1,54 @@
+{
+  "version": "1.8.0",
+  "versionCode": 92,
+  "keyboardVersion": "3.76.36",
+  "date": "2027-01-02",
+  "prevVersion": "1.7.0",
+  "headline": "默认切换自研 Feelime 中文引擎 · M1 语境模型随包内置",
+  "changes": [
+    {
+      "type": "新功能",
+      "text": "本版将默认中文输入引擎切换为自研的 Feelime。若觉得输入质量下降，可以先在「设置 → 引擎设置 → 中文引擎」切回 Rime。"
+    },
+    {
+      "type": "新功能",
+      "text": "欢迎反馈具体例子，帮助我们改进候选排序。请注明输入方案（如全拼、自然码或九宫格）、按键序列、实际候选和期望的字词。如果问题与前文有关，请附上去掉隐私信息的前文。"
+    },
+    {
+      "type": "新功能",
+      "text": "内置 M1 v0.4.1 语境模型的 CPU 版和词表。安装后可在「引擎设置」中按需下载 GPU 版。"
+    },
+    {
+      "type": "新功能",
+      "text": "Feelime 支持按需添加领域词库。学过的词也能用简拼、混拼和双拼打出，学习容量增至两万条。"
+    },
+    {
+      "type": "新功能",
+      "text": "外接键盘可选开启快捷键。按住 Ctrl 查看工具编号，再按数字打开工具。按住 Ctrl + Alt 说话，松开结束，也可短按一次开始、再按一次结束。"
+    },
+    {
+      "type": "新功能",
+      "text": "按键振动可选用系统触感反馈。"
+    },
+    {
+      "type": "优化",
+      "text": "加快九宫格长串输入，改进邻键纠错和同音词排序，减少对已学常用词的干扰。"
+    },
+    {
+      "type": "优化",
+      "text": "直装版可在应用内下载对应的精简版或完整版更新，校验后交给系统安装。"
+    },
+    {
+      "type": "修复",
+      "text": "修复物理键盘数字选词问题，减少设置页搜索框输入时的卡顿。"
+    },
+    {
+      "type": "修复",
+      "text": "法语输入 décontracte 时能直接看到 décontracté。标点前清除选词带出的空格，逗号后继续输入字母时自动补空格。"
+    }
+  ],
+  "playZh": "本版将默认中文输入引擎切换为自研的 Feelime。若觉得输入质量下降，可以先在「设置 → 引擎设置 → 中文引擎」切回 Rime。\n欢迎反馈具体例子，帮助我们改进候选排序。请注明输入方案（如全拼、自然码或九宫格）、按键序列、实际候选和期望的字词。如果问题与前文有关，请附上去掉隐私信息的前文。\n内置 M1 v0.4.1 语境模型的 CPU 版和词表。安装后可在「引擎设置」中按需下载 GPU 版。\n优化九宫格、法语输入和设置页搜索，新增物理键盘快捷键和系统触感选项。",
+  "playEn": "Chinese input now defaults to our own Feelime engine. If input quality drops, switch back to Rime in Settings → Engine settings → Chinese input engine.\nPlease share examples so we can improve. Include your layout, keys typed, actual suggestions and expected text. Remove private details from any preceding text.\nM1 v0.4.1 includes the CPU model only. Download the optional GPU model in Engine settings. We also improved T9 and French input and added hardware keyboard shortcuts.",
+  "productionStatus": "production 上一版 1.7.0（91）",
+  "githubNotes": "本版将默认中文输入引擎切换为自研的 Feelime。若觉得输入质量下降，可以先在「设置 → 引擎设置 → 中文引擎」切回 Rime。\n\n欢迎反馈具体例子，帮助我们改进候选排序。请注明输入方案（如全拼、自然码或九宫格）、按键序列、实际候选和期望的字词。如果问题与前文有关，请附上去掉隐私信息的前文。 可在 [GitHub Issues](https://github.com/feelime/feelime/issues) 反馈。\n\n## 其他变化\n\n- 内置 M1 v0.4.1 语境模型的 CPU 版和词表。安装后可在「引擎设置」中按需下载 GPU 版。\n- Feelime 支持按需添加领域词库。学过的词也能用简拼、混拼和双拼打出，学习容量增至两万条。\n- 外接键盘可选开启快捷键。按住 Ctrl 查看工具编号，再按数字打开工具。按住 Ctrl + Alt 说话，松开结束，也可短按一次开始、再按一次结束。\n- 按键振动可选用系统触感反馈。\n- 加快九宫格长串输入，改进邻键纠错和同音词排序，减少对已学常用词的干扰。\n- 直装版可在应用内下载对应的精简版或完整版更新，校验后交给系统安装。\n- 修复物理键盘数字选词问题，减少设置页搜索框输入时的卡顿。\n- 法语输入 décontracte 时能直接看到 décontracté。标点前清除选词带出的空格，逗号后继续输入字母时自动补空格。\n\n键盘版本 3.76.36。\n"
+}

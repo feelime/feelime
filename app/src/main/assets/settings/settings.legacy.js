@@ -445,6 +445,9 @@ const I18N = {
     "contextRerank.hint": "Feelime \u81EA\u7814\u5F15\u64CE\u4E13\u5C5E\u7279\u6027\uFF1A\u7ED3\u5408\u5149\u6807\u524D\u4E0A\u6587\u91CD\u6392\u540C\u97F3\u6574\u53E5\uFF08\u5982\u533A\u5206\u300C\u518D\u89E3\u91CA\u4E00\u4E0B / \u5728\u89E3\u91CA\u4E00\u4E0B\u300D\uFF09\uFF0C\u81EA\u52A8\u8C03\u7528\u4E0B\u65B9\u6700\u4F18 GPU/CPU \u540E\u7AEF\u3002",
     "contextRerank.feelimeOnlyBadge": "Feelime \u4E13\u5C5E",
     "contextRerank.rimeLock": "\u62FC\u97F3\u8BED\u5883\u6A21\u578B\u4EC5 Feelime \u81EA\u7814\u5F15\u64CE\u652F\u6301\uFF08\u5F53\u524D\u4E3A Rime \u5F15\u64CE\uFF09\u3002\u5207\u6362\u56DE Feelime \u5F15\u64CE\u540E\u5373\u53EF\u542F\u7528\u3002",
+    "contextRerank.downloadGpu": "\u4E0B\u8F7D GPU \u7248\uFF08\u7EA6 25 MB\uFF09",
+    "contextRerank.removeGpu": "\u5220\u9664 GPU \u7248",
+    "contextRerank.cpuNote": "\u5DF2\u5185\u7F6E {ver}\uFF08CPU INT8\uFF09",
     "contextRerank.download": "\u4E0B\u8F7D\u6A21\u578B\uFF08\u7EA6 32 MB\uFF09",
     "contextRerank.downloading": "\u6B63\u5728\u4E0B\u8F7D {pct}%\u2026",
     "contextRerank.downloadingFrom": "\u6B63\u4ECE {src} \u4E0B\u8F7D {pct}%\u2026",
@@ -1774,6 +1777,9 @@ const I18N = {
     "contextRerank.hint": "Feelime engine exclusive: reranks homophone sentences using left-of-cursor context, automatically using the fastest GPU/CPU backend below.",
     "contextRerank.feelimeOnlyBadge": "Feelime only",
     "contextRerank.rimeLock": "Context model is exclusive to the Feelime engine (currently using Rime). Switch to Feelime engine to enable it.",
+    "contextRerank.downloadGpu": "Download GPU model (~25 MB)",
+    "contextRerank.removeGpu": "Remove GPU model",
+    "contextRerank.cpuNote": "Bundled {ver} (CPU INT8)",
     "contextRerank.download": "Download model (~32 MB)",
     "contextRerank.downloading": "Downloading {pct}%\u2026",
     "contextRerank.downloadingFrom": "Downloading from {src} {pct}%\u2026",
@@ -12818,13 +12824,14 @@ function renderContextRerank(state) {
   const btnDl = $("btnContextRerankDownload");
   const activeSrc = contextRerankLiveSrc || cr.activeDownloadSource || "";
   if (btnDl) {
-    btnDl.hidden = installed && !downloading;
+    btnDl.hidden = installed && Boolean(cr.gpuModelReady) && !downloading;
     btnDl.disabled = !feelimeActive || downloading;
-    btnDl.textContent = downloading ? activeSrc ? t("contextRerank.downloadingFrom", { src: contextSourceLabel(activeSrc), pct }) : t("contextRerank.downloading", { pct }) : t("contextRerank.download");
+    btnDl.textContent = downloading ? activeSrc ? t("contextRerank.downloadingFrom", { src: contextSourceLabel(activeSrc), pct }) : t("contextRerank.downloading", { pct }) : t(installed ? "contextRerank.downloadGpu" : "contextRerank.download");
   }
   const btnRm = $("btnContextRerankUninstall");
   if (btnRm) {
-    btnRm.hidden = !installed || downloading || Boolean(cr.bundled) && !Boolean(cr.downloaded);
+    btnRm.hidden = !installed || downloading || cr.bundled && !cr.gpuModelReady && !cr.downloaded;
+    btnRm.textContent = t(cr.bundled && cr.gpuModelReady ? "contextRerank.removeGpu" : "contextRerank.uninstall");
     btnRm.disabled = !feelimeActive || downloading;
   }
   const bar = $("contextRerankBar");
@@ -12836,7 +12843,7 @@ function renderContextRerank(state) {
   const note = $("contextRerankNote");
   if (note) {
     if (cr.error) note.textContent = cr.error;
-    else if (installed) note.textContent = t("contextRerank.readyNote", { ver: cr.version || "v0.4.1" });
+    else if (installed) note.textContent = t(cr.gpuModelReady ? "contextRerank.readyNote" : "contextRerank.cpuNote", { ver: cr.version || "v0.4.1" });
     else note.textContent = "";
   }
   const status = $("contextRerankStatus");

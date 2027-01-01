@@ -5393,6 +5393,14 @@ test('context reranker & domain dicts: render controls and invoke bridge actions
 
     world.FeelimeSettings().onEvent({ type: 'contextRerankDone' });
     world.push({
+        ...BASE_STATE, pinyinEngine: 'feelime',
+        contextRerank: { installed: true, bundled: true, gpuModelReady: false, enabled: true },
+    });
+    equal(world.$('btnContextRerankDownload').hidden, false, 'bundled CPU still offers GPU download');
+    equal(world.$('btnContextRerankDownload').textContent.includes('GPU'), true, 'GPU-only download label');
+    equal(world.$('contextRerankNote').textContent.includes('GPU'), false, 'CPU-only status');
+    equal(world.$('btnContextRerankUninstall').hidden, true, 'bundled CPU is not removable');
+    world.push({
         ...BASE_STATE,
         pinyinEngine: 'feelime',
         contextRerank: {

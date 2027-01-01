@@ -312,6 +312,9 @@ const I18N = {
         "contextRerank.hint": "Feelime 自研引擎专属特性：结合光标前上文重排同音整句（如区分「再解释一下 / 在解释一下」），自动调用下方最优 GPU/CPU 后端。",
         "contextRerank.feelimeOnlyBadge": "Feelime 专属",
         "contextRerank.rimeLock": "拼音语境模型仅 Feelime 自研引擎支持（当前为 Rime 引擎）。切换回 Feelime 引擎后即可启用。",
+        "contextRerank.downloadGpu": "下载 GPU 版（约 25 MB）",
+        "contextRerank.removeGpu": "删除 GPU 版",
+        "contextRerank.cpuNote": "已内置 {ver}（CPU INT8）",
         "contextRerank.download": "下载模型（约 32 MB）",
         "contextRerank.downloading": "正在下载 {pct}%…",
         "contextRerank.downloadingFrom": "正从 {src} 下载 {pct}%…",
@@ -1640,6 +1643,9 @@ const I18N = {
         "contextRerank.hint": "Feelime engine exclusive: reranks homophone sentences using left-of-cursor context, automatically using the fastest GPU/CPU backend below.",
         "contextRerank.feelimeOnlyBadge": "Feelime only",
         "contextRerank.rimeLock": "Context model is exclusive to the Feelime engine (currently using Rime). Switch to Feelime engine to enable it.",
+        "contextRerank.downloadGpu": "Download GPU model (~25 MB)",
+        "contextRerank.removeGpu": "Remove GPU model",
+        "contextRerank.cpuNote": "Bundled {ver} (CPU INT8)",
         "contextRerank.download": "Download model (~32 MB)",
         "contextRerank.downloading": "Downloading {pct}%…",
         "contextRerank.downloadingFrom": "Downloading from {src} {pct}%…",
@@ -13071,17 +13077,18 @@ function renderContextRerank(state) {
     const btnDl = $("btnContextRerankDownload");
     const activeSrc = contextRerankLiveSrc || cr.activeDownloadSource || "";
     if (btnDl) {
-        btnDl.hidden = installed && !downloading;
+        btnDl.hidden = installed && Boolean(cr.gpuModelReady) && !downloading;
         btnDl.disabled = !feelimeActive || downloading;
         btnDl.textContent = downloading
             ? (activeSrc
                 ? t("contextRerank.downloadingFrom", { src: contextSourceLabel(activeSrc), pct })
                 : t("contextRerank.downloading", { pct }))
-            : t("contextRerank.download");
+            : t(installed ? "contextRerank.downloadGpu" : "contextRerank.download");
     }
     const btnRm = $("btnContextRerankUninstall");
     if (btnRm) {
-        btnRm.hidden = !installed || downloading || (Boolean(cr.bundled) && !Boolean(cr.downloaded));
+        btnRm.hidden = !installed || downloading || (cr.bundled && !cr.gpuModelReady && !cr.downloaded);
+        btnRm.textContent = t(cr.bundled && cr.gpuModelReady ? "contextRerank.removeGpu" : "contextRerank.uninstall");
         btnRm.disabled = !feelimeActive || downloading;
     }
 
@@ -13095,7 +13102,7 @@ function renderContextRerank(state) {
     const note = $("contextRerankNote");
     if (note) {
         if (cr.error) note.textContent = cr.error;
-        else if (installed) note.textContent = t("contextRerank.readyNote", { ver: cr.version || "v0.4.1" });
+        else if (installed) note.textContent = t(cr.gpuModelReady ? "contextRerank.readyNote" : "contextRerank.cpuNote", { ver: cr.version || "v0.4.1" });
         else note.textContent = "";
     }
 

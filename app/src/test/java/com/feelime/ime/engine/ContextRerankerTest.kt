@@ -79,6 +79,24 @@ class ContextRerankerTest {
     }
 
     @Test
+    fun gpuCandidatesUseLooseFp16UrlsWithoutRefetchingCpu() {
+        val candidates = ContextRerankStore.gpuCandidates(
+            ContextRerankStore.SOURCE_AUTO,
+            mapOf(ContextRerankStore.SOURCE_MODELSCOPE to 320L, ContextRerankStore.SOURCE_HUGGINGFACE to 85L),
+        )
+        assertEquals(ContextRerankStore.SOURCE_HUGGINGFACE, candidates[0].first)
+        assertEquals(
+            ContextRerankStore.SOURCE_BASES.getValue(ContextRerankStore.SOURCE_HUGGINGFACE) +
+                ContextRerankStore.GPU_MODEL_FILE,
+            candidates[0].second,
+        )
+        // Every target is the loose fp16 file; the release zip (which would
+        // re-download the bundled CPU model) is never used here.
+        assertTrue(candidates.all { it.second.endsWith(ContextRerankStore.GPU_MODEL_FILE) })
+        assertEquals(4, candidates.size) // 2 primary sources + 2 release fallbacks
+    }
+
+    @Test
     fun selectBestIndexRequiresMarginAboveTopCandidate() {
         val choices = listOf(
             PinyinChoice(4, "已经", -7.0, true),
