@@ -217,21 +217,18 @@ internal class LearnedDecoder(
         val learned = if (head == null || head == usual.first()) usual else listOf(head) + (usual - head)
         // One accidental tap should not replace the ordinary top choice.
         // A repeated choice can lead until its decayed count falls back.
-        val keepHead = head == null && !history.preferred(code(keys), learned.first()) &&
-            baseChoices.firstOrNull()?.consumed == keys.length
+        val preferred = head != null || history.preferred(code(keys), learned.first())
+        val keepHead = !preferred && baseChoices.firstOrNull()?.consumed == keys.length
         val first = if (keepHead) baseChoices.take(1) else emptyList()
-        // Preserve each learned word's real dictionary score/single flag when present in
-        // baseChoices so neural reranking compares it fairly at index 0 instead of dropping
-        // it as -Infinity. Explicitly trained contextual heads and out-of-vocab learned
-        // phrases are marked pinned so neural reranking never demotes them.
+        // M1 sees dictionary priors only. Preserve the history winner, including
+        // when it also occurs in the dictionary. A single tap is still reversible.
         val baseByText = baseChoices
             .filter { it.consumed == keys.length && it.score.isFinite() }
             .associateBy { it.text }
         val extra = learned.filterNot { it == first.firstOrNull()?.text }.map { word ->
             val orig = baseByText[word]
-            val isPinned = (word == head) || orig == null
             if (orig != null) {
-                orig.copy(pinned = isPinned)
+                orig.copy(pinned = orig.pinned || (preferred && word == learned.first()))
             } else {
                 PinyinChoice(keys.length, word, Double.NEGATIVE_INFINITY, true, pinned = true)
             }

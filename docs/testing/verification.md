@@ -694,3 +694,37 @@ Android 14 模拟器使用独立实验包，测试服务只响应自己的演示
 基础词库专项在持锁的空白临时模拟器上运行，使用独立调试包，并设置 FEELIME_VERIFY_FRESH_PROFILE=1。脚本 scripts/verify/manual/device_pinyin_base_verify.py 从留档源表激活，检查独立索引落盘、全拼和自然码双拼及九键的专有词上屏，再切回内置库。加 --documents 时改由 Android 文件选择器选取文件，额外验证追加词条、清空和音形码表。两种路径均需独立的空白环境。宿主回放另测多音字、列顺序、旧映射保活、同槽更新、损坏索引重建。
 
 文件选择器专项还需用 scripts/verify/ui-dump/build.sh 生成 feelime-ui-dump.jar。由持锁的调用方把它传到临时模拟器的 /data/local/tmp，设为只读，并将设备端路径写入环境变量 FEELIME_UI_DUMP_JAR。结束时删除设备端的 jar。Android 14 上系统自带的 XML 导出工具可能在遍历文件列表时遇到空节点并退出。测试使用 UiSelector 按文件名定位，再由 adb 触摸实际文件，最终以设置页的激活状态、键盘候选和上屏文字判定。
+
+## M1 自然码回放
+
+Linux x86_64、JDK 17 以上。先构建 directDebug 薄包，准备桌面版 ONNX Runtime JAR（实测 1.27.0）和解压的 M1 v0.4.1 目录。回放使用应用实际的 JNI、简体转换、候选筛选、编码和选首选逻辑，按应用常量校验模型与词表 SHA-256。不会下载或上传数据。
+
+在仓库根目录运行，`ORT_JAR` 和 `M1_DIR` 分别指向上述文件和目录。首次建议运行十条固定用例，首选不符时脚本返回非零。学习词保护和迟到的编辑器回调另由 `ContextRerankerTest`、`WordContextTest` 单独覆盖。
+
+```bash
+./gradlew :app:assembleDirectDebug -PfeelimeModels=thin
+d=$(mktemp -d "$HOME/tmp/feelime-m1.XXXXXXXX")
+./spikes/pinyin/replay-m1.sh "$d" "$ORT_JAR" "$M1_DIR"
+```
+
+全量对照使用[公开 Nova 数据](../../spikes/pinyin/README.md#复现)，将原表路径放入 `NOVA_TSV`。输入文件前三列依次为自然码、前文、目标文字。第四列可选，填写该键串下已选过两次的词，每条独立清空学习记录。输出 `results.tsv` 依次为行号、关闭和开启模型的首选。统计首选精确命中，残留编码计错。自定义数据只输出统计，需同时比较改对数、改错数和具体错例。
+
+```bash
+echo "29a7859b5b6ac4c95cb4eca065a87d9398499b90696a297fba11c72e0f61566b  $NOVA_TSV" | sha256sum -c -
+python3 - "$NOVA_TSV" "$d" <<'PY'
+import random, sys
+from pathlib import Path
+root = Path(sys.argv[2])
+rng = random.Random(42)
+with (root / "full.tsv").open("w") as full, (root / "short.tsv").open("w") as short:
+    for row in Path(sys.argv[1]).read_text().splitlines()[1:]:
+        _, _, _, text, keys, _, left = row.split("\t")
+        assert len(keys) == 2 * len(text) and len(text) >= 4
+        print(keys, left, text, sep="\t", file=full)
+        n = rng.choice([2, 2, 3, 4])
+        print(keys[-2*n:], left + text[:-n], text[-n:], sep="\t", file=short)
+PY
+for kind in full short; do
+    ./spikes/pinyin/replay-m1.sh "$d/$kind" "$ORT_JAR" "$M1_DIR" "$d/$kind.tsv" >/dev/null
+done
+```

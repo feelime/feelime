@@ -41,7 +41,7 @@ public class HostReplay {
         Function1<? super Integer, Unit> callback;
         String second;
         boolean armed;
-        public boolean submit(List<PinyinChoice> items, Function1<? super Integer, Unit> publish) {
+        public boolean submit(String leftContext, List<PinyinChoice> items, Function1<? super Integer, Unit> publish) {
             if (!armed) return false;
             second = items.get(1).getText();
             callback = publish;
@@ -303,7 +303,7 @@ public class HostReplay {
         replay.send(EngineCommand.Start.INSTANCE);
         for (String left : List.of("提出", "提出", "人生", "人生", "人生")) {
             String word = left.equals("提出") ? "异议" : "意义";
-            replay.engine.beginWord(() -> left, left);
+            replay.engine.beginWord(left, left);
             var state = replay.type("yiyi");
             Candidate match = null;
             while (true) {
@@ -316,7 +316,7 @@ public class HostReplay {
             replay.confirm(replay.last);
         }
         for (String left : List.of("", "提出", "人生", "发出", "提出。")) {
-            replay.engine.beginWord(() -> left, "");
+            replay.engine.beginWord(left, "");
             var head = replay.type("yiyi").getCandidates().get(0).getText();
             assert head.equals(left.equals("提出") ? "异议" : "意义") : left + " -> " + head;
             replay.send(EngineCommand.Reset.INSTANCE);

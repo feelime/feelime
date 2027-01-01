@@ -14,12 +14,12 @@ internal class FeelimeTextEngine @JvmOverloads constructor(
     override fun schemaId(): String? = schema
 
     private val context = decoder.wordContext
-    override fun beginWord(readLeft: () -> String, confirmed: String) {
-        val state = context ?: return
-        val raw = readLeft()
-        state.left = hanTail(raw)
-        state.neuralLeft = neuralLeftTail(raw)
+    override fun beginWord(left: String, confirmed: String): Boolean {
+        val state = context ?: return false
+        state.left = hanTail(left)
+        state.neuralLeft = neuralLeftTail(left)
         state.confirmed = confirmed.takeIf { state.left.endsWith(it) }.orEmpty()
+        return true
     }
 
     private val session = CodeSession(decoder, ranking)

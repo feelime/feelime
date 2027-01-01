@@ -198,11 +198,13 @@ class TextInputCoordinator(
 
     private var confirmedTail = ""
     private var contextAllowed = false
+    private var wordGeneration = 0L
     private var learning: PendingLearning? = null
 
     private fun clearWordContext() {
         confirmedTail = ""
-        engine.beginWord({ "" }, "")
+        wordGeneration++
+        engine.beginWord("", "")
     }
 
     private fun finishLearning(discard: Boolean = false) {
@@ -1530,16 +1532,24 @@ class TextInputCoordinator(
             EngineCommand.Backspace, is EngineCommand.PageNext, is EngineCommand.PagePrevious -> Unit
             else -> finishLearning()
         }
+        if (command == EngineCommand.Reset) clearWordContext()
         if (!composingActive && command is EngineCommand.Key) {
             val eligible = contextAllowed && !inPasswordField && predictedSelectionStart > 0 &&
                 predictedSelectionStart == predictedSelectionEnd
             val previous = confirmedTail
             confirmedTail = ""
-            engine.beginWord({
-                val left = if (eligible) editor.wordLeft() else ""
-                if (left.endsWith(previous)) confirmedTail = previous
-                left
-            }, previous)
+            val word = ++wordGeneration
+            val session = stamp
+            if (engine.beginWord("", "") && eligible) {
+                // Never wait for the host or reorder an already visible page. Later keys
+                // of this word can use the result until the editor, session or word changes.
+                editor.requestWordLeft { left ->
+                    if (!closed && word == wordGeneration && session == stamp) {
+                        if (left.endsWith(previous)) confirmedTail = previous
+                        engine.beginWord(left, previous)
+                    }
+                }
+            }
         }
         // 排队期间还没写入，必须在实际执行处作废上一对。例外：光标仍在
         // 补出的一对里面时，键入/提交只是往对里添内容，成对记录保留——
@@ -2089,7 +2099,8 @@ class TextInputCoordinator(
                             deferLearning(committed, it)
                         }
                     }
-                    target.beginWord({ "" }, "")
+                    wordGeneration++
+                    target.beginWord("", "")
                     editor.finishComposing()
                     armWordUndo(committed, automaticSpace = command is EngineCommand.Choose)
                 }

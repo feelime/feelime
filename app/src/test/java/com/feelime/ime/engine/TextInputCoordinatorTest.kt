@@ -7,6 +7,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class RecordingEditor : EditorPort {
+    override fun requestWordLeft(deliver: (String) -> Unit) {
+        deliver(textBeforeCursorWindow(24)?.text.orEmpty().takeLast(24))
+    }
+
     val operations = mutableListOf<String>()
     var selection: String? = null
     var text = ""

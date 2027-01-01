@@ -1176,13 +1176,23 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
                         allowPersonalization && info === currentInputEditorInfo && allowsPersonalization(info)
                 }
 
-                override fun wordLeft(): String {
+                override fun requestWordLeft(deliver: (String) -> Unit) {
                     val info = currentInputEditorInfo
-                    if (panelInputActive || !allowPersonalization || !allowsPersonalization(info)) return ""
+                    if (panelInputActive || !allowPersonalization || !allowsPersonalization(info)) return
+                    val connection = currentInputConnection ?: return
                     val generation = inputConnectionGeneration
-                    val left = editorPort.wordLeft()
-                    return if (generation == inputConnectionGeneration && info === currentInputEditorInfo &&
-                        allowPersonalization && allowsPersonalization(info) && !panelInputActive) left else ""
+                    val session = hwInputGeneration
+                    cursorQueryExecutor.execute {
+                        if (session != hwInputGeneration) return@execute
+                        val left = runCatching { connection.getTextBeforeCursor(24, 0)?.toString() }
+                            .getOrNull()?.takeLast(24) ?: return@execute
+                        main.post {
+                            if (generation == inputConnectionGeneration && session == hwInputGeneration &&
+                                info === currentInputEditorInfo && allowPersonalization &&
+                                allowsPersonalization(info) && !panelInputActive
+                            ) deliver(left)
+                        }
+                    }
                 }
 
                 override fun takeLearningReceipt() = learningReceipt.also { learningReceipt = false }

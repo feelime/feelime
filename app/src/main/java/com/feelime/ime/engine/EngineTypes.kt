@@ -149,8 +149,8 @@ fun interface TextEngine {
      *  安装失败/降级到 26 键时 hello 不能再单独宣布外挂可用。 */
     fun schemaId(): String? = null
 
-    /** Lazy so engines without personalization never access editor text. */
-    fun beginWord(readLeft: () -> String, confirmed: String) {}
+    /** Update future queries only. Return false if this engine needs no editor text. */
+    fun beginWord(left: String, confirmed: String): Boolean = false
 
     /** Called only after stamp checks and an accepted editor commit. */
     fun prepareLearning(event: EngineEvent): (() -> Unit)? = null

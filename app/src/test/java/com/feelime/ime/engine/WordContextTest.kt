@@ -25,13 +25,14 @@ class WordContextTest {
     private inner class Input(val mode: InputMode, val personalized: Boolean = true) {
         val host = RecordingEditor()
         var reads = 0
+        var deferred: MutableList<(String) -> Unit>? = null
         var accepted = true
         lateinit var last: EngineEvent
         val port = object : EditorPort by host {
             override fun takeLearningReceipt() = accepted
-            override fun wordLeft(): String {
+            override fun requestWordLeft(deliver: (String) -> Unit) {
                 reads++
-                return host.wordLeft()
+                deferred?.add(deliver) ?: host.requestWordLeft(deliver)
             }
         }
         val c = TextInputCoordinator(port, { last = it }, { _, _ ->
@@ -92,6 +93,43 @@ class WordContextTest {
                     assertEquals("提出", last.state.candidates.first().text)
                 }
             }
+        }
+    }
+
+    @Test fun delayedContextOnlyAffectsLaterKeysOfTheSameWord() {
+        with(Input(InputMode.PINYIN)) {
+            start()
+            repeat(2) {
+                type("a")
+                c.space()
+                type("yiyi")
+                pick("异议")
+            }
+            repeat(4) { history.record("PINYIN|yiyi", "意义") }
+            val pending = mutableListOf<(String) -> Unit>()
+            deferred = pending
+            start("提出")
+            assertEquals("意义", type("y"))
+            val displayed = last
+            pending.removeAt(0)("提出")
+            assertTrue(displayed === last)
+            assertEquals("异议", type("iyi"))
+
+            start("提出")
+            type("y")
+            c.clearComposing()
+            type("y")
+            pending.removeAt(0)("提出")
+            assertEquals("意义", type("iyi"))
+            start("人生")
+            type("y")
+            pending.removeAt(0)("提出")
+            assertEquals("意义", type("iyi"))
+            c.clearComposing()
+            type("y")
+            c.onExternalEditorMutation()
+            pending.last()("提出")
+            assertEquals("意义", type("iyi"))
         }
     }
 

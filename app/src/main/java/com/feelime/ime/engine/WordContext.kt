@@ -21,12 +21,15 @@ internal fun neuralLeftTail(text: String, maxChars: Int = 24): String {
     if (afterBreak.isEmpty()) return ""
     var i = afterBreak.length
     var count = 0
+    var hasHan = false
     while (i > 0 && count < maxChars) {
         val cp = afterBreak.codePointBefore(i)
+        if (!hasHan) hasHan = Character.UnicodeScript.of(cp) == Character.UnicodeScript.HAN
         i -= Character.charCount(cp)
         count++
     }
-    return afterBreak.substring(i)
+    // Numbers and punctuation alone are poor evidence for Chinese homophones.
+    return if (hasHan) afterBreak.substring(i) else ""
 }
 
 internal class WordContext {

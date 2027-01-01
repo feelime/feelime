@@ -1,7 +1,6 @@
 package com.feelime.ime.engine
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -10,6 +9,9 @@ class ContextRerankerTest {
     fun neuralLeftTailStripsNewlinesAndBoundsLength() {
         assertEquals("需要", neuralLeftTail("第一行\n需要"))
         assertEquals("部署在", neuralLeftTail("  部署在"))
+        assertEquals("", neuralLeftTail("123。"))
+        assertEquals("", neuralLeftTail("中文\nhello "))
+        assertEquals("使用 GPU", neuralLeftTail("使用 GPU"))
         val longText = "这是一段超过二十四个字符的中文上文用来测试截断逻辑保留末尾"
         val tail = neuralLeftTail(longText)
         assertEquals(24, tail.codePointCount(0, tail.length))
@@ -78,13 +80,18 @@ class ContextRerankerTest {
 
     @Test
     fun selectBestIndexRequiresMarginAboveTopCandidate() {
-        // Noise tie (-1.18 vs -1.19, delta +0.01) must NOT flip #1
-        assertEquals(0, ContextRerankerEncoding.selectBestIndex(floatArrayOf(-1.19f, -1.18f, -4.98f)))
-        // Clear contextual win (+8.32 vs +5.11, delta +3.21) promotes challenger
-        assertEquals(1, ContextRerankerEncoding.selectBestIndex(floatArrayOf(5.11f, 8.32f, 1.2f)))
-        // Exact boundary (+1.0f) does not flip; > +1.0f does
-        assertEquals(0, ContextRerankerEncoding.selectBestIndex(floatArrayOf(0.0f, 1.0f)))
-        assertEquals(1, ContextRerankerEncoding.selectBestIndex(floatArrayOf(0.0f, 1.01f)))
+        val choices = listOf(
+            PinyinChoice(4, "已经", -7.0, true),
+            PinyinChoice(4, "易经", -12.65, true),
+            PinyinChoice(4, "一经", -7.8, true),
+        )
+        fun best(vararg scores: Float) = ContextRerankerEncoding.selectBestIndex(scores, choices)
+        assertEquals(0, best(0f, 4.14f, -1f))
+        assertEquals(1, best(0f, 6f, -1f))
+        assertEquals(0, best(0f, -1f, 1f))
+        assertEquals(2, best(0f, -1f, 1.01f))
+        // A rejected winner must not promote a different runner-up.
+        assertEquals(0, best(0f, 4f, 3f))
     }
 
     @Test
@@ -126,9 +133,9 @@ class ContextRerankerTest {
     }
 
     @Test
-    fun learnedTopChoiceIsNeverDroppedFromRerankBatch() {
+    fun repeatedSelectionsSurviveEvenAnAdversarialReranker() {
         val history = SelectionHistory(emptyMap<String, Long>(), { _, _, _ -> }, { 100L })
-        repeat(3) { history.record("zrm|zowz", "作为") }
+        history.record("zrm|zowz", "作为")
         repeat(3) { history.record("zrm|xmbxds", "先别动") }
         val base = object : CodeDecoder {
             override fun open() {}
@@ -150,8 +157,7 @@ class ContextRerankerTest {
         val submittedBatches = mutableListOf<List<PinyinChoice>>()
         val ranking = PinyinRanking { _, choices, publish ->
             submittedBatches.add(choices)
-            // Keep index 0 (the real top candidate must be at index 0!)
-            publish(0)
+            publish(1)
             true
         }
         val engine = FeelimeTextEngine(LearnedDecoder(base, "zrm") { history }, ranking)
@@ -161,19 +167,27 @@ class ContextRerankerTest {
             engine.dispatch(EngineRequest(stamp, cmd)) { last = it }
         }
         send(EngineCommand.Start)
-        engine.beginWord({ "easytier网络的其他节点" }, "")
+        engine.beginWord("easytier网络的其他节点", "")
         "zowz".forEach { send(EngineCommand.Key(it.code, 0)) }
-        assertEquals("作为", last.state.candidates.first().text)
-        assertTrue(submittedBatches.isNotEmpty())
-        // Regression check: 作为 MUST be index 0 of the submitted batch (previously dropped as -Infinity!),
-        // and 作伪 (gap 7.92 > 6.0) MUST be excluded.
-        assertEquals(listOf("作为", "座位"), submittedBatches.last().map { it.text })
-        assertFalse(submittedBatches.last().any { it.text == "作伪" })
+        // A single selection must not freeze a common homophone.
+        assertEquals(listOf("作为", "座位"), submittedBatches.single().map { it.text })
+        assertEquals("座位", last.state.candidates.first().text)
+        history.record("zrm|zowz", "作为")
+        submittedBatches.clear()
+        for ((keys, expected) in listOf("zowz" to "作为", "xmbxds" to "先别动")) {
+            send(EngineCommand.Reset)
+            engine.beginWord("请你", "")
+            keys.forEach { send(EngineCommand.Key(it.code, 0)) }
+            assertEquals(expected, last.state.candidates.first().text)
+            assertTrue(submittedBatches.isEmpty())
+        }
 
+        // Also protect a learned winner that originally ranked below the dictionary head.
+        repeat(3) { history.record("zrm|zowz", "座位") }
         send(EngineCommand.Reset)
-        engine.beginWord({ "" }, "")
-        "xmbxds".forEach { send(EngineCommand.Key(it.code, 0)) }
-        assertEquals("先别动", last.state.candidates.first().text)
-        assertEquals("先别动", submittedBatches.last().first().text)
+        engine.beginWord("这个", "")
+        "zowz".forEach { send(EngineCommand.Key(it.code, 0)) }
+        assertEquals("座位", last.state.candidates.first().text)
+        assertTrue(submittedBatches.isEmpty())
     }
 }
