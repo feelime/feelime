@@ -2663,6 +2663,7 @@ class TextInputCoordinatorTest {
         c.key('t'.code)
         while (posted.isNotEmpty()) posted.removeFirst()()
         assertEquals("bonjour?! ét", host.text)
+        assertFalse(host.operations.contains("reopenComposing:bonjour"))
         c.backspace()
         while (posted.isNotEmpty()) posted.removeFirst()()
         assertEquals("bonjour?! é", host.text)

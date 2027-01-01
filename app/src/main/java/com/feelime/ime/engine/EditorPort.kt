@@ -31,6 +31,8 @@ interface EditorPort {
     fun commitTextUntracked(text: String) = commitText(text)
     /** Re-mark exactly the most recent owned commit as editable text. */
     fun reopenComposing(start: Int, end: Int, word: String): Boolean = false
+    /** The coordinator verified ownership of the space after this word. */
+    fun removeWordSpace(start: Int, end: Int, word: String): Boolean = deleteSurroundingCodePoints(1)
     fun selectedText(): String?
     /** Returns false when the editor cannot delete by code points. */
     fun deleteSurroundingCodePoints(count: Int): Boolean

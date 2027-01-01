@@ -1216,6 +1216,14 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
                     onResult: (Boolean?) -> Unit,
                 ) = verifyHostPairedSymbol(open, close, center, onResult)
 
+                override fun removeWordSpace(start: Int, end: Int, word: String): Boolean {
+                    if (!panelInputActive) return editorPort.removeWordSpace(start, end, word)
+                    // 面板必须在 DOM 内核对原词及光标，不能删宿主的字符。
+                    if (!reopenComposing(start, end, word)) return false
+                    finishComposing()
+                    return true
+                }
+
                 override fun reopenComposing(start: Int, end: Int, word: String): Boolean {
                     if (!panelInputActive) return editorPort.reopenComposing(start, end, word)
                     if (!panelComposeSupported) return false

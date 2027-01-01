@@ -2414,11 +2414,8 @@ class TextInputCoordinator(
         if (!record.automaticSpace || !canReopen(record) || composingActive ||
             predictedSelectionStart != record.end || predictedSelectionEnd != record.end) return
         if (text != "..." && (text.length != 1 || !isWordPunctuation(text[0].code))) return
-        if (!editor.reopenComposing(record.start, record.end, record.word)) return
-        editor.finishComposing()
-        predictedSelectionStart = record.end - 1
-        predictedSelectionEnd = predictedSelectionStart
-        expectedSelections.addLast(predictedSelectionStart to predictedSelectionEnd)
+        // 重开整词再 finish 会多发一次同位置选区回调，误判为用户移动光标。
+        if (editor.removeWordSpace(record.start, record.end, record.word)) expectCaret(record.end - 1)
     }
 
     private fun armWordUndo(commit: String, automaticSpace: Boolean) {
