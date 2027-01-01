@@ -11,7 +11,7 @@ interface EditorPort {
     fun takeLearningReceipt(): Boolean = false
 
     /** Deliver on the coordinator thread. Hosts may omit unavailable or obsolete results. */
-    fun requestWordLeft(deliver: (String) -> Unit) {}
+    fun requestWordLeft(wordStart: Int, deliver: (String) -> Unit) {}
 
     // 已提交但定位失败时保留文字，调用方不能再补交一次。
     enum class PairedCommit { NOT_COMMITTED, AT_END, CENTERED }

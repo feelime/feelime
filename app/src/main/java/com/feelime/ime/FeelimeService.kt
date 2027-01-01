@@ -1176,7 +1176,7 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
                         allowPersonalization && info === currentInputEditorInfo && allowsPersonalization(info)
                 }
 
-                override fun requestWordLeft(deliver: (String) -> Unit) {
+                override fun requestWordLeft(wordStart: Int, deliver: (String) -> Unit) {
                     val info = currentInputEditorInfo
                     if (panelInputActive || !allowPersonalization || !allowsPersonalization(info)) return
                     val connection = currentInputConnection ?: return
@@ -1184,8 +1184,20 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
                     val session = hwInputGeneration
                     cursorQueryExecutor.execute {
                         if (session != hwInputGeneration) return@execute
-                        val left = runCatching { connection.getTextBeforeCursor(24, 0)?.toString() }
-                            .getOrNull()?.takeLast(24) ?: return@execute
+                        val left = runCatching {
+                            if (info?.packageName != packageName) {
+                                connection.getTextBeforeCursor(24, 0)?.toString()?.takeLast(24)
+                            } else if (android.os.Build.VERSION.SDK_INT >= 31) {
+                                connection.getSurroundingText(48, 0, 0)?.let {
+                                    com.feelime.ime.engine.leftOfWord(it.text, it.offset, it.selectionStart, wordStart)
+                                }
+                            } else {
+                                val request = android.view.inputmethod.ExtractedTextRequest().apply { hintMaxChars = 48 }
+                                connection.getExtractedText(request, 0)?.let {
+                                    com.feelime.ime.engine.leftOfWord(it.text, it.startOffset, it.selectionStart, wordStart)
+                                }
+                            }
+                        }.getOrNull() ?: return@execute
                         main.post {
                             if (generation == inputConnectionGeneration && session == hwInputGeneration &&
                                 info === currentInputEditorInfo && allowPersonalization &&

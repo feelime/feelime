@@ -1543,7 +1543,7 @@ class TextInputCoordinator(
             if (engine.beginWord("", "") && eligible) {
                 // Never wait for the host or reorder an already visible page. Later keys
                 // of this word can use the result until the editor, session or word changes.
-                editor.requestWordLeft { left ->
+                editor.requestWordLeft(predictedSelectionStart) { left ->
                     if (!closed && word == wordGeneration && session == stamp) {
                         if (left.endsWith(previous)) confirmedTail = previous
                         engine.beginWord(left, previous)

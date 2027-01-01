@@ -30,9 +30,9 @@ class WordContextTest {
         lateinit var last: EngineEvent
         val port = object : EditorPort by host {
             override fun takeLearningReceipt() = accepted
-            override fun requestWordLeft(deliver: (String) -> Unit) {
+            override fun requestWordLeft(wordStart: Int, deliver: (String) -> Unit) {
                 reads++
-                deferred?.add(deliver) ?: host.requestWordLeft(deliver)
+                deferred?.add(deliver) ?: host.requestWordLeft(wordStart, deliver)
             }
         }
         val c = TextInputCoordinator(port, { last = it }, { _, _ ->
@@ -94,6 +94,15 @@ class WordContextTest {
                 }
             }
         }
+    }
+
+    @Test fun snapshotStopsBeforeMirroredPreeditRegardlessOfDeliveryOrder() {
+        assertEquals("对此提出", leftOfWord("对此提出", 0, 4, 4))
+        assertEquals("对此提出", leftOfWord("对此提出yiyi", 0, 8, 4))
+        assertEquals("对此提出", leftOfWord("对此提出yi", 30, 6, 34))
+        assertEquals("", leftOfWord("对此提出y", -1, 5, 4))
+        assertEquals("", leftOfWord("对此提出y", 0, 2, 4))
+        assertEquals("文".repeat(24), leftOfWord("文".repeat(40) + "y", 0, 41, 40))
     }
 
     @Test fun delayedContextOnlyAffectsLaterKeysOfTheSameWord() {

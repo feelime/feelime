@@ -12,6 +12,15 @@ internal fun hanTail(text: String): String {
     return text.substring(i)
 }
 
+/** Own-app editors mirror composition. The cursor can already be past the first
+ * key when a background snapshot arrives. Never feed those keys back into M1. */
+internal fun leftOfWord(text: CharSequence, offset: Int, caret: Int, wordStart: Int): String {
+    if (offset < 0 || caret !in 0..text.length) return ""
+    val end = wordStart - offset
+    if (end !in 1..caret) return ""
+    return text.subSequence(maxOf(0, end - 24), end).toString()
+}
+
 /** Keep up to [maxChars] code points before the cursor after the last newline for neural reranking. */
 internal fun neuralLeftTail(text: String, maxChars: Int = 24): String {
     if (text.isEmpty() || maxChars <= 0) return ""

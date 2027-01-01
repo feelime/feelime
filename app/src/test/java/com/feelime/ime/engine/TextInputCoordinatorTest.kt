@@ -7,7 +7,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class RecordingEditor : EditorPort {
-    override fun requestWordLeft(deliver: (String) -> Unit) {
+    override fun requestWordLeft(wordStart: Int, deliver: (String) -> Unit) {
         deliver(textBeforeCursorWindow(24)?.text.orEmpty().takeLast(24))
     }
 
