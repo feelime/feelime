@@ -666,6 +666,7 @@ android {
         buildConfigField("long", "PINYIN_BYTES", index["bytes"].toString() + "L")
         buildConfigField("String", "PINYIN_SHA256", "\"" + index["sha256"] + "\"")
         buildConfigField("boolean", "FEELIME_ONLY", "false")
+        buildConfigField("boolean", "FULL_MODELS", (modelPack == "full").toString())
         buildConfigField("boolean", "PINYIN_NEURAL", "false")
         versionCode = 92
         // versionName 在 debug 构建追加北京时间和 commit 后缀（androidComponents

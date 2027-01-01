@@ -946,6 +946,7 @@ class SettingsBridge(
         modelDownloadNetwork = null
         modelSetDownload = null
         modelStore.release()
+        appUpdate.close()
         releaseProbes.values.forEach { it.cancel() }
         worker.shutdown()
         accelWorker.shutdown()
@@ -1008,6 +1009,8 @@ class SettingsBridge(
             // actions.  The channel string remains for older pages, while
             // new pages can show the app-update entry without inferring it.
             .put("playDistribution", BuildConfig.PLAY_DISTRIBUTION)
+            .put("fullModels", BuildConfig.FULL_MODELS)
+            .put("inAppUpdate", !BuildConfig.PLAY_DISTRIBUTION && context.packageName == "com.feelime.ime")
             .put("modelBackend", modelStore.modelBackend().value)
             .put("modelDownloadSource", JSONObject().apply {
                 val source = modelStore.modelDownloadSource(xasrSelected())
@@ -4913,9 +4916,18 @@ class SettingsBridge(
         }
     }
 
+    private val appUpdate = com.feelime.ime.update.AppUpdate(context) { progress ->
+        pushEvent(JSONObject().put("type", "appUpdate").put("progress", progress))
+    }
+
     @JavascriptInterface
     fun openReleaseDownload(url: String, token: String) = guarded(token) {
         if (BuildConfig.PLAY_DISTRIBUTION || !com.feelime.ime.update.ReleaseRouteProbe.isDownload(url)) return@guarded
+        if (context.packageName == "com.feelime.ime") {
+            appUpdate.start(url)
+            return@guarded
+        }
+        // A public release cannot update a side-by-side development package.
         runCatching {
             context.startActivity(
                 android.content.Intent(

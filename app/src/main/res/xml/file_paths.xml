@@ -2,4 +2,5 @@
 <!-- FileProvider 可分享路径：目前只有诊断导出（SettingsBridge.exportDiagnostics）。 -->
 <paths>
     <cache-path name="exports" path="exports/" />
+    <cache-path name="updates" path="updates/" />
 </paths>
