@@ -175,7 +175,9 @@ class HunspellTextEngine(
             val seen = suggested.toHashSet()
             val variants = ArrayList<String>(4)
             for (form in accentVariantForms(composing.lowercase())) {
-                if (form !in seen && HunspellNative.spell(handle, form) == 1) {
+                // suggest 已命中的同形词也要参与排序，否则新增的 décontracté
+                // 会越过重音更少的 décontracte，改变空格上屏结果。
+                if (form in seen || HunspellNative.spell(handle, form) == 1) {
                     variants.add(form)
                     if (variants.size == 4) break
                 }
