@@ -238,6 +238,7 @@ class TextInputCoordinator(
 
     private var editorMutationGeneration = 0L
     private var lastWordCommit: LastWordCommit? = null
+    private var frenchSpacePending = false
     private var predictedSelectionStart = -1
     private var predictedSelectionEnd = -1
     private val expectedSelections = ArrayDeque<Pair<Int, Int>>()
@@ -540,6 +541,7 @@ class TextInputCoordinator(
     private fun invalidateWordUndo(keepLearning: Boolean = false) {
         if (!keepLearning) finishLearning()
         editorMutationGeneration += 1
+        frenchSpacePending = false
         lastWordCommit = null
     }
 
@@ -1005,7 +1007,7 @@ class TextInputCoordinator(
     fun key(unicodeScalar: Int, hw: Boolean = false): DispatchAck {
         userInputGeneration++
         invalidateDeleteSnapshot()
-        if (!isWordPunctuation(unicodeScalar)) invalidateWordUndo()
+        if (!isWordPunctuation(unicodeScalar) && !frenchSpacePending) invalidateWordUndo()
         return dispatch(EngineCommand.Key(unicodeScalar, 0, hw))
     }
 
@@ -1379,7 +1381,7 @@ class TextInputCoordinator(
     }
 
     private fun pasteExternalNow(text: String, countStats: Boolean = true, onComplete: () -> Unit = {}): DispatchAck {
-        removeAutomaticSpaceBefore(text)
+        if (countStats) removeAutomaticSpaceBefore(text)
         invalidateWordUndo()
         // A live composition must LAND before the literal -
         // flicks/long-press popups/symbols all arrive here, and the old
@@ -1419,6 +1421,8 @@ class TextInputCoordinator(
         // 粘贴通道（issue #44）不进 #41 统计；用户键出的 raw 预提交
         // 仍计数。
         if (countStats) editor.commitText(text) else editor.commitTextUntracked(text)
+        frenchSpacePending = countStats && mode == InputMode.FRENCH &&
+            (text == "..." || (text.length == 1 && text[0] in ",;:!?…"))
         committed = true
         complete()
         return ack
@@ -1531,6 +1535,16 @@ class TextInputCoordinator(
         when (command) {
             EngineCommand.Backspace, is EngineCommand.PageNext, is EngineCommand.PagePrevious -> Unit
             else -> finishLearning()
+        }
+        // 等到下一个字母才补空格，连续标点、手动空格和小数不会多出空格。
+        // 在实际执行处消费，避免快速连打时前一个标点还在队列中。
+        if (frenchSpacePending && command !is EngineCommand.PageNext && command !is EngineCommand.PagePrevious) {
+            frenchSpacePending = false
+            if (mode == InputMode.FRENCH && !composingActive && command is EngineCommand.Key &&
+                Character.isLetter(command.unicodeScalar)) {
+                expectReplacement(1)
+                editor.commitText(" ")
+            }
         }
         if (command == EngineCommand.Reset) clearWordContext()
         if (!composingActive && command is EngineCommand.Key) {
@@ -2394,14 +2408,12 @@ class TextInputCoordinator(
         scalar <= Char.MAX_VALUE.code && scalar.toChar() in ",.;:!?…)]}’'"
 
     /** Only a candidate pick owns an automatic space. Never infer ownership
-     * from host text, and retain French spacing before semicolon, colon, ! and ?. */
+     * from host text or remove an explicitly typed space. */
     private fun removeAutomaticSpaceBefore(text: String) {
         val record = lastWordCommit ?: return
         if (!record.automaticSpace || !canReopen(record) || composingActive ||
             predictedSelectionStart != record.end || predictedSelectionEnd != record.end) return
-        val joinedPunctuation = if (mode == InputMode.FRENCH) ",.…)]}’'"
-            else ",.;:!?…)]}’'"
-        if (text != "..." && (text.length != 1 || text[0] !in joinedPunctuation)) return
+        if (text != "..." && (text.length != 1 || !isWordPunctuation(text[0].code))) return
         if (!editor.reopenComposing(record.start, record.end, record.word)) return
         editor.finishComposing()
         predictedSelectionStart = record.end - 1

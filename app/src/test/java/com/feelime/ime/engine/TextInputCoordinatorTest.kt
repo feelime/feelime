@@ -2627,10 +2627,10 @@ class TextInputCoordinatorTest {
     }
 
     @Test
-    fun candidateAutomaticSpaceJoinsCommaButPreservesFrenchWidePunctuation() {
+    fun candidateAutomaticSpaceJoinsFrenchPunctuation() {
         for ((punctuation, expected) in listOf(
-            "," to "bonjour,", "." to "bonjour.", "!" to "bonjour !",
-            ";" to "bonjour ;", ":" to "bonjour :", "?" to "bonjour ?",
+            "," to "bonjour,", "." to "bonjour.", "!" to "bonjour!",
+            ";" to "bonjour;", ":" to "bonjour:", "?" to "bonjour?",
         )) {
             val host = RecordingEditor()
             val posted = ArrayDeque<() -> Unit>()
@@ -2646,6 +2646,43 @@ class TextInputCoordinatorTest {
             drain()
             assertEquals(expected, host.text)
         }
+    }
+
+    @Test
+    fun frenchSpacingFollowsQueuedKeysAndKeepsTheNextWordEditable() {
+        val host = RecordingEditor()
+        val posted = ArrayDeque<() -> Unit>()
+        val c = TextInputCoordinator(host, {}, { _, _ -> FakeEngine() }, mainPoster = { posted.addLast(it) })
+        c.onEditorStarted(false)
+        c.selectMode(InputMode.FRENCH)
+        "bonjour".forEach { c.key(it.code) }
+        c.choose(0, "first")
+        c.pasteExternal("?")
+        c.key('!'.code)
+        c.key('é'.code)
+        c.key('t'.code)
+        while (posted.isNotEmpty()) posted.removeFirst()()
+        assertEquals("bonjour?! ét", host.text)
+        c.backspace()
+        while (posted.isNotEmpty()) posted.removeFirst()()
+        assertEquals("bonjour?! é", host.text)
+    }
+
+    @Test
+    fun frenchSpacingOnlyAppliesToAnImmediatelyFollowingLetter() {
+        fun check(expected: String, action: TextInputCoordinator.() -> Unit) {
+            val c = coordinator()
+            c.onEditorStarted(false)
+            c.selectMode(InputMode.FRENCH)
+            c.action()
+            assertEquals(expected, editor.text)
+        }
+        check("a, b") { key('a'.code); key(','.code); key('b'.code) }
+        check("a, b") { key('a'.code); pasteExternal(","); space(); key('b'.code) }
+        check("3,14") { pasteExternal("3"); key(','.code); pasteExternal("1"); pasteExternal("4") }
+        check("a.b") { key('a'.code); key('.'.code); key('b'.code) }
+        check(",b") { pasteExternal(","); onExternalEditorMutation(); key('b'.code) }
+        check(",b") { pasteExternal(",", countStats = false); key('b'.code) }
     }
 
     @Test
