@@ -2091,6 +2091,35 @@ class TextInputCoordinatorTest {
     }
 
     @Test
+    fun pagingCandidatesDoesNotRewriteSettingsSearch() {
+        val host = RecordingEditor()
+        val decoder = object : CodeDecoder {
+            override fun open() {}
+            override fun close() {}
+            override fun query(keys: String) = (1..20).map {
+                PinyinChoice(keys.length, "词$it", -it.toDouble(), true)
+            }
+        }
+        lateinit var last: EngineEvent
+        val c = TextInputCoordinator(
+            editor = host, listener = { last = it },
+            engineFactory = { _, _ -> FeelimeTextEngine(decoder) },
+            ownAppEditor = { true },
+        )
+        c.onEditorStarted(sensitive = false)
+        c.selectMode(InputMode.PINYIN)
+        c.key('n'.code)
+        val first = last.state.candidates
+        c.pageNext(last.revision)
+        assertTrue(last.state.candidates != first)
+        c.pagePrevious(last.revision)
+        assertEquals(first, last.state.candidates)
+        c.key('i'.code)
+        assertEquals(listOf("setComposing:n", "setComposing:ni"),
+            host.operations.filter { it.startsWith("setComposing:") })
+    }
+
+    @Test
     fun ownAppEditorMirrorsPinyinComposing() {
         // #39 反馈：设置页 JSON textarea 里拼音/T9 组合零回显=按键像
         // 失灵。ownAppEditor 谓词放开镜像（与法/俄同路径），普通 app

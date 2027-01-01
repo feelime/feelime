@@ -2122,7 +2122,10 @@ class TextInputCoordinator(
                         // 标记；长度簿记也必须与真正写入的串同源。
                         val shown = event.state.displayComposing
                         // 退格重新组词时 reopenComposing 已经一次性写好了整词和组合区。
-                        if (command !is EngineCommand.RestoreWord || command.word != shown) {
+                        val restored = command is EngineCommand.RestoreWord && command.word == shown
+                        // 候选预取也会翻页。重复写同一组合串会让设置 WebView 重新执行搜索。
+                        val paging = command is EngineCommand.PageNext || command is EngineCommand.PagePrevious
+                        if (!restored && !(paging && composingActive && composingRaw == shown)) {
                             expectReplacement(shown.length)
                             editor.setComposing(shown)
                         }
