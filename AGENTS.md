@@ -67,6 +67,10 @@ third_party/                    许可证清单与来源闭包
     一律用 `device_verify.py::IME_SVC`（按 PKG 自动选形态），不要手写
     组件串。
 
+分享 Dev APK 时直接复制 Gradle 输出的 `Dev APK:` 文件到目标目录，保留完整文件名。
+例如 direct 精简包用 `cp app/build/outputs/dev/direct/thin/*.apk "$DEST/"`。
+`outputs/apk/` 下的固定文件名只供装机脚本使用。分享前核对下载文件与构建产物的 SHA-256。
+
 ## 本机构建环境（不入仓库）
 
 换机器 / 新环境从零到出第一个 APK 的完整步骤（JDK 版本、gradle 代理、

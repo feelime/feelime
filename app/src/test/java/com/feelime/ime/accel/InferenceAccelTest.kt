@@ -97,6 +97,9 @@ class InferenceAccelTest {
 
         // Simulate native SIGSEGV right after markProbing(GPU) without clearProbing()
         store.markProbing(AccelBackend.GPU)
+        // A settings refresh during session creation must leave the marker intact.
+        assertEquals(AccelBackend.GPU, store.readState().effectiveBackend)
+        assertTrue(store.readBlacklist().isEmpty())
         val afterRestart = InferenceAccelStore(prefs, "fp-1", "TestPhone · SM8650").readState()
         assertEquals(AccelBackend.CPU, afterRestart.effectiveBackend)
         assertTrue(AccelBackend.GPU in afterRestart.blacklist)
@@ -133,6 +136,23 @@ class InferenceAccelTest {
         assertTrue(upgraded.cacheStale)
         assertEquals(0L, upgraded.testedAt)
         assertEquals(AccelBackend.CPU, upgraded.recommendedBackend)
+    }
+
+    @Test
+    fun oldForcedNpuUsesAutoUntilAVerifiedResultExists() {
+        val store = InferenceAccelStore(MemoryPrefs(), "fp", "TestPhone")
+        store.setMode(AccelMode.NPU)
+        assertEquals(AccelMode.AUTO, store.readState().mode)
+        val gpu = BackendBenchmark(AccelBackend.GPU, ProbeStatus.OK, p50Ms = 10.0, cosSim = 1.0)
+        val npu = BackendBenchmark(AccelBackend.NPU, ProbeStatus.MISSING_RUNTIME)
+        store.saveBenchmarks(listOf(gpu, npu), "builtin", 1L)
+        val state = store.readState()
+        assertEquals(AccelMode.AUTO, state.mode)
+        assertEquals(AccelBackend.GPU, state.effectiveBackend)
+        assertEquals("", state.fallbackReason)
+        store.saveBenchmarks(listOf(gpu, npu.copy(status = ProbeStatus.OK, p50Ms = 20.0, cosSim = 1.0)), "builtin", 2L)
+        assertEquals(AccelMode.NPU, store.readState().mode)
+        assertEquals(AccelBackend.NPU, store.readState().effectiveBackend)
     }
 
     @Test

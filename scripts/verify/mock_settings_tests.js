@@ -5290,16 +5290,28 @@ test('accel: renders verification results, toggles running button state, overrid
                 { backend: 'gpu', status: 'ok', p50Ms: 12.3, p95Ms: 13.5, firstRunMs: 280.0, cosSim: 0.9999 },
                 { backend: 'cpu', status: 'ok', p50Ms: 25.0, p95Ms: 27.0, loadMs: 40.0, cosSim: 1.0 },
             ],
-            blacklist: { gpu: 'probe_crash' },
+            blacklist: { npu: 'probe_crash' },
         },
     });
     equal(world.$('btnRunAccelBench').disabled, false, 'verify button re-enabled immediately after completion');
     equal(world.$('accelEffectiveBadge').textContent, 'GPU', 'effective badge updated to GPU');
     equal(world.$('accelBenchList').querySelectorAll('.accel-bench-item').length, 2, 'unsupported NPU hidden from benchmark list');
     assert(!world.$('accelBenchList').textContent.includes('NPU'), 'benchmark list text omits unsupported NPU');
-    equal(world.$('sec-accel-blacklist').hidden, false, 'blacklist section shown when tripped');
+    equal(world.$('sec-accel-blacklist').hidden, true, 'unsupported NPU blacklist hidden');
 
     const accelSel = world.$('accelModeSelect');
+    assert(!accelSel.querySelector('.accel-npu-option'), 'unsupported NPU omitted from selector');
+    const verified = {
+        mode: 'npu', effectiveBackend: 'npu', recommendedBackend: 'npu',
+        benchmarks: [{ backend: 'npu', status: 'ok' }], blacklist: { gpu: 'probe_crash' },
+    };
+    world.push({ ...BASE_STATE, inferenceAccel: verified });
+    world.push({ ...BASE_STATE, inferenceAccel: verified });
+    equal(accelSel.querySelectorAll('.accel-npu-option').length, 1, 'verified NPU appears once');
+    equal(accelSel.value, 'npu', 'verified forced mode selectable');
+    equal(world.$('sec-accel-blacklist').hidden, false, 'GPU blacklist shown');
+    world.push({ ...BASE_STATE, inferenceAccel: { ...verified, mode: 'auto', effectiveBackend: 'cpu', recommendedBackend: 'cpu', benchmarks: [] } });
+    assert(!accelSel.querySelector('.accel-npu-option'), 'stale NPU removed');
     accelSel.value = 'cpu';
     accelSel.listeners.filter(l => l.type === 'change').forEach(l => l.handler({ target: accelSel }));
     equal(world.lastCall('setInferenceAccelMode').args, ['cpu', world.token], 'overrides mode to cpu');

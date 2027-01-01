@@ -22,7 +22,9 @@ internal class InferenceAccelStore(
         deviceSummary = buildDeviceSummary(),
     )
 
-    fun readMode(): AccelMode = AccelMode.fromWire(prefs.getString(KEY_MODE, AccelMode.AUTO.wire))
+    init { consumeCrashTombstone() }
+
+    private fun readMode(): AccelMode = AccelMode.fromWire(prefs.getString(KEY_MODE, AccelMode.AUTO.wire))
 
     fun setMode(mode: AccelMode) {
         prefs.edit().putString(KEY_MODE, mode.wire).apply()
@@ -30,7 +32,7 @@ internal class InferenceAccelStore(
 
     /**
      * Write a synchronous crash tombstone before invoking a native backend.
-     * If the process dies with SIGSEGV, [consumeCrashTombstone] blacklists that backend on next read.
+     * If the process dies with SIGSEGV, [consumeCrashTombstone] blacklists that backend on process restart.
      */
     fun markProbing(backend: AccelBackend) {
         prefs.edit()
@@ -46,7 +48,7 @@ internal class InferenceAccelStore(
             .commit()
     }
 
-    fun consumeCrashTombstone(): AccelBackend? {
+    private fun consumeCrashTombstone(): AccelBackend? {
         val pending = AccelBackend.fromWire(prefs.getString(KEY_PROBING_BACKEND, null)) ?: return null
         val fp = prefs.getString(KEY_PROBING_FINGERPRINT, null)
         clearProbing()
@@ -124,14 +126,19 @@ internal class InferenceAccelStore(
     }
 
     fun readState(): AccelState {
-        consumeCrashTombstone()
-        val mode = readMode()
         val blacklist = readBlacklist()
         val cachedFp = prefs.getString(KEY_BENCHMARK_FINGERPRINT, null)
         val stale = cachedFp != currentFingerprint
         val benchmarks = if (stale) defaultNotTested() else parseBenchmarks(prefs.getString(KEY_BENCHMARKS, null))
         val testedAt = if (stale) 0L else prefs.getLong(KEY_TESTED_AT, 0L)
         val probeSource = if (stale) "" else prefs.getString(KEY_PROBE_SOURCE, "").orEmpty()
+        // An older build may have saved forced NPU. Until this build verifies it,
+        // use the same automatic selection that the settings page displays.
+        val mode = readMode().let { saved ->
+            if (saved == AccelMode.NPU && benchmarks.none {
+                    it.backend == AccelBackend.NPU && it.status == ProbeStatus.OK
+                }) AccelMode.AUTO else saved
+        }
         val recommended = AccelDecision.chooseRecommended(benchmarks, blacklist.keys)
         val (effective, fallbackReason) = AccelDecision.resolveEffective(mode, recommended, benchmarks, blacklist)
         return AccelState(

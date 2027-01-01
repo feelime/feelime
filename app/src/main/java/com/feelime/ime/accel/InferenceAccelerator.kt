@@ -17,16 +17,23 @@ internal object InferenceAccelerator {
     private const val TAG = "FeelimeAccel"
     private val benchmarkRunning = AtomicBoolean(false)
 
-    fun state(context: Context): AccelState = InferenceAccelStore(context).readState()
+    // One owner per process. Only its first initialization can recover a previous crash.
+    private var owner: InferenceAccelStore? = null
+
+    @Synchronized
+    private fun storeFor(context: Context): InferenceAccelStore =
+        owner ?: InferenceAccelStore(context).also { owner = it }
+
+    fun state(context: Context): AccelState = storeFor(context).readState()
 
     fun setMode(context: Context, mode: AccelMode): AccelState {
-        val store = InferenceAccelStore(context)
+        val store = storeFor(context)
         store.setMode(mode)
         return store.readState()
     }
 
     fun resetBlacklist(context: Context): AccelState {
-        val store = InferenceAccelStore(context)
+        val store = storeFor(context)
         store.resetBlacklist()
         return store.readState()
     }
@@ -39,7 +46,7 @@ internal object InferenceAccelerator {
      */
     fun runBenchmark(context: Context): AccelState {
         val app = context.applicationContext
-        val store = InferenceAccelStore(app)
+        val store = storeFor(app)
         if (!benchmarkRunning.compareAndSet(false, true)) {
             return store.readState()
         }
@@ -81,7 +88,7 @@ internal object InferenceAccelerator {
         threads: Int = InferenceProbeProvider.DEFAULT_CPU_THREADS,
     ): Pair<OrtSession, AccelBackend> {
         val app = context.applicationContext
-        val store = InferenceAccelStore(app)
+        val store = storeFor(app)
         val current = store.readState()
         val env = OrtEnvironment.getEnvironment()
 
@@ -152,7 +159,7 @@ internal object InferenceAccelerator {
         testedAt: Long,
     ): Pair<BackendBenchmark, FloatArray?> {
         val authority = "${context.packageName}.inferenceprobe"
-        store.markProbing(backend)
+        // Child death is reported by Binder. Keep the main process session marker intact.
         try {
             val client = context.contentResolver.acquireUnstableContentProviderClient(authority)
                 ?: return BackendBenchmark(
@@ -212,8 +219,6 @@ internal object InferenceAccelerator {
                 reason = (t.message ?: t.javaClass.simpleName).take(120),
                 testedAt = testedAt,
             ) to null
-        } finally {
-            store.clearProbing()
         }
     }
 }

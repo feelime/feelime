@@ -12778,16 +12778,22 @@ function renderAccel(state) {
 
     const byBackend = {};
     (accel && accel.benchmarks || []).forEach(b => { byBackend[b.backend] = b; });
-    const npuSupported = Boolean(accel && (
-        accel.effectiveBackend === "npu" ||
-        (byBackend.npu && byBackend.npu.status === "ok")
-    ));
+    const npuSupported = byBackend.npu && byBackend.npu.status === "ok";
     const visibleBackends = npuSupported ? ["npu", "gpu", "cpu"] : ["gpu", "cpu"];
 
     const sel = $("accelModeSelect");
-    if (sel && accel && document.activeElement !== sel) {
-        const wanted = accel.mode || "auto";
-        sel.value = (wanted === "npu" && !npuSupported) ? "auto" : wanted;
+    if (sel && accel) {
+        const option = sel.querySelector(".accel-npu-option");
+        if (npuSupported) {
+            const npu = option || document.createElement("option");
+            npu.className = "accel-npu-option";
+            npu.value = "npu";
+            npu.textContent = t("accel.mode.npu");
+            if (!option) sel.appendChild(npu);
+        } else if (option) {
+            option.remove();
+        }
+        if (document.activeElement !== sel) sel.value = accel.mode || "auto";
     }
 
     const badge = $("accelEffectiveBadge");
