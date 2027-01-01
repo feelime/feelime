@@ -152,7 +152,7 @@ class HunspellTextEngine(
         // 重音折叠前缀（eclate → éclater/éclatement…，长度升序取近者）：
         // 原 prefix 索引的 startsWith 吃 é≠e 匹配不上带调词。
         if (locale.startsWith("fr")) {
-            foldPrefix?.find(composing.lowercase(), 8)?.let { suggested += it }
+            foldPrefix?.find(foldAccents(composing.lowercase()), 8)?.let { suggested += it }
         }
         // 法语省音恢复（用户实录 cetait → c'était）：插在 suggest 之前、
         // 原样拼对词之后（用户打了完整词时原样仍排第一）。
@@ -166,7 +166,7 @@ class HunspellTextEngine(
         // 屈折形折叠（用户实录 eclate 要 éclaté）：折叠表只收词典
         // headword，SFX/PFX 派生形（éclaté/mangée/âgés…）永远查不到，
         // suggest 的 REP 建议只做单次重音替换也够不到多处重音。这里
-        // 对无调形枚举重音组合、逐个过词典拼对即收——覆盖全部屈折形，
+        // 对无调形枚举重音组合、逐个过词典拼对即收，
         // 排序同折叠表口径（重音少者优先）。插在折叠表结果之后、省音
         // 之前（headword 同形优先）。
         if (locale.startsWith("fr")) {
@@ -174,18 +174,12 @@ class HunspellTextEngine(
             // 最坏 624 次拼写 JNI；重音少者优先的排序惰性遍历不破坏。
             val seen = suggested.toHashSet()
             val variants = ArrayList<String>(4)
-            var formsProbed = 0
             for (form in accentVariantForms(composing.lowercase())) {
-                formsProbed += 1
                 if (form !in seen && HunspellNative.spell(handle, form) == 1) {
                     variants.add(form)
                     if (variants.size == 4) break
                 }
             }
-            // #4 复发取证（真机 éclaté 仍缺失 2026-10-07）：forms=0 是
-            // 生成上限早退；forms>0 且 variants 空=spell 全拒。
-            android.util.Log.d("FeelimeFr",
-                "variants word=${composing.lowercase()} forms=$formsProbed out=$variants")
             if (variants.isNotEmpty()) {
                 val at = accentFold?.get(composing.lowercase())?.size ?: 0
                 suggested.addAll(at, variants)
@@ -300,12 +294,6 @@ class HunspellTextEngine(
             return sb.toString()
         }
 
-        /** 无调形的重音组合枚举（éclaté/mangée——带调屈折形，折叠表
-         *  只收 headword 覆盖不到）：对每个可折叠字符位（ACCENT_FOLD
-         *  的 a/e/i/o/u/c）做「原字符×重音族」笛卡尔积，剔除原形，按
-         *  「重音少者优先、同数词典序」排（与折叠表同口径）。上限：
-         *  折叠位 ≤4、乘积 ≤625（法语词重音位几乎不超 3-4），越界返
-         *  空（不枚举）。词典拼对过滤在 rebuild 侧（需 native）。 */
         /** 重音折叠前缀索引（fr）：fold(word) 键排序二分、值=原词、
          *  同键段内长度升序（更接近输入长度的排前）。只收 fold 后有
          *  变化的词——纯词由原 PrefixIndex 覆盖，免重复。纯 JVM 可测。 */
@@ -358,10 +346,36 @@ class HunspellTextEngine(
         }
 
         internal fun accentVariantForms(word: String): List<String> {
-            if (word.length < 2) return emptyList()
+            if (word.length !in 2..32) return emptyList()
             val positions = ArrayList<Int>()
             word.forEachIndexed { i, ch -> if (ACCENT_FOLD.containsKey(ch)) positions += i }
-            if (positions.isEmpty() || positions.size > 4) return emptyList()
+            if (positions.isEmpty()) return emptyList()
+            // 可加重音的位置远多于实际重音数。长词只试单处变化，以及同时把
+            // -e/-es/-ee/-ees 的首个 e 改成 é（decontracte → décontracté）。
+            // 每位最多 4 种变化，两轮最多 256 个，避免组合数指数增长。
+            if (positions.size > 4) {
+                val stem = word.removeSuffix("s")
+                val ending = when {
+                    stem.endsWith("ee") -> stem.length - 2
+                    stem.endsWith("e") -> stem.lastIndex
+                    else -> -1
+                }
+                val forms = mutableListOf<String>()
+                val chars = word.toCharArray()
+                for (pos in positions) {
+                    for (accent in ACCENT_FOLD.getValue(word[pos])) {
+                        chars[pos] = accent
+                        forms += String(chars)
+                        if (ending >= 0 && pos != ending) {
+                            chars[ending] = 'é'
+                            forms += String(chars)
+                            chars[ending] = 'e'
+                        }
+                    }
+                    chars[pos] = word[pos]
+                }
+                return forms.sortedWith(accentOrder)
+            }
             var product = 1
             positions.forEach { product *= 1 + ACCENT_FOLD.getValue(word[it]).size }
             if (product > 625) return emptyList()
@@ -383,10 +397,11 @@ class HunspellTextEngine(
             }
             walk(0)
             forms.remove(word)
-            forms.sortWith(compareBy({ w -> w.count { it in ACCENT_CHARS } }, { it }))
+            forms.sortWith(accentOrder)
             return forms
         }
 
+        private val accentOrder = compareBy<String>({ w -> w.count { it in ACCENT_CHARS } }, { it })
         private const val ACCENT_CHARS = "àâçéèêëîïôùûёÀÂÇÉÈÊËÎÏÔÙÛЁ"
         private val ACCENT_FOLD_MAP = mapOf(
             'é' to 'e', 'è' to 'e', 'ê' to 'e', 'ë' to 'e',

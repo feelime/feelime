@@ -8,7 +8,7 @@ import org.junit.Test
 
 /**
  * 屈折形重音枚举（eclate → éclaté）的不变量：含目标形、剔除原形、
- * 重音少者优先、无可折叠位返空、越界（折叠位>4 / 乘积>625）返空。
+ * 重音少者优先、无可折叠位返空、长词限制枚举次数。
  */
 class AccentVariantFormsTest {
 
@@ -55,8 +55,20 @@ class AccentVariantFormsTest {
         assertTrue(forms("bkzm").isEmpty())
         assertTrue(forms("a").isEmpty())
         assertTrue(forms("").isEmpty())
-        // 折叠位 >4：e-l-e-v-e-e + e → 5 位
-        assertTrue(forms("eleveee").isEmpty())
+        assertTrue(forms("e".repeat(33)).isEmpty())
+    }
+
+    @Test
+    fun restoresLongParticiplesWithOrWithoutStemAccent() {
+        for (suffix in listOf("", "s", "e", "es")) {
+            for (base in listOf("decontracte", "décontracte")) {
+                val hits = forms(base + suffix)
+                assertTrue("décontracté$suffix" in hits)
+                assertFalse(base + suffix in hits)
+                assertEquals(hits.distinct(), hits)
+            }
+        }
+        assertTrue(forms("e".repeat(32)).size in 1..256)
     }
 
     @Test
