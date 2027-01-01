@@ -485,6 +485,8 @@
           <option value="follow" data-i18n="input.hwkb.follow">跟随系统</option>
         </select>
       </div>
+      <label class="row switch-row" for="hwTools"><span class="row-label"><span data-i18n="experience.hwTools">Ctrl + 数字打开工具</span><small data-i18n="experience.hwToolsHint">按住 Ctrl 查看工具栏编号，按对应数字打开工具。</small></span><input type="checkbox" id="hwTools" class="toggle"></label>
+      <label class="row switch-row" for="hwVoice"><span class="row-label"><span data-i18n="experience.hwVoice">Ctrl + Alt 语音输入</span><small data-i18n="experience.hwVoiceHint">短按切换开始和结束，长按说话，松开结束。请用左 Alt，避免误触 AltGr。</small></span><input type="checkbox" id="hwVoice" class="toggle"></label>
       <p class="hint" data-i18n="input.hwkb.hint">硬键盘打字：字母直接进拼音组合、空格选词、Ctrl+空格 或 单按 Shift 切换中英。</p>
     </section>
 
@@ -802,6 +804,7 @@
           <option value="2" data-i18n="input.feel.hapticStrong">强</option>
         </select>
       </div>
+      <label class="row switch-row" for="systemKeyHaptic"><span class="row-label"><span data-i18n="experience.systemKeyHaptic">使用系统键盘振动</span><small data-i18n="experience.systemKeyHapticHint">交给系统控制按键触感，强度和时长设置不生效。</small></span><input type="checkbox" id="systemKeyHaptic" class="toggle"></label>
 <label class="row" for="hapticAmplitude"><span class="row-label" data-i18n="experience.hapticAmplitude">振动强度</span><span class="range-group"><output id="hapticAmplitudeOut" class="range-out">31%</output><input id="hapticAmplitude" type="range" class="slider" min="1" max="100" value="31"></span></label><label class="row" for="hapticDuration"><span class="row-label" data-i18n="experience.hapticDuration">振动时长</span><span class="range-group"><output id="hapticDurationOut" class="range-out">18 ms</output><input id="hapticDuration" type="range" class="slider" min="1" max="60" value="18"></span></label><p class="hint" data-i18n="experience.hapticHint">可分别调节强弱和长短；马达不支持强度调节时，仅时长生效。</p><label class="row switch-row" for="cursorFeedback"><span class="row-label"><span data-i18n="experience.cursorFeedback">移动光标时反馈</span><small data-i18n="experience.cursorFeedbackHint">每移动一步发出声音或振动，遵循按键声音和按键振动开关。</small></span><input type="checkbox" id="cursorFeedback" class="toggle"></label><label class="row switch-row" for="clipboardClearHaptic"><span class="row-label"><span data-i18n="experience.clipboardClearHaptic">清空剪贴板后振动</span><small data-i18n="experience.clipboardClearHapticHint">确认清空后反馈一次，需要开启按键振动。</small></span><input type="checkbox" id="clipboardClearHaptic" class="toggle"></label>      <p id="feelNote" class="hint block"></p>
     </details>
     </section>
@@ -1817,6 +1820,9 @@
         <span class="save-note" id="aboutNote" role="status" aria-live="polite"></span>
       </div>
       <div id="releaseOptions" hidden>
+        <button class="btn" id="installRelease" type="button" hidden data-i18n="release.install">下载并安装更新</button>
+        <details id="moreReleases"><summary data-i18n="release.more">更多下载选项</summary>
+        <p class="hint" id="thinWarning" hidden data-i18n="release.warning">精简版不含内置语音模型。换用精简版后，可能需要重新下载语音模型。</p>
         <label class="row" for="releaseRoute">
           <span class="row-label"><span data-i18n="release.route">下载线路</span><small id="releaseSpeed" role="status"></small></span>
           <select class="select" id="releaseRoute">
@@ -1835,6 +1841,7 @@
           <button class="btn" id="btnDlFull" type="button" hidden data-i18n="action.dlFull">下载完整版</button>
           <button class="btn" id="copyDlFull" type="button" hidden data-i18n="release.copy">复制链接</button>
         </div>
+        </details>
       </div>
       <p class="hint" data-i18n="about.copyHint">反馈问题时直接粘贴；复制内容标记为敏感，不会进入键盘剪贴板历史。</p>
       <p class="hint" data-i18n="about.offlineHint">日常输入、文字候选与语音识别在本机完成。使用 AI 定制或 WebDAV 备份时，相关内容会发往你选择的服务。</p>

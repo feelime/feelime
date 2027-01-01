@@ -5115,6 +5115,14 @@ test('1.5 input settings: mutually exclusive notices and independent feedback co
     equal(w.lastCall('setInputOption').args, ['numberFirst', '1', w.token], 'native saves both values');
     w.$('bottomSymSplit').checked = true; change('bottomSymSplit');
     equal(w.$('numberFirst').checked, false, 'enabling split clears numeric tap locally');
+    for (const key of ['systemKeyHaptic', 'hwTools', 'hwVoice']) {
+        assert(!w.$(key).checked, key + ' defaults off');
+        w.$(key).checked = true; change(key);
+        equal(w.lastCall('setInputOption').args, [key, '1', w.token], key);
+    }
+    w.push({...BASE_STATE, systemKeyHaptic:true});
+    assert(w.$('hapticDuration').disabled && w.$('hapticAmplitude').disabled, 'system controls the motor');
+    w.push(BASE_STATE);
     assert(w.$('clipboardBackground').checked, 'background history defaults on');
     w.$('clipboardBackground').checked = false; change('clipboardBackground');
     equal(w.lastCall('setInputOption').args, ['clipboardBackground', '0', w.token], 'can disable background history');

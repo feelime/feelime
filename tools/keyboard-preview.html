@@ -1115,6 +1115,8 @@ build();
                 win.localStorage.setItem(key, [0, Math.round(win.innerHeight * 0.55), edge].join(','));
             win.Feelime.showVoiceCard();
             if (params.get('expanded') === '1') win.document.getElementById('cardExpand').click();
+        } else if (act === 'hwtools') {
+            win.Feelime.hwTools('show');
         } else if (act === 'qs') {
             win.Feelime.toggleSettingsPanel();
             const page = Number(params.get('page')) || 1;

@@ -535,7 +535,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
         });
     }
 
-    const KEYBOARD_VERSION = '3.76.34';
+    const KEYBOARD_VERSION = '3.76.35';
     const isShortCode = text => /^[0-9]{1,6}$/.test(text);
     const PAIR_OPEN_SYMBOLS = new Set(['(', '（', '[', '【', '{', '《', '「', '『']);
     // #39-12 收口：整屏级互斥视图注册表（单一事实源）。统计浮层、
@@ -5057,12 +5057,38 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             }
         }
 
+        hwTools(action) {
+            if (action === 'show') {
+                this.hwTools('hide');
+                const buttons = Array.from(document.querySelectorAll('#candidateBar > button'))
+                    .filter(el => !el.disabled && !el.hidden && el.getBoundingClientRect().width &&
+                        getComputedStyle(el).visibility === 'visible')
+                    .sort((a, b) => a.getBoundingClientRect().left - b.getBoundingClientRect().left);
+                this.hwTargets = buttons.slice(0, 10);
+                this.hwTargets.forEach((el, i) => {
+                    const badge = document.createElement('span');
+                    badge.className = 'hw-tool-number';
+                    badge.setAttribute('aria-hidden', 'true');
+                    badge.textContent = String((i + 1) % 10);
+                    el.classList.add('hw-numbered');
+                    el.appendChild(badge);
+                });
+                return this.hwTargets.length;
+            }
+            const target = (this.hwTargets || [])[Number(action || 10) - 1];
+            this.hwTargets = [];
+            document.querySelectorAll('.hw-numbered').forEach(el => el.classList.remove('hw-numbered'));
+            document.querySelectorAll('.hw-tool-number').forEach(el => el.remove());
+            if (target && !target.hidden && target.getBoundingClientRect().width) target.click();
+        }
+
         hwEnqueue(kind, value, gen) {
-            if (kind === 'char' && !/^[0-9]$/.test(value)) this.resetCorrection();
+            const digit = kind === 'char' && value >= 48 && value <= 57;
+            if (kind === 'char' && !digit) this.resetCorrection();
             // #H 会话代数（codex 评审 P1-1）：native 注入携带 gen——
             // 新 gen 即新会话，旧队列里的动作在 drain 时按 gen 丢弃。
             if (gen !== undefined && gen !== null) this.hwGen = gen;
-            const needsState = kind !== 'char';
+            const needsState = kind !== 'char' || digit;
             this.hwQueue.push({
                 kind, value, needsState, at: Date.now(), gen: this.hwGen,
             });
@@ -5127,6 +5153,16 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             }
             if (job.kind !== 'char') return; // 未知 kind 忽略（防御）
             const ch = String.fromCodePoint(job.value);
+            // 数字按候选条实际顺序选择，不能依赖引擎当前页或高亮位置。
+            if (this.composing && /^[0-9]$/.test(ch) &&
+                ['pinyin', 'double-pinyin', 'flypy'].includes(this.mode)) {
+                const pool = this.englishOrderedPool(this.expandCandidates || []);
+                const candidate = pool[(Number(ch) || 10) - 1];
+                if (candidate) {
+                    this.choosePoolCandidate(candidate, ++this.hwSeqCounter, this.hwGen);
+                    return;
+                }
+            }
             // 物理标点（中文模式）：与软键面「，」「。」同路径——组合中
             // 两步流（enginePunct），空闲 sendText。法/俄/日等非
             // chineseSymMode 走 Native.key 由各引擎处理。
@@ -12361,8 +12397,6 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             // 记次数供 injectFavoriteCandidates 分层排序。候选条点击/展开
             // 格/空格（软+硬）都汇到这条通道；计数放在 call 回调内——
             // 门闸拒绝（未 hello/token 失效）时不把失败的选择记成使用。
-            // 边界（review P2）：物理数字键选词走 hwKeyChar 数字通道，
-            // 不经这里，暂不参与学习。
             const bumpSymbol = candidate && isSymbolicText(candidate.text)
                 ? (() => {
                     const counts = readSymbolUseCounts();
@@ -16133,6 +16167,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
         onEditorInfo: payload => keyboard.onEditorInfo(payload),
         cancelTouches: () => keyboard.cancelTouches(),
         // #H 硬件键盘：native 全认领后的注入入口（design §1/§4.1）。
+        hwTools: action => keyboard.hwTools(action),
         hwKey: (kind, value, gen) => keyboard.hwEnqueue(kind, value, gen),
         // #H 会话换代（native onStartInput 驱动，codex 复审 P1-1）。
         hwSessionReset: gen => keyboard.hwSessionReset(gen),

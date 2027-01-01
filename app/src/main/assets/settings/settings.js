@@ -2818,6 +2818,12 @@ Object.assign(I18N.zh, {
     "release.unavailable": "测速未成功，可手动切换线路",
     "release.route": "下载线路",
     "release.auto": "自动选择",
+    "release.install": "下载并安装更新",
+    "release.more": "更多下载选项",
+    "release.warning": "精简版不含内置语音模型。换用精简版后，可能需要重新下载语音模型。",
+    "release.failed": "下载或安装未完成，请重试或复制链接手动下载。",
+    "release.confirm": "请在系统安装界面确认。",
+    "release.progress": "正在下载更新",
     "release.copy": "复制链接",
     "experience.numberFirst": "123 单击进数字键盘",
     "experience.numberFirstHint": "单击打开数字键盘，长按打开符号。开启会自动关闭「底行符号/数字分键」。",
@@ -2834,6 +2840,9 @@ Object.assign(I18N.zh, {
     "experience.clipboardBudgetMiB": "总文本容量",
     "experience.clipboardBudgetHint": "达到条数或总容量上限时，删除最旧记录；单次可完整粘贴最多 10 万字符。",
     "experience.hapticAmplitude": "振动强度",
+    "experience.hwTools": "Ctrl + 数字打开工具", "experience.hwToolsHint": "按住 Ctrl 查看工具栏编号，按对应数字打开工具。",
+    "experience.hwVoice": "Ctrl + Alt 语音输入", "experience.hwVoiceHint": "短按切换开始和结束，长按说话，松开结束。请用左 Alt，避免误触 AltGr。",
+    "experience.systemKeyHaptic": "使用系统键盘振动", "experience.systemKeyHapticHint": "交给系统控制按键触感，强度和时长设置不生效。",
     "experience.hapticDuration": "振动时长",
     "experience.hapticHint": "可分别调节强弱和长短；马达不支持强度调节时，仅时长生效。",
     "experience.cursorFeedback": "移动光标时反馈",
@@ -2864,6 +2873,12 @@ Object.assign(I18N.en, {
     "release.unavailable": "No result. Choose a source manually.",
     "release.route": "Download source",
     "release.auto": "Automatic",
+    "release.install": "Download and install update",
+    "release.more": "More download options",
+    "release.warning": "The thin build excludes bundled speech models. Switching to it may require downloading models again.",
+    "release.failed": "Could not complete the update. Retry or copy the link to download manually.",
+    "release.confirm": "Confirm in the system installer.",
+    "release.progress": "Downloading update",
     "release.copy": "Copy link",
     "experience.numberFirst": "Tap 123 for numbers",
     "experience.numberFirstHint": "Tap opens numbers; hold opens symbols. Enabling this turns off the split symbols/digits keys.",
@@ -2880,6 +2895,9 @@ Object.assign(I18N.en, {
     "experience.clipboardBudgetMiB": "Total text capacity",
     "experience.clipboardBudgetHint": "Oldest entries are removed at either limit. Paste up to 100,000 characters at once.",
     "experience.hapticAmplitude": "Vibration strength",
+    "experience.hwTools": "Ctrl + number for tools", "experience.hwToolsHint": "Hold Ctrl to show toolbar numbers, then press a number.",
+    "experience.hwVoice": "Ctrl + Alt for dictation", "experience.hwVoiceHint": "Tap to start or stop. Hold to talk and release to finish. Use left Alt to avoid AltGr.",
+    "experience.systemKeyHaptic": "System keyboard haptics", "experience.systemKeyHapticHint": "Use system key feedback instead of custom strength and duration.",
     "experience.hapticDuration": "Vibration duration",
     "experience.hapticHint": "Adjust strength and duration independently. Motors without amplitude control use duration only.",
     "experience.cursorFeedback": "Feedback while moving the cursor",
@@ -3249,6 +3267,13 @@ window.FeelimeSettings = {
     onEvent(event) {
         if (!event || !event.type) return;
         switch (event.type) {
+            case "appUpdate": {
+                const n = event.progress;
+                for (const id of ["installRelease", "btnDlThin", "btnDlFull"]) $(id).disabled = n >= 0 && n < 100;
+                setNote("aboutNote", n < 0 ? t("release.failed") : n === 100 ? t("release.confirm") :
+                    t("release.progress") + " " + n + "%");
+                break;
+            }
             case "releaseSpeed":
                 if (event.requestId === String(releaseCheck) && routeRates[event.kind] &&
                     Object.prototype.hasOwnProperty.call(routePrefixes, event.route)) {
@@ -5055,7 +5080,7 @@ function renderAsr(state) {
     }
 }
 
-const EXPERIENCE_BOOLS = ['adjacentCorrection', 'autoNumpad', 'numberFirst', 'inkPinyin', 'clipboardSuggestion', 'cursorFeedback', 'clipboardClearHaptic',
+const EXPERIENCE_BOOLS = ['hwTools', 'hwVoice', 'systemKeyHaptic', 'adjacentCorrection', 'autoNumpad', 'numberFirst', 'inkPinyin', 'clipboardSuggestion', 'cursorFeedback', 'clipboardClearHaptic',
     'panelSmallIcons', 'panelSeparators', 'clipboardBackground'];
 const EXPERIENCE_NUMBERS = ['clipboardMaxItems', 'clipboardBudgetMiB', 'hapticAmplitude', 'hapticDuration'];
 $("correctionLimit").addEventListener("change", () => {
@@ -5072,7 +5097,8 @@ function renderExperience(state) {
         const output = $(key + 'Out');
         if (output) output.textContent = $(key).value + (key === 'hapticAmplitude' ? '%' : ' ms');
     });
-    $('hapticAmplitude').disabled = state.keyHapticAmplitude === false;
+    $('hapticAmplitude').disabled = !!state.systemKeyHaptic || state.keyHapticAmplitude === false;
+    $('hapticDuration').disabled = !!state.systemKeyHaptic;
 }
 EXPERIENCE_BOOLS.forEach(key => $(key).addEventListener('change', () => {
     if (key === 'adjacentCorrection') $('correctionLimit').disabled = !$(key).checked;
@@ -12323,6 +12349,10 @@ async function checkGithubUpdate() {
                     '/feelime-v' + tag + '-' + m[1] + '.apk';
                 if (asset.browser_download_url === expected) latestReleaseAssets[m[1]] = expected;
             });
+            const preferred = lastState.fullModels ? "full" : "thin";
+            $("installRelease").hidden = !lastState.inAppUpdate || !latestReleaseAssets[preferred];
+            $("moreReleases").open = $("installRelease").hidden;
+            $("thinWarning").hidden = !lastState.fullModels;
             for (const [kind, asset] of Object.entries(latestReleaseAssets)) {
                 const suffix = kind === 'thin' ? 'Thin' : 'Full';
                 $("releaseOptions").hidden = false;
@@ -12343,6 +12373,7 @@ $("btnAboutCheckUpdate").addEventListener("click", () => {
     }
     checkGithubUpdate();
 });
+$("installRelease").addEventListener("click", () => downloadRelease(lastState.fullModels ? "full" : "thin", false));
 function downloadRelease(kind, copy) {
     const raw = latestReleaseAssets && latestReleaseAssets[kind];
     if (!raw || lastState?.playDistribution) return;

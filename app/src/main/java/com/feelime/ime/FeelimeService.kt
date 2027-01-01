@@ -503,6 +503,7 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
     // Treat restarting the same editor as a refresh, not a new voice-first entry.
     private var voiceViewId = 0L
     // 语音优先时两种形态共用一张画布，切换只改变宿主占位和触摸区。
+    private var supportsToolNumbers = false
     private var supportsVoiceCanvas = false
     private var voiceCanvas = false
     private var lastDockHeight = -1
@@ -1535,6 +1536,7 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
         // 整屏测量（codex review P1：巨大停靠键盘）。
         floatingActive = false
         floatingRect = null
+        supportsToolNumbers = false
         supportsVoiceCanvas = false
         voiceCanvas = false
         presentedViewId = -1L
@@ -2002,6 +2004,7 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
     }
 
     override fun onFinishInput() {
+        hwClearKeyState()
         correctionSerial++
         correctionOffer = null
         correctionUndo = null
@@ -2264,6 +2267,7 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
     }
 
     override fun onDestroy() {
+        hwClearKeyState()
         correctionSerial++
         main.removeCallbacks(releaseCorrection)
         releaseCorrection.run()
@@ -3279,6 +3283,78 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
         }
     }
 
+    private var toolDevice: Int? = null
+    private var toolCount = 0
+    private var toolEpoch = 0L
+    private var voiceDevice: Int? = null
+    private var heldVoiceRequest: Long? = null
+    private val voiceHold = Runnable {
+        if (voiceDevice != null && !isSensitiveEditor() && currentInputConnection != null &&
+            (state == VoiceState.IDLE || state == VoiceState.ERROR)) {
+            startVoice()
+            // A permission grant after key-up must not start a hands-free session.
+            permissionEditor = null
+            if (voiceStartPending || state == VoiceState.LOADING || state == VoiceState.LISTENING) {
+                heldVoiceRequest = voiceRequestId
+            }
+        }
+    }
+
+    private fun hideToolNumbers() {
+        if (toolDevice != null) evaluate("window.Feelime && Feelime.hwTools && Feelime.hwTools('hide')")
+        toolDevice = null
+        toolEpoch++
+    }
+
+    private fun finishVoiceChord(cancel: Boolean) {
+        main.removeCallbacks(voiceHold)
+        voiceDevice = null
+        val held = heldVoiceRequest
+        heldVoiceRequest = null
+        if (held != null) {
+            if (held == voiceRequestId) stopVoice(discardResults = cancel)
+        } else if (!cancel && !isSensitiveEditor()) {
+            if (state == VoiceState.LISTENING || state == VoiceState.LOADING || voiceStartPending) stopVoice()
+            else startVoice()
+        }
+    }
+
+    private fun hwShortcut(event: KeyEvent): Boolean {
+        val code = event.keyCode
+        val device = event.deviceId
+        val keys = hwPressedKeys[device] ?: return false
+        val ctrl = KeyEvent.KEYCODE_CTRL_LEFT in keys || KeyEvent.KEYCODE_CTRL_RIGHT in keys
+        if (voiceDevice == device) finishVoiceChord(cancel = true)
+        if (toolDevice == device) {
+            if (ctrl && event.isCtrlPressed && !event.isAltPressed && !event.isShiftPressed &&
+                !event.isMetaPressed && code in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9 &&
+                (if (code == KeyEvent.KEYCODE_0) 10 else code - KeyEvent.KEYCODE_0) <= toolCount) {
+                toolDevice = null
+                evaluate("window.Feelime && Feelime.hwTools && Feelime.hwTools(" +
+                    (code - KeyEvent.KEYCODE_0) + ")")
+                return true
+            }
+            hideToolNumbers()
+        }
+        if (!ctrl || event.isShiftPressed || event.isMetaPressed || isSensitiveEditor() ||
+            currentInputConnection == null || event.repeatCount != 0) return false
+        if (keys.size == 2 && KeyEvent.KEYCODE_ALT_LEFT in keys && voiceDevice == null &&
+            InputExperiencePrefs.enabled(this, "hwVoice")) {
+            voiceDevice = device
+            main.postDelayed(voiceHold, 300)
+        } else if (keys.size == 1 && supportsToolNumbers && hwJsReady() && isInputViewShown &&
+            InputExperiencePrefs.enabled(this, "hwTools")) {
+            toolDevice = device
+            val epoch = ++toolEpoch
+            toolCount = 0
+            keyboardView?.evaluateJavascript("window.Feelime && Feelime.hwTools && Feelime.hwTools('show')") {
+                if (epoch == toolEpoch) toolCount = it?.toIntOrNull() ?: 0
+            }
+        }
+        // Modifier down/up pairs always reach the host, including Ctrl+Alt+letter.
+        return false
+    }
+
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
         // #H 验收打点：决策表入口的全貌（每键一条，正常输入零风险——
         // 只在 diag 开启时落盘，Diagnostics.log 自带开关）。
@@ -3303,6 +3379,10 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
         // 与「已决定放行」（null 值）——放行记录同样延续放行。
         if (hwKeyOwnership.containsKey(ownershipKey)) {
             return hwDispatchOwned(hwKeyOwnership[ownershipKey], keyCode, event)
+        }
+        if (hwShortcut(event)) {
+            hwKeyOwnership[ownershipKey] = "consumed"
+            return true
         }
         val pending = hwPendingSwitch != null
         // 行 1：精确 Ctrl+空格（未 ready 也吞键——R3 统一行为；repeat 已被
@@ -3369,7 +3449,10 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
 
     override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
         val set = hwPressedKeys[event.deviceId]
-        set?.remove(keyCode)
+        if (set?.remove(keyCode) == true) {
+            if (toolDevice == event.deviceId) hideToolNumbers()
+            if (voiceDevice == event.deviceId) finishVoiceChord(event.isCanceled)
+        }
         // Shift 单按触发：武装命中（同设备+同 downTime+600ms 窗+集合空+
         // 非 CANCEL——取消事件解除武装不触发，codex P2-13）。
         val armed = hwShiftArmed
@@ -3403,6 +3486,8 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
      *  不提交组合——隐藏视图/切走 IME 的组合保留策略与现状一致。
      *  （#92b 的 clearArm=false 例外随 DIRECT 自动收窗机制一并移除。） */
     private fun hwClearKeyState() {
+        hideToolNumbers()
+        if (voiceDevice != null) finishVoiceChord(cancel = true)
         hwKeyOwnership.clear()
         hwPressedKeys.clear()
         hwShiftArmed = null
@@ -4330,6 +4415,7 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
                     // 之鉴）；旧键盘混搭新 APK 走版本门闸回落宿主路径。
                     panelGestureSupported = keyboardVersionAtLeast(keyboardVersion, 3, 73, 79)
                     clipboardPreviewSupported = keyboardVersionAtLeast(keyboardVersion, 3, 74, 5)
+                    supportsToolNumbers = keyboardVersionAtLeast(keyboardVersion, 3, 76, 35)
                     supportsVoiceCanvas = keyboardVersionAtLeast(keyboardVersion, 3, 76, 20)
                     // Review P2-1: a fresh page never has a band popup open,
                     // but a hot-update reload can arrive while the OLD page
@@ -4864,7 +4950,11 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
          *  2026-09-26）不受「触摸提示音」开关影响，仅音量/静音兜底。 */
         @JavascriptInterface
         fun keyFeedback(token: String) = guarded(token, limited = false) {
-            if (readKeyHapticEnabled(this@FeelimeService)) playKeyHaptic()
+            if (readKeyHapticEnabled(this@FeelimeService)) {
+                if (InputExperiencePrefs.enabled(this@FeelimeService, "systemKeyHaptic")) {
+                    keyboardView?.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
+                } else playKeyHaptic()
+            }
             if (readKeySoundEnabled(this@FeelimeService)) playKeySound()
         }
 

@@ -3755,3 +3755,11 @@ body.voice-first #voiceDock.voice-dock[data-edge] { padding:3px 0 14px; }
     color: var(--text);
     overflow-wrap: anywhere;
 }
+
+#candidateBar > button.hw-numbered { position: relative; }
+#candidateBar .hw-tool-number {
+    position: absolute; top: 0; right: 0; z-index: 2; pointer-events: none;
+    min-width: 14px; height: 15px; border-radius: 5px;
+    background: #215cbe; color: white; font: 700 11px/15px sans-serif;
+    text-align: center;
+}

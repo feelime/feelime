@@ -877,7 +877,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
     });
   }
   __name(translateStaticUi, "translateStaticUi");
-  const KEYBOARD_VERSION = "3.76.34";
+  const KEYBOARD_VERSION = "3.76.35";
   const isShortCode = /* @__PURE__ */ __name((text) => /^[0-9]{1,6}$/.test(text), "isShortCode");
   const PAIR_OPEN_SYMBOLS = /* @__PURE__ */ new Set(["(", "\uFF08", "[", "\u3010", "{", "\u300A", "\u300C", "\u300E"]);
   const EXCLUSIVE_VIEWS = {
@@ -4866,10 +4866,32 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
         this.directFace.cancel();
       }
     }
+    hwTools(action) {
+      if (action === "show") {
+        this.hwTools("hide");
+        const buttons = Array.from(document.querySelectorAll("#candidateBar > button")).filter((el) => !el.disabled && !el.hidden && el.getBoundingClientRect().width && getComputedStyle(el).visibility === "visible").sort((a, b) => a.getBoundingClientRect().left - b.getBoundingClientRect().left);
+        this.hwTargets = buttons.slice(0, 10);
+        this.hwTargets.forEach((el, i) => {
+          const badge = document.createElement("span");
+          badge.className = "hw-tool-number";
+          badge.setAttribute("aria-hidden", "true");
+          badge.textContent = String((i + 1) % 10);
+          el.classList.add("hw-numbered");
+          el.appendChild(badge);
+        });
+        return this.hwTargets.length;
+      }
+      const target = (this.hwTargets || [])[Number(action || 10) - 1];
+      this.hwTargets = [];
+      document.querySelectorAll(".hw-numbered").forEach((el) => el.classList.remove("hw-numbered"));
+      document.querySelectorAll(".hw-tool-number").forEach((el) => el.remove());
+      if (target && !target.hidden && target.getBoundingClientRect().width) target.click();
+    }
     hwEnqueue(kind, value, gen) {
-      if (kind === "char" && !/^[0-9]$/.test(value)) this.resetCorrection();
+      const digit = kind === "char" && value >= 48 && value <= 57;
+      if (kind === "char" && !digit) this.resetCorrection();
       if (gen !== void 0 && gen !== null) this.hwGen = gen;
-      const needsState = kind !== "char";
+      const needsState = kind !== "char" || digit;
       this.hwQueue.push({
         kind,
         value,
@@ -4928,6 +4950,14 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
       }
       if (job.kind !== "char") return;
       const ch = String.fromCodePoint(job.value);
+      if (this.composing && /^[0-9]$/.test(ch) && ["pinyin", "double-pinyin", "flypy"].includes(this.mode)) {
+        const pool = this.englishOrderedPool(this.expandCandidates || []);
+        const candidate = pool[(Number(ch) || 10) - 1];
+        if (candidate) {
+          this.choosePoolCandidate(candidate, ++this.hwSeqCounter, this.hwGen);
+          return;
+        }
+      }
       if ((ch === "," || ch === ".") && this.chineseSymMode()) {
         const pseq = ++this.hwSeqCounter;
         this.hwWaitSeq = pseq;
@@ -13959,6 +13989,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
     onEditorInfo: /* @__PURE__ */ __name((payload) => keyboard.onEditorInfo(payload), "onEditorInfo"),
     cancelTouches: /* @__PURE__ */ __name(() => keyboard.cancelTouches(), "cancelTouches"),
     // #H 硬件键盘：native 全认领后的注入入口（design §1/§4.1）。
+    hwTools: /* @__PURE__ */ __name((action) => keyboard.hwTools(action), "hwTools"),
     hwKey: /* @__PURE__ */ __name((kind, value, gen) => keyboard.hwEnqueue(kind, value, gen), "hwKey"),
     // #H 会话换代（native onStartInput 驱动，codex 复审 P1-1）。
     hwSessionReset: /* @__PURE__ */ __name((gen) => keyboard.hwSessionReset(gen), "hwSessionReset"),

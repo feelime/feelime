@@ -2964,6 +2964,12 @@ Object.assign(I18N.zh, {
   "release.unavailable": "\u6D4B\u901F\u672A\u6210\u529F\uFF0C\u53EF\u624B\u52A8\u5207\u6362\u7EBF\u8DEF",
   "release.route": "\u4E0B\u8F7D\u7EBF\u8DEF",
   "release.auto": "\u81EA\u52A8\u9009\u62E9",
+  "release.install": "\u4E0B\u8F7D\u5E76\u5B89\u88C5\u66F4\u65B0",
+  "release.more": "\u66F4\u591A\u4E0B\u8F7D\u9009\u9879",
+  "release.warning": "\u7CBE\u7B80\u7248\u4E0D\u542B\u5185\u7F6E\u8BED\u97F3\u6A21\u578B\u3002\u6362\u7528\u7CBE\u7B80\u7248\u540E\uFF0C\u53EF\u80FD\u9700\u8981\u91CD\u65B0\u4E0B\u8F7D\u8BED\u97F3\u6A21\u578B\u3002",
+  "release.failed": "\u4E0B\u8F7D\u6216\u5B89\u88C5\u672A\u5B8C\u6210\uFF0C\u8BF7\u91CD\u8BD5\u6216\u590D\u5236\u94FE\u63A5\u624B\u52A8\u4E0B\u8F7D\u3002",
+  "release.confirm": "\u8BF7\u5728\u7CFB\u7EDF\u5B89\u88C5\u754C\u9762\u786E\u8BA4\u3002",
+  "release.progress": "\u6B63\u5728\u4E0B\u8F7D\u66F4\u65B0",
   "release.copy": "\u590D\u5236\u94FE\u63A5",
   "experience.numberFirst": "123 \u5355\u51FB\u8FDB\u6570\u5B57\u952E\u76D8",
   "experience.numberFirstHint": "\u5355\u51FB\u6253\u5F00\u6570\u5B57\u952E\u76D8\uFF0C\u957F\u6309\u6253\u5F00\u7B26\u53F7\u3002\u5F00\u542F\u4F1A\u81EA\u52A8\u5173\u95ED\u300C\u5E95\u884C\u7B26\u53F7/\u6570\u5B57\u5206\u952E\u300D\u3002",
@@ -2980,6 +2986,12 @@ Object.assign(I18N.zh, {
   "experience.clipboardBudgetMiB": "\u603B\u6587\u672C\u5BB9\u91CF",
   "experience.clipboardBudgetHint": "\u8FBE\u5230\u6761\u6570\u6216\u603B\u5BB9\u91CF\u4E0A\u9650\u65F6\uFF0C\u5220\u9664\u6700\u65E7\u8BB0\u5F55\uFF1B\u5355\u6B21\u53EF\u5B8C\u6574\u7C98\u8D34\u6700\u591A 10 \u4E07\u5B57\u7B26\u3002",
   "experience.hapticAmplitude": "\u632F\u52A8\u5F3A\u5EA6",
+  "experience.hwTools": "Ctrl + \u6570\u5B57\u6253\u5F00\u5DE5\u5177",
+  "experience.hwToolsHint": "\u6309\u4F4F Ctrl \u67E5\u770B\u5DE5\u5177\u680F\u7F16\u53F7\uFF0C\u6309\u5BF9\u5E94\u6570\u5B57\u6253\u5F00\u5DE5\u5177\u3002",
+  "experience.hwVoice": "Ctrl + Alt \u8BED\u97F3\u8F93\u5165",
+  "experience.hwVoiceHint": "\u77ED\u6309\u5207\u6362\u5F00\u59CB\u548C\u7ED3\u675F\uFF0C\u957F\u6309\u8BF4\u8BDD\uFF0C\u677E\u5F00\u7ED3\u675F\u3002\u8BF7\u7528\u5DE6 Alt\uFF0C\u907F\u514D\u8BEF\u89E6 AltGr\u3002",
+  "experience.systemKeyHaptic": "\u4F7F\u7528\u7CFB\u7EDF\u952E\u76D8\u632F\u52A8",
+  "experience.systemKeyHapticHint": "\u4EA4\u7ED9\u7CFB\u7EDF\u63A7\u5236\u6309\u952E\u89E6\u611F\uFF0C\u5F3A\u5EA6\u548C\u65F6\u957F\u8BBE\u7F6E\u4E0D\u751F\u6548\u3002",
   "experience.hapticDuration": "\u632F\u52A8\u65F6\u957F",
   "experience.hapticHint": "\u53EF\u5206\u522B\u8C03\u8282\u5F3A\u5F31\u548C\u957F\u77ED\uFF1B\u9A6C\u8FBE\u4E0D\u652F\u6301\u5F3A\u5EA6\u8C03\u8282\u65F6\uFF0C\u4EC5\u65F6\u957F\u751F\u6548\u3002",
   "experience.cursorFeedback": "\u79FB\u52A8\u5149\u6807\u65F6\u53CD\u9988",
@@ -3010,6 +3022,12 @@ Object.assign(I18N.en, {
   "release.unavailable": "No result. Choose a source manually.",
   "release.route": "Download source",
   "release.auto": "Automatic",
+  "release.install": "Download and install update",
+  "release.more": "More download options",
+  "release.warning": "The thin build excludes bundled speech models. Switching to it may require downloading models again.",
+  "release.failed": "Could not complete the update. Retry or copy the link to download manually.",
+  "release.confirm": "Confirm in the system installer.",
+  "release.progress": "Downloading update",
   "release.copy": "Copy link",
   "experience.numberFirst": "Tap 123 for numbers",
   "experience.numberFirstHint": "Tap opens numbers; hold opens symbols. Enabling this turns off the split symbols/digits keys.",
@@ -3026,6 +3044,12 @@ Object.assign(I18N.en, {
   "experience.clipboardBudgetMiB": "Total text capacity",
   "experience.clipboardBudgetHint": "Oldest entries are removed at either limit. Paste up to 100,000 characters at once.",
   "experience.hapticAmplitude": "Vibration strength",
+  "experience.hwTools": "Ctrl + number for tools",
+  "experience.hwToolsHint": "Hold Ctrl to show toolbar numbers, then press a number.",
+  "experience.hwVoice": "Ctrl + Alt for dictation",
+  "experience.hwVoiceHint": "Tap to start or stop. Hold to talk and release to finish. Use left Alt to avoid AltGr.",
+  "experience.systemKeyHaptic": "System keyboard haptics",
+  "experience.systemKeyHapticHint": "Use system key feedback instead of custom strength and duration.",
   "experience.hapticDuration": "Vibration duration",
   "experience.hapticHint": "Adjust strength and duration independently. Motors without amplitude control use duration only.",
   "experience.cursorFeedback": "Feedback while moving the cursor",
@@ -3378,6 +3402,12 @@ window.FeelimeSettings = {
   onEvent(event) {
     if (!event || !event.type) return;
     switch (event.type) {
+      case "appUpdate": {
+        const n = event.progress;
+        for (const id of ["installRelease", "btnDlThin", "btnDlFull"]) $(id).disabled = n >= 0 && n < 100;
+        setNote("aboutNote", n < 0 ? t("release.failed") : n === 100 ? t("release.confirm") : t("release.progress") + " " + n + "%");
+        break;
+      }
       case "releaseSpeed":
         if (event.requestId === String(releaseCheck) && routeRates[event.kind] && Object.prototype.hasOwnProperty.call(routePrefixes, event.route)) {
           routeRates[event.kind][event.route] = Number(event.speed) || 0;
@@ -4977,6 +5007,9 @@ function renderAsr(state) {
 }
 __name(renderAsr, "renderAsr");
 const EXPERIENCE_BOOLS = [
+  "hwTools",
+  "hwVoice",
+  "systemKeyHaptic",
   "adjacentCorrection",
   "autoNumpad",
   "numberFirst",
@@ -5005,7 +5038,8 @@ function renderExperience(state) {
     const output = $(key + "Out");
     if (output) output.textContent = $(key).value + (key === "hapticAmplitude" ? "%" : " ms");
   });
-  $("hapticAmplitude").disabled = state.keyHapticAmplitude === false;
+  $("hapticAmplitude").disabled = !!state.systemKeyHaptic || state.keyHapticAmplitude === false;
+  $("hapticDuration").disabled = !!state.systemKeyHaptic;
 }
 __name(renderExperience, "renderExperience");
 EXPERIENCE_BOOLS.forEach((key) => $(key).addEventListener("change", () => {
@@ -12094,6 +12128,10 @@ async function checkGithubUpdate() {
         const expected = "https://github.com/feelime/feelime/releases/download/v" + tag + "/feelime-v" + tag + "-" + m[1] + ".apk";
         if (asset.browser_download_url === expected) latestReleaseAssets[m[1]] = expected;
       });
+      const preferred = lastState.fullModels ? "full" : "thin";
+      $("installRelease").hidden = !lastState.inAppUpdate || !latestReleaseAssets[preferred];
+      $("moreReleases").open = $("installRelease").hidden;
+      $("thinWarning").hidden = !lastState.fullModels;
       for (const [kind, asset] of Object.entries(latestReleaseAssets)) {
         const suffix = kind === "thin" ? "Thin" : "Full";
         $("releaseOptions").hidden = false;
@@ -12116,6 +12154,7 @@ $("btnAboutCheckUpdate").addEventListener("click", () => {
   }
   checkGithubUpdate();
 });
+$("installRelease").addEventListener("click", () => downloadRelease(lastState.fullModels ? "full" : "thin", false));
 function downloadRelease(kind, copy) {
   const raw = latestReleaseAssets && latestReleaseAssets[kind];
   if (!raw || (lastState == null ? void 0 : lastState.playDistribution)) return;

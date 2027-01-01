@@ -3204,6 +3204,23 @@ test('emoji sub-view commits and remembers; 123 tab returns', () => {
 
 // ---- #H 硬件键盘（design hardware-keyboard.md）：hwKey 注入走软键盘
 // 同一批 action；native 侧决策表（onKeyDown）在设备段验证。 ----
+test('hwKey: numbers select the displayed Chinese candidate after the letter echo (#160)', () => {
+    for (const mode of ['double-pinyin', 'flypy', 'pinyin']) {
+        const world = fresh({mode, hwGen: 5});
+        const api = world.context.window.Feelime;
+        api.hwKey('char', 110, 5);
+        api.hwKey('char', 50, 5);
+        equal(world.native.of('hwKeyChar').length, 1, 'digit waits');
+        world.engineState({mode, revision: 4, hwDoneSeq: 1, composing: 'n', rawInput: 'n',
+            candidates: [{id:'c1', text:'你'}, {id:'c2', text:'呢'}], hasNextPage:false});
+        equal(world.native.of('hwChoose')[0].args[3], 'c2', mode);
+        equal(world.native.of('hwKeyChar').length, 1, 'no literal digit');
+        const idle = fresh({mode});
+        idle.context.window.Feelime.hwKey('char', 50);
+        equal(idle.native.of('hwKeyChar')[0].args[0], '2', 'idle digit');
+    }
+});
+
 test('hwKey: idle punctuation rides hwKeyChar with the session gen (#H)', () => {
     const world = fresh({ mode: 'pinyin', hwGen: 3 });
     // 空闲态逗号：hw 路径走 hwKeyChar（gen 终检 + consumed=false 原子

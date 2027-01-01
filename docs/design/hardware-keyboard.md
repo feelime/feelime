@@ -147,7 +147,7 @@ downTime+600ms）。任何键 down / CANCEL / 超窗解除。up 命中 → 同�
 | 字符 | 分派 |
 |---|---|
 | `,` `.` | `chineseSymMode()` 且组合中：enginePunct（中文全角两步修复，**限定中文**——法/俄/日走 Native.key 由各引擎/Hunspell 词标点处理）；否则 `Native.key` |
-| 其余全部（字母含物理 case、`;` `'` 编码/分隔键、数字、符号、非 ASCII） | `Native.key(cp)`——不走 applyCase/软 Shift/Caps/sticky（物理事件自带形态） |
+| 其余全部（字母含物理 case、`;` `'` 编码/分隔键、无对应候选的数字、符号、非 ASCII） | `Native.key(cp)`——不走 applyCase/软 Shift/Caps/sticky（物理事件自带形态） |
 
 ### 4.3 action 提取（软硬共用）
 
@@ -155,12 +155,16 @@ spaceAction/enterAction 从 spaceKey/enterKey 的 click 回调无损提取
 （按钮与 hwKey 共用；软键盘既有 mock 全量回归=行为不变的证明）；
 backspaceAction 已存在直呼。
 
-### 4.4 数字键（首版边界）
+### 4.4 数字选词与可选快捷键
 
-组合中数字 = `Native.key`（rime selector 当前页语义）。**不做**候选
-池可见编号映射（英文重排/dyn 候选插入会错位；luna page_size=5 的
-1-5 有选择语义）。组合空数字进引擎=rime 标点/数字处理（空组合下
-rime 未处理的键由 consumed 透传→§5.3 防御）。
+全拼、双拼、音形有组合串时，主键盘数字 1–9、0 依次选择候选栏第 1–10 项。
+等上一按键回显后按显示顺序取候选 ID，走点选通道。没有对应项时仍将数字交给引擎。
+两个快捷键在「物理键盘」中独立开启，默认关闭，密码框不启用。
+
+- 按住 Ctrl 时按从左到右的顺序为可见工具按钮编号，Ctrl 加对应数字触发点击。
+  其他组合键保持原有行为。松开、切换编辑器或隐藏键盘时清理编号。
+- Ctrl 加左 Alt 短按一次开始语音，再短按一次结束。按住 300 毫秒进入按住说话模式，
+  松开任一键结束。其他键打断组合时取消，右 Alt 留给 AltGr。
 
 ### 4.5 window.Feelime 新导出
 
@@ -299,7 +303,7 @@ onEvaluateInputViewShown：candidates/full→true，follow→super。
 - **R4 不宣称零竞态**：hwDoneSeq 水位（§4.1）覆盖本会话 hw 命令的
   因果顺序；残余窗口（超时降级、LOADING 排队 tag 丢失、跨页/热更）
   记录在案，不为此引入跨层请求-确认协议。
-- 数字池 id 映射、按住键实时吐回、IME 激活前预测：均超出首版价值。
+- 按住键实时吐回、IME 激活前预测：均超出首版价值。
 
 ## 9. 验证计划
 
@@ -333,7 +337,6 @@ RDP。ace：input keyevent+蓝牙键盘（若有）。
 
 - 热更重载/握手窗口已认领键丢失（R2）；旧页 Ctrl+空格被吞（R3）。
 - 理论竞态窗口与软键盘同宽（R4）。
-- 数字选词=rime 当前页语义，与显示编号在英文重排场景可能错位。
 - follow 档冷启动：快捷切换与硬键中文均不可用（IME 有意隐藏）。
 - Ctrl+空格被 IME 消费（Emacs set-mark 受影响，有反馈再评估）。
 - 物理 repeat >25/s 退格受既有桥限流（典型系统 repeat 20/s 内）。
